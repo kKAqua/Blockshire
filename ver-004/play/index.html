@@ -7,32 +7,31 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>BlockShire · Ver. 004</title>
 <link rel="icon" href="./sprout.svg?v=3">
-<link rel="stylesheet" href="./pixel.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./style.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./menu.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./album.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./forecast.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./atlas.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./care.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./tools.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./homestead.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./admission.css?v=9de5894174b1e9ca">
+<link rel="stylesheet" href="./pixel.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./style.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./menu.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./album.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./forecast.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./atlas.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./care.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./tools.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./homestead.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./admission.css?v=3b9dbe7b53d633e3">
 <style>
 /* Let the interaction control stay visible while a route notice is up. */
 #toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
 
 </style>
-<link rel="stylesheet" href="./plaza.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./plaza-profile.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./plaza-wish.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./discard.css?v=9de5894174b1e9ca">
-<link rel="stylesheet" href="./grove.css?v=9de5894174b1e9ca">
-</head><body>
+<link rel="stylesheet" href="./plaza.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./plaza-profile.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./plaza-wish.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./discard.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./grove.css?v=3b9dbe7b53d633e3">
+<link rel="stylesheet" href="./arrival.css?v=3b9dbe7b53d633e3">
+</head><body data-arrival="loading">
 <section id="splash" data-theme="day" aria-label="BlockShire">
   <div class="scene" aria-hidden="true">
-    <div class="sky"></div>
-    <div class="night"></div>
-    <div class="mark"></div>
+    <div class="skyline"><div class="sky"></div><div class="night"></div></div>
     <canvas id="garden"></canvas>
     <div class="shade"></div>
   </div>
@@ -46,7 +45,6 @@
             <button data-guide="farm">Farm</button>
             <button data-guide="ranch">Ranch</button>
             <button data-guide="plaza">Plaza</button>
-            <button data-open="album" disabled>Collection</button>
             <button data-open="help" disabled>Field guide</button>
             <div id="grove-offer"></div>
             <div class="grove-settings">
@@ -63,6 +61,7 @@
             <button data-season="2" aria-pressed="false">Summer</button>
             <button data-season="3" aria-pressed="false">Autumn</button>
             <button data-season="4" aria-pressed="false">Winter</button>
+            <button id="explore" aria-controls="immersive">Explore grove</button>
           </section>
         </div>
         <button data-guide="start">How to play</button>
@@ -79,7 +78,7 @@
         <p>Tend your farm, raise animals, and trade with neighbors in a pixel world on Base.</p>
         <div class="buttons">
           <button class="pill white" id="play" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M19 8V4.8c0-1-.8-1.8-1.9-1.6L5.6 5.1C4 5.4 3 6.4 3 7.9v10c0 1.6 1.1 2.6 2.7 2.6h13.1c1.3 0 2.2-.9 2.2-2.2v-8.1C21 8.9 20.1 8 18.8 8H5.6C4.2 8 4 7.6 4 6.6"/><path d="M21 12h-4a2.2 2.2 0 1 0 0 4.4h4"/></svg><span aria-live="polite">Loading…</span></button>
-          <button class="pill outline" id="explore">Explore grove</button>
+          <button class="pill outline" data-open="album" disabled>Collection</button>
         </div>
       </div>
     </main>
@@ -109,7 +108,7 @@
   </dialog>
 </section>
 <main id="game" hidden>
-<div id="world" hidden></div><div id="draw" hidden></div><section id="admission" hidden></section>
+<div id="world" hidden></div>
 <header class="bar" id="hud">
   <button class="glass" id="vitals" data-open="vitals" aria-label="Character status" type="button" hidden></button>
   <button type="button" class="row glass" id="clock" data-open="forecast" disabled><img class="icon" alt="" src="./sprout.svg?v=3"><span>BlockShire</span><small class="forecast-label">Forecast</small></button>
@@ -127,9 +126,10 @@
   <button class="wood" data-open="map"><img src="../../art/items/icons/map.png" alt="">Map</button><button class="wood" data-open="help">Guide</button>
 </nav>
 </main>
+<div id="draw" hidden></div><section id="admission" hidden></section>
 <dialog id="panel" aria-labelledby="heading"><header class="bar"><h2 id="heading"></h2><button id="dismiss" class="secondary" aria-label="Close">×</button></header><div id="body"></div></dialog>
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./game.mjs?v=47e30601f6e1ecd6"></script>
+<script type="module" src="./game.mjs?v=f3d8d337dd30b28c"></script>
 </body></html>

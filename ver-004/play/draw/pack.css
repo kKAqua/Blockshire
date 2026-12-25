@@ -343,3 +343,89 @@ h2,p { margin:0 }
   .scene[data-phase=lobby]:has(.actions [data-op=wish]){--bottom:max(149px,env(safe-area-inset-bottom) + 144px)}
   .scene[data-phase=lobby] .actions:has([data-op=wish]){gap:7px 14px}
 }
+
+/* Cards */
+
+:host([data-arrival]) .stage{background:transparent}
+:host([data-arrival]) .land{display:none}
+:host([data-arrival]) .scene{
+  --room-x:max(6vw,calc(50% - 562px));--room-y:6.5dvh;
+  --ground:#102648bb;--text:#fffafd;--muted:#dfebff;--accent:#ffdc91;
+  --stroke:#d1e1ff4a;--line:#c7dbff5c;--panel:#10284bef;--base:#0b1c39;--cap:#ffffff20;
+  --trim:0 5px 15px #04132e26;
+  inset:var(--room-y) var(--room-x);border-radius:18px;
+  border:1px solid var(--line);border-bottom-color:#ffda8bd4;
+  background:linear-gradient(154deg,#92bbff24,transparent 48%,#0513323b),var(--ground);
+  box-shadow:inset 0 1px 1px #fff3,inset 0 -2px 8px #ffbd5017,0 1px 0 #f6b35340,0 17px 56px #030f285e;
+  -webkit-backdrop-filter:blur(11px) saturate(1.12);backdrop-filter:blur(11px) saturate(1.12)
+}
+:host([data-arrival]) .scene.day{
+  --ground:#eaf3ffd4;--text:#15284c;--muted:#2e4061;--accent:#823f0b;--stroke:#23447348;
+  --panel:#f6faffed;--line:#36518554;--base:#cddcf0;--cap:#fff9
+}
+:host([data-arrival]) .scene :is(.album,.tags,.control,.collection button){
+  border:1px solid var(--line);border-radius:10px;box-shadow:var(--trim),inset 0 1px var(--cap)
+}
+:host([data-arrival]) .scene :is(.control,.collection button):enabled:hover{border-color:var(--accent)}
+:host([data-arrival]) .primary{
+  background:linear-gradient(#ffe7ad,#ffca6b);border-radius:32px;border:1px solid #fff1b6;
+  box-shadow:inset 0 1px #fff7,0 2px 13px #ffb64729
+}
+:host([data-arrival]) .primary>span{
+  background:none;border:0;color:#261e29;text-shadow:none;box-shadow:none
+}
+:host([data-arrival]) .primary .spark{color:#98541d}
+:host([data-arrival]) .primary:enabled:hover{filter:brightness(1.08)}
+:host([data-arrival]) .hint,:host([data-arrival]) .actions{max-width:95%}
+:host([data-arrival]) .hint{line-height:1.22}
+:host([data-arrival]) .actions{justify-content:center}
+:host([data-arrival]) .pool-label{font-size:clamp(17px,2.6dvh,26px)}
+:host([data-arrival]) h1{font-size:clamp(25px,min(5.8vw,5.5dvh),56px)}
+@media(min-height:631px){
+  :host([data-arrival]) header{top:clamp(13px,2.4dvh,26px);padding:0 clamp(16px,2.7vw,42px)}
+  :host([data-arrival]) .scene:is([data-phase=lobby],[data-phase=wheel]){
+    --ht:max(73px,9dvh);--top:max(152px,20dvh)
+  }
+  :host([data-arrival]) .scene[data-phase=lobby]:has(.actions:not(:empty)){--bottom:max(115px,14dvh)}
+  :host([data-arrival]) .scene[data-phase=lobby] .bottom{gap:9px;padding-inline:6px}
+  :host([data-arrival]) .scene[data-phase=wheel] .return{top:max(72px,9dvh);left:2.7vw}
+  :host([data-arrival]) .pool{--w:min(20vw,44cqh,255px)}
+  :host([data-arrival]) .pools{gap:min(6.4vw,13cqh,81px)}
+}
+@media(max-width:980px),(max-height:720px){
+  :host([data-arrival]) .scene{--room-x:3.4vw;--room-y:3.4dvh}
+}
+@media(max-width:760px){
+  :host([data-arrival]) .scene{--room-x:2.6vw;--room-y:max(2.5dvh,env(safe-area-inset-top),env(safe-area-inset-bottom));border-radius:14px}
+  :host([data-arrival]) header{padding:0 3vw}
+  :host([data-arrival]) .scene .brand-area strong{font-size:clamp(16px,4.5vw,20px)}
+  :host([data-arrival]) .return .go-back{font-size:13px}
+  :host([data-arrival]) .scene[data-phase=wheel] .return{top:60px}
+}
+@media(max-width:620px) and (orientation:portrait){
+  :host([data-arrival]) .scene[data-phase=lobby]{--ht:max(60px,9dvh);--top:max(119px,18dvh)}
+  :host([data-arrival]) .scene[data-phase=lobby] .pool{--w:min(31vw,20cqh)}
+  :host([data-arrival]) .scene[data-phase=lobby] .pools{
+    display:grid;grid-template-columns:auto auto;justify-items:center;align-content:center;gap:2cqh 13vw
+  }
+  :host([data-arrival]) .pool:nth-child(2){grid-row:1;grid-column:1/3}
+  :host([data-arrival]) .scene[data-phase=lobby] h1{font-size:clamp(22px,6.9vw,34px)}
+  :host([data-arrival]) .scene[data-phase=lobby]:has(.actions:not(:empty)){--bottom:max(108px,env(safe-area-inset-bottom) + 96px)}
+  :host([data-arrival]) .scene[data-phase=lobby]:has([data-op=wish]){--bottom:max(156px,env(safe-area-inset-bottom) + 144px)}
+  :host([data-arrival]) .scene[data-phase=wheel]{--ht:max(103px,13dvh);--top:max(166px,22dvh)}
+  :host([data-arrival]) .scene[data-phase=wheel] .return{left:4vw}
+  :host([data-arrival]) .overline{font-size:11px;gap:7px;letter-spacing:.12em}
+  :host([data-arrival]) .overline i{width:5vw}
+  :host([data-arrival]) .pool-label{font-size:clamp(14px,4.2vw,20px)}
+}
+@media(max-height:660px) and (max-width:620px) and (orientation:portrait){
+  :host([data-arrival]) .scene[data-phase=cards]{--bottom:104px}
+  :host([data-arrival]) .spread{--art-width:min(48cqw,30cqh)}
+}
+@media(max-height:630px) and (orientation:landscape){
+  :host([data-arrival]) .scene{--room-x:2vw;--room-y:2dvh;border-radius:12px}
+  :host([data-arrival]) header{padding:0 2vw}
+  :host([data-arrival]) .scene .heading h1{font-size:clamp(15px,3.4vw,24px)}
+  :host([data-arrival]) .scene[data-phase=wheel] .return{top:45px}
+  :host([data-arrival]) .scene[data-phase=lobby] .pool-label{font-size:14px}
+}

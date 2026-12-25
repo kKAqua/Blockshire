@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=9de5894174b1e9ca'
-import { paint } from './foil.mjs?v=9de5894174b1e9ca'
-import { wheel } from './wheel.mjs?v=9de5894174b1e9ca'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=9de5894174b1e9ca'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=9de5894174b1e9ca'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=9de5894174b1e9ca'
+import {albumTraits} from '../album.mjs?v=3b9dbe7b53d633e3'
+import { paint } from './foil.mjs?v=3b9dbe7b53d633e3'
+import { wheel } from './wheel.mjs?v=3b9dbe7b53d633e3'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=3b9dbe7b53d633e3'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=3b9dbe7b53d633e3'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=3b9dbe7b53d633e3'
 
 const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){
@@ -12,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=grid1',import.meta.url).href
+const css=new URL('./pack.css?v=grove4',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[]){
@@ -38,6 +38,7 @@ export function renderDraw(host, options) {
 function gallery(host,opts) {
   const {account,editor}=opts
   const mount=document.createElement('div'), root=mount.attachShadow({mode:'open'})
+  if(opts.arrival)mount.setAttribute('data-arrival','')
   host.replaceChildren(mount)
   let pool=null,stopWheel,card,busy=false,waiting=false,lastLobby=''
   const revealed=new Set(), tagJobs=new WeakMap()
@@ -258,7 +259,7 @@ function gallery(host,opts) {
     else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
     else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
     if(bundle&&!ready){
-      text=bundle.mask===7?(editor?'One draw · Three packs · Editor preview':'One wallet confirmation · Three packs · Auto-equip'):
+      text=bundle.mask===7?(editor?'One draw · Three packs · Local practice':'One wallet confirmation · Three packs · Auto-equip'):
         'Available · '+bundle.names+'. Other collections excluded.'
       actions.innerHTML=action('batch',bundle.heading)
     }else if(ready)actions.innerHTML=action('visit','Enter Game')
@@ -396,7 +397,7 @@ function gallery(host,opts) {
       hint.textContent=pendingText(e)
       actions.innerHTML=v.operation?action('open','Deliver result'):action('next','Other collections')
     }else{
-      hint.textContent=e.state===1?(editor?'Open the pack to reveal your Editor selection.':'One free draw for this collection. Gas applies.'):'Swipe along the seam to tear it open.'
+      hint.textContent=e.state===1?(editor?'Open the pack to reveal your practice card.':'One free draw for this collection. Gas applies.'):'Swipe along the seam to tear it open.'
       actions.innerHTML=e.state===1?action('open','Draw '+pools[pool].label):action('open','Open pack')
     }
   }

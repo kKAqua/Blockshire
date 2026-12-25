@@ -1,7 +1,7 @@
 // Rehearsal only. Session storage retains presentation state, never wallet credentials.
 // No provider, receipts, local unlock store or game session is involved.
-import {renderDraw} from './draw/index.mjs?v=9de5894174b1e9ca'
-import {pools} from './draw/pools.mjs?v=9de5894174b1e9ca'
+import {renderDraw} from './draw/index.mjs?v=3b9dbe7b53d633e3'
+import {pools} from './draw/pools.mjs?v=3b9dbe7b53d633e3'
 
 const keys=['hero','house','region']
 const memoryKey='blockshire:editor:004:genesis:practice:v1'
@@ -16,16 +16,17 @@ export function resumeEditorDraw(design){
   }catch{}
   return null
 }
-export function startEditorDraw({design,enter,leave,editorVisible=true}){
+export function startEditorDraw({design,enter,leave,editorVisible=true,arrival,remember=true}){
   const host=document.getElementById('draw')
   const panels=['splash','game','world','dock','hud','draw','admission'].map(id=>document.getElementById(id))
   const previous=panels.map(el=>el.hidden)
   const draws=pools.map(({kind})=>({pool:kind,state:1,request:0n,held:[]}))
   const state={journey:{draws},playing:false}
   let dispose,ended=false
-  const saved=resumeEditorDraw(design)
+  const saved=remember&&resumeEditorDraw(design)
   let seen=saved?.seen??0,selection
   function retain(){
+    if(!remember)return
     try{sessionStorage.setItem(memoryKey,JSON.stringify({selection:selection.join('/'),seen}))}catch{}
   }
   function issue(){
@@ -42,7 +43,7 @@ export function startEditorDraw({design,enter,leave,editorVisible=true}){
   function finish(run){
     if(ended)return
     ended=true
-    try{sessionStorage.removeItem(memoryKey)}catch{}
+    if(remember)try{sessionStorage.removeItem(memoryKey)}catch{}
     dispose?.()
     panels.forEach((el,index)=>{el.hidden=previous[index]})
     run()
@@ -54,11 +55,14 @@ export function startEditorDraw({design,enter,leave,editorVisible=true}){
   function visit(){
     if(!state.playing||seen!==7||!editorVisible)return
     const [hero,house,region]=selection
-    finish(()=>enter({hero,house,region,scene:'farm'}))
+    const commit=()=>finish(()=>enter({hero,house,region,scene:'farm'}))
+    if(!arrival)return commit()
+    if(host.inert)return
+    return arrival.fadePacks().then(commit)
   }
   const quit=()=>finish(leave)
   function render(){
-    dispose=renderDraw(host,{editor:true,bundle:true,onEnter:visit,
+    dispose=renderDraw(host,{editor:true,arrival:!!arrival,bundle:true,onEnter:visit,
       wasRevealed:pool=>!!(seen&(1<<pool)),
       onReveal:pool=>{seen|=1<<pool;retain()},
       account:'Editor · Local practice',state,
@@ -69,7 +73,8 @@ export function startEditorDraw({design,enter,leave,editorVisible=true}){
     if(ended||!editorVisible)return
     return host.firstElementChild?.shadowRoot?.querySelector('[data-op="'+name+'"]')
   }
-  for(const el of panels)el.hidden=el.id!=='game'&&el.id!=='draw'
+  if(arrival)arrival.show('draw')
+  else for(const el of panels)el.hidden=el.id!=='game'&&el.id!=='draw'
   try{render()}catch(error){finish(()=>{});throw error}
   return {
     visible(value){editorVisible=!!value},

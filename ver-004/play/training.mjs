@@ -1,28 +1,28 @@
-import {renderBrew,renderDrink} from './beer-ui.mjs?v=9de5894174b1e9ca'
-import {brewWheat,drinkBeer} from './beer.mjs?v=9de5894174b1e9ca'
-import {beerMarket} from './beer-market.mjs?v=9de5894174b1e9ca'
-import {statusHud,statusPanel} from './vitality-ui.mjs?v=9de5894174b1e9ca'
-import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=9de5894174b1e9ca'
-import {hoeBudget} from './expansion.mjs?v=9de5894174b1e9ca'
-import {toolPrice,toolLife,seedWei} from './practice.mjs?v=9de5894174b1e9ca'
+import {renderBrew,renderDrink} from './beer-ui.mjs?v=3b9dbe7b53d633e3'
+import {brewWheat,drinkBeer} from './beer.mjs?v=3b9dbe7b53d633e3'
+import {beerMarket} from './beer-market.mjs?v=3b9dbe7b53d633e3'
+import {statusHud,statusPanel} from './vitality-ui.mjs?v=3b9dbe7b53d633e3'
+import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=3b9dbe7b53d633e3'
+import {hoeBudget} from './expansion.mjs?v=3b9dbe7b53d633e3'
+import {toolPrice,toolLife,seedWei} from './practice.mjs?v=3b9dbe7b53d633e3'
 // Disposable practice farms. No account, provider, signer or real inventory.
-import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=9de5894174b1e9ca'
-import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=9de5894174b1e9ca'
-import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=9de5894174b1e9ca'
-import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=9de5894174b1e9ca'
-import {practiceRelease} from './practice-release.mjs?v=9de5894174b1e9ca'
-import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=9de5894174b1e9ca'
-import {renderCharacterName,characterStarter} from './admission.mjs?v=9de5894174b1e9ca'
-import {renderFarmBag} from './atlas.mjs?v=9de5894174b1e9ca'
-import {previewRules as petPreview} from './pet-profile.mjs?v=9de5894174b1e9ca'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=9de5894174b1e9ca'
-import {showDiscard} from './discard.mjs?v=9de5894174b1e9ca'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=9de5894174b1e9ca'
-import {mountWorld} from './world/index.mjs?v=9de5894174b1e9ca'
-import {renderJournal,activity} from './journal.mjs?v=9de5894174b1e9ca'
-import {node,button,renderPanel,heading} from './panels.mjs?v=9de5894174b1e9ca'
-import {renderToolRack} from './errands.mjs?v=9de5894174b1e9ca'
-import {weatherIcon} from './forecast.mjs?v=9de5894174b1e9ca'
+import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=3b9dbe7b53d633e3'
+import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=3b9dbe7b53d633e3'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=3b9dbe7b53d633e3'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=3b9dbe7b53d633e3'
+import {practiceRelease} from './practice-release.mjs?v=3b9dbe7b53d633e3'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=3b9dbe7b53d633e3'
+import {renderCharacterName,characterStarter} from './admission.mjs?v=3b9dbe7b53d633e3'
+import {renderFarmBag} from './atlas.mjs?v=3b9dbe7b53d633e3'
+import {previewRules as petPreview} from './pet-profile.mjs?v=3b9dbe7b53d633e3'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=3b9dbe7b53d633e3'
+import {showDiscard} from './discard.mjs?v=3b9dbe7b53d633e3'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=3b9dbe7b53d633e3'
+import {mountWorld} from './world/index.mjs?v=3b9dbe7b53d633e3'
+import {renderJournal,activity} from './journal.mjs?v=3b9dbe7b53d633e3'
+import {node,button,renderPanel,heading} from './panels.mjs?v=3b9dbe7b53d633e3'
+import {renderToolRack} from './errands.mjs?v=3b9dbe7b53d633e3'
+import {weatherIcon} from './forecast.mjs?v=3b9dbe7b53d633e3'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -46,10 +46,10 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=9de5894174b1e9ca'
-import {realms,trailBadge} from './scout.mjs?v=9de5894174b1e9ca'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=3b9dbe7b53d633e3'
+import {realms,trailBadge} from './scout.mjs?v=3b9dbe7b53d633e3'
 
-export function startPractice({design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+export function startPractice({attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   let example=createShopExample(),lesson=createFeederExample()
   let site='',sceneId='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -455,7 +455,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     if(section==='paidRename'){
       const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
-      return import('./release.mjs?v=9de5894174b1e9ca').then(({renderPaidRename})=>{
+      return import('./release.mjs?v=3b9dbe7b53d633e3').then(({renderPaidRename})=>{
         if(!valid())return
         return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
           buyRename:async(quote,name)=>{
@@ -485,7 +485,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       const mailbox=section==='mailbox'
       back(mailbox?null:openPool)
       const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
-      return import('./release.mjs?v=9de5894174b1e9ca').then(async({renderRelease,renderMail})=>{
+      return import('./release.mjs?v=3b9dbe7b53d633e3').then(async({renderRelease,renderMail})=>{
         if(!valid())return
         const ctx={
           rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,
@@ -1188,7 +1188,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     see(nav(),'Open map','map')
   }
-  $('splash').hidden=true
+  if(!attachWorld)$('splash').hidden=true
   $('game').hidden=$('world').hidden=dock.hidden=false
   $('draw').hidden=$('admission').hidden=true
   clock.disabled=false
@@ -1207,7 +1207,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     wish:openPool,
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:farms.pets()})
   })
-  world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
+  world=(attachWorld||mountWorld)($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
   if(!farms.playable){
     $('world').inert=true
     $('world').style.visibility='hidden'
@@ -1243,7 +1243,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       open(section,section==='npc'&&detail?.dish?{npcId:1}:detail,message)
     }
   })
-  if(farms.playable&&!startPlaza)toast('Practice · Walk east or tap the trail guide.')
+  if(farms.playable&&!startPlaza&&!attachWorld)toast('Practice · Walk east or tap the trail guide.')
   return {open,focus:()=>world.focus(),visible(value){
     editorVisible=value;pin();showTrial()
     if(value){

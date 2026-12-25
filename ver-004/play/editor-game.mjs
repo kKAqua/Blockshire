@@ -1,35 +1,36 @@
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=9de5894174b1e9ca'
-import {readVitals} from './vitality.mjs?v=9de5894174b1e9ca'
-import * as talents from '../ops/talents.mjs?v=9de5894174b1e9ca'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=3b9dbe7b53d633e3'
+import {readVitals} from './vitality.mjs?v=3b9dbe7b53d633e3'
+import * as talents from '../ops/talents.mjs?v=3b9dbe7b53d633e3'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=9de5894174b1e9ca'
-import {title} from './title.mjs?v=9de5894174b1e9ca'
-import {discover} from './connect.mjs?v=9de5894174b1e9ca'
-import {readFailure} from './wallet-reads.mjs?v=9de5894174b1e9ca'
-import {activity,renderJournal} from './journal.mjs?v=9de5894174b1e9ca'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=c3d6d4274baadf11'
-import {capability} from './batch.mjs?v=9de5894174b1e9ca'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=9de5894174b1e9ca'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=9de5894174b1e9ca'
-import {weatherIcon} from './forecast.mjs?v=9de5894174b1e9ca'
-import {mountWorld} from './world/index.mjs?v=9de5894174b1e9ca'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=9de5894174b1e9ca'
-import {scoutChanged} from './ranch.mjs?v=9de5894174b1e9ca'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=9de5894174b1e9ca'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=9de5894174b1e9ca'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=9de5894174b1e9ca'
-import {prepareStart} from '../ops/onboarding.mjs?v=9de5894174b1e9ca'
-import {repeatOperation} from './repeat.mjs?v=9de5894174b1e9ca'
+import {clockLabels,readClock} from './clock.mjs?v=3b9dbe7b53d633e3'
+import {title} from './title.mjs?v=3b9dbe7b53d633e3'
+import {createArrival} from './arrival.mjs?v=3b9dbe7b53d633e3'
+import {discover} from './connect.mjs?v=3b9dbe7b53d633e3'
+import {readFailure} from './wallet-reads.mjs?v=3b9dbe7b53d633e3'
+import {activity,renderJournal} from './journal.mjs?v=3b9dbe7b53d633e3'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=0a33e7da9a930b73'
+import {capability} from './batch.mjs?v=3b9dbe7b53d633e3'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3b9dbe7b53d633e3'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=3b9dbe7b53d633e3'
+import {weatherIcon} from './forecast.mjs?v=3b9dbe7b53d633e3'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3b9dbe7b53d633e3'
+import {scoutChanged} from './ranch.mjs?v=3b9dbe7b53d633e3'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=3b9dbe7b53d633e3'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=3b9dbe7b53d633e3'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3b9dbe7b53d633e3'
+import {prepareStart} from '../ops/onboarding.mjs?v=3b9dbe7b53d633e3'
+import {repeatOperation} from './repeat.mjs?v=3b9dbe7b53d633e3'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=9de5894174b1e9ca'
-import {showDiscard} from './discard.mjs?v=9de5894174b1e9ca'
-import {showWish} from './plaza-wish.mjs?v=9de5894174b1e9ca'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=9de5894174b1e9ca'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=3b9dbe7b53d633e3'
+import {showDiscard} from './discard.mjs?v=3b9dbe7b53d633e3'
+import {showWish} from './plaza-wish.mjs?v=3b9dbe7b53d633e3'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3b9dbe7b53d633e3'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
 const seasons=['Spring','Summer','Autumn','Winter']
 const playText=$('play').querySelector('span')
+const arrival=createArrival()
 const panel=$('panel')
 const review=$('review')
 let pendingPool=false,lastMail=0
@@ -38,7 +39,7 @@ if(editorMode)window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent||parent===window)return
   if(e.data?.type==='blockshire:editor:visibility'&&typeof e.data.visible==='boolean'){
     editorVisible=e.data.visible
-    lesson?.visible(editorVisible)
+    if(arrival.phase()!=='leaving')lesson?.visible(editorVisible)
   }
 })
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
@@ -218,9 +219,8 @@ function disconnect(){
   world=null
   close()
   if(review.open)review.close()
-  for(const id of ['draw','admission','world'])$(id).replaceChildren()
-  $('game').hidden=true
-  $('splash').hidden=false
+  $('draw').replaceChildren()
+  arrival.home(design)
   $('play').disabled=false
   playText.textContent='Connect wallet'
   $('user').textContent=''
@@ -306,7 +306,7 @@ function renderWorld(s){
           wallet:session.account,pets:petDetails.map(p=>p.species-1),petDetails}
       }
     })
-    world=mountWorld($('world'),options,(action,detail)=>{
+    world=arrival.attach($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneId=detail.id
       sceneKind=detail.kind
@@ -330,28 +330,53 @@ function renderWorld(s){
 function render(){
   if(!session)return
   const {state:s,account}=session
-  $('splash').hidden=true
-  $('game').hidden=false
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
   if(!s.playing)packs=false
-  $('world').hidden=$('dock').hidden=!s.playing||packs
-  $('draw').hidden=!s.active||s.playing&&!packs
-  $('admission').hidden=s.active
+  const inGame=s.playing&&!packs
+  $('dock').hidden=!inGame
   showClock(s)
-  if($('draw').hidden&&dispose){dispose();dispose=null}
-  if((!s.playing||packs)&&world){routeGate?.destroy();routeGate=null;world.destroy();world=null;sceneKind=null}
-  if(!s.active)renderAdmission($('admission'),session,send,refresh)
-  else if(!s.playing||packs)dispose=renderDraw($('draw'),{
+  if(inGame){
+    dispose?.()
+    dispose=null
+    renderWorld(s)
+    arrival.enter(()=>{if(!panel.open&&!review.open)world?.focus()})
+    showTrail()
+    return
+  }
+  if(world){
+    routeGate?.destroy()
+    routeGate=null
+    world.destroy()
+    world=null
+    sceneKind=null
+    arrival.home(design)
+  }
+  arrival.show(s.active?'draw':'activation')
+  if(!s.active){
+    dispose?.()
+    dispose=null
+    renderAdmission($('admission'),session,send,refresh)
+    button($('admission').querySelector('.offer-controls'),'Back to menu',()=>{
+      if(!submitting&&!review.open)disconnect()
+    },'offer-alternative')
+    return
+  }
+  const current=session
+  dispose=renderDraw($('draw'),{
+    arrival:true,
     bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
-    onEnter:()=>setPacks(false),
+    onEnter:async()=>{
+      if(submitting||$('draw').inert||!current.state.playing)return
+      await arrival.fadePacks()
+      if(current===session)setPacks(false)
+    },
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
   })
-  else renderWorld(s)
   showTrail()
 }
 async function refresh(force=false){
@@ -465,49 +490,62 @@ function journalBadge(stats){
   link.title='Farm journal · '+stats.open+(stats.open===1?' plot':' plots')+' · '+stats.built+(stats.built===1?' pen':' pens')
 }
 function menuArt(){
-  if(editorMode)playText.textContent=({draw:'Genesis Draw',entry:'Try activation'})[design.selection.scene]||'Play scene'
+  if(editorMode)playText.textContent='Try activation'
   for(const el of document.querySelectorAll('img[data-art]')){
     const pic=design.rows.find(r=>Number(r.id)===Number(el.dataset.art))
     if(pic?.image)el.src=pic.image
   }
 }
-function tryActivation(){
-  if(!editorMode||lesson||!design||connecting)return
-  const ids=['splash','game','admission','hud','dock','world','draw']
-  const previous=ids.map(id=>$(id).hidden)
-  const leave=()=>{
-    ids.forEach((id,i)=>$(id).hidden=previous[i])
-    $('admission').replaceChildren()
-    lesson=null
-    $('play').focus()
-  }
-  rehearseOffer($('admission'),()=>{
-    if(!editorVisible)return
-    leave()
-    void enterPractice(true)
-  },leave)
-  for(const id of ids)$(id).hidden=id!=='game'&&id!=='admission'
-  lesson={visible(){},art(){},open(section){if(section==='exit')leave()}}
+function welcome(){
+  lesson=null
+  close()
+  arrival.home(design)
+  $('play').disabled=false
+  $('play').focus({preventScroll:true})
 }
-async function enterPractice(afterOffer=false){
+function tryActivation(){
+  if(!practiceOnly||lesson||!design||connecting)return
+  const offer=$('admission')
+  rehearseOffer(offer,()=>{if(editorVisible)void enterPractice('draw')},welcome)
+  if(!editorMode){
+    offer.querySelector('.offer-label span').textContent='Local practice'
+    offer.querySelector('.offer-plan p').textContent='No wallet, fees or transactions. The three packs match this practice farm.'
+  }
+  arrival.show('activation')
+  offer.scrollTop=0
+  offer.querySelector('.offer-primary')?.focus({preventScroll:true})
+}
+async function enterPractice(mode='direct'){
   if(!practiceOnly||lesson||!design||connecting)return
   connecting=true
   $('play').disabled=true
+  $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=9de5894174b1e9ca')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=9de5894174b1e9ca')).editorRoutes:undefined
-    const leave=()=>{lesson=null;close();$('play').focus()}
-    const enter=selection=>{
-      lesson=startPractice({previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,design:selection?{...design,selection}:design,editorMode,editorVisible,
-        sheet,close,toast,journalBadge,back:fn=>{dialog={onBack:fn}},leave})
+    const {startPractice}=await import('./editor-training.mjs?v=3b9dbe7b53d633e3')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3b9dbe7b53d633e3')).editorRoutes:undefined
+    function enter(selection){
+      const direct=mode==='direct'
+      if(direct)arrival.direct()
+      lesson=startPractice({previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,
+        attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
+        editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
+        back:fn=>{dialog={onBack:fn}},leave:welcome})
+      if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
-    if(editorMode&&!startPlaza&&(afterOffer||design.selection.scene==='draw')){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=9de5894174b1e9ca')
-      lesson=startEditorDraw({design,enter,leave,editorVisible})
+    if(mode==='draw'){
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=3b9dbe7b53d633e3')
+      lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
-  }catch(e){toast('Could not open the practice farm. Reload the game and try again.')}
-  finally{connecting=false;$('play').disabled=false}
+  }catch(e){
+    console.error(e)
+    welcome()
+    toast('Could not open the practice farm. Reload the game and try again.')
+  }finally{
+    connecting=false
+    $('admission').inert=false
+    $('play').disabled=false
+  }
 }
 function select(){
   if(connecting||session)return
@@ -625,23 +663,31 @@ async function boot(){
     design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
+    const direct=practiceOnly&&(startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    if(!direct)arrival.home(design)
     if(editorMode)watchDesign(assets.data.rows,next=>{
       design=next=startingDesign(next)
       menuArt()
+      if(!direct||!connecting){
+        if(['welcome','loading','activation','draw'].includes(arrival.phase()))arrival.paint(design)
+      }
       if(lesson){lesson.art(next);return}
-      if(!submitting)render()
       if(['album','map','forecast'].includes(dialog?.section)&&panel.open)open(dialog.section,dialog.detail)
-    })
+    },window,design)
     if(practiceOnly){
       if(!editorMode)playText.textContent='Practice Farm'
       $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
-      $('play').onclick=()=>editorMode&&design.selection.scene==='entry'?tryActivation():enterPractice()
+      $('play').onclick=tryActivation
       if(editorMode){
-        button($('grove-offer'),'Try activation',tryActivation,'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=9de5894174b1e9ca')
-        if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
-        else if(new URLSearchParams(location.search).get('draw')==='1'||resumeEditorDraw(design))await enterPractice(true)
-      }else if(startPlaza||startRegion!==undefined||previewLocation.has('farms'))await enterPractice()
+        // Keep the scene designer's shortcut independent of onboarding.
+        button($('grove-offer'),'Play scene',()=>{
+          if(design.selection.scene==='entry')return tryActivation()
+          void enterPractice(design.selection.scene==='draw'?'draw':'scene')
+        },'local-offer')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=3b9dbe7b53d633e3')
+        if(direct)await enterPractice()
+        else if(previewLocation.get('draw')==='1'||resumeEditorDraw(design))await enterPractice('draw')
+      }else if(direct)await enterPractice()
     }else{
       playText.textContent='Connect wallet'
       $('network').textContent='Base Sepolia'

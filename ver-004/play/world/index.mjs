@@ -1,4 +1,4 @@
-import {roomId} from '../vitality.mjs?v=9de5894174b1e9ca'
+import {roomId} from '../vitality.mjs?v=3b9dbe7b53d633e3'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -78,7 +78,7 @@ export function mountWorld(container,initial,interact) {
       priorLayer=undefined
     }
   }
-  const focus=()=>{if(!closed&&loaded)frame?.contentWindow?.focus()}
+  const focus=()=>{if(!closed&&loaded&&!container.closest?.('[inert]'))frame?.contentWindow?.focus()}
   const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
   // Pass only images into the isolated scene. Reuse Studio's original flight strips.
   const clips=new Map()
@@ -86,7 +86,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=9de5894174b1e9ca').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=3b9dbe7b53d633e3').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -180,7 +180,7 @@ export function mountWorld(container,initial,interact) {
       update({})
       return
     }
-    if(!loaded)return
+    if(!loaded||container.closest?.('[inert]'))return
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
@@ -227,7 +227,18 @@ export function mountWorld(container,initial,interact) {
   }
   addEventListener('message',receive)
   update(initial)
-  return {update,travel,focus,destroy(){
+  // Transfer the already loaded welcome farm to the active controller.
+  // update() retains the same iframe unless the loadout or design changed.
+  function adopt(options,handler){
+    interact=handler
+    update(options)
+    if(!loaded)return
+    const current=frame
+    queueMicrotask(()=>{
+      if(!closed&&loaded&&frame===current)interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+    })
+  }
+  return {update,travel,focus,adopt,destroy(){
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)
