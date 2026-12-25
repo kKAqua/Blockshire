@@ -1,6 +1,6 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=home5'
 import {OUTLINES} from '../room-outlines.mjs'
-import {inside} from '../interior.mjs'
+import {inside} from '../interior.mjs?v=home5'
 import {ROOM_PLANS} from '../room-plans.mjs'
 import {roomId} from '../vitality.mjs'
 import {spriteChange} from './look.mjs'
@@ -75,11 +75,13 @@ export function bedroomScene(scene,data){
   if(!bed&&!data.sleeping)return scene
   const {bed:original,pillow,stand}=beds[data.house]
   const [x,y,w,h]=bed?[bed.x,bed.y,bed.width,bed.height*.76]:original
-  const rear=bed?.turn>=2
-  const px=bed?x+(bed.flip?-1:1)*(bed.sku===1?1:-1)*(rear?-1:1)*w*.12:pillow[0]
-  const py=bed?y-bed.height*.46:pillow[1]
-  const rotation=bed?(bed.flip?-1:1)*(bed.sku===1?66:-64)+(rear?180:0):pillow[2]
-  const [sx,sy]=stand
+  // The pillows are 13 units from the headboard on the 64-unit bed. The
+  // cropped hero's head sits three units above the sprite's rotation pivot.
+  const turn=bed?.turn??0,dx=[-1,1,1,-1][turn],dy=turn<2?-1:1
+  const px=bed?x+dx*16:pillow[0]
+  const py=bed?y-4*(bed.span+bed.deep)-(bed.sku===33?27:22)+dy*8:pillow[1]
+  const rotation=bed?Math.atan2(dx,-dy*.5)*180/Math.PI:pillow[2]
+  const [sx,sy]=bed?[x,y]:stand
   const unit=470/512,place=(x,y)=>({x:65.5+x*unit,y:y*unit})
   const layers=[...(scene.layers||[])],links=[...(scene.links||[])]
   const settings={...scene.settings}
@@ -100,6 +102,7 @@ export function bedroomScene(scene,data){
 }
 export function mountWorld(container,initial,interact) {
   let data={},frame,scene,pose,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
+  let editing=false,button,decorStamp
   // The in-scene reading panel sits above the shell's HUD until dismissal.
   let priorLayer
   function bulletin(visible){
@@ -111,8 +114,32 @@ export function mountWorld(container,initial,interact) {
       priorLayer=undefined
     }
   }
-  const focus=()=>{if(!closed&&loaded&&!container.closest?.('[inert]'))frame?.contentWindow?.focus()}
+  const focus=()=>{if(!closed&&loaded&&!editing&&!container.closest?.('[inert]'))frame?.contentWindow?.focus()}
   const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
+  // Only the shell sees the packed layout or NFT inventory. Keep the same
+  // projection and layer builder for boot, temporary edits, save and cancel.
+  const layoutKey=words=>JSON.stringify([data.restAvailable,words])
+  function arrange(options){
+    if(closed||!loaded||scene.kind!=='room'||data.sleeping||data.visiting)return false
+    const rect=options?.rect??null,words=options?options.words:data.decor
+    if(options&&(!rect||![rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)||
+        rect.width<=0||rect.height<=0||!Array.isArray(words)||words.length>64||
+        !words.every(n=>valid(n,0,0xffffffff))))return false
+    const next=layoutKey(words),patch={}
+    if(next!==decorStamp){
+      const view=roomScene(scene,{...data,decor:words})
+      if(!view.interior)return false
+      patch.props=view.interior.props
+      patch.layers=view.layers
+      patch.links=view.links
+      decorStamp=next
+    }else if(!options&&!editing)return true
+    editing=!!rect
+    frame.inert=editing
+    if(button)button.hidden=editing
+    send({type:'arrange',rect,grid:editing&&options.grid!==false,...patch})
+    return true
+  }
   // Pass only images into the isolated scene. Reuse Studio's original flight strips.
   const clips=new Map()
   function flight(n){
@@ -174,14 +201,14 @@ export function mountWorld(container,initial,interact) {
     data.plaza?.leave()
     const prev=scene
     if(prev?.id!==dest.id||data.sleeping||data.visiting)pose=null
-    scene=dest;loaded=false;pendingLook=null
+    scene=dest;loaded=false;pendingLook=null;editing=false;button=null
     clearTimeout(timer)
     frame=document.createElement('iframe')
     frame.title=title(scene)
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=interiors4',import.meta.url).href
+    frame.src=new URL('scene.html?v=home-motion5',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -196,6 +223,7 @@ export function mountWorld(container,initial,interact) {
       stamp=JSON.stringify(state)
       sentTick=lighting().dayBlock
       const view=roomScene(scene,data)
+      if(view.interior)decorStamp=layoutKey(data.decor)
       if(view.interior&&pose&&inside(view.interior.plan.walk,pose.x,pose.y)&&
           !view.interior.props.some(p=>p.base&&inside(p.base,pose.x,pose.y)))view.interior.pose=pose
       const board=view.interior?.sheet
@@ -216,17 +244,16 @@ export function mountWorld(container,initial,interact) {
       loaded=true;seen.add(scene.id)
       if(pendingLook){send(pendingLook);pendingLook=null}
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
-      // Keep layout controls with the shell's modal and HUD. Travel removes
-      // the button along with this scene, including when going to sleep.
+      // Keep layout controls with the shell HUD and the existing room alive.
       if(scene.kind==='room'&&!data.visiting&&!data.sleeping&&container.append){
-        const button=document.createElement('button')
+        button=document.createElement('button')
         button.type='button'
         button.className='wood'
         button.id='decorate-room'
         button.textContent='Decorate'
         button.title='Arrange furniture'
         button.onclick=()=>{
-          if(loaded&&!closed&&button.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room,pose})
+          if(loaded&&!closed&&!editing&&button?.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room,pose})
         }
         container.append(button)
       }
@@ -240,6 +267,7 @@ export function mountWorld(container,initial,interact) {
       pose={x:m.x,y:m.y}
       return
     }
+    if(editing)return
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
@@ -275,7 +303,7 @@ export function mountWorld(container,initial,interact) {
       flags=Object.assign(Object.create(null),data.project?.flags)
       seen.clear()
     }
-    const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable||JSON.stringify(old.decor)!==JSON.stringify(data.decor))
+    const bedChanged=scene?.kind==='room'&&old.sleeping!==data.sleeping
     const look=changed&&frame&&spriteChange(old,data)
     if(equipped||changed&&!look||!scene||bedChanged){
       if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':!scene&&initial.startRoom?initial.startRoom:equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
@@ -283,6 +311,7 @@ export function mountWorld(container,initial,interact) {
       if(look)pendingLook=look
     }else{
       if(look)send(look)
+      if(scene.kind==='room'&&!editing&&decorStamp!==layoutKey(data.decor))arrange(null)
       if(sentTick!==sky.dayBlock){
         sentTick=sky.dayBlock
         send({type:'light',...sky})
@@ -304,7 +333,7 @@ export function mountWorld(container,initial,interact) {
       if(!closed&&loaded&&frame===current)interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
     })
   }
-  return {update,travel,focus,adopt,destroy(){
+  return {update,travel,focus,adopt,arrange,destroy(){
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)

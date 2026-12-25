@@ -1,5 +1,5 @@
-import {size,elementary,oriented,tileBox,supports,surface,footprint} from './furniture.mjs'
-import {inside,placement} from './interior.mjs'
+import {size,elementary,oriented,tileBox,supports,sockets,footprint} from './furniture.mjs?v=home5'
+import {inside,placement} from './interior.mjs?v=home5'
 import {ROOM_PLANS,PORTALS} from './room-plans.mjs'
 
 // Room coordinates are never inferred from the size of a DOM element.
@@ -41,11 +41,12 @@ export function snap(sheet,p,aim,peers){
     return {...p,x,y:round(y,2)}
   }
   if(p.kind==='accent'){
-    const table=peers.find(q=>surface(q)&&Math.abs(x-q.x)<q.width*.56&&Math.abs(y-(q.y-.68*q.height))<q.height*.5)
-    if(table){
-      const col=table.width>60?Math.round((x-table.x)/(table.width*.42)):0
-      return {...p,x:round(table.x+Math.sign(col)*table.width*.32,4),y:round(table.y-table.height*.72,2)}
+    let distance=24,slot
+    for(const q of peers)for(const s of sockets(q)){
+      const d=Math.hypot(x-s.x,(y-s.y+8)*1.3)
+      if(d<distance){distance=d;slot=s}
     }
+    if(slot)return {...p,...slot}
   }
   return {...p,...floorAnchor(p,x,y)}
 }
@@ -68,7 +69,7 @@ export function allowed(sheet,p,peers,pose,preview=false){
     return ''
   }
   if(p.kind==='accent'&&peers.some(q=>supports(q,p))){
-    return peers.some(q=>q.kind==='accent'&&Math.abs(q.x-p.x)<(q.width+p.width)*.39&&Math.abs(q.y-p.y)<11)?'That spot is taken.':''
+    return peers.some(q=>q.kind==='accent'&&q.x===p.x&&q.y===p.y)?'That spot is taken.':''
   }
   if(tileBox(p,3).some(([x,y])=>!inside(ROOM_PLANS[sheet].walk,x,y)))return 'Keep all tiles on the floor.'
   const rug=p.kind==='rug'

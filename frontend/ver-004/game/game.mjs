@@ -1,4 +1,4 @@
-import {decorate} from './decorate.mjs'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {furnitureBag,arrangePlan} from './interior.mjs'
 import {renderWardrobe} from './wardrobe.mjs'
 import {applyLook} from './wardrobe-art.mjs'
@@ -9,7 +9,7 @@ import * as talents from '../talents.mjs'
 import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=grove4'
-import {createArrival} from './arrival.mjs?v=grove4'
+import {createArrival} from './arrival.mjs?v=home5'
 import {discover} from './connect.mjs'
 import {readFailure} from './wallet-reads.mjs?v=1'
 import {activity,renderJournal} from './journal.mjs?v=harvest2'
@@ -128,28 +128,22 @@ function farmActions(current,valid){
   }
 }
 function open(section,detail={}){
+  if(arranging())return
   if(lesson)return lesson.open(section,detail)
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
   if(section==='decorate'){
     if(sceneKind!=='room'||!current?.state.playing)return
-    const host=sheet('Decorate',section),page=dialog={section,detail}
     const home=current.state.journey.interior
-    if(!home){host.textContent='Furniture requires a round with the home collection enabled.';return}
-    const [hero,house]=worldGear(current.state),room=Number(sceneId.split('-').at(-1))
-    const valid=()=>host.isConnected&&session===current&&dialog===page&&panel.open&&current.state.journey.interior?.token===home.token
-    host.textContent='Reading your furniture…'
-    return furnitureBag(current,home).then(inventory=>{
-      if(!valid())return
-      host.replaceChildren()
-      decorate(host,{house,room,hero,look:activeOutfit(current.state),pose:detail.pose,decor:home.decor,inventory,mode:'wallet',save:async words=>{
+    if(!home)return toast('Furniture requires a round with the home collection enabled.')
+    const [,house]=worldGear(current.state),scene=sceneId,room=Number(scene.split('-').at(-1))
+    const valid=()=>session===current&&sceneId===scene&&current.state.journey.interior?.token===home.token
+    return decorate(world,{house,room,pose:detail.pose,decor:home.decor,inventory:furnitureBag(current,home),
+      mode:'wallet',valid,save:async words=>{
         if(!valid())return false
-        const ok=await send(arrangePlan(home,words))
-        if(ok&&valid())close()
-        return ok
+        return await send(arrangePlan(home,words))&&valid()
       }})
-    }).catch(()=>{if(valid())host.textContent='Could not verify the furniture. Close and retry.'})
   }
   if(section==='wardrobe'){
     const gear=current?.state.journey.wardrobe
@@ -251,6 +245,7 @@ async function repeatPack(pool){
   }catch(e){if(current===session)toast(message(e))}
 }
 function disconnect(){
+  stopDecorating()
   pendingPool=false;lastMail=0
   packs=false
   revision++
@@ -406,6 +401,7 @@ function render(){
     return
   }
   if(world){
+    stopDecorating()
     routeGate?.destroy()
     routeGate=null
     world.destroy()
@@ -582,7 +578,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=wear1')
+    const {startPractice}=await import('./training.mjs?v=home5')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=multifarm1')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

@@ -33,9 +33,11 @@ async function checkInteriors(){
     await wardrobe.locator('.wd-room').waitFor()
     await wardrobe.locator('#dismiss').click()
     await wardrobe.waitFor({state:'hidden'})
+    const original=await game.locator('iframe[src*="world/scene.html"]').elementHandle()
+    const stillHere=async()=>assert(await original.evaluate(f=>f.isConnected),'Replaced the active room')
     const arrange=game.locator('#decorate-room')
     await arrange.click()
-    const decorate=game.locator('#panel[open][data-section=decorate]')
+    const decorate=game.locator('#game.arranging > #room-layout')
     const count=async n=>{
       const stage=decorate.locator('.home-stage')
       await stage.waitFor()
@@ -44,6 +46,9 @@ async function checkInteriors(){
       assert.equal(await pieces.count(),n)
     }
     await count(2)
+    assert.equal(await game.locator('dialog[open]').count(),0)
+    assert.equal(await decorate.locator('.home-shell,.home-resident,iframe').count(),0)
+    await stillHere()
     const save=button(decorate,'Save layout')
     const tiles=decorate.locator('.home-list .home-tile:visible')
     // The old grid compressed every row to button height. Its thumbnails
@@ -54,7 +59,7 @@ async function checkInteriors(){
         await document.fonts.ready
         const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
         await frame();await frame()
-        const panel=commit.closest('#panel')
+        const panel=commit.closest('#room-layout')
         const stage=panel.querySelector('.home-stage'),list=panel.querySelector('.home-list')
         const box=el=>el.getBoundingClientRect()
         const inside=(inner,outer)=>inner.width>0&&inner.height>0&&inner.left>=outer.left-1&&
@@ -128,6 +133,8 @@ async function checkInteriors(){
     await button(decorate,'Clear room').click()
     await button(decorate,'Save layout').click()
     await decorate.waitFor({state:'hidden'})
+    await stillHere()
+    await closet.waitFor({state:'hidden'})
     await arrange.click()
     await count(0)
     await button(decorate,'Restore basics').click()
@@ -135,6 +142,17 @@ async function checkInteriors(){
     await button(decorate,'Save layout').click()
     await decorate.waitFor({state:'hidden'})
     await closet.waitFor()
+    await stillHere()
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await arrange.click()
+    await count(2)
+    await button(decorate,'Clear room').click()
+    await count(0)
+    await button(decorate,'Cancel').click()
+    await decorate.waitFor({state:'detached'})
+    await closet.waitFor()
+    await stillHere()
+    console.log('Same live room across Decorate, save, reopen and cancel, no dialog or second player')
     console.log('Editor DESIGN → cabin → curtain wardrobe → clear, save and restore starter furniture verified')
   }catch(error){
     for(const f of page.frames())console.log(f.url().slice(0,150),await f.evaluate(()=>({

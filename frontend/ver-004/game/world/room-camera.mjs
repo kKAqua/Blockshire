@@ -36,6 +36,39 @@ export function homeFrame(actor,cssWidth,cssHeight,unit,previous,dt,reduced=fals
   }
 }
 
+// Blend screen projections, not world widths. Each point (including the
+// actor's feet) follows a straight eased path. Never feed the wider frame
+// back into homeFrame: the original follow camera keeps its own state.
+export function roomMotion(reduced,onReturn){
+  let rect,goal=0,start=0,from=0
+  function amount(now){
+    if(reduced||from===goal)return goal
+    const t=Math.min(1,Math.max(0,(now-start)/(500*Math.abs(goal-from))))
+    return from+(goal-from)*t*t*(3-2*t)
+  }
+  function target(box,now){
+    if(box)rect=box
+    const next=Number(!!box)
+    if(goal===next)return
+    from=amount(now)
+    goal=next
+    start=now
+  }
+  function view(frame,width,height,unit,now){
+    if(!rect)return frame
+    const k=amount(now)
+    if(!k&&!goal){rect=null;onReturn();return frame}
+    if(!k)return frame
+    const left=(836-768*unit)/2
+    const xScale=(1-k)*width/frame.w,yScale=(1-k)*height/frame.h
+    const sx=xScale+k*rect.width/(768*unit),sy=yScale+k*rect.height/(512*unit)
+    return {...frame,w:width/sx,h:height/sy,
+      x:left-((left-frame.x)*xScale+k*rect.x)/sx,
+      y:(frame.y*yScale-k*rect.y)/sy}
+  }
+  return {target,view,amount}
+}
+
 // Keep authoring's full-board fit and the shared farm, ranch and tavern
 // engines unchanged. A missing or duplicated anchor means the engine changed.
 export function installHomeFrame(source,props){

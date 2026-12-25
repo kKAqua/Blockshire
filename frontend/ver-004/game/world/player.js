@@ -86,6 +86,15 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   let ready=false
   const shown=new Set()
   const drawLayers=makeLayers({cast,image,layers,scene,visible,links,conditions,fire})
+  function roomLayers(patch){
+    if(!scene.interior||viewing)return
+    layers.splice(0,layers.length,...patch.layers)
+    links.splice(0,links.length,...patch.links)
+    byId.clear()
+    for(const n of layers)byId.set(n.id,n)
+    hint(null)
+    drawLayers.rebuild()
+  }
   let outfitRequest=0
   async function dress({hero,actor,sheet}){
     if(hero!==gear.hero||actor?.sheet!==cast[hero]?.sheet||!BS.sprites)return
@@ -108,7 +117,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     }
   }
   function fire(link){
-    if(!ready||!link||link.disabled)return
+    if(!ready||BS.arranging||!link||link.disabled)return
     if(!conditions(link.when)){
       if(link.blocked)notice(link.blocked)
       return
@@ -127,7 +136,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   let view
   function world(v){
     view=v
-    if(!ready||!layers.length)return
+    if(!ready||BS.arranging||!layers.length)return
     drawLayers.move(v)
     for(const l of links){
       if(l.trigger!=='enter'||l.disabled)continue
@@ -153,7 +162,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
   }
   addEventListener('keydown',e=>{
-    if(!ready||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
+    if(!ready||BS.arranging||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
     if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
@@ -189,7 +198,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
-    fromRoom,query:'arrival='+arrival,environment,done,dress,follow:followCompanion(image),
+    fromRoom,query:'arrival='+arrival,environment,done,dress,roomLayers,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
 function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
@@ -198,7 +207,7 @@ function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
   const color=(x,fallback)=>/^#[a-f0-9]{3,8}$/i.test(x)?x:fallback
   let stamp=''
   function rebuild(){
-    if(!layers.length)return
+    if(!layers.length&&!nodes.size)return
     nodes.clear();stamp=''
     for(const n of layers){
       if(!visible(n.id)||n.type==='wall')continue
@@ -529,52 +538,137 @@ function label(hit){
   }
   return farmLabels[hit.kind]||hit.destination||''
 }
-// Each iframe owns one transient room. Replace only the collider and light
-// lists of this room. Landings, native passages and camera stay authored.
+// The floor uses the same 32 × 16 projection as room-grid.mjs. Draw the
+// guide beneath every object and the player, clipped to the usable floor.
+function polygon(c,poly){
+  c.moveTo(...poly[0])
+  for(let i=1;i<poly.length;i++)c.lineTo(...poly[i])
+  c.closePath()
+}
+function floorGrid(c,plan,amount){
+  c.save()
+  c.globalAlpha*=amount
+  c.beginPath()
+  polygon(c,plan.walk)
+  c.clip()
+  if(plan.block.length){
+    c.beginPath()
+    c.rect(0,0,768,512)
+    for(const block of plan.block)polygon(c,block)
+    c.clip('evenodd')
+  }
+  c.beginPath()
+  for(let i=-32;i<=24;i++){
+    const centre=320+i*16
+    c.moveTo(0,centre-192);c.lineTo(768,centre+192)
+    c.moveTo(0,centre+192);c.lineTo(768,centre-192)
+  }
+  c.strokeStyle='#ffe6b94c'
+  c.lineWidth=.9
+  c.stroke()
+  c.restore()
+}
+// Each iframe owns one transient room. Preserve the authored walls,
+// passages and lights. Only a new footprint invalidates the route graph.
 async function installFurniture(house){
-  const {scene}=BS,{plan,props}=scene.interior
+  const {scene}=BS,{plan}=scene.interior
   const {homes}=use('estate/rooms.mjs')
   const {roomUnit:u,roomLeft:x0}=use('estate/layout.mjs')
   const room=homes[house][scene.room]
   const point=([x,y])=>[x0+x*u,y*u]
   room.walk=plan.walk.map(point)
   room.front=plan.front.map(([y,poly])=>[y*u,poly.map(point)])
-  room.block=plan.block.map(poly=>poly.map(point))
-  room.lights=plan.lights.map(([x,y,r,k])=>[...point([x,y]),r*u,k])
-  const seen=new Map()
-  for(const p of props){
-    if(p.base)room.block.push(p.base.map(point))
-    if(p.glow)room.lights.push([...point([p.x,p.y-p.height*.68]),p.glow*u,'warm'])
-    if(!seen.has(p.art))seen.set(p.art,BS.raster(p.art))
+  room.fixedLights=plan.lights.length
+  const loading=new Map(),sprites=new Map()
+  // Decoding can finish out of order. Cache by asset URL, never by item
+  // index or pose. An older request cannot overwrite a newer layout.
+  function load(path){
+    if(!loading.has(path))loading.set(path,BS.raster(path)
+      .then(image=>{sprites.set(path,image)})
+      .catch(error=>{loading.delete(path);throw error}))
+    return loading.get(path)
   }
-  const sprites=new Map(await Promise.all([...seen].map(async ([k,img])=>[k,await img])))
+  function layout(props){
+    scene.interior.props=props
+    room.block=plan.block.map(poly=>poly.map(point))
+    room.lights=plan.lights.map(([x,y,r,k])=>[...point([x,y]),r*u,k])
+    for(const p of props){
+      if(p.base)room.block.push(p.base.map(point))
+      if(p.glow)room.lights.push([...point([p.x,p.y-p.height*.68]),p.glow*u,'warm'])
+    }
+    return Promise.all(props.map(p=>load(p.art)))
+  }
+  await layout(scene.interior.props)
   BS.paintFurniture=(c,s,front)=>{
     if(s.customBG)return
     c.save()
     c.translate(x0,0);c.scale(u,u)
     c.imageSmoothingEnabled=false
-    for(const p of props){
+    if(!front&&BS.grid)floorGrid(c,plan,BS.grid)
+    for(const p of scene.interior.props){
       if((!s.heroHidden&&!!s.actor&&p.depth*u>s.actor.y)!==front)continue
-      c.save()
-      c.translate(p.x,p.y)
-      if(p.kind==='rug'){
-        c.translate(0,-p.height/2)
-        if(p.turn&1)c.transform(0,.5,-2,0,0,0)
-        if(p.turn>=2)c.scale(-1,-1)
-        c.translate(0,p.height/2)
-      }else if(p.flip)c.scale(-1,1)
+      const sprite=sprites.get(p.art)
+      if(!sprite)continue
       if(p.base){
-        c.fillStyle='#1d0c2940'
+        c.fillStyle='#1d0c2948'
         c.beginPath()
-        c.ellipse(0,-p.width*.085,p.width*.48,p.width*.13,0,0,Math.PI*2)
+        polygon(c,p.base)
         c.fill()
       }
-      const sprite=sprites.get(p.art)
-      if(p.cell!=null)c.drawImage(sprite,p.cell%4*192,(p.cell>>2)*192,192,192,-p.width/2,-p.height,p.width,p.height)
-      else c.drawImage(sprite,-p.width/2,-p.height,p.width,p.height)
-      c.restore()
+      const x=p.x-p.width/2,y=p.y-p.height
+      if(p.crop)c.drawImage(sprite,...p.crop,x,y,p.width,p.height)
+      else c.drawImage(sprite,x,y,p.width,p.height)
     }
     c.restore()
+  }
+  return layout
+}
+
+function furnishingControls(game,layout){
+  const {roomUnit}=use('estate/layout.mjs')
+  const {clearSpawn}=use('estate/studio.mjs')
+  const {state}=game
+  let grid=false,pendingLayers
+  const camera=roomMotion(reduced,()=>{
+    BS.arranging=state.hideControls=false
+    $('#placed').hidden=false
+  })
+  BS.roomView=(frame,w,h)=>{
+    const now=performance.now()
+    BS.grid=grid?camera.amount(now):0
+    return camera.view(frame,w,h,roomUnit,now)
+  }
+  BS.arrange=patch=>{
+    if(live.visiting||BS.scene.interior.sleeping||!state.indoor)return
+    const {rect,props}=patch
+    if(rect&&!BS.arranging){
+      game.stop()
+      state.hover=null
+      hint(null)
+      $('#placed').hidden=$('#near').hidden=$('#notice').hidden=true
+      BS.arranging=state.hideControls=true
+    }
+    if(rect)grid=!!patch.grid
+    camera.target(rect,performance.now())
+    if(props){
+      pendingLayers=patch
+      layout(props).catch(error=>{
+        console.warn('Furniture unavailable',error)
+        notice('Could not load a furniture sprite.')
+      })
+    }
+    if(!rect&&pendingLayers){
+      // Apply the final or cancelled draft in one tick. No hidden hotspot
+      // remains clickable and the next route uses the current footprints.
+      game.stop()
+      game.rebuild()
+      BS.roomLayers(pendingLayers)
+      pendingLayers=null
+      const actor=state.actor
+      if(actor&&!BS.runtime.valid(actor.x,actor.y)){
+        Object.assign(actor,clearSpawn(BS.runtime.valid,actor,actor))
+      }
+    }
   }
 }
 async function estate(){
@@ -587,12 +681,13 @@ async function estate(){
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
-  if(BS.scene.interior)await installFurniture(house)
+  const layout=BS.scene.interior&&await installFurniture(house)
   const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   let lastPose=''
   const game=createEstate(canvas,{
     onRanch:noop,
+    roomView:(frame,w,h)=>BS.roomView?.(frame,w,h),
     onAction(hit){
       if(live.visiting)return
       if(hit.kind==='pen')return action('pen',{pen:hit.pen})
@@ -612,7 +707,7 @@ async function estate(){
       stick.firstElementChild.style.transform='translate('+d.dx*scale+'px,'+d.dy*scale+'px)'
     },
     onTick(dt,state,hit){
-      if(BS.readyForPose&&BS.scene.interior&&state.indoor&&state.actor&&!live.visiting&&!state.actor.walk){
+      if(BS.readyForPose&&BS.scene.interior&&state.indoor&&state.actor&&!live.visiting){
         const x=Math.round((state.actor.x-65.5)*512/470),y=Math.round(state.actor.y*512/470)
         if(lastPose!==x+','+y){lastPose=x+','+y;send({type:'pose',x,y})}
       }
@@ -632,6 +727,7 @@ async function estate(){
   await game.attachStudio(BS,{refresh:noop,hero:noop})
   const saved=BS.scene.interior?.pose
   if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
+  if(layout&&!live.visiting&&!BS.scene.interior.sleeping)furnishingControls(game,layout)
   refresh=async()=>{
     game.state.beds=beds()
     game.state.pens=live.pens
@@ -692,6 +788,7 @@ addEventListener('message',event=>{
   const data=event.data
   if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
   if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='arrange')BS?.arrange?.(data)
   else if(data.type==='look'&&BS)void BS.dress(data)
   else if(data.type==='light'&&BS)sunClock.set(data.dayBlock,performance.now(),data.lightStep)
   else if(data.type==='update'&&refresh){

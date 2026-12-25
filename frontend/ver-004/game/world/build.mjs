@@ -1,5 +1,5 @@
 import {withDaylight} from './daylight-build.mjs'
-import {installHomeFrame,installHomeVoid} from './room-camera.mjs'
+import {installHomeFrame,installHomeVoid,roomMotion} from './room-camera.mjs'
 import {extendPlaza} from '../../../../tools/editor/plaza/patch.mjs'
 import {extendFarm} from '../../../../tools/editor/trails/patch.mjs'
 // Run node build.mjs /path/to/editor/runtime to rebuild the static player from
@@ -31,6 +31,12 @@ function source(name){
   }
   if(name==='estate/controller.mjs'){
     s=installHomeFrame(s,'BS.scene.interior?.props')
+    // Editing locks input without pausing the render loop or invoking the
+    // Studio's own fit camera. Rebuild only the walk graph on layout changes.
+    s=patched(s,'const editing=()=>!!studio?.editing()','const editing=()=>s.hideControls||!!studio?.editing()')
+    s=patched(s,'s.editing=editing()','s.editing=!!studio?.editing()')
+    s=patched(s,'view=s.indoor?{...frame,','view=s.indoor?{...(hooks.roomView?.(frame,w,h)??frame),')
+    s=patched(s,'return {state,load,pause,dispose,','return {state,load,pause,stop,rebuild,dispose,')
     s=patched(s,/  \/\/ The preview alone[\s\S]*?  const canVisit=/,'  const canVisit=')
     s=patched(s,'if(canVisit()&&gateHit(s,p))',"if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}\n    if(canVisit()&&gateHit(s,p))")
     s=patched(s,'all.push(...entrances(s))',"all.push(...entrances(s),{kind:'market',at:{x:355,y:475}})")
@@ -41,6 +47,7 @@ function source(name){
   }
   if(name==='estate/scene.mjs'){
     s=installHomeVoid(s)
+    s=patched(s,'const item=s.stageItems?.[i]', 'const item=i<room.fixedLights?s.stageItems?.[i]:undefined')
     s=patched(s,'if(scale===1)return drawProp(ctx,type,x,y,r,t)',"if(type==='mailbox')drawLetter(ctx,x,y,scale)\n    if(scale===1)return drawProp(ctx,type,x,y,r,t)")
     s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')
     s=patched(s,'return {bg:home?landscape(home,house,region,terrain):terrain,rooms:null,sprite}',[
@@ -64,6 +71,7 @@ function source(name){
     s=patched(s,'board?load(', 'board&&!BS.hasFacade?load(')
   }
   if(name==='estate/studio.mjs'){
+    s=patched(s,'function clearSpawn(', 'export function clearSpawn(')
     s=patched(s,'const art=path?await imageFor(path):null','const art=BS.hasFacade?await BS.facade(path,imageFor):path?await imageFor(path):null')
   }
   if(name==='estate/ranch-scene.mjs'){
@@ -157,6 +165,7 @@ const original=extendPlaza(extendFarm([
   'const factories={'+[...modules.values()].join(',\n')+'}',
   'const instances=new Map()',
   'function use(id){if(!instances.has(id))instances.set(id,factories[id]());return instances.get(id)}',
+  roomMotion.toString(),
   readFileSync(join(dir,'player.js'),'utf8'),
   '})()'
 ].join('\n')))

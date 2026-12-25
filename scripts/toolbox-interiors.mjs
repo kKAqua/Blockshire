@@ -23,17 +23,20 @@ function furnish(c,s,actor,front,left,unit){
   c.translate(left,0)
   c.scale(unit,unit)
   c.imageSmoothingEnabled=false
-  for(const {sprite,x,y,width,height,flip} of s.art.starters){
+  for(const {sprite,x,y,width,height,crop,base} of s.art.starters){
     if(Boolean(actor&&!s.heroHidden&&actor.y<y*unit)!==front)continue
     c.save()
     c.translate(x,y)
-    if(flip)c.scale(-1,1)
-    c.fillStyle='#230e263d'
-    c.beginPath()
-    c.ellipse(0,-4,width*.46,5,0,0,Math.PI*2)
-    c.fill()
+    if(base){
+      c.fillStyle='#1d0c2948'
+      c.beginPath()
+      for(const [u,v] of base)c.lineTo(u-x,v-y)
+      c.closePath()
+      c.fill()
+    }
     if(front&&s.night)c.globalAlpha=.88
-    c.drawImage(sprite,-width/2,-height,width,height)
+    if(crop)c.drawImage(sprite,...crop,-width/2,-height,width,height)
+    else c.drawImage(sprite,-width/2,-height,width,height)
     c.restore()
   }
   c.restore()
@@ -62,10 +65,10 @@ export function stageInteriors(site,revision){
       data.thumbs[key]=art(key,'interiors/'+sheet+'.webp')
       const props=sortObjects(inventory.filter(p=>p.room===room))
       placements[sheet]=props.map(p=>{
-        const path='furniture-items/'+(p.starter&&p.id===1?1001+house*16:1000+p.id)+'.png'
+        const path='furniture-items/'+new URL(p.art).pathname.split('/').at(-1)
         art(path,path)
-        const {x,y,width,height,flip}=p
-        return {path,x,y,width,height,flip}
+        const {x,y,width,height,crop}=p
+        return {path,x,y,width,height,crop,base:footprint(p)}
       })
       const plan=ROOM_PLANS[sheet]
       const geometry={...plan,block:[...plan.block,...props.map(footprint).filter(Boolean)]}

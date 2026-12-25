@@ -14,14 +14,14 @@ import {practiceRelease} from './practice-release.mjs?v=multifarm1'
 import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=multifarm1'
 import {renderCharacterName,characterStarter} from './admission.mjs?v=genesis1'
 import {localHomes} from './interior.mjs'
-import {decorate} from './decorate.mjs'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs'
 import {renderFarmBag} from './atlas.mjs?v=multifarm1'
 import {previewRules as petPreview} from './pet-profile.mjs'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=multifarm1'
 import {showDiscard} from './discard.mjs'
 import {showWish,wishRewards} from './plaza-wish.mjs?v=multifarm1'
-import {mountWorld} from './world/index.mjs?v=wear2'
+import {mountWorld} from './world/index.mjs?v=home5'
 import {renderJournal,activity} from './journal.mjs?v=harvest2'
 import {node,button,renderPanel,heading} from './panels.mjs?v=multifarm1'
 import {renderToolRack} from './errands.mjs?v=buyback1'
@@ -34,7 +34,7 @@ const time=ticks=>{
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={decorate:'Decorate',wardrobe:'Dressing Room',vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
+const names={wardrobe:'Dressing Room',vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -240,7 +240,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       if(panel.open&&currentPanel?.section==='bag')currentPanel.drink?.(farms.playable?v:null)
       if(visible&&currentPanel.status?.(v))open('vitals')
     }
-    if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&(site||!farms.playable)&&!ended){
+    if(!visiting&&editorVisible&&!document.hidden&&!panel.open&&!arranging()&&(site||!farms.playable)&&!ended){
       elapsed+=Math.min(2000,now-last)
       const ticks=Math.floor(elapsed/2000)
       if(ticks){elapsed-=ticks*2000;advance(s,ticks);repaint();if(s.tick-ticks<scoutUntil&&s.tick>=scoutUntil)showTrial()}
@@ -319,6 +319,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }else if(!panel.open)open(action,d)
   }
   function stop(){
+    stopDecorating()
     statusHud(null)
     ended=true
     stopPreview()
@@ -347,7 +348,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       openRelease:()=>{if(host.isConnected)open('release')}})
   }
   function open(section,detail={},notice=''){
-    if(ended)return
+    if(ended||arranging())return
     if(section==='wish')return openPool()
     if(section==='decorate'&&site!=='room')return
     if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
@@ -356,19 +357,19 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
     if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
+    if(section==='decorate'){
+      const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
+      return decorate(world,{house,room,pose:detail.pose,decor:homes.decor(key,house),
+        inventory:homes.inventory(key,s.furniture,editorMode),mode:editorMode?'editor':'practice',
+        save:words=>{
+          if(ended||key!==equippedHouse()||site!=='room')return false
+          homes.save(key,words);repaint();toast('Room saved for this session.');return true
+        }})
+    }
     const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
     const host=sheet(title,section)
     currentPanel={section,detail,host}
     back(null)
-    if(section==='decorate'){
-      const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
-      return decorate(host,{house,room,hero,look:wardrobe.look(hero),pose:detail.pose,decor:homes.decor(key,house),
-        inventory:homes.inventory(key,s.furniture,editorMode),mode:editorMode?'editor':'practice',
-        save:words=>{
-          if(!host.isConnected||ended||key!==equippedHouse()||site!=='room')return false
-          homes.save(key,words);close();repaint();toast('Room saved for this session.');return true
-        }})
-    }
     const line=(text,cls='muted')=>node(host,'p',text,cls)
     const nav=()=>node(host,'div',null,'study-controls')
     const icon=(box,id)=>{
@@ -1295,6 +1296,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       if(!panel.open)world.focus()
     }
   },art(next){
+    stopDecorating()
     const jump=JSON.stringify(design.selection)!==JSON.stringify(next.selection)
     const changeRegion=design.selection?.region!==next.selection?.region
     const changeHouse=design.selection?.house!==next.selection?.house
