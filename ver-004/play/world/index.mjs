@@ -1,5 +1,7 @@
-import {roomId} from '../vitality.mjs?v=6239e1a3301116bd'
-import {spriteChange} from './look.mjs?v=6239e1a3301116bd'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=d857e2212c9eb512'
+import {ROOM_PLANS} from '../room-plans.mjs?v=d857e2212c9eb512'
+import {roomId} from '../vitality.mjs?v=d857e2212c9eb512'
+import {spriteChange} from './look.mjs?v=d857e2212c9eb512'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -45,9 +47,36 @@ const beds=[
 ]
 const bedLink='game:rest'
 const isBedroom=(scene,data)=>data.restAvailable&&!data.visiting&&scene.kind==='room'&&scene.id===roomId(data.house)
+function contents(scene,data){
+  return objects(data.decor,data.house).filter(p=>p.room===(scene.room??Number(scene.id.split('-').at(-1))))
+}
+const closetLink='game:closet'
+export function roomScene(scene,data){
+  if(scene.kind!=='room')return scene
+  const room=scene.room??Number(scene.id.split('-').at(-1)), sheet=HOMES[data.house]?.[room]
+  if(!sheet)return scene
+  const props=sortObjects(contents(scene,data)).map(p=>({...p,base:footprint(p),depth:p.depth??order(p),
+    glow:({3:25,6:41,7:38,8:22,19:24,35:33,39:36,44:45,54:18,60:30})[p.id]}))
+  const layers=[...(scene.layers||[])],links=[...(scene.links||[])]
+  if(!data.visiting&&!data.sleeping)for(const p of props.filter(p=>p.kind==='wardrobe')){
+    const id=closetLink+p.index
+    layers.push({id,type:'hot',name:'Dressing Room',x:65.5+p.x*470/512,y:p.y*470/512,
+      w:p.width*470/512,h:p.height*470/512})
+    links.push({id,source:id,trigger:'click',to:'$stay'})
+  }
+  return bedroomScene({...scene,room,layers,links,interior:{plan:ROOM_PLANS[sheet],props,sheet,
+    sleeping:!!data.sleeping}},data)
+}
 export function bedroomScene(scene,data){
   if(!isBedroom(scene,data))return scene
-  const {bed:[x,y,w,h],pillow:[px,py,rotation],stand:[sx,sy]}=beds[data.house]
+  const bed=contents(scene,data).find(p=>p.kind==='bed')
+  if(!bed&&!data.sleeping)return scene
+  const {bed:original,pillow,stand}=beds[data.house]
+  const [x,y,w,h]=bed?[bed.x,bed.y,bed.width,bed.height*.76]:original
+  const px=bed?x+(bed.flip?-1:1)*(bed.art.endsWith('1001.png')?1:-1)*w*.12:pillow[0]
+  const py=bed?y-bed.height*.46:pillow[1]
+  const rotation=bed?(bed.flip?-1:1)*(bed.art.endsWith('1001.png')?66:-64):pillow[2]
+  const [sx,sy]=stand
   const unit=470/512,place=(x,y)=>({x:65.5+x*unit,y:y*unit})
   const layers=[...(scene.layers||[])],links=[...(scene.links||[])]
   const settings={...scene.settings}
@@ -87,7 +116,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=6239e1a3301116bd').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=d857e2212c9eb512').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -148,7 +177,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=wardrobe1',import.meta.url).href
+    frame.src=new URL('scene.html?v=interiors3',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -162,7 +191,10 @@ export function mountWorld(container,initial,interact) {
       const state=snapshot()
       stamp=JSON.stringify(state)
       sentTick=lighting().dayBlock
-      send({type:'boot',...lighting(),scene:bedroomScene(scene,data),arrival,fromRoom,flags,seen:[...seen],cast,art,gear:{hero,house,region},state})
+      const view=roomScene(scene,data)
+      const board=view.interior?.sheet
+      const assets=board?{...art,['estate/'+board+'.webp']:background(board)}:art
+      send({type:'boot',...lighting(),scene:view,arrival,fromRoom,flags,seen:[...seen],cast,art:assets,gear:{hero,house,region},state})
     },{once:true})
     frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
     timer=setTimeout(fail,35000)
@@ -178,6 +210,20 @@ export function mountWorld(container,initial,interact) {
       loaded=true;seen.add(scene.id)
       if(pendingLook){send(pendingLook);pendingLook=null}
       interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      // Keep layout controls with the shell's modal and HUD. Travel removes
+      // the button along with this scene, including when going to sleep.
+      if(scene.kind==='room'&&!data.visiting&&!data.sleeping&&container.append){
+        const button=document.createElement('button')
+        button.type='button'
+        button.className='wood'
+        button.id='decorate-room'
+        button.textContent='Decorate'
+        button.style.cssText='position:absolute;right:14px;top:26%;z-index:3;min-height:38px;padding:6px 12px'
+        button.onclick=()=>{
+          if(loaded&&!closed&&button.isConnected&&!container.closest?.('[inert]')&&scene.kind==='room'&&!data.visiting&&!data.sleeping)interact('decorate',{room:scene.room})
+        }
+        container.append(button)
+      }
       if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
       focus()
       update({})
@@ -188,6 +234,9 @@ export function mountWorld(container,initial,interact) {
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
     if(m.type==='link'){
+      if(!data.visiting&&scene.kind==='room'&&!data.sleeping){
+        if(contents(scene,data).some(p=>p.kind==='wardrobe'&&m.id===closetLink+p.index))return interact('wardrobe',{fromCloset:true})
+      }
       if(m.id===bedLink&&isBedroom(scene,data))return interact('vitals',{})
       const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
       if(!link||data.visiting&&(link.trigger!=='native'||link.write))return
@@ -216,10 +265,10 @@ export function mountWorld(container,initial,interact) {
       flags=Object.assign(Object.create(null),data.project?.flags)
       seen.clear()
     }
-    const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable)
+    const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable||JSON.stringify(old.decor)!==JSON.stringify(data.decor))
     const look=changed&&frame&&spriteChange(old,data)
     if(equipped||changed&&!look||!scene||bedChanged){
-      if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
+      if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':!scene&&initial.startRoom?initial.startRoom:equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(!loaded){
       if(look)pendingLook=look
     }else{

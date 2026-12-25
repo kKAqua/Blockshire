@@ -1,22 +1,22 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=9c8fe6e34622'
-import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=9c8fe6e34622'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=9c8fe6e34622'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=9c8fe6e34622'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=9c8fe6e34622'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=9c8fe6e34622'
-import { searchable, search, renderRows } from './directory.mjs?v=9c8fe6e34622'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=8c25a3b2fd85'
+import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=8c25a3b2fd85'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=8c25a3b2fd85'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=8c25a3b2fd85'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=8c25a3b2fd85'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=8c25a3b2fd85'
+import { searchable, search, renderRows } from './directory.mjs?v=8c25a3b2fd85'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=9c8fe6e34622'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=9c8fe6e34622'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=9c8fe6e34622'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=9c8fe6e34622'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=9c8fe6e34622'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=8c25a3b2fd85'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=8c25a3b2fd85'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=8c25a3b2fd85'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=8c25a3b2fd85'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=8c25a3b2fd85'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=9c8fe6e34622'
-import { icon } from './icons.mjs?v=9c8fe6e34622'
-import { openRound,wishingAbi } from './chain.mjs?v=9c8fe6e34622'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=9c8fe6e34622'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=9c8fe6e34622'
+import { imageChange, imageIds } from './image-uri.mjs?v=8c25a3b2fd85'
+import { icon } from './icons.mjs?v=8c25a3b2fd85'
+import { openRound,wishingAbi } from './chain.mjs?v=8c25a3b2fd85'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=8c25a3b2fd85'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=8c25a3b2fd85'
 import {
   key as designHash,
   groups,
@@ -61,7 +61,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=9c8fe6e34622'
+} from './model.mjs?v=8c25a3b2fd85'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -657,7 +657,7 @@ function overview() {
 // The catalog, operation forms and comparisons all point at the same design key.
 // Only keep the key between renders. Never retain a stale row across wallet changes.
 const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl, icon, effects})
-const hubViews = {nfts:'按款式管理',wardrobe:'换衣间 · 装扮 NFT',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
+const hubViews = {nfts:'按款式管理',wardrobe:'换衣间 · 服装与家具店',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
 const inHub = p => Object.hasOwn(hubViews,p)
 const hub = { selected:'', collection:'', tier:'', query:'' }
 function hubNav() {
@@ -712,7 +712,7 @@ function hubPage() {
   const view = hubData(hubRows())
   const generations = [...new Set(s.rows.map(r => r.g))].sort((a,b)=>a-b)
   return title('NFT 管理','选择款式，查看当前规则并调整参数。'+(live?'':'沙盒中的修改只在当前页面生效。'),
-    btn('route',icon('user')+'换衣间','','wardrobe')+btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
+    btn('route',icon('user')+'服装与家具店','','wardrobe')+btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
     '<div class="hub">' +
     '<section class="panel hub-picker" aria-label="款式目录"><div class="hub-filters">' +
     '<div class="hub-search">'+icon('search',17)+input('query',hub.query,'type="search" autocomplete="off" placeholder="名称、种族或编号" aria-label="搜索 NFT"')+'</div>' +
@@ -727,48 +727,107 @@ function canMintWardrobe(){
 }
 function wardrobePage(){
   const available=!!(live?.contracts.Wardrobe&&s.wardrobeIssued)
-  const intro=title('换衣间','装扮只改变角色外观。保存上链后，人物属性会更新，原有角色挂单会失效。')
-  const items=data.wardrobe?.items
-  if(!items?.length)return intro+notice('当前版本未提供装扮目录，请刷新后重试。',true)
+  const intro=title('服装店与家具店','换衣间 · 装扮和家具只改变外观。每笔购买新铸造一件 ERC-1155，SEED 全额进入游戏金库。')
+  const goods=data.wardrobe?.goods
+  if(!goods?.length)return intro+notice('当前版本未提供商品目录，请刷新后重试。',true)
   const section=(name,rows)=>hubSection(name+' · '+rows.length,
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));gap:12px">'+
-    rows.map(({id,name})=>'<article class="panel" style="padding:14px">'+
-      '<div class="row"><canvas class="thumb big" width="32" height="32" data-garment="'+esc(id)+'" aria-hidden="true"></canvas>'+
-      tag('#'+esc(id),'grey')+'</div><p><b>'+esc(name)+'</b></p>'+
+    rows.map(({id,name,price})=>'<article class="panel" style="padding:14px">'+
+      '<div class="row">'+(id>1000?'<img class="thumb big" data-prop="'+id+'" alt="" style="object-fit:contain;image-rendering:pixelated">':
+        '<canvas class="thumb big" width="32" height="32" data-garment="'+id+'" aria-hidden="true"></canvas>')+
+      tag('#'+id,'grey')+'</div><p><b>'+esc(name)+'</b></p>'+
+      '<small>建议价 '+num(price)+' SEED</small>'+
       (available?'<small>累计发行 '+num(s.wardrobeIssued[id]??0)+' 件</small>':'')+
-      (canMintWardrobe()?btn('issueGarment','铸造到钱包','mini',id):'')+'</article>').join('')+'</div>')
-  const status=!live?'沙盒仅供查看。连接已绑定换衣间的轮次后，可核对发行量。':
+      '<p data-shop="'+id+'"></p><div class="tools">'+
+      (canMintWardrobe()?btn('issueGarment','铸造到钱包','mini',id):'')+
+      (!live||canMintWardrobe()?btn('offerGoods',live?'管理上架':'模拟上架','mini',id):'')+'</div></article>').join('')+'</div>')
+  const status=!live?'沙盒中的模拟上架会同步到本浏览器的 Editor 和 NFT Studio。不会发起交易，正式商店默认关闭。':
     !available?'本轮尚未连接已验证的装扮合约。请在许愿池绑定后刷新。':
-    '累计发行包含角色初始装扮和管理员铸造。'+(canMintWardrobe()?'可直接铸造给指定钱包。':'仅 Genesis 管理员可以铸造。')
+    '累计发行包括初始套装和赠送。销售上限仅统计付费购买。'+(canMintWardrobe()?'可上架、调价、下架或铸造到指定钱包。':'仅 Genesis 管理员可以更改。')
   return intro+'<div class="stack">'+
-    hubSection('角色外观',dl([
-      ['衣物与头饰','ERC-1155。每个穿戴位置占用一件。已绑定的装扮跟随角色转移，未绑定的留在原钱包。'],
-      ['发型、发色与瞳色','玩家可直接调整，无需持有 NFT。机械族保留原有外观特征。'],
-      ['种族特征','角色铸造时确定，换装与转让均无法更改。'],
-      ...(available?[['装扮合约',addresses().Wardrobe]]:[])
-    ])+notice(status),tag(available?'合约已核验':'只读目录',available?'':'grey'))+
-    section('衣物',items.filter(x=>x.id<100))+section('头饰',items.filter(x=>x.id>100))+'</div>'
+    hubSection('服装与家装',dl([
+      ['衣物与头饰','每个穿戴位置占用一件。绑定的装扮跟随角色转移，未绑定的留在原钱包。'],
+      ['角色外观','发型、发色和瞳色无需 NFT。种族不可更换，机械族保留原有外观特征。'],
+      ['家具','房屋自带基础床和布帘衣柜。已摆放的家具占用对应数量，收回后可转让。'],
+      ...(available?[['已验证合约',addresses().Wardrobe]]:[])
+    ])+notice(status),tag(available?'合约已核验':live?'只读目录':'沙盒',available?'':'grey'))+
+    section('服装店 · 衣物',goods.filter(x=>x.id<100))+section('服装店 · 头饰',goods.filter(x=>x.id>100&&x.id<1000))+
+    section('家具店',goods.filter(x=>x.id>1000))+'</div>'
+}
+function asOffer([price,cap,sold,active]){
+  return {price:Number(price),cap:Number(cap),sold:Number(sold),active}
+}
+async function readOffer(id){
+  if(!live)return window.BS?.read('boutique',String(id))
+  if(!live.contracts.Wardrobe)return null
+  return asOffer(await live.contracts.Wardrobe.listings(id,{blockTag:s.block}))
 }
 async function paintWardrobe(){
   const current=stillInspecting()
-  const {paintItem}=await import('../play/wardrobe-art.mjs?v=9c8fe6e34622')
+  const [{paintItem},{FURNITURE}]=await Promise.all([
+    import('../play/wardrobe-art.mjs?v=8c25a3b2fd85'),import('../play/furniture.mjs?v=8c25a3b2fd85'),window.BS?.ready])
   if(!current())return
   for(const tile of $$('canvas[data-garment]')){
     const id=Number(tile.dataset.garment)
     paintItem(tile,id>100?'headwear':'outfit',id>100?id-100:id)
   }
+  for(const img of $$('img[data-prop]')){
+    const item=FURNITURE.find(x=>x.id+1000===Number(img.dataset.prop))
+    if(item)img.src=item.art
+  }
+  const selected=Number(new URLSearchParams(location.search).get('goods'))
+  const offers=$$('[data-shop]')
+  for(const tile of offers)if(Number(tile.dataset.shop)===selected){
+    const card=tile.closest('article')
+    card.style.outline='2px solid currentColor'
+    card.scrollIntoView({block:'center'})
+  }
+  for(let i=0;i<offers.length;i+=8){
+    if(!current()||!offers[i].isConnected)return
+    await Promise.all(offers.slice(i,i+8).map(async tile=>{
+      try{
+        const v=await readOffer(Number(tile.dataset.shop))
+        if(!current())return
+        tile.textContent=!v?.cap?(live?'未上架':'未设置 · 示例价'):(v.active?(v.cap>v.sold?'在售':'售罄'):'已下架')+
+          ' · '+num(v.price)+' SEED · '+num(v.sold)+' / '+num(v.cap)
+      }catch{tile.textContent='读取失败，请刷新'}
+    }))
+  }
+}
+async function offerGoods(id){
+  const current=stillInspecting(),item=data.wardrobe?.goods.find(x=>x.id===id),bs=window.BS
+  if(!item||live&&!canMintWardrobe())throw Error('请核对款式和管理员钱包。')
+  await bs?.ready
+  if(!current())return
+  const offerRevision=bs?.version('boutique',String(id)),prior=await readOffer(id)
+  if(!current())return
+  const sold=prior?.sold??0,name=(id>1000?'家具店':'服装店')+' · #'+id+' '+item.name
+  const impact='每次支付后新铸造一件。重新上架和调整上限都会保留累计销量，当前已售 '+sold+' 件。下架不会影响已有 NFT。'
+  editor(name,notice(impact)+
+    field('offerPrice','每件售价 · 整数 SEED',prior?.price||item.price,'inputmode="numeric"')+
+    field('offerCap','累计付费销售上限 · 件',prior?.cap||'','inputmode="numeric"')+
+    label('销售状态',sel('offerActive',[[0,'下架'],[1,'开放铸造']],prior?.active?1:0)),()=>{
+      if(!current())throw Error('当前会话已变化，请重新核对商品。')
+      const price=Number(decimal(value('offerPrice'),32)),cap=Number(decimal(value('offerCap'),32))
+      const active=value('offerActive')==='1'
+      if(!price||price>240000||!cap||cap<sold)throw Error('售价为 1 至 240000 SEED，上限为正整数且不能低于已售数量。')
+      return formOp('Wardrobe','configure',[id,price,cap,active],name,[
+        ['售价 · SEED',prior?.price||'—',price],['销售上限',prior?.cap||'—',cap],
+        ['销售状态',prior?.active?'开放':'关闭',active?'开放':'关闭']
+      ],{impact,offerRevision,warning:true})
+    })
 }
 function issueGarment(id){
-  const item=data.wardrobe?.items.find(x=>x.id===id)
+  const item=data.wardrobe?.goods.find(x=>x.id===id)
   if(!canMintWardrobe()||!item)throw Error('请核对本轮装扮合约、款式与管理员钱包。')
-  const title='铸造装扮 · #'+id+' '+item.name
-  const impact='新铸造的装扮直接发给收件钱包，不会自动绑定角色。请仔细核对地址和数量，交易确认后无法撤回。'
+  const title='铸造商品 · #'+id+' '+item.name
+  const impact='新铸造的商品直接发给收件钱包，不计入付费销售上限。请仔细核对地址和数量，交易确认后无法撤回。'
   editor(title,notice(impact,true)+field('recipient','收件钱包','','placeholder="0x…" autocomplete="off"')+
     field('quantity','铸造数量 · 件','1','inputmode="numeric"'),()=>{
       const to=addr(value('recipient')),quantity=decimal(value('quantity'))
       if(quantity==='0')throw Error('请填写大于零的整数')
       return formOp('Wardrobe','mint',[to,id,quantity],title,[
-        ['收件地址','—',to],['新增装扮','—',num(quantity)+' 件'],['款式','—',item.name+' · #'+id],
+        ['收件地址','—',to],['新增商品','—',num(quantity)+' 件'],['款式','—',item.name+' · #'+id],
       ],{impact,warning:true})
     },'预览铸造')
 }
@@ -1175,7 +1234,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=9c8fe6e34622')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=8c25a3b2fd85')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1324,7 +1383,13 @@ async function confirm() {
       if (session !== live) return
       const next = await session.reload()
       if (session !== live) return
-      if(action.target==='Wardrobe'){
+      if(action.target==='Wardrobe'&&action.method==='configure'){
+        const [id,price,cap,active]=action.args
+        const v=asOffer(await session.contracts.Wardrobe.listings(id,{blockTag:next.block}))
+        if(session!==live)return
+        if(v.price!==price||v.cap!==cap||v.active!==active)throw Error('未读回一致的商品上架信息，请核对交易。')
+        action.confirmedOffer=v
+      }else if(action.target==='Wardrobe'){
         const [recipient,item,quantity]=action.args
         if(!next.history.some(e=>e.tx===hash&&e.contract==='Wardrobe'&&e.event==='TransferSingle'&&
           e.operator===session.account&&e.recipient===recipient&&e.item===item&&e.quantity===quantity))
@@ -1385,7 +1450,13 @@ async function confirm() {
       }
       s = next
     } else {
-      applyDemo(s, action)
+      if(action.target==='Wardrobe'&&action.method==='configure'){
+        const [id,price,cap,active]=action.args,bs=window.BS
+        if(!bs?.writable||!bs.saveBoutique)throw Error('请先开启本地工具箱存储。')
+        const sold=bs.read('boutique',String(id))?.sold??0
+        await bs.saveBoutique(String(id),{price,cap,sold,active},action.offerRevision)
+        s.history.unshift({contract:'Wardrobe',event:action.title,detail:readable(action.diff),time:new Date().toLocaleTimeString()})
+      }else applyDemo(s, action)
       const record = s.history[0]
       record.method = action.method
       if (action.row) record.key = action.row.key
@@ -1399,6 +1470,12 @@ async function confirm() {
     dialog.close()
     render()
     let synced=''
+    if(action.target==='Wardrobe'&&action.method==='configure'){
+      synced=' · 商品已同步到本浏览器的 Editor 与 NFT Studio'
+      if(session)try{
+        await window.BS.saveBoutique(String(action.args[0]),action.confirmedOffer,action.offerRevision)
+      }catch{synced=' · 本机预览未同步，请核对工具箱中的较新版本'}
+    }
     if(action.method==='setRenameFee')synced=' · 在「同步到工具箱」确认后可在 Editor 公告牌预览'
     if(action.target==='PaidDraw'&&action.method!=='setRenameFee'&&s.batch&&window.BS?.writable&&window.BS.saveDraw){
       try{
@@ -1417,7 +1494,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=9c8fe6e34622')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=8c25a3b2fd85')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -3808,7 +3885,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=9c8fe6e34622')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=8c25a3b2fd85')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -3966,6 +4043,8 @@ document.addEventListener('click', (e) => {
         return setPaused(+v)
       case 'stock':
         return stock(r)
+      case 'offerGoods':
+        return offerGoods(Number(v))
       case 'issueGarment':
         return issueGarment(Number(v))
       case 'burnProduce': {
@@ -4106,7 +4185,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=9c8fe6e34622')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=8c25a3b2fd85')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -4140,7 +4219,7 @@ window.addEventListener('popstate', () => {
   }
 })
 try {
-  data = await readCatalog('0xfddd957f290b94726b75972f2ea0d528c8d781ebc95fd42a2e96fe2634b196ea')
+  data = await readCatalog('0x5a57fa7bf6cf5ae8851783bfce628e5b62c4d0e36ddaf9a4dd121ce2fa1d7c15')
   requireReleaseCatalog(data)
   const bs=window.BS
   if(bs?.stats){

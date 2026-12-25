@@ -207,7 +207,14 @@
     return v.currency==='SEED'?/^\d{1,6}$/.test(v.price)&&Number(v.price)<=160000:
       v.currency==='USDC'&&/^\d{1,4}(?:\.\d{1,6})?$/.test(v.price)&&Number(v.price)<=1000
   }
+  const shopId=key=>/^(?:[1-9]|1[01]|10[1-5]|1[012]\d\d)$/.test(key)&&Number(key)<=1255&&key!=='1000'
+  const validOffer=v=>shape(v,['price','cap','sold','active'])&&positive(v.price,1,240000)&&
+    positive(v.cap,1,4294967295)&&positive(v.sold,0,v.cap)&&typeof v.active==='boolean'
   const read = (topic,key) => {
+    if(topic==='boutique'){
+      const v=getRow(topic,key)?.value
+      return !legacy&&shopId(key)&&validOffer(v)?v:null
+    }
     if(topic==='economy'){
       // Adapt old drafts on read only. Don't change their saved revision or
       // overwrite a newer tab's work. New writes always require all 42 slots.
@@ -263,7 +270,7 @@
   let selected = new URL(location.href).searchParams.get('asset')
   if (!assets.has(selected)) selected = ''
   let db,channel,renderBar = () => {}, unavailable = false
-  const badge = {economy:'Dashboard · 经济试算',draw:'Dashboard · 创世抽卡',farms:'Dashboard · 农场',operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
+  const badge = {boutique:'Dashboard · 服装与家具',economy:'Dashboard · 经济试算',draw:'Dashboard · 创世抽卡',farms:'Dashboard · 农场',operating:'Dashboard · 农牧参数',final:'NFT Studio', draft:'Studio 草稿', admin:'Dashboard', editor:'Editor'}
   function announce(row,remote){
     const {key,topic,at,seq} = row
     renderBar()
@@ -400,6 +407,11 @@
     get:key=>clone(current(key)),seed:key=>clone(assets.get(key)),history:key=>clone(history(key)),
     read:(topic,key)=>clone(read(topic,key)),version:(topic,key)=>getRow(topic,key)?.seq||0,
     operatingDefaults,
+    saveBoutique(key,value,expected){
+      if(legacy||tool!=='admin'||script.dataset.round!==release||typeof key!=='string'||!shopId(key)||
+        !positive(expected,0)||!validOffer(value))throw Error('请在 Ver. 004 Dashboard 核对上架商品和销售上限')
+      return write('boutique',key,clone(value),expected)
+    },
     saveEconomy(value,expected){
       if(legacy||tool!=='admin'||script.dataset.round!==release||!positive(expected,0)||!validEconomy(value))
         throw Error('请在 Ver. 004 Dashboard 核对人物状态、试算余额、酒馆配方、交易税率和预算')

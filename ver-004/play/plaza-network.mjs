@@ -45,6 +45,7 @@ function snapshot(p,realm) {
       integer(hair,11)&&hair>0&&integer(dye,0xffffff)&&integer(iris,8)&&iris>0
     if(face&&integer(outfit,11)&&integer(headwear,5))profile.look={outfit,headwear,hair,dye,iris}
   }
+  if(realm==='practice'&&Array.isArray(p.decor))profile.decor=array(p.decor,64).filter(v=>integer(v,4294967295))
   if(p.name) profile.name = plazaText(p.name,24)
   return profile
 }
@@ -229,7 +230,7 @@ export function createPlazaNetwork({
     if(publicPractice === true) {
       try {
         if(!globalThis.RTCPeerConnection) throw Error('WebRTC unavailable')
-        const {publicRoom} = await import('./plaza-public.mjs?v=6239e1a3301116bd')
+        const {publicRoom} = await import('./plaza-public.mjs?v=d857e2212c9eb512')
         await import('./vendor/peerjs-1.5.5.min.js')
         if(stopped) return
         channel = publicRoom(window.peerjs.Peer,{

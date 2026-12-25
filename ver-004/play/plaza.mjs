@@ -1,9 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=6239e1a3301116bd'
-import {connectTrail} from './scout.mjs?v=6239e1a3301116bd'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=6239e1a3301116bd'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=6239e1a3301116bd'
-import {readLook} from './wardrobe-wallet.mjs?v=6239e1a3301116bd'
-import {applyLook,initialLook} from './wardrobe-art.mjs?v=6239e1a3301116bd'
+import {mountWorld} from './world/index.mjs?v=d857e2212c9eb512'
+import {connectTrail} from './scout.mjs?v=d857e2212c9eb512'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=d857e2212c9eb512'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=d857e2212c9eb512'
+import {readLook} from './wardrobe-wallet.mjs?v=d857e2212c9eb512'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=d857e2212c9eb512'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -27,7 +27,7 @@ export function sharedProfile({hero,house,region,plots,pens,repaired}){
 }
 export function visitOptions(owner,guest,design){
   const {cast,project,art}=design
-  return {visiting:true,hero:guest.hero,house:owner.house,region:owner.farm,cast,project,art,
+  return {visiting:true,...(owner.decor?{decor:owner.decor}:{}),hero:guest.hero,house:owner.house,region:owner.farm,cast,project,art,
     weather:owner.weather||'fair',night:!!owner.night,
     plots:owner.plots||owner.beds.map(b=>({locked:b.locked,used:b.phase>0,mature:b.phase===3,dead:b.dead,crop:b.kind,percent:[0,15,60,100][b.phase]})),
     pens:owner.livePens||owner.pens.map(p=>({locked:p.locked,species:species[p.species],count:p.count}))}
@@ -78,7 +78,7 @@ function loadSculptures(){
   return null
 }
 
-export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings}){
+export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings,shopDemo,sendShop}){
   let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
   const peers=new Map(),styles=new Map()
   let reads=0
@@ -299,6 +299,15 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       return
     }
     if($('panel').open||$('review').open)return
+    if(m.cmd==='tailor'||m.cmd==='furnisher'){
+      const post=send
+      const current=()=>active&&!visit&&send===post
+      import('./boutiques.mjs?v=d857e2212c9eb512').then(({showBoutique})=>{
+        if(current()&&!$('panel').open&&!$('review').open)
+          return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
+      }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})
+      return
+    }
     if(m.cmd==='chat')entry?.focus()
     if(m.cmd==='wish')wish()
     if(m.cmd==='discard')discard()

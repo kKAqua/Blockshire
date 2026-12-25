@@ -1,1 +1,1 @@
-export {startPractice} from './training.mjs?v=6239e1a3301116bd'
+export {startPractice} from './training.mjs?v=d857e2212c9eb512'

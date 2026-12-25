@@ -11,6 +11,8 @@ const candidate = preview||url.searchParams.get('version') === '004'
 const other = new URL(url)
 other.searchParams.delete('trail')
 other.searchParams.delete('wardrobe')
+other.searchParams.delete('interior')
+const roomPreview=/^(0-0|1-[0-2]|2-[0-4])$/.test(url.searchParams.get('interior'))?'&interior='+url.searchParams.get('interior'):''
 other.searchParams.delete('plaza')
 other.searchParams.delete('lightTick')
 other.searchParams.delete('workshop')
@@ -32,7 +34,7 @@ for(const key of ['farms','owned','houses']){
 const spot=url.searchParams.get('spot')==='board'?'news':url.searchParams.get('spot')
 const plazaPreview=url.searchParams.get('map')==='1'?'&plaza=1&map=1':
   url.searchParams.get('workshop')==='1'?'&workshop=1':
-  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
+  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['tailor','furnisher','forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -116,6 +118,26 @@ function options(){
     room.href='?view=play&version=004&wardrobe=1'
     room.textContent='换衣间 · 试穿与绑定 →'
     outfits.append(room);list.append(outfits)
+    for(const [i,label] of ['小木屋','别墅','树屋'].entries()){
+      const line=document.createElement('div')
+      line.textContent=label+' · '
+      for(const [j,name] of [['起居室'],['大厅','厨房','主卧'],['树根厅','炼金室','花房','卧室','观星室']][i].entries()){
+        const a=document.createElement('a')
+        a.href='?view=play&version=004&interior='+i+'-'+j
+        a.textContent=name
+        line.append(a,document.createTextNode('  '))
+      }
+      list.append(line)
+    }
+    const shops=document.createElement('div')
+    for(const [spot,title] of [['tailor','服装店'],['furnisher','家具店']]){
+      const link=document.createElement('a')
+      link.href='?view=play&version=004&plaza=1&spot='+spot
+      link.textContent=title+' →'
+      if(shops.childNodes.length)shops.append(' · ')
+      shops.append(link)
+    }
+    list.append(shops)
     const names=document.createElement('div'),board=document.createElement('a')
     const fee=window.BS?.read('operating','ver-004-rc4')?.renameFee??100
     board.href='?view=play&version=004&plaza=1&spot=news'
@@ -220,11 +242,11 @@ async function mount(name, view) {
       const release = await res.json()
       project = release.project
       if (!project || !/^[a-f0-9]{16}$/.test(release.build)) throw Error('Invalid release')
-      const query = new URLSearchParams({v: release.build})
+      const query = new URLSearchParams({v:candidate?'8c25a3b2fd85':release.build})
       for (const key of ['asset', 'scene', 'project']) {
         if (url.searchParams.has(key) && !(key==='asset' && url.searchParams.get(key).startsWith('Wildlife/'))) query.set(key, url.searchParams.get(key))
       }
-      frame.src = './app.html?' + query
+      frame.src = (candidate?'./app-004.html':'./app.html')+'?'+query
     } else if (name === 'encounters') {
       const params = new URLSearchParams({v:'estate4'})
       const asset = url.searchParams.get('asset')
@@ -232,7 +254,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=9c8fe6e34622'+lighting+plazaPreview+farmPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=8c25a3b2fd85'+lighting+plazaPreview+farmPreview+roomPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

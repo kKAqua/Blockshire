@@ -1,6 +1,6 @@
 // Farm #6100 is a crafted ERC-1155, kept separate from the 27 commodity pools,
 // the four raw foods and the five meals. It shares only the wallet's two bars.
-import {nowSeconds,projected,restorePoints,readVitals} from './vitality.mjs?v=6239e1a3301116bd'
+import {nowSeconds,projected,restorePoints,readVitals} from './vitality.mjs?v=d857e2212c9eb512'
 
 export const beerId=6100
 export const beerDefaults=Object.freeze([3,12,12,1800])

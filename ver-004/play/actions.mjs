@@ -1,8 +1,8 @@
-import {commodity} from './commodity.mjs?v=6239e1a3301116bd'
+import {commodity} from './commodity.mjs?v=d857e2212c9eb512'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
-  Wardrobe:'claim save',
+  Wardrobe:'claim save buy arrange',
   Village:'eat sleep wake brew drinkBeer',
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
@@ -61,6 +61,26 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(farmKey!==undefined&&(!a.FarmRoster||!Number.isSafeInteger(farmKey)||farmKey<0))return false
   if(target==='Wardrobe'){
     if(!a.Wardrobe||farmKey!==undefined||!validId(args[0]))return false
+    if(method==='buy'){
+      const [item,price]=args
+      return !!a.Seed&&args.length===2&&positive(price)&&price<=240000n&&
+        (item>=1n&&item<=11n||item>=101n&&item<=105n||item>=1001n&&item<=1255n)
+    }
+    if(method==='arrange'){
+      const [house,props,version]=args,type=Number(house&0xffffffffn)
+      if(args.length!==3||house>=1n<<64n||type>2||!Array.isArray(props)||props.length>64||!validId(version))return false
+      const seen=new Set()
+      for(const packed of props){
+        if(!(validId(packed)&&packed<=0xffffffffn||Number.isInteger(packed)&&packed>=0&&packed<=0xffffffff))return false
+        const p=Number(packed),id=p&255,room=(p>>>27)&7
+        if(!id||((p>>>8)&1023)>=768||room>[0,2,4][type])return false
+        if(p>>>31){
+          if(id>2||room!==[0,2,3][type]||seen.has(id))return false
+          seen.add(id)
+        }
+      }
+      return true
+    }
     if(method==='claim')return args.length===1
     if(args.length!==3||!Array.isArray(args[1])||args[1].length!==7||!validId(args[2]))return false
     const [outfit,hat,hair,dye,iris,bindOutfit,bindHeadwear]=args[1]
@@ -187,6 +207,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(method==='approve'){
     if(args.length!==2||!who)return false
     if(target==='Wildlife'&&a.WishingPool&&who===a.WishingPool)return args.length===2&&positive(value)
+    if(target==='Seed'&&a.Wardrobe&&who===a.Wardrobe)return payment(value)
     if(target==='Seed'&&a.Monetary&&who===a.Monetary)return positive(value)&&value%10n**16n===0n
     if(target==='Seed'&&a.WishingPool&&who===a.WishingPool)
       return args.length===2&&[1n,5n,10n].some(n=>value===n*10n**18n)
@@ -222,6 +243,7 @@ function paired(a,{target,method,args:[operator,value]},next){
   if(method==='setApprovalForAll'&&!value||method==='approve'&&operator===zero)return true
   if(!next||!a[next.target]||a[next.target]!==operator)return false
   const {method:action,args}=next
+  if(next.target==='Wardrobe')return action==='buy'&&target==='Seed'&&method==='approve'&&value===args[1]*unit
   if(action==='trade')return args[1]?target==='Seed'&&value===args[3]:target==='Farm'&&method==='setApprovalForAll'
   if(action==='buyMeal')return target==='Seed'&&method==='approve'&&value===args[2]
   if(action==='paidRename')return target==='Seed'&&value===args[2]
@@ -245,7 +267,9 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
-  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='Wardrobe'||s.target==='FarmRoster'||s.target==='Village'))return false
+  if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
+  if(steps.some(s=>s.target==='Wardrobe')&&!(steps.length===1||steps.length===2&&
+    steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].target==='Wardrobe'&&steps[1].method==='buy'))return false
   if(steps.some(s=>s.target==='Monetary')&&!(steps.length===1||
       steps.length===2&&['approve','setApprovalForAll'].includes(steps[0].method)&&steps[1].method==='trade'||
       steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
@@ -272,6 +296,8 @@ export async function verifyTargets(a,m,steps,provider,digest){
   if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
   if(names.has('Wardrobe')){names.add('Genesis');names.add('GenesisCharacters')}
+  if(steps.some(s=>s.target==='Wardrobe'&&s.method==='buy')){names.add('Seed');names.add('Treasury')}
+  if(steps.some(s=>s.target==='Wardrobe'&&s.method==='arrange'))names.add('Houses')
   if(names.has('Village'))names.add('Monetary')
   if(names.has('Monetary')){names.add('Seed');names.add('Farm')}
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')

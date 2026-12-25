@@ -1,33 +1,35 @@
-import {renderWardrobe} from './wardrobe.mjs?v=6239e1a3301116bd'
-import {applyLook} from './wardrobe-art.mjs?v=6239e1a3301116bd'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=6239e1a3301116bd'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=6239e1a3301116bd'
-import {readVitals} from './vitality.mjs?v=6239e1a3301116bd'
-import * as talents from '../ops/talents.mjs?v=6239e1a3301116bd'
+import {decorate} from './decorate.mjs?v=d857e2212c9eb512'
+import {furnitureBag,arrangePlan} from './interior.mjs?v=d857e2212c9eb512'
+import {renderWardrobe} from './wardrobe.mjs?v=d857e2212c9eb512'
+import {applyLook} from './wardrobe-art.mjs?v=d857e2212c9eb512'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=d857e2212c9eb512'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=d857e2212c9eb512'
+import {readVitals} from './vitality.mjs?v=d857e2212c9eb512'
+import * as talents from '../ops/talents.mjs?v=d857e2212c9eb512'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=6239e1a3301116bd'
-import {title} from './title.mjs?v=6239e1a3301116bd'
-import {createArrival} from './arrival.mjs?v=6239e1a3301116bd'
-import {discover} from './connect.mjs?v=6239e1a3301116bd'
-import {readFailure} from './wallet-reads.mjs?v=6239e1a3301116bd'
-import {activity,renderJournal} from './journal.mjs?v=6239e1a3301116bd'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=3e7bf608fab0b3d6'
-import {capability} from './batch.mjs?v=6239e1a3301116bd'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=6239e1a3301116bd'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=6239e1a3301116bd'
-import {weatherIcon} from './forecast.mjs?v=6239e1a3301116bd'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=6239e1a3301116bd'
-import {scoutChanged} from './ranch.mjs?v=6239e1a3301116bd'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=6239e1a3301116bd'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=6239e1a3301116bd'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=6239e1a3301116bd'
-import {prepareStart} from '../ops/onboarding.mjs?v=6239e1a3301116bd'
-import {repeatOperation} from './repeat.mjs?v=6239e1a3301116bd'
+import {clockLabels,readClock} from './clock.mjs?v=d857e2212c9eb512'
+import {title} from './title.mjs?v=d857e2212c9eb512'
+import {createArrival} from './arrival.mjs?v=d857e2212c9eb512'
+import {discover} from './connect.mjs?v=d857e2212c9eb512'
+import {readFailure} from './wallet-reads.mjs?v=d857e2212c9eb512'
+import {activity,renderJournal} from './journal.mjs?v=d857e2212c9eb512'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=240b0a7838b063ab'
+import {capability} from './batch.mjs?v=d857e2212c9eb512'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=d857e2212c9eb512'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=d857e2212c9eb512'
+import {weatherIcon} from './forecast.mjs?v=d857e2212c9eb512'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=d857e2212c9eb512'
+import {scoutChanged} from './ranch.mjs?v=d857e2212c9eb512'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=d857e2212c9eb512'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=d857e2212c9eb512'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=d857e2212c9eb512'
+import {prepareStart} from '../ops/onboarding.mjs?v=d857e2212c9eb512'
+import {repeatOperation} from './repeat.mjs?v=d857e2212c9eb512'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=6239e1a3301116bd'
-import {showDiscard} from './discard.mjs?v=6239e1a3301116bd'
-import {showWish} from './plaza-wish.mjs?v=6239e1a3301116bd'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=6239e1a3301116bd'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=d857e2212c9eb512'
+import {showDiscard} from './discard.mjs?v=d857e2212c9eb512'
+import {showWish} from './plaza-wish.mjs?v=d857e2212c9eb512'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=d857e2212c9eb512'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -130,6 +132,25 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='decorate'){
+    if(sceneKind!=='room'||!current?.state.playing)return
+    const host=sheet('Decorate',section),page=dialog={section,detail}
+    const home=current.state.journey.interior
+    if(!home){host.textContent='Furniture requires a round with the home collection enabled.';return}
+    const [_,house]=worldGear(current.state),room=Number(sceneId.split('-').at(-1))
+    const valid=()=>host.isConnected&&session===current&&dialog===page&&panel.open&&current.state.journey.interior?.token===home.token
+    host.textContent='Reading your furniture…'
+    return furnitureBag(current,home).then(inventory=>{
+      if(!valid())return
+      host.replaceChildren()
+      decorate(host,{house,room,decor:home.decor,inventory,mode:'wallet',save:async words=>{
+        if(!valid())return false
+        const ok=await send(arrangePlan(home,words))
+        if(ok&&valid())close()
+        return ok
+      }})
+    }).catch(()=>{if(valid())host.textContent='Could not verify the furniture. Close and retry.'})
+  }
   if(section==='wardrobe'){
     const gear=current?.state.journey.wardrobe
     if(!gear)return open('profile')
@@ -319,13 +340,14 @@ function renderWorld(s){
   const [hero,house,region]=worldGear(s)
   const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,restAvailable:!!s.vitals,
+  const options={hero,house,region,decor:s.journey.interior?.decor,restAvailable:!!s.vitals,
     sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
+      sendShop:plan=>send(plan),
       sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
       wish:()=>open('wish'),characterSettings:()=>open('profile'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
       worldFocus:()=>world?.focus(),profile:()=>{
@@ -433,7 +455,7 @@ async function refresh(force=false){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&!['plaza','discard','wardrobe'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
       if(notice)toast(notice)
       lastClock=waiting=Date.now()
     }catch(e){
@@ -560,12 +582,12 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=6239e1a3301116bd')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=6239e1a3301116bd')).editorRoutes:undefined
+    const {startPractice}=await import('./training.mjs?v=d857e2212c9eb512')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=d857e2212c9eb512')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
-      lesson=startPractice({previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,
+      lesson=startPractice({interior:direct?interior:null,previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,
         attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
         editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
         back:fn=>{dialog={onBack:fn}},leave:welcome})
@@ -573,7 +595,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=6239e1a3301116bd')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=d857e2212c9eb512')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -687,10 +709,11 @@ title({practiceOnly,editorMode})
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
+const interior=practiceOnly&&/^(0-0|1-[0-2]|2-[0-4])$/.test(previewLocation.get('interior'))?previewLocation.get('interior'):null
 const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
 const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
-const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
+const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath','tailor','furnisher'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){
   if(!editorMode||startRegion===undefined)return d
@@ -703,7 +726,7 @@ async function boot(){
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
-    const direct=practiceOnly&&(startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
     if(!direct)arrival.home(design)
     if(editorMode)watchDesign(assets.data.rows,next=>{
       baseDesign=design=next=startingDesign(next)
@@ -724,7 +747,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=6239e1a3301116bd')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=d857e2212c9eb512')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||resumeEditorDraw(design))await enterPractice('draw')
       }else if(direct)await enterPractice()

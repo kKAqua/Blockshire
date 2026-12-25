@@ -311,7 +311,10 @@ const streets=(()=>{
     return [x+rx*Math.cos(a),y-ry*Math.sin(a)]
   })
   const market=[[1510,764],[1510,714],[1553,698],[1576,718],[1595,724],[1665,686],[1817,732],[1882,771],[1882,870],[1814,907],[1763,929],[1713,929],[1569,882],[1528,862],[1502,865],[1480,857],[1479,840],[1529,811],[1529,770]]
-  const islands=[oval(1156,680,238,132,32),market]
+  // Paired booths border the south lane. Keep the space below the signs
+  // open for keyboard arrivals and a clear path down to the farm exit.
+  const booth=x=>[[x-99,1172],[x-83,1158],[x+83,1158],[x+99,1172],[x+99,1216],[x+78,1224],[x-78,1224],[x-99,1216]]
+  const islands=[oval(1156,680,238,132,32),market,booth(892),booth(1310)]
   const n=rim.length, eps=1e-7
   const edges=loop=>loop.map(([x,y],i)=>{
     const [u,v]=loop[(i+1)%loop.length],dx=u-x,dy=v-y
@@ -3978,13 +3981,18 @@ function indoor(c,s,v,t){
   function scenery(){
     if(s.customBG)c.drawImage(s.customBG,0,0,836,470)
     else c.drawImage(s.art.rooms,roomLeft,0,768*roomUnit,470)
-    roomLights(c,s,room,t,sky)
+    BS.paintFurniture?.(c,s,false)
+    if(!BS.paintFurniture)roomLights(c,s,room,t,sky)
   }
   scenery()
   drawPassages(c,s,v,t)
   const goal=s.route.at(-1)
   if(goal)destinationMarker(c,goal.x,goal.y,roomUnit)
   hero(c,s,v.actorScale??s.actorScale??1)
+  if(BS.paintFurniture){
+    BS.paintFurniture(c,s,true)
+    roomLights(c,s,room,t,sky)
+  }
   // A foreground silhouette is only restored where a prop can cover the
   // player. Its lighting uses the same timestamp, so an edge cannot flicker.
   if(!s.customBG&&a&&!s.heroHidden)for(const [depth,poly] of room.front){
@@ -4734,7 +4742,7 @@ const {npc,residentVisible}=use("npc.mjs")
 const W=3420,H=1325,west=-864,north=-640,east=4160,south=2080,{min,max,round,hypot,sin,cos,abs}=Math
 const clamp=(x,l,h)=>max(l,min(x,h))
 const residents=Object.entries(npc)
-const points={news:[466,656,'back'],
+const points={tailor:[892,1265,'back'],furnisher:[1310,1265,'back'],news:[466,656,'back'],
   inn:[212,512,'back'],seeds:[487,659,'left'],trade:[1055,657,'back'],
   forge:[1998,462,'back'],smith:[1928,654,'back'],camp:[1044,910,'right'],home:[852,359,'left'],river:[2040,615,'right']
 }
@@ -4795,6 +4803,8 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     load(new URL('quarter.png?v=harbor7',location.href).href,true)
   ])
   const original=plazaGround(board,woodland,smithy,quarter,streets.woodpath)
+  const openMerchant=open
+  open=id=>id==='tailor'||id==='furnisher'?square.inspect(id):openMerchant(id)
   const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
   // Never mutate the shared NPC catalogue. Server actions and menu portraits
   // use the same identity even when an editor moves the corresponding host.
@@ -4845,7 +4855,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const held=new Set(),dust=[],view={x:0,y:0,z:1,overview:new URLSearchParams(BS.query).get('arrival')==='riverfront'?1:0}
   let path=[],pending=null,t=0,prev=performance.now(),stick=null,hover=null,near='',timer=0,zoom=1,aim=null,press=null
   const stickUI=$('#stick'),hint=$('#hint'),talk=$('#talk'),prompt=$('#near')
-  const caption=id=>id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
+  const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
   const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)
   const restore=(x,y,w,h)=>{if(bg===original)c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)}
   function update(){
@@ -5774,6 +5784,11 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
       await img.decode()
       return img
     }
+    // Interior images are display-only. These paths are outside editor/art
+    // and a sandboxed frame has an opaque origin on static file servers.
+    // Keep the same-origin URL allowlist; never request pixel read access.
+    const play=new URL('../',location.href).href
+    if(url.startsWith(play+'interiors/')||url.startsWith(play+'furniture-items/'))return load(url,false)
     try{return await load(url,true)}
     catch(error){
       if(!url.startsWith(root.href))throw error
@@ -6243,6 +6258,47 @@ function label(hit){
   }
   return farmLabels[hit.kind]||hit.destination||''
 }
+// Each iframe owns one transient room. Replace only the collider and light
+// lists of this room. Landings, native passages and camera stay authored.
+async function installFurniture(house){
+  const {scene}=BS,{plan,props}=scene.interior
+  const {homes}=use('estate/rooms.mjs')
+  const {roomUnit:u,roomLeft:x0}=use('estate/layout.mjs')
+  const room=homes[house][scene.room]
+  const point=([x,y])=>[x0+x*u,y*u]
+  room.walk=plan.walk.map(point)
+  room.front=plan.front.map(([y,poly])=>[y*u,poly.map(point)])
+  room.block=plan.block.map(poly=>poly.map(point))
+  room.lights=plan.lights.map(([x,y,r,k])=>[...point([x,y]),r*u,k])
+  const seen=new Map()
+  for(const p of props){
+    if(p.base)room.block.push(p.base.map(point))
+    if(p.glow)room.lights.push([...point([p.x,p.y-p.height*.68]),p.glow*u,'warm'])
+    if(!seen.has(p.art))seen.set(p.art,BS.raster(p.art))
+  }
+  const sprites=new Map(await Promise.all([...seen].map(async ([k,img])=>[k,await img])))
+  BS.paintFurniture=(c,s,front)=>{
+    if(s.customBG)return
+    c.save()
+    c.translate(x0,0);c.scale(u,u)
+    c.imageSmoothingEnabled=false
+    for(const p of props){
+      if((!s.heroHidden&&!!s.actor&&p.depth*u>s.actor.y)!==front)continue
+      c.save()
+      c.translate(p.x,p.y)
+      if(p.flip)c.scale(-1,1)
+      if(p.base){
+        c.fillStyle='#1d0c2940'
+        c.beginPath()
+        c.ellipse(0,-p.width*.085,p.width*.48,p.width*.13,0,0,Math.PI*2)
+        c.fill()
+      }
+      c.drawImage(sprites.get(p.art),-p.width/2,-p.height,p.width,p.height)
+      c.restore()
+    }
+    c.restore()
+  }
+}
 async function estate(){
   const {createEstate}=use('estate/controller.mjs')
   const {kinds}=use('estate/geometry.mjs')
@@ -6253,6 +6309,7 @@ async function estate(){
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
+  if(BS.scene.interior)await installFurniture(house)
   const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   const game=createEstate(canvas,{

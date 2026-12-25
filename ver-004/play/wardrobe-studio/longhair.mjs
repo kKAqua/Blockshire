@@ -1,7 +1,7 @@
 // HAIR-07 · Long straight hair with blunt bangs. The fringe stays locked
 // to the brow. Only the ends of the hair follow through on a footfall.
-import {stamp} from './features.mjs?v=6239e1a3301116bd'
-import {colorRamp} from './cuts.mjs?v=6239e1a3301116bd'
+import {stamp} from './features.mjs?v=d857e2212c9eb512'
+import {colorRamp} from './cuts.mjs?v=d857e2212c9eb512'
 
 const crown=[
  [13,'KKKKKK'],

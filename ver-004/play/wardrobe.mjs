@@ -1,6 +1,6 @@
 // Keep local choices apart from both the owned inventory and the hero used in
 // the world. Only one validated look is passed to the game's save callback.
-import {applyLook,initialLook,paintLook,paintItem,outfits,headwear,hairStyles,hairColors,eyeColors,raceNames} from './wardrobe-art.mjs?v=6239e1a3301116bd'
+import {applyLook,initialLook,paintLook,paintItem,outfits,headwear,hairStyles,hairColors,eyeColors,raceNames} from './wardrobe-art.mjs?v=d857e2212c9eb512'
 
 const gear={outfit:{label:'Outfit',bind:'bindOutfit',items:outfits},
   headwear:{label:'Headwear',bind:'bindHeadwear',items:headwear}}
@@ -67,7 +67,11 @@ export function practiceWardrobe(source){
     for(const [id,look] of looks)result=applyLook(result,id,look)
     return result
   }
-  return {inventory:Object.freeze(inventory),characters,
+  return {get inventory(){return Object.freeze({...inventory})},characters,
+    acquire(id){
+      if(!Object.hasOwn(inventory,id))throw Error('Not a wardrobe item.')
+      inventory[id]++
+    },
     look(hero){
       const look=saved.get(Number(hero))
       if(!look)return

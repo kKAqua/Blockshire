@@ -78,7 +78,7 @@ export function withDaylight(source,sunlight){
   edit("glow(c,x,y,r,outer,(s.night ? .28 : kind==='fire' ? .17 : .11)+flicker)",`const base=kind==='fire'?.17:.11
     glow(c,x,y,r,outer,base+(.28-base)*sky.lamps+flicker)`)
   edit('const room=roomFor(s),a=s.actor\n  c.fillStyle','const room=roomFor(s),a=s.actor,sky=sunlight()\n  c.fillStyle')
-  edit('roomLights(c,s,room,t)','roomLights(c,s,room,t,sky)')
+  edit('roomLights(c,s,room,t)','roomLights(c,s,room,t,sky)',2)
   edit('function lightRoom(c,floor,time,dusk,reduced)','function lightRoom(c,floor,time,sky,reduced)')
   edit(`  if(dusk){
     c.fillStyle='#160f3563';c.fillRect(0,0,768,512)

@@ -1,11 +1,11 @@
-import {demandArgs,readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=9c8fe6e34622'
+import {demandArgs,readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=8c25a3b2fd85'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=9c8fe6e34622'
-import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=9c8fe6e34622'
-import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=9c8fe6e34622'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=8c25a3b2fd85'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=8c25a3b2fd85'
+import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=8c25a3b2fd85'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, getCreateAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=9c8fe6e34622'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=8c25a3b2fd85'
 import {
   initial, animalTermsArgs, animalStages, units, decimal,
   holders,custody,withdrawalMethods,custodyUnits,
@@ -22,11 +22,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=9c8fe6e34622'
-import { allFields, effectIds } from './talents.mjs?v=9c8fe6e34622'
+} from './model.mjs?v=8c25a3b2fd85'
+import { allFields, effectIds } from './talents.mjs?v=8c25a3b2fd85'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=9c8fe6e34622'
-import { decodeSpawnRule } from './spawn.mjs?v=9c8fe6e34622'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=8c25a3b2fd85'
+import { decodeSpawnRule } from './spawn.mjs?v=8c25a3b2fd85'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[
@@ -57,7 +57,7 @@ const allowed = {
   TalentLogic: ['setEffectBps', 'setFill', 'setDurability', 'setMaterialCost'],
   TalentBook: ['editRaceChecked', 'editDesignChecked'],
   MintController: ['configureChecked', 'mintStock'],
-  Wardrobe: ['mint'],
+  Wardrobe: ['mint','configure'],
   OfficialStore: [...withdrawalMethods,'listChecked', 'burnProduce', 'setPriceChecked', 'setBudgetChecked','setAnimalTerms'],
   NpcBoard: ['addNpc', 'editNpc', 'removeNpc', 'setBudgets', 'setQuestScale', 'setQuestTerms'],
   RoundPolicy: ['setPaused','setSpeed','setWishLimits','setMaxLifespan'],
@@ -181,7 +181,7 @@ export function indexEvents(s, logs, contracts, addresses) {
         s.wardrobeIssued[id]=add(s.wardrobeIssued[id],quantities[i])
         s.history.push({contract,event:name,block:log.blockNumber,tx:log.transactionHash,
           item:Number(id),recipient:a[2],quantity:String(quantities[i]),operator:a[0],
-          label:'装扮发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
+          label:(id>1000?'家具':'装扮')+'发行 · #'+id+' × '+quantities[i]+' → '+a[2],detail:readable(a.toObject(true))})
       })
       continue
     }
@@ -891,10 +891,17 @@ export async function openRound(wallet, data, m, account) {
       if(!(op.target==='MonetaryPolicy'&&['settle','releaseReserve'].includes(op.method)))
         check((await c[role(op.target)].owner()) === account, '当前钱包没有该操作权限')
       if(op.target==='Wardrobe'){
-        check(c.Wardrobe&&op.block===state.block&&op.args.length===3,'请刷新并核对本轮装扮合约')
-        const [to,item,quantity]=op.args
-        check(addr(to)===to&&data.wardrobe.items.some(x=>x.id===item)&&
-          decimal(quantity)===quantity&&quantity!=='0','收件地址、款式或铸造数量无效')
+        check(c.Wardrobe&&op.block===state.block,'请刷新并核对本轮装扮合约')
+        const known=id=>data.wardrobe.goods?.some(x=>x.id===id)
+        if(op.method==='configure'){
+          const [item,price,cap,active]=op.args
+          check(op.args.length===4&&known(item)&&Number.isInteger(price)&&price>0&&price<=240000&&
+            Number.isInteger(cap)&&cap>0&&cap<=4294967295&&typeof active==='boolean','请核对款式、售价和销售上限')
+        }else{
+          const [to,item,quantity]=op.args
+          check(op.method==='mint'&&op.args.length===3&&addr(to)===to&&known(item)&&
+            decimal(quantity)===quantity&&quantity!=='0','收件地址、款式或铸造数量无效')
+        }
         await verifyWardrobe()
       }
       if(op.target==='PaidDraw'){
@@ -967,6 +974,7 @@ export async function openRound(wallet, data, m, account) {
         const [id] = op.args,
           reg = c.AttributeRegistry
         const context = async (at) => {
+          if(op.target==='Wardrobe'&&op.method==='configure')return c.Wardrobe.listings(id,at)
           if(op.target==='Wardrobe')return c.Wardrobe.balanceOf(id,op.args[1],at)
           if(op.method==='listChecked'&&op.restock)return c.OfficialStore.stock(id,op.args[1],at)
           if(op.target==='VillageEconomy'){
