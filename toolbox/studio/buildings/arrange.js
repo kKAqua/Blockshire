@@ -1,6 +1,10 @@
 // Studio layouts contain only model positions, bearings, scenery and paving.
 const planKey='blockshire.studio.plaza.004.1'
+const planFileName='BlockShire-Plaza-Layout.json'
+// Keep the original baseline for pre-publication drafts and v1 migrations.
+// The published roads are themselves differences from that baseline.
 const initialPlan=packPlan()
+let publishedPlan=initialPlan
 const edit={active:false,selected:null,tab:"lot",stamp:null,brush:"",radius:45,space:false,cursor:null,base:null,past:[],future:[],drag:null,snap:false,problem:'',warning:'',camera:null}
 function samePlan(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 function invalidatePlaza(){
@@ -38,14 +42,33 @@ function installPlan(doc){
   applyPaving(roads);syncObstacles();invalidatePlaza()
 }
 function checkPlan(){return sceneryIssue()||layoutIssue()}
-function loadPlan(){
+async function loadPublishedPlan(){
+  try{
+    const response=await fetch(planFileName+'?v=published1')
+    if(!response.ok)throw Error()
+    const doc=await response.json()
+    if(doc.version!==2)invalidPlan()
+    installPlan(doc)
+    if(checkPlan())throw Error()
+    publishedPlan=packPlan()
+  }catch{
+    publishedPlan=initialPlan
+    installPlan(initialPlan)
+    edit.warning='未能载入广场定稿，请刷新重试'
+  }
+}
+function loadPlan(preview=false){
+  if(preview)return installPlan(publishedPlan)
   try{
     const saved=localStorage.getItem(planKey)
-    if(!saved)return
+    if(!saved)return installPlan(publishedPlan)
     installPlan(JSON.parse(saved))
+    // Compare normalized rows so an untouched v1 or v2 save follows the
+    // new default, while even a single changed tile remains a local draft.
+    if(samePlan(packPlan(),initialPlan))return installPlan(publishedPlan)
     if(checkPlan())throw Error()
   }catch{
-    installPlan(initialPlan)
+    installPlan(publishedPlan)
     edit.warning='未能读取本机布局，暂用默认位置'
   }
 }
@@ -132,7 +155,10 @@ function startPlan(shared=null){
   if(shared){
     importPlan(shared)
     notify('已打开分享布局，保存后才会替换本机布局')
-  }else saveHash('arrange')
+  }else{
+    if(ui.published)notify('正在布置定稿，点「保存布局」才会替换本机布局',4000)
+    saveHash('arrange')
+  }
   chooseLot(selected)
   resize()
   if(overhead()){
@@ -147,6 +173,7 @@ function finishPlan(keep){
     if(issue){notify(issue,4000);return}
     try{localStorage.setItem(planKey,JSON.stringify(packPlan()))}
     catch{notify('浏览器无法保存，请先导出布局文件',4200);return}
+    ui.published=false
   }else applyPlan(edit.base)
   if(!walkable(...hero.pos)||norm(route(plazaEntry,hero.pos).at(-1)||plazaEntry,hero.pos)>1)hero.pos=[...plazaEntry]
   edit.active=false;edit.selected=null;endTool();tab('lot')
@@ -269,6 +296,12 @@ function importPlan(doc){
 }
 function bindPlan(){
   bindPalette()
+  el('original').onclick=()=>{
+    const old=packPlan()
+    applyPaving(parsePaving(publishedPlan.paving));stageChange(old)
+    document.body.classList.remove('open')
+    notify('已还原默认石板路，可撤销')
+  }
   addEventListener('keyup',e=>{if(e.key===' ')edit.space=false})
   addEventListener('blur',()=>edit.space=false)
   display.addEventListener('contextmenu',e=>{if(edit.active){e.preventDefault();selectMode()}})
@@ -283,8 +316,8 @@ function bindPlan(){
   el('redoPlan').onclick=()=>planUndo(true)
   el('fitPlan').onclick=()=>overview()
   el('resetPlan').onclick=()=>{
-    const old=packPlan();applyPlan(initialPlan);selectMode();stageChange(old)
-    notify('已恢复默认位置，可撤销')
+    const old=packPlan();applyPlan(publishedPlan);selectMode();stageChange(old)
+    notify('已恢复默认布局，可撤销')
   }
   el('readPlan').onclick=()=>el('planFile').click()
   el('planFile').onchange=async e=>{
@@ -298,10 +331,12 @@ function bindPlan(){
       notify('布局已导入，保存后在本机生效')
     }catch(err){notify(err instanceof SyntaxError?'无法读取这个 JSON 文件':err.message,4000)}
   }
-  el('writePlan').onclick=()=>{
+  el('exportPlan').onclick=el('writePlan').onclick=()=>{
+    finishAngle()
     const issue=checkPlan()
     if(issue)return notify(issue,4000)
-    download(new Blob([JSON.stringify(packPlan(),null,2)],{type:'application/json'}),'BlockShire-Plaza-Layout.json')
+    download(new Blob([JSON.stringify(packPlan(),null,2)],{type:'application/json'}),planFileName)
+    notify('已请求下载 '+planFileName)
   }
   el('sharePlan').onclick=async()=>{
     const issue=checkPlan()

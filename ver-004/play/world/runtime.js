@@ -4846,23 +4846,35 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const studio=globalThis.BS?.studio===true?globalThis.BS:null
   const editing=()=>studio&&!studio.active
   const scaleOf=n=>Number.isFinite(n)?clamp(n,.05,20):1
-  const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([
+  const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.()
+  const roads=river||streets
+  const [board,people,woodland,smithy,merchants,quarter]=river?await Promise.all([
+    null,loadCast(path=>load(path.slice(0,-4))),null,null,load(new URL('vendors.png',location.href).href,true),null
+  ]):await Promise.all([
     load('plaza/plaza'),loadCast(path=>load(path.slice(0,-4))),
     load('estate/plains.webp',true).catch(()=>null),
     load(new URL('smithy.webp?v=wharf5',location.href).href,true),
     load(new URL('vendors.png',location.href).href,true),
     load(new URL('quarter.png?v=harbor7',location.href).href,true)
   ])
-  const original=plazaGround(board,woodland,smithy,quarter,streets.woodpath)
+  const original=river?.surface||plazaGround(board,woodland,smithy,quarter,streets.woodpath)
   const openMerchant=open
   open=id=>id==='tailor'||id==='furnisher'?square.inspect(id):openMerchant(id)
-  const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
+
   // Never mutate the shared NPC catalogue. Server actions and menu portraits
   // use the same identity even when an editor moves the corresponding host.
   const props=residents.map(([id,p])=>({key:'npc-'+id,name:p.name,x:p.x,y:p.y,w:p.size*.8,h:p.size}))
   const local=Object.fromEntries(residents.map(([id,p])=>[id,{...p}]))
   const locals=Object.entries(local),hosts=locals.filter(([,p])=>!p.ambient)
-  const spots=Object.fromEntries(Object.entries(points).map(([k,v])=>[k,[...v]]))
+  const square=createSquare({scene,BS,people,river,locals,merchants,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
+  if(river){
+    river.setHosts(locals,id=>residentVisible(id,studio))
+    for(const p of props){
+      const host=local[p.key.slice(4)]
+      p.x=host.x;p.y=host.y
+    }
+  }
+  const spots=river?.spots||Object.fromEntries(Object.entries(points).map(([k,v])=>[k,[...v]]))
   let bg=original,background=null,request=0,lastSpawn,heroScale=1
   async function swapBackground(path){
     if(path===background)return
@@ -4886,7 +4898,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       // A shop still has its original entrance when its host is removed.
       const shift=offsets[id]||[0,0]
       p.x+=shift[0];p.y+=shift[1]
-      if(!p.ambient)spots[id]=p.moved&&!p.hidden?[...streets.nearest(p.x,p.y+p.size*.52),'back']:points[id]
+      if(!p.ambient)spots[id]=p.moved&&!p.hidden?[...roads.nearest(p.x,p.y+p.size*.52),'back']:points[id]
     }
   }
   const beasts=[]
@@ -4907,7 +4919,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   let path=[],pending=null,t=0,prev=performance.now(),stick=null,hover=null,near='',timer=0,zoom=1,aim=null,press=null
   const stickUI=$('#stick'),hint=$('#hint'),talk=$('#talk'),prompt=$('#near')
   const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
-  const target=(x,y)=>square.pick(x,y,player,heroScale)||hit(x,y,hosts)
+  const target=(x,y)=>square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))
   const restore=(x,y,w,h)=>{if(bg===original)c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)}
   function update(){
     if(!studio)return
@@ -4917,7 +4929,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(tag!==lastSpawn){
       lastSpawn=tag;stop()
       const [sx,sy]=square.arrival(spawn)
-      const [x,y]=editing()?[sx,sy]:streets.nearest(sx,sy)
+      const [x,y]=editing()?[sx,sy]:roads.nearest(sx,sy)
       Object.assign(player,{x,y,face,stride:0})
       Object.assign(pet,{x:x-59,y:y+21,steps:0})
     }
@@ -4969,7 +4981,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   }
   function start(x,y,id){
     stop()
-    path=streets.route(player.x,player.y,x,y)
+    path=roads.route(player.x,player.y,x,y)
     if(!path.length){if(id&&hypot(player.x-x,player.y-y)<80)open(id);return}
     pending=id;aim=path.at(-1);timer=0;note(65,.12,.022)
   }
@@ -4980,6 +4992,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   function nearest(){
     if(square.nearBin(player))return "discard"
     if(square.nextTo(player))return "wish"
+    if(square.closest)return square.closest(player)
     let d=108,id=''
     for(const [k,[x,y]] of Object.entries(spots)){
       if(k==='river'&&player.y>=640)continue
@@ -4996,7 +5009,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)
   }
   talk.onclick=interact
-  const bridgeHeight=function deckY(x){
+  const bridgeHeight=river?.deck||function deckY(x){
     const t=Math.max(0,Math.min(1,(x-2050)/420))
     return 728-96*t*(1-t)
   }
@@ -5011,13 +5024,15 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       const x=player.x+dx*step
       // East/west motion follows the arch. Steering across its width still
       // works, and the flat wooden landing immediately above stays level.
-      const rise=dx&&player.y>=640&&(x>=2050||player.x>=2050)&&(x<=2470||player.x<=2470)
+      const rise=dx&&player.y>=640&&(x>=2010||player.x>=2010)&&(x<=2495||player.x<=2495)
         ?bridgeHeight(x)-bridgeHeight(player.x):0
       const y=player.y+dy*step+rise
-      if(streets.can(x,y)){player.x=x;player.y=y}
+      if(river?river.clear(player.x,player.y,x,y):roads.can(x,y)){player.x=x;player.y=y}
+      else if(river&&dx&&river.clear(player.x,player.y,x,player.y+rise)){player.x=x;player.y+=rise}
+      else if(river&&dy&&river.clear(player.x,player.y,player.x,y))player.y=y
       else{
-        const [a,b]=streets.nearest(x,y)
-        if(hypot(a-player.x,b-player.y)<speed*dt+1){player.x=a;player.y=b}
+        const [a,b]=roads.nearest(x,y)
+        if(hypot(a-player.x,b-player.y)<speed*dt+1&&(!river||river.clear(player.x,player.y,a,b))){player.x=a;player.y=b}
       }
       player.face=dir(dx,dy)
     }else if(path.length){
@@ -5046,7 +5061,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       timer+=dt;player.face=spots[pending][2]
       if(timer>.13){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
     }
-    if(player.walk&&!pending&&player.y<293&&player.x>=1339&&player.x<=1529){stop();open('home');return}
+    if(player.walk&&!pending&&(river?player.y<319&&river.gate(player.x,player.y):player.y<293&&player.x>=1339&&player.x<=1529)){stop();open('home');return}
     const n=nearest()
     if(n!==near||(n&&!talk.textContent.includes(caption(n)))){
       near=n
@@ -5058,8 +5073,8 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   function oval(x,y,w,h,color){
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fill()
   }
-  function cast(id,x,y,face,size=70,walk=false,stride=0,shadow=true,dressed){
-    drawGenesis(c,dressed||people,dressed?0:id,{x,y,face,walk,stride},t,size/40,reduced,shadow)
+  function cast(id,x,y,face,size=70,walk=false,stride=0,shadow=true,dressed,ctx=c){
+    drawGenesis(ctx,dressed||people,dressed?0:id,{x,y,face,walk,stride},t,size/40,reduced,shadow)
   }
   function buddy(){
     const frames=beasts[state.pet];if(!frames)return
@@ -5093,6 +5108,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     c.restore()
   }
   function draw(){
+    river?.constrain(view)
     const footY=(player.y-view.y)*view.z
     const low=footY>innerHeight-108
     if(ui.classList.contains('south')!==low)ui.classList.toggle('south',low)
@@ -5104,10 +5120,15 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       c.fillStyle='#0b1a31'
       c.fillRect(view.x,view.y,view.w,view.h)
     }
-    c.drawImage(bg,west,north);c.imageSmoothingEnabled=false
-    if(studio)applyHosts()
-    forgeEmbers(c,t,reduced,quarter)
-    drawMerchants(c,t,reduced,local,merchants,restore)
+    if(river){
+      c.imageSmoothingEnabled=false
+      c.drawImage(bg,...river.bounds)
+    }else{
+      c.drawImage(bg,west,north);c.imageSmoothingEnabled=false
+      if(studio)applyHosts()
+      forgeEmbers(c,t,reduced,quarter)
+      drawMerchants(c,t,reduced,local,merchants,restore)
+    }
     for(const [x,y,time] of dust){
       const f=(t-time)/.4;c.globalAlpha=.56*(1-f);c.fillStyle='#f9cd86'
       c.fillRect(round(x-5-f*4),round(y-f*12),5,4);c.fillRect(round(x+6+f*3),round(y-f*8),3,3)
@@ -5121,23 +5142,27 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(state.pet>=0&&pet.y<player.y)buddy()
     studio?.world({x:view.x,y:view.y,w:view.w,h:view.h,actor:{x:player.x,y:player.y,face:player.face},baseScale:2,props},c)
     const showHero=studio?.visible?.('hero')!==false
-    square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,bg.fringe,bg.bridgeFront,bg.trail)
+    const sky=sunlight()
+    square.draw(c,t,player,heroScale,view,cast,showHero,hover,sky.lamps,bg.fringe,bg.bridgeFront,bg.trail)
     if(state.pet>=0&&pet.y>=player.y)buddy()
-    if(player.y<345||(state.pet>=0&&pet.y<345)){
+    if(!river&&(player.y<345||(state.pet>=0&&pet.y<345))){
       c.save();c.translate(500,0);c.beginPath();c.moveTo(804,199);c.lineTo(870,230);c.lineTo(906,230);c.lineTo(960,205);c.lineTo(966,252)
       c.lineTo(939,238);c.lineTo(927,260);c.lineTo(917,239);c.lineTo(902,259);c.lineTo(892,242);c.lineTo(882,263);c.lineTo(873,242);c.lineTo(858,260);c.lineTo(847,235);c.lineTo(838,254);c.lineTo(807,220)
       c.closePath();c.clip();c.translate(-500,0);restore(1303,199,164,69);c.restore()
     }
-    const sky=sunlight()
-    if(bg===original)drawPlazaAir(c,t,sky,reduced)
+    if(!river&&bg===original)drawPlazaAir(c,t,sky,reduced)
+    else if(river)paintSky(c,sky,...river.bounds,'#10194d85')
     else paintSky(c,sky,-864,-640,5024,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)
     if(!ui.hidden){
       const active=pending||hover||near
-      speech({x:1770,y:540,size:55},active==='smith')
+      if(river){
+        const [x,y]=spots.smith
+        speech({x,y:y-16,size:65},active==='smith')
+      }else speech({x:1770,y:540,size:55},active==='smith')
       for(const [id,p] of hosts)if(id!=='inn'&&!p.hidden)speech(p,id===active)
       if(showHero&&!square.speaking()&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
-      if(hover==='river'&&!aim&&!panel.open)pin(points.river[0],points.river[1]-26,'#99ebbb')
+      if(hover==='river'&&!aim&&!panel.open)pin(spots.river[0],spots.river[1]-26,'#99ebbb')
     }
   }
   function project(e){return [e.clientX/view.z+view.x,e.clientY/view.z+view.y]}
@@ -5173,6 +5198,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     press=null;stick=null;stickUI.hidden=true;unhover()
     if(wasDrag)return
     const [x,y]=project(e),id=target(x,y)
+    if(river&&id==='home'&&river.gate(x,y))return start(...river.gate(x,y),id)
     if(id)return go(id)
     if(studio?.visible?.('hero')!==false&&hypot(x-player.x,y-player.y+38*heroScale)<34*heroScale)return open('hero')
     start(x,y,null)
@@ -5209,7 +5235,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   }
   if(!studio)draw()
   requestAnimationFrame(frame)
-  return {player,stop,go,swap,update,draw,valid:streets.can}
+  return {player,stop,go,swap,update,draw,valid:roads.can}
 }
 
 return {createWalk}
@@ -6548,7 +6574,7 @@ async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
   const board=createNoticeBoard(visible=>send({type:'bulletin',visible}),()=>action('paidRename'))
-  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
+  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing',fishery:'River Fishery'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}
     if(id==='home')return BS.link('home')
@@ -6559,6 +6585,7 @@ async function market(){
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
     if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
+    if(id==='fishery')return notice('River Fishery · Follow the stone bridge back to the market.')
     if(id==='river')return notice('River Landing · Cross the stone bridge to reach the fishery.')
     notice('Walk up to a merchant or tap their stall.')
   }

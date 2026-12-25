@@ -1,10 +1,10 @@
-import {bundleSummary} from './furniture.mjs?v=607057533bb6e7ad'
-import {readInterior,showBundle} from './interior.mjs?v=607057533bb6e7ad'
-import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=607057533bb6e7ad'
-import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=607057533bb6e7ad'
+import {bundleSummary} from './furniture.mjs?v=fd5ad32f5e31fe52'
+import {readInterior,showBundle} from './interior.mjs?v=fd5ad32f5e31fe52'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=fd5ad32f5e31fe52'
+import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=fd5ad32f5e31fe52'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
-  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=607057533bb6e7ad'
-import {materials,readRecipes} from './balance.mjs?v=607057533bb6e7ad'
+  supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=fd5ad32f5e31fe52'
+import {materials,readRecipes} from './balance.mjs?v=fd5ad32f5e31fe52'
 // Player orders use actual token IDs. A pet's species or a character's design
 // selects its artwork only, never the token transferred by a transaction.
 const categories = ['Character','House','Farm','Pet','Seed','Crop','Livestock','Product',

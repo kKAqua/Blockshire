@@ -1,7 +1,7 @@
 // Review mode is intentionally independent of wallet and transaction state.
 const el=id=>document.getElementById(id)
 const display=el('scene'),paint=display.getContext('2d',{alpha:false})
-const ui={mode:'plaza',site:null,turn:0,v:null,hover:null,way:[],arrival:null,ready:false}
+const ui={mode:'plaza',site:null,turn:0,v:null,hover:null,way:[],arrival:null,ready:false,published:false}
 const cam={x:1685,y:747,k:1,zoom:1,panX:0,panY:0,anchor:null}
 const indoorCam={wide:true,zoom:1,arrival:false,transition:null}
 function setIndoorView(wide){
@@ -102,7 +102,7 @@ function goBuilding(s){
 function updateControls(){
  if(edit.active){updatePlanPanel();return}
  const map=mapMode(),inside=isInside(),site=ui.site
- for(const id of ['maptools','controls'])el(id).hidden=!map
+ for(const id of ['maptools','controls','exportPlan'])el(id).hidden=!map
  for(const id of ['views','options','back','notes'])el(id).hidden=map
  el('frame').className=map?'':inside?'indoor':'model'
  el('controls').hidden=!(map||inside)
@@ -121,11 +121,11 @@ function updateControls(){
  el('angle').textContent=Math.round(ui.turn*90)+'°'
  el('modelAngle').hidden=map||inside
  el('modelAngle').value=Math.round(ui.turn*90)
- el('area').textContent=map?'河畔广场':site.name
+ el('area').textContent=map?(ui.published&&publishedPlan!==initialPlan?'广场定稿':'河畔广场'):site.name
  el('sub').textContent=map?'RIVER MARKET':site.title.toUpperCase()
  el('hint').textContent=map?(optState.grid?'绿色为可行走区域，金色为入口，橙色为建筑占地。':'点击地面行走，点击建筑前往。方向键移动，E 互动，滚轮缩放。'):inside?
    '点击地面行走，滚轮缩放。点楼梯换层，E 互动。':site.note
- el('save').textContent=map?'导出全景':'导出拆分图'
+ el('save').textContent=map?'导出全景图':'导出拆分图'
  el('act').hidden=map||site?.small
  el('act').textContent=inside?(ui.mode==='upper'?'走下楼梯':'走上楼梯'):'进入一楼'
  el('act').onclick=()=>{
@@ -215,7 +215,7 @@ function returnStreet(wide=false){
  if(!ui.ready)return
  if(wide)overview()
  openView(null,'plaza',0)
- saveHash('plaza')
+ saveHash(ui.published?'published':'plaza')
 }
 function saveHash(route){
  try{history.replaceState(null,'','#'+route)}catch{}
@@ -223,6 +223,15 @@ function saveHash(route){
 function restore(){
  const [id,mode,turn]=location.hash.slice(1).split('/')
  if(edit.active){saveHash('arrange');return}
+ // A hash-only navigation need not reload the page. Rebuild picking, shadows
+ // and the player location together when switching to or from the preview.
+ if(ui.published!==(id==='published')){
+   ui.published=id==='published'
+   loadPlan(ui.published)
+   sites.forEach(ensureLot)
+   pave()
+   hero.pos=[...plazaEntry]
+ }
  if(id==='arrange'||id==='layout'){
    try{startPlan(id==='layout'?parseShare(mode):null);return}
    catch(err){
@@ -461,7 +470,9 @@ async function start(){
    const im=new Image();im.src=file;await im.decode();textures[k]=im
  }))
  preparePaving()
- loadPlan()
+ await loadPublishedPlan()
+ ui.published=location.hash==='#published'
+ loadPlan(ui.published)
  pave()
  for(const s of sites){
    const v=ensureLot(s)
@@ -479,7 +490,7 @@ async function start(){
  new ResizeObserver(resize).observe(display)
  el('loading').hidden=true
  restore()
- if(!edit.active&&mapMode()&&overhead())overview(true)
+ if(!edit.active&&!ui.published&&mapMode()&&overhead())overview(true)
  if(edit.warning)notify(edit.warning)
  addEventListener('hashchange',restore)
  requestAnimationFrame(animate)

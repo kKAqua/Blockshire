@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=607057533bb6e7ad'
-import {OUTLINES} from '../room-outlines.mjs?v=607057533bb6e7ad'
-import {inside} from '../interior.mjs?v=607057533bb6e7ad'
-import {ROOM_PLANS} from '../room-plans.mjs?v=607057533bb6e7ad'
-import {roomId} from '../vitality.mjs?v=607057533bb6e7ad'
-import {spriteChange} from './look.mjs?v=607057533bb6e7ad'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=fd5ad32f5e31fe52'
+import {OUTLINES} from '../room-outlines.mjs?v=fd5ad32f5e31fe52'
+import {inside} from '../interior.mjs?v=fd5ad32f5e31fe52'
+import {ROOM_PLANS} from '../room-plans.mjs?v=fd5ad32f5e31fe52'
+import {roomId} from '../vitality.mjs?v=fd5ad32f5e31fe52'
+import {spriteChange} from './look.mjs?v=fd5ad32f5e31fe52'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -146,7 +146,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=607057533bb6e7ad').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=fd5ad32f5e31fe52').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -208,7 +208,7 @@ export function mountWorld(container,initial,interact) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=home-motion5',import.meta.url).href
+    frame.src=new URL('scene.html?v=6bed2098bbe8c2f4',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
