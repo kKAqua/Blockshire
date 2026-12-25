@@ -2,6 +2,11 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-25 · NFT Studio 家具四向预览
+
+- [Shop Studio 的 Furniture 目录](https://kkaqua.github.io/Blockshire/toolbox/studio/?studio=shops&item=1001)支持逐款查看 64 件家具的四面、对照占地格数、按名称或编号查找和导出当前角度的 PNG。
+- 左右方向键切换款式，R 旋转。切换时保留角度，复制地址可分享当前款号和朝向。预览读取 Ver.004 室内素材，价格和上架状态仍由 Dashboard 管理。
+
 ## 2026-12-25 · Ver.004 室内镜头与家具对齐
 
 - 点击 Decorate，家具册从左侧滑入，镜头拉远。在当前房间放置、移动、旋转家具后，保存或取消都会回到人物视角。

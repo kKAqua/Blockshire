@@ -392,13 +392,51 @@ try{
   const prop=admin.locator('img[data-prop="1002"]')
   await prop.evaluate(img=>img.decode())
   const furnitureCount=await admin.locator('img[data-prop]').count()
-  assert.ok(furnitureCount>2)
+  assert.ok(furnitureCount>=64)
   assert.equal(await admin.locator('[data-act=offerGoods]').count(),16+furnitureCount)
   await studio.goto(base+'/toolbox/studio/?studio=shops&item=1002',{waitUntil:'domcontentloaded'})
   const article=studio.locator('.shop-stage img')
   await article.evaluate(img=>img.decode())
   assert.equal(await article.getAttribute('src'),await prop.getAttribute('src'))
   assert.equal(await studio.locator('.shop-pieces button').count(),furnitureCount)
+  // Check the pixels, not just the number of controls. A missing or out-of-bounds
+  // atlas crop can leave a correctly sized, fully transparent thumbnail.
+  const cards=studio.locator('.shop-pieces button[data-id]')
+  const ids=await cards.evaluateAll(nodes=>nodes.map(node=>Number(node.dataset.id)))
+  assert.deepEqual(ids,Array.from({length:furnitureCount},(_,i)=>1001+i))
+  for(const id of ids){
+    await studio.locator('.shop-pieces button[data-id="'+id+'"]').evaluate(b=>b.click())
+    await studio.waitForFunction(id=>Number(new URL(location.href).searchParams.get('item'))===id&&
+      document.querySelectorAll('.shop-views button[data-turn] canvas[data-ready="true"]').length===4,id,{timeout:10000})
+    const rendered=await studio.locator('.shop-views button[data-turn]').evaluateAll(buttons=>buttons.map(button=>{
+      const canvas=button.querySelector('canvas')
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+      const visible=pixels.some((value,i)=>i%4===3&&value===255)
+      return visible?Number(button.dataset.turn):-1
+    }))
+    assert.deepEqual(rendered.sort(),[0,1,2,3],'Missing furniture view for #'+id)
+  }
+  const facing=studio.locator('.shop-views button[data-turn="2"]')
+  const verifyFacing=async id=>{
+    await studio.locator('.shop-sprite canvas[data-ready="true"]').waitFor({state:'visible'})
+    assert.equal(await facing.getAttribute('aria-pressed'),'true')
+    const query=new URL(studio.url()).searchParams
+    assert.equal(query.get('item'),String(id))
+    assert.equal(query.get('turn'),'2')
+  }
+  await studio.locator('.shop-pieces button[data-id="1002"]').click()
+  await facing.click()
+  await verifyFacing(1002)
+  await studio.getByRole('button',{name:'Next furniture',exact:true}).click()
+  await verifyFacing(1003)
+  await studio.reload({waitUntil:'domcontentloaded'})
+  await verifyFacing(1003)
+  await studio.getByRole('button',{name:'Previous furniture',exact:true}).click()
+  await verifyFacing(1002)
+  await studio.locator('.shop-views button[data-turn="0"]').click()
+  await article.evaluate(img=>img.decode())
+  assert.equal(await article.getAttribute('src'),await prop.getAttribute('src'))
+  console.log('NFT Studio verified '+furnitureCount+' furniture items × 4 rendered views, selection, navigation and deep links')
   await admin.evaluate(()=>BS.saveBoutique('1002',{price:73,cap:5,sold:1,active:true},0))
   await studio.getByText(/Editor listing.*73 SEED/).waitFor({timeout:12000})
   for(const [spot,shop] of [['tailor','Clothing Shop'],['furnisher','Furniture Shop']]){

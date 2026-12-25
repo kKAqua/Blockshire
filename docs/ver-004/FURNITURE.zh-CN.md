@@ -38,6 +38,12 @@
 | 树屋 3F · [卧室](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&interior=2-3) Bough Bedroom · [原图](../../tools/editor/art/estate/bough-bedroom.webp) / [空房](../../frontend/ver-004/game/interiors/bough-bedroom.webp) | 木床、床头柜、阅读椅、脚凳、星仪桌、书柜、茶桌凳、斗柜、地毯、挂旗、挂画、花、木箱和毛线篮。 | 2、3、8、9、13、20–22、27、29、31、33、38、43、46、48、50、57 |
 | 树屋 3F · [观星室](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&interior=2-4) Observatory · [原图](../../tools/editor/art/estate/observatory.webp) / [空房](../../frontend/ver-004/game/interiors/observatory.webp) | 望远镜、行星仪、星球仪、星图桌凳、书架、月相串饰、星旗、卷轴、水晶和星座毯。两种仪器可用同一款浑天仪，卷轴未单列。 | 9、20、29、37、38、42、48、56–58、61 |
 
+## 在 NFT Studio 检查家具
+
+在 [Shop Studio → Furniture](https://kkaqua.github.io/Blockshire/toolbox/studio/?studio=shops&item=1001) 按名称或 ERC-1155 编号（1001–1064）查找款式。四张缩略图对应 0°、90°、180° 和 270°。点击缩略图放大，点击大图或按 R 顺转 90°。点击名称两侧的按钮或按键盘左右方向键，可以保持当前角度逐款比较。
+
+复制当前网址可以分享具体的款号和角度，例如 [#1002 的 180° 视图](https://kkaqua.github.io/Blockshire/toolbox/studio/?studio=shops&item=1002&turn=2)。**Export sprite** 只导出当前角度的透明 PNG。浏览和导出不修改室内布局、库存或挂牌。
+
 ## 布置操作
 
 在房间点 **Decorate**，镜头用半秒从人物拉远，家具册从左侧滑进来。直接在当前房间布置，原有角色、灯火和纯黑背景都保留。可以按分类、关键词或商品编号查找，卡片标出占地和可用数量。窄窗口使用左侧双列家具册。可用宽度不足 520 像素时，家具册从左侧滑入屏幕下半部，留出完整的房间宽度。开启系统减弱动态效果时，镜头直接切换。
