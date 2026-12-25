@@ -2,11 +2,13 @@
 // public budget, seasons and seed stream. No RPC, wallet or deployment.
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
-import {simulate,currentMenu} from './pilot-balance.mjs'
+import {archived,currentMenu} from './pilot-balance.mjs'
 
 const base={days:360,hoursByWallet:[2,2,2,2,2,2,2,4,4,4,4,4,4],deliver:true,useFertilizer:true}
 const plate={feastUnits:[4,2,0,1],plan:{...currentMenu,seconds:currentMenu.seconds.with(4,10800)}}
 const trial={...plate,milkOptional:true,stockBps:100,volumeBps:100}
+// Historical comparator names, including "current", refer to the published study.
+// Run nine-plots.mjs release for the actual RC4 parameters.
 const cases={
   current:{},goodsOnly:{stockBps:100},reviewOnly:{volumeBps:100},
   kitchenOnly:{milkOptional:true},feastOnly:plate, trial,
@@ -24,7 +26,7 @@ export function study(name,paths=24) {
   assert.ok(Object.hasOwn(cases,name)&&Number.isSafeInteger(paths)&&paths>0)
   const runs=[]
   for(let i=0;i<paths;i++){
-    const {rows,last,users,fodder,fertilizerInputs,delivered}=simulate({...base,...cases[name],seed:2312+7919*i})
+    const {rows,last,users,fodder,fertilizerInputs,delivered}=archived({...base,...cases[name],seed:2312+7919*i})
     assert.equal(fertilizerInputs[16]+2*fertilizerInputs[17],2*last.fertilizerUsed)
     runs.push({...last,food:total(fodder),delivered:total(delivered),
       productive:total(rows.slice(-28).map(d=>d.busy))/28,

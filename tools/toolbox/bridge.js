@@ -112,7 +112,7 @@
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]
   const operatingDefaults=()=>({
     schema:1,release,savedAt:0,starterCounts:[6,4,3],renameFee:100,
-    cultivation:{tiers:[[500,5],[800,10],[1200,15],[1800,20],[2500,25],[3400,30],[4500,40],[6000,55]],life:100,price:120},
+    cultivation:{tiers:[[250,5],[500,10],[1200,15],[1800,20],[2500,25],[3400,30],[4500,40],[6000,55]],life:100,price:120},
     regrowth:Array.from({length:16},(_,i)=>[6,12,13].includes(i)?[2,12500]:[1,10000]),
     lifespans:Object.fromEntries(farmKeys.map(id=>[id,id<5000?864000:6048000])),
     animalCare:breedPrices.map(()=>[9000,18000,540000,1296000,48]),

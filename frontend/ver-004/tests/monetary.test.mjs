@@ -116,7 +116,10 @@ test('the kitchen preview closes its own pools without touching a practice walle
   const full=kitchenExample(m.kitchen)
   assert.equal(full.meals,3)
   assert.deepEqual(full.ingredients.map(i=>i.village),[6,5,2])
-  const empty=kitchenExample(m.kitchen,false)
+  const noMilk=kitchenExample(m.kitchen,false)
+  assert.equal(noMilk.meals,3)
+  assert.deepEqual(noMilk.ingredients.map(i=>i.kitchen),[6,3,0])
+  const empty=kitchenExample([3,2,1,1],false)
   assert.equal(empty.meals,0)
   assert.deepEqual(empty.ingredients.map(i=>i.village),[12,8,0])
   assert.deepEqual(m,before)
@@ -124,7 +127,8 @@ test('the kitchen preview closes its own pools without touching a practice walle
 
 test('optional milk uses up to one side per public meal and reports the settled amount',()=>{
   for(const [milk,expected] of [[0,0],[1,1],[5,3]]){
-    const m=createMarket({kitchen:[3,2,1,0]},0)
+    const m=createMarket(null,0)
+    assert.deepEqual(m.kitchen,[3,2,1,0])
     for(const id of ['a','b','c'])advance(m,id,0)
     trade(m,4000,'sell',6)
     trade(m,6000,'sell',3)
@@ -142,7 +146,7 @@ test('optional milk uses up to one side per public meal and reports the settled 
 test('Inventory buffer rounds up per commodity, never gates an item or watering task, and updates without resetting the market',async()=>{
   const {villagePreview,deliveryThreshold}=await import('../game/monetary.mjs')
   const m=createMarket(null,10)
-  assert.deepEqual(m.demandRules,[0,0])
+  assert.deepEqual(m.demandRules,[100,100])
   assert.equal(deliveryThreshold(4000,1600,0),null)
   for(const id of [0,4003,4006,6002,7000,7001])assert.equal(deliveryThreshold(id,1600,100),null)
   for(const [id,limit] of [[4000,1616],[4001,404],[4002,808],[4004,505],[6000,446],[6001,81]]){
@@ -164,7 +168,7 @@ test('Inventory buffer rounds up per commodity, never gates an item or watering 
   }
   updateMarket(m,{demandRules:[5000,1000]})
   updateMarket(m,{schema:1})
-  assert.deepEqual(m.demandRules,[0,0])
+  assert.deepEqual(m.demandRules,[100,100])
   assert.deepEqual(m.pools,before.pools)
 })
 

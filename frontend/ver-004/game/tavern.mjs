@@ -11,7 +11,7 @@ export const menuDefaults=()=>[
   [[0,1,0,0],[0,3000,0,0],7200,1000],
   [[1,0,1,0],[0,0,800,0],21600,1000],
   [[1,0,0,1],[0,0,0,2500],10800,1000],
-  [[1,1,1,1],[2000,3000,800,2500],21600,1000]
+  [[3,1,0,1],[2000,3000,800,2500],10800,1000]
 ]
 export const currentSecond=()=>Math.floor(Date.now()/1000)
 export const activeMeal=(meal,now=currentSecond())=>meal?.until>now?meal:null

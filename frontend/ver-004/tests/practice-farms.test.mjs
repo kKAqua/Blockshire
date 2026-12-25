@@ -47,7 +47,7 @@ test('shared tools, water, SEED and clock settle once; rain, expansions and crop
   f.select(2)
   assert.equal(s.tools[0],99)
   assert.equal(s.can,2)
-  assert.equal(s.seed,1000-500-7)
+  assert.equal(s.seed,1000-250-7)
   advance(s,9)
   assert.equal(s.water,before+9)
   advance(s,rules.period-9)

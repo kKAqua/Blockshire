@@ -163,7 +163,7 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     function snapshotDefaults() external {
         if (msg.sender != seed.monetary() || address(policy) != address(0)) revert Unauthorized();
         policy = IQuestPolicy(msg.sender);
-        globalBudget = 100 ether;
+        globalBudget = 65 ether;
         walletBudget = 36 ether;
         emit BudgetsChanged(globalBudget, walletBudget);
         uint16[9] memory ids = [uint16(0), 4000, 6000, 7001, 7000, 4001, 4002, 6001, 4004];

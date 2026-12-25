@@ -77,7 +77,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     uint16[5] public shares = [7500,1000,500,500,500];
     // Meals are served at close and never become a second player currency.
     struct Recipe { uint16 cap; uint16 wheat; uint16 eggs; uint16 milk; }
-    Recipe public kitchen = Recipe(3,2,1,1);
+    Recipe public kitchen = Recipe(3,2,1,0);
     uint256 public lastMealDay;
     uint256 public lastMeals;
     event KitchenChanged(uint16 cap,uint16 wheat,uint16 eggs,uint16 milk);

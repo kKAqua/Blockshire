@@ -426,7 +426,7 @@ export function draftPreview(data) {
   s.animalCategorySpent='0'
   s.questBudget = {
     utcDay: String(Math.floor(Date.now() / 86400000)),
-    globalLimit: seed(100),
+    globalLimit: seed(65),
     walletLimit: seed(36),
     globalReserved: seed(36),
     globalSpent: '0',

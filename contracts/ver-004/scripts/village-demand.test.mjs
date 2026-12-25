@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {canRequest,shouldReview,simulate} from './pilot-balance.mjs'
+import {canRequest,shouldReview,simulate,archived} from './pilot-balance.mjs'
 import {study} from './village-demand.mjs'
+import {scenario} from './nine-plots.mjs'
 import {deliveryThreshold,refillReview} from '../../../frontend/ver-004/game/monetary.mjs'
 
 test('whole-unit buffers and the strict minority test match the game at boundaries',()=>{
@@ -20,12 +21,13 @@ test('whole-unit buffers and the strict minority test match the game at boundari
 
 test('gates are optional and a zero budget never pays for a delivery or watering',()=>{
   const opts={days:24,deliver:true,quest:1,seed:2312}
-  const original=simulate(opts)
-  assert.deepEqual(original,simulate({...opts,stockBps:0,volumeBps:0,questLimit:100}))
+  const original=archived(opts)
+  assert.deepEqual(original,archived({...opts,stockBps:0,volumeBps:0,questLimit:100}))
   const stopped=simulate({...opts,questLimit:0})
   assert.equal(stopped.last.tasks,0)
   assert.equal(stopped.last.goodsRewards,0)
   const limited=simulate({...opts,stockBps:100,volumeBps:100,questLimit:65})
+  assert.deepEqual(limited,simulate(opts))
   assert.ok(limited.last.blockedOrders>0)
   limited.rows.forEach((row,i)=>assert.ok(row.tasks-(limited.rows[i-1]?.tasks??0)<=65.00001))
   for(const input of [{stockBps:5001},{stockBps:-1},{volumeBps:1001},{volumeBps:1.5},{questLimit:-1}])
@@ -41,4 +43,18 @@ test('annual purchase accounting charges each fertilizer ingredient and tool onc
   assert.ok(r.last.replacements>0&&r.last.toolSpend>=20*r.last.replacements)
   assert.ok(r.last.toolSpend<=r.last.costs)
   assert.equal(Math.round(r.last.supply*100),Math.round((77000+r.last.minted-r.last.burned)*100))
+})
+
+test('release replay uses the live opening costs and includes only observed 84-day pairs',()=>{
+  const r=scenario('release',1)
+  assert.deepEqual(r.plotsByHours.map(group=>group.wallets),[7,6])
+  for(const group of r.plotsByHours){
+    assert.deepEqual(group.tiers.map(t=>t.cost),[250,500,1200,1800,2500,3520,4500,6000])
+    for(const t of group.tiers){
+      assert.ok(t.paid<=t.observed&&t.observed<=t.opened&&t.opened<=group.wallets)
+      if(!t.observed)assert.equal(t.paidPct,null)
+    }
+  }
+  assert.equal(r.menu.reduce((s,n)=>s+n),r.orders)
+  assert.equal(r.voluntarySpend,0)
 })

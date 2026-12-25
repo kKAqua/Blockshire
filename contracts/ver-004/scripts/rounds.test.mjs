@@ -647,7 +647,8 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   const wheat={...m.genesis.crops[0],seedCost:7}
   // Four revisions set and then restore two temporary prices in the Anvil fixture.
   assert.equal(await balance.balanceRevision(),4n)
-  assert.equal((await balance.expansion(false,1))[0],parseEther('500'))
+  assert.equal((await balance.expansion(false,1))[0],parseEther('250'))
+  assert.equal((await balance.expansion(false,2))[0],parseEther('500'))
   assert.equal((await balance.expansion(true,0))[0],parseEther('120'))
   await assert.rejects(at('FarmBalance').setBreedRule.staticCall(0,chicken,18,1,4))
   await (await balance.setBreedRule(0,chicken,18,1,4)).wait()
@@ -788,11 +789,14 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
   const pilot=await import('./pilot-balance-vitals.mjs')
   const {currentMenu}=await import('./pilot-balance.mjs')
   const planned=villageDefaults([]).menu
-  assert.deepEqual(Array.from(await village.demandRules(),Number),[0,0,1])
+  assert.deepEqual(Array.from(await village.demandRules(),Number),[100,100,1])
   // Independently verify all compact constructor tables on a fresh chain.
   const {createMarket,goodsIds}=await import('../../../frontend/ver-004/game/monetary.mjs')
   const opening=createMarket(null,0),ledger=at('MonetaryPolicy')
   assert.equal(goodsIds.length,27)
+  assert.deepEqual(Array.from(await ledger.kitchen(),Number),[3,2,1,0])
+  assert.equal(await at('NpcBoard').globalBudget(),parseEther('65'))
+  assert.equal(await at('NpcBoard').walletBudget(),parseEther('36'))
   for (const id of goodsIds) {
     const {stock,reserve,demand}=opening.pools[id]
     const [[x,y],[base,cents,need],[factors,decay,rev]]=await Promise.all([
@@ -813,7 +817,7 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
     assert.equal(version,1n)
     assert.equal(Number(seconds),currentMenu.seconds[i])
     if(i===4)assert.deepEqual(Array.from(buffs,Number),currentMenu.effects)
-    assert.equal(bill,[442n,1104n,4563n,1656n,6881n][i]*10n**16n)
+    assert.equal(bill,[442n,1104n,4563n,1656n,3641n][i]*10n**16n)
     assert.ok(cost<bill)
   }
   assert.equal(await at('NpcBoard').game(),m.addresses.Genesis)

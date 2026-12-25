@@ -88,7 +88,7 @@ contract MonetaryPolicyTest is EconomyFixture {
     function testDemandChangesRequireOwnerBoundsAndFreshRevision() public {
         VillageEconomy v=ledger.village();
         (uint16 a,uint16 b,uint64 r)=v.demandRules();
-        assert(a==0 && b==0 && r==1);
+        assert(a==100 && b==100 && r==1);
         vm.startPrank(BOB);
         vm.expectRevert();v.setDemandRules(100,100,r);
         vm.stopPrank();
@@ -130,7 +130,7 @@ contract MonetaryPolicyTest is EconomyFixture {
         board.acceptAtTerms(offer.npcId,offer.day,offer.units,offer.reward);
         vm.stopPrank();
         _sell(16);
-        ledger.village().setDemandRules(100,100,1);
+        // The release stock guard is already active.
         assert(board.dailyTask(offer.npcId).reward==0 && board.reservedRewards()==offer.reward);
         _grantStock(items,ALICE,4000,offer.units);
         vm.startPrank(address(items));
@@ -163,6 +163,7 @@ contract MonetaryPolicyTest is EconomyFixture {
     }
     function testKitchenRequiresWholeMealsAndNeverSpendsBaseInventory() public {
         _kitchenOnly();
+        ledger.setKitchen(3,2,1,1);
         _sell(12);_sellGood(6000,9);_guests(5);
         _next();
         assert(ledger.lastMeals()==0);
@@ -178,7 +179,8 @@ contract MonetaryPolicyTest is EconomyFixture {
     }
     function testOptionalMilkUsesOnlyAvailableSidesAndKeepsRequiredRecipe() public {
         _kitchenOnly();
-        ledger.setKitchen(3,2,1,0);
+        (uint16 cap,uint16 wheat,uint16 egg,uint16 milk)=ledger.kitchen();
+        assert(cap==3 && wheat==2 && egg==1 && milk==0);
         _sell(12);_sellGood(6000,9);_guests(5);
         _next();
         assert(ledger.lastMeals()==3);
@@ -354,7 +356,7 @@ contract MonetaryPolicyTest is EconomyFixture {
         vm.stopPrank();
         _diner();
         (uint256 cost,uint256 price)=v.quoteMeal(4);
-        assert(cost==6255e16 && price==6881e16);
+        assert(cost==3310e16 && price==3641e16);
         (,,uint256 water,,uint256 tame)=home.activeEffects(ALICE);
         vm.startPrank(ALICE);
         vm.expectRevert(); ledger.buyMeal(4,1,price-1,t+120);
@@ -365,8 +367,8 @@ contract MonetaryPolicyTest is EconomyFixture {
         vm.stopPrank();
         assert(ledger.liquidity()*1e16==73000 ether+cost && ledger.unallocated()*1e16==price-cost);
         assert(seed.balanceOf(ALICE)==200 ether-price && v.mealsSold()==1 && v.salesCents()*1e16==price);
-        assert(v.costCents()*1e16==cost && items.balanceOf(address(ledger),4000)==1599);
-        assert(items.balanceOf(address(ledger),6000)==440 && items.balanceOf(address(ledger),6001)==79);
+        assert(v.costCents()*1e16==cost && items.balanceOf(address(ledger),4000)==1597);
+        assert(items.balanceOf(address(ledger),6000)==440 && items.balanceOf(address(ledger),6001)==80);
         assert(items.balanceOf(address(ledger),4006)==299 && items.balanceOf(ALICE,4006)==0);
         (,,uint256 afterWater,,uint256 afterTame)=home.activeEffects(ALICE);
         assert(afterWater==water+800 && afterTame==tame*5/4);
@@ -375,7 +377,7 @@ contract MonetaryPolicyTest is EconomyFixture {
         v.setMeal(4,u,b,3600,500,1);
         vm.expectRevert(); v.setMeal(4,u,b,3600,500,1);
         (uint16[4] memory fixedBuffs,uint64 until,uint8 id)=v.effects(ALICE);
-        assert(id==4 && uint256(until)==t+6 hours && fixedBuffs[0]==2000);
+        assert(id==4 && uint256(until)==t+3 hours && fixedBuffs[0]==2000);
         assert(ledger.adjust(ALICE,10000,0)==8000 && ledger.adjust(ALICE,10000,1)==7000);
         assert(ledger.adjust(ALICE,9999,2)==10000);
         Workshop w=wild.workshop();
@@ -430,7 +432,7 @@ contract MonetaryPolicyTest is EconomyFixture {
     function testEggRecoveryShift() public { _plate(1,16,32,2 hours,1104); }
     function testMilkBreadPlantingShift() public { _plate(2,68,44,6 hours,4563); }
     function testBerryPieTamingShift() public { _plate(3,34,16,3 hours,1656); }
-    function testFeastFullShift() public { _plate(4,100,100,6 hours,6881); }
+    function testFeastFullShift() public { _plate(4,100,100,3 hours,3641); }
 
     function testCustomMenuProtectsEarlierMealAndAllowsFieldFood() public {
         _diner();

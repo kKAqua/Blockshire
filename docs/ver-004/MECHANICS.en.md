@@ -1,6 +1,6 @@
 # BlockShire · Ver. 004 RC4
 
-> Genesis 13 preview for a new round. See the [balance study](PILOT-BALANCE.zh-CN.md) for the 13-wallet simulation and risks. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
+> Genesis 13 preview for a new round. See the [release study in Chinese](RELEASE-ECONOMY.zh-CN.md) for the 13-wallet simulation and risks. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)
 
@@ -95,9 +95,9 @@ The daily budget uses the smaller of 1,000 SEED and the whole part of `(240000 �
 
 ### NPC quests
 
-The owner can enable an inventory buffer for new raw goods requests. When stock reaches the opening quantity plus the buffer, the board stops quoting new rewards for that ingredient. The template stays the same. Existing orders, watering, feed and fertilizer are unaffected. Zero disables this filter. See the [Genesis 13 study in Chinese](VILLAGE-DEMAND.zh-CN.md).
+The owner can adjust the default 1% inventory buffer for new raw goods requests. When stock reaches the opening quantity plus the buffer, the board stops quoting new rewards for that ingredient. The template stays the same. Existing orders, watering, feed and fertilizer are unaffected. Zero disables this filter. See the [Genesis 13 study in Chinese](VILLAGE-DEMAND.zh-CN.md).
 
-Three NPCs each post one job per game day. Take up to one per NPC that day, with five open jobs at once. Acceptance locks the terms and reserves payment. A job accepted on game day 1 expires at the start of day 8. Default UTC limits are **100 SEED across the world** and **36 per wallet**. Unexpired commitments carry over. Expiry releases the funds.
+Three NPCs each post one job per game day. Take up to one per NPC that day, with five open jobs at once. Acceptance locks the terms and reserves payment. A job accepted on game day 1 expires at the start of day 8. Default UTC limits are **65 SEED across the world** and **36 per wallet**. Unexpired commitments carry over. Expiry releases the funds.
 
 | Task | Maximum | Task | Maximum | Task | Maximum |
 | --- | ---: | --- | ---: | --- | ---: |
@@ -261,7 +261,7 @@ A single **1%** tax applies by default to the gross amount, rounded up to 0.01 S
 
 Review the net amount, tax and price impact. The client sets 2% slippage protection and a 120-second expiry. It warns above 5% price impact. A trade above your maximum payment, below your minimum receipt or past expiry reverts.
 
-**Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When combined ordinary volume reaches the configured daily minimum and the smaller side exceeds 30% of the total, top-ups pause until manual review. The minimum defaults to zero and can reach 10% of opening inventory. See the [pricing and refill diagrams](MONETARY.en.md).
+**Opening inventory.** Strawberries start at 300 units with 3,300 SEED. Sugarcane starts at 824 units with 4,120 SEED. Each pool can qualify for daily reserve replenishment of up to 15% of its opening SEED. A depth below 10% on either side blocks funding. When combined ordinary volume reaches the configured daily minimum and the smaller side exceeds 30% of the total, top-ups pause until manual review. The minimum defaults to 1% of opening inventory and can reach 10% of opening inventory. See the [pricing and refill diagrams](MONETARY.en.md).
 
 <a id="beer"></a>
 ### Brewing and trading Wheat Beer
@@ -285,7 +285,7 @@ Talk to the Tavern Maid and open **Tavern menu**. Choose a dish to see its ingre
 | Omelette | 1 egg | 16 / 32 | 2 h | Frequent refills, 30% less well water used | 11.04 |
 | Milk bun | 1 wheat and 1 milk | 68 / 44 | 6 h | Planting, +8 percentage points on first manual watering | 45.63 |
 | Berry pie | 1 wheat and 1 strawberry | 34 / 16 | 3 h | Taming, 25% higher relative chance | 16.56 |
-| Feast | One of each | 100 / 100 | 6 h | Long shifts across farms, all four effects | 68.81 |
+| Feast | 3 wheat, 1 egg, 1 strawberry | 100 / 100 | 3 h | Restores both bars and grants all four effects | 36.41 |
 
 [Try the menu](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&menu=1). At 22 satiety and 12 stamina, an omelette raises the bars to 38 and 44. A beer and a carrot bring both to 56 while the water saving stays active. A feast taken at the initial levels restores only 78 and 88. Excess recovery is lost. Only one meal effect can be active per wallet.
 
@@ -293,7 +293,7 @@ Each [meal quote](MONETARY.en.md#meals) adds the gross buy prices from the ingre
 
 ### Daily consumption
 
-The public kitchen and village use only stock above opening inventory. At the first settlement after UTC midnight, the kitchen serves up to three complete meals, one per productive farm the previous day. Each uses two wheat, one egg and one milk. Seasonal village demand then applies to remaining surplus, based on average daily harvested plots over seven days with a minimum of 13. The last step removes perishable surplus at the [rate for each product](MONETARY.en.md#goods). No outstanding whole-unit demand carries into the next day.
+The public kitchen and village use only stock above opening inventory. At the first settlement after UTC midnight, the kitchen serves up to three complete meals, one per productive farm the previous day. Each uses two wheat and one egg. Milk is optional by default. Use one surplus milk per meal when available. Seasonal village demand then applies to remaining surplus, based on average daily harvested plots over seven days with a minimum of 13. The last step removes perishable surplus at the [rate for each product](MONETARY.en.md#goods). No outstanding whole-unit demand carries into the next day.
 
 <a id="release"></a>
 ## Playtest and release
@@ -379,10 +379,10 @@ Each new farm starts with one plot. Expansion progress travels with the farm NFT
 
 | Plot | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| SEED | 500 | 800 | 1,200 | 1,800 | 2,500 | 3,400 | 4,500 | 6,000 |
+| SEED | 250 | 500 | 1,200 | 1,800 | 2,500 | 3,400 | 4,500 | 6,000 |
 | Hoe wear | 5 | 10 | 15 | 20 | 25 | 30 | 40 | 55 |
 
-A hoe has 100 durability. A hammer breaks after one use. The three pens cost 120, 800 and 2,000 SEED plus one hammer each. Each adds three places for one breed. Build the first pen and adopt a chicken for 165. Waiting until 220 leaves a 55 SEED buffer. Full expansion of the first farm costs 24,240 including plots 20,700, pens 2,920, feeders 240, additional tools 280 and route repair 100. Three farms sharing one set of free tools cost 73,120 in total before animals and running costs.
+A hoe has 100 durability. A hammer breaks after one use. The three pens cost 120, 800 and 2,000 SEED plus one hammer each. Each adds three places for one breed. Build the first pen and adopt a chicken for 165. Waiting until 220 leaves a 55 SEED buffer. Full expansion of the first farm costs 23,690 including plots 20,150, pens 2,920, feeders 240, additional tools 280 and route repair 100. Three farms sharing one set of free tools cost 71,470 in total before animals and running costs.
 
 ## Clearing a dead animal
 

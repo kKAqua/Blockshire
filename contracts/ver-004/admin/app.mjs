@@ -355,7 +355,7 @@ function operatingBar() {
   }
   return '<section class="panel pad row" style="margin-bottom:14px"><div><b>农牧参数与活体收购</b>'+
     '<small>'+esc(status)+' · Editor 与 Studio 只读</small></div><div class="tools">'+
-    (page==='world'&&!live?btn('ninePlots','九地试算','mini'):'')+
+    (page==='world'&&!live?btn('ninePlots','九地低价对照','mini'):'')+
     (version&&!live?btn('restoreOperating','载入沙盒','mini'):'')+
     (bs.writable?btn('publishOperating','同步到工具箱','mini primary'):tag('本机存储只读','grey'))+
     '</div></section>'
@@ -364,17 +364,17 @@ function reviewNinePlots(){
   if(live)throw Error('请先切换到沙盒')
   const current=s,ticket=nonce,prior=operatingSnapshot(s),draft=ninePlotPreview(s)
   const diff=operatingDiff(prior,draft)
-  if(!diff.length)return show('九地试算',notice('当前沙盒已采用这组开地参数。'))
-  const text=notice('只调整沙盒的开地、锄头和免费播种参数。第 1 块免费，八档开地费合计 1,045 SEED。初始免费锄头用完后，另购一把约需 60 SEED。不会发交易或改写部署配置。')+
+  if(!diff.length)return show('九地低价对照',notice('当前沙盒已采用低价对照组。'))
+  const text=notice('低价对照组仅用于比较。只调整沙盒的开地、锄头和免费播种参数。第 1 块免费，八档开地费合计 1,045 SEED。初始免费锄头用完后，另购一把约需 60 SEED。不会发交易或改写部署配置。')+
     table(['参数','当前','试算'],diff.map(row=>tr(row.map(esc))).join(''),'diff')+
     notice('确认后可点击「同步到工具箱」供 Editor 和 Studio 读取。季节、酒馆配方和消费假设不随此操作修改。')
-  return editor('九地试算',text,()=>{
+  return editor('九地低价对照',text,()=>{
     if(live||current!==s||ticket!==nonce||operatingDiff(prior,operatingSnapshot(s)).length)
       throw Error('当前设置已变化，请重新核对')
     s=restoreOperating(s,draft)
     dialog.close()
     render()
-    notify('已载入九地试算，仅当前沙盒生效')
+    notify('已载入低价对照组，仅当前沙盒生效')
   },'仅载入沙盒')
 }
 function reviewOperating(restore) {

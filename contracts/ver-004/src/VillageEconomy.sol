@@ -50,10 +50,10 @@ contract VillageEconomy is Vitality {
     uint16 private activity;
     uint256 private observedDay;
 
-    // Both filters are opt-in. A change settles every due window under its
+    // Both filters start at 1% and can be disabled separately. A change settles every due window under its
     // previous rules. It cannot clear an existing alert or change accepted work.
     struct DemandRules { uint16 stockBps; uint16 volumeBps; uint64 revision; }
-    DemandRules public demandRules = DemandRules(0,0,1);
+    DemandRules public demandRules = DemandRules(100,100,1);
     event DemandRulesChanged(uint16 stockBps,uint16 volumeBps,uint64 revision);
     function setDemandRules(uint16 stockBps,uint16 volumeBps,uint64 revision) external admin {
         require(revision==demandRules.revision && stockBps<=5000 && volumeBps<=1000);
@@ -73,10 +73,10 @@ contract VillageEconomy is Vitality {
     constructor(address home) Vitality(home) {
         policy=IVillageLedger(msg.sender);
         clock=IVillageClock(home);
-        // Bits select wheat, egg, milk and berries. The compact tables keep
+        // Two bits per quantity, from low to high: wheat, egg, milk, berries. The compact tables keep
         // the ledger + child below the EIP-3860 creation limit.
-        bytes5 ingredients=0x010205090f;
-        bytes5 hoursPerMeal=0x0102060306;
+        bytes5 ingredients=0x0104114147;
+        bytes5 hoursPerMeal=0x0102060303;
         bytes4 boosts=0x141e0819; // 20%, 30%, 8%, 25%
         for(uint256 i;i<5;++i) {
             Recipe storage r=menu[uint8(i)];
@@ -84,7 +84,7 @@ contract VillageEconomy is Vitality {
             r.markupBps=1000;
             r.revision=1;
             for(uint256 j;j<4;++j){
-                if(uint8(ingredients[i])&(1<<j)!=0) r.units[j]=1;
+                r.units[j]=(uint16(uint8(ingredients[i]))>>(2*j))&3;
                 if(i==4 || i==j) r.buffs[j]=uint16(uint8(boosts[j]))*100;
             }
         }

@@ -456,14 +456,14 @@ test(
     assert.deepEqual(x.state.starterLeft,[13,13,13])
     assert.deepEqual(x.state.availableByDesign,{1:[24,12,3],2:[13,13,13]})
     assert.equal(x.state.batch,null)
-    assert.deepEqual(x.state.fiscal.kitchen,[3,2,1,1])
+    assert.deepEqual(x.state.fiscal.kitchen,[3,2,1,0])
     const v=x.state.fiscal.village
     assert.deepEqual(v.balances,[seed(1400),seed(400),seed(200)])
     assert.deepEqual(v.weights,[6000,3000,1000])
     assert.deepEqual(v.menu.map(m=>m.values),villageDefaults([]).menu.map(d=>d.flat()))
     assert.ok(v.menu.every(m=>m.quote&&BigInt(m.quote[1])>BigInt(m.quote[0])))
     assert.equal(v.cpi,null)
-    assert.deepEqual(v.demandRules,{values:[0,0],revision:'1'})
+    assert.deepEqual(v.demandRules,{values:[100,100],revision:'1'})
     assert.deepEqual(v.beer.values,[3,12,12,1800])
     assert.equal(v.beer.brewed,'0')
     assert.equal(v.beer.drunk,'0')
@@ -476,7 +476,7 @@ test(
     vitality[40]=125
     vitality[41]=15
     const changes=[
-      ['setDemandRules',[100,100,v.demandRules.revision]],
+      ['setDemandRules',[0,0,v.demandRules.revision]],
       ['setBeerRules',[4,10,20,900,v.beer.revision]],
       ['setVitalityRules',[vitality,v.vitality.revision]],
       ['setMeal',[0,[2,0,0,0],[2000,0,0,0],18000,1100,v.menu[0].revision]],
@@ -512,7 +512,7 @@ test(
     assert.deepEqual(configured.fiscal.village.balances,[seed(1400),seed(400),seed(195)])
     assert.deepEqual(configured.fiscal.pools[4000].cycle.values,[10000,9000,11000,11000,25])
     assert.deepEqual(configured.fiscal.village.menu[0].values,[2,0,0,0,2000,0,0,0,18000,1100])
-    assert.deepEqual(configured.fiscal.village.demandRules,{values:[100,100],revision:'2'})
+    assert.deepEqual(configured.fiscal.village.demandRules,{values:[0,0],revision:'2'})
     assert.deepEqual(configured.fiscal.village.beer.values,[4,10,20,900])
     assert.equal(BigInt(configured.fiscal.village.beer.revision),BigInt(v.beer.revision)+1n)
     assert.deepEqual(configured.fiscal.village.vitality.values,vitality)
@@ -624,7 +624,7 @@ test(
     assert.equal(x.state.totals.seed, seed(77000))
     assert.equal(x.state.totals.reservedRewards, '0')
     assert.equal(x.state.totals.availableReserve, x.state.totals.reserve)
-    assert.equal(x.state.questBudget.globalLimit, seed(100))
+    assert.equal(x.state.questBudget.globalLimit, seed(65))
     assert.equal(x.state.questBudget.walletLimit, seed(36))
     await write('NpcBoard', 'addNpc', 'Scout', 'scout', 1, 1)
     await assert.rejects(x.prepare({ ...old, method: 'addNpc', args: ['Two', '', 0, 0] }), /链上设置/)
@@ -1039,7 +1039,7 @@ test('all 95 catalog IDs and paths agree, all care and tool files reproduce thei
       // Only the opening prices changed. Keep the original durability of each tool.
       const hoe=id===7004
       const old=hoe?[550,900,1400,2100,3000,4200,5600,7500]:[350,1200,3200]
-      const next=hoe?[500,800,1200,1800,2500,3400,4500,6000]:[120,800,2000]
+      const next=hoe?[250,500,1200,1800,2500,3400,4500,6000]:[120,800,2000]
       const wear=hoe?[5,10,15,20,25,30,40,55]:[1,1,1]
       const value=(cost,i)=>cost+' SEED, '+wear[i]+' durability'
       assert.deepEqual(diff,next.map((cost,i)=>[(hoe?'Plot ':'Pen ')+(i+(hoe?2:1)),value(old[i],i),value(cost,i)]),name)

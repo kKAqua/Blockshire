@@ -1,5 +1,7 @@
 # 村庄委托、酒馆与九块地的经营试验
 
+> 历史试验。本文保留调整前的对照值和脚本。复现原文请使用 [29906bb](https://github.com/kKAqua/Blockshire/tree/29906bb28a90c9e69080e0a425c6823bc62ad4c0)。当前默认、各档回本率与复算命令以[经济定稿](RELEASE-ECONOMY.zh-CN.md)为准。
+
 2026-12-25 · Ver. 004 RC4 · [规则](README.md) · [货币制度](MONETARY.zh-CN.md) · [上一轮九地试算](NINE-PLOTS.zh-CN.md) · [复核范围](REVIEW.zh-CN.md) · [Dashboard 需求试算](https://kkaqua.github.io/Blockshire/ver-004/?economy=1&demand=1&v=141048a#treasury)
 
 **结论**　保留九块地。优先试玩 3 小麦、1 鸡蛋、1 草莓的三小时盛宴，再单独测试第二块地的开价。按当前开池量估算，这份盛宴要 36.41 SEED。普通单场测试中有 23/24 组点过，但其他料理被替代，酒馆总单量下降。第 2–9 块一起降价会让更多人开满，却减少实际经营。两项新门槛默认关闭，现行盛宴配方、委托日限和开地价维持原值。

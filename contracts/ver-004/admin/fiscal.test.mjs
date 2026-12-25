@@ -6,7 +6,8 @@ const seed=x=>parseEther(String(x))
 const addr='0x'+'44'.repeat(20)
 test('all 27 opening pools reconcile, with distinct buy and sell totals after tax',()=>{
   const fiscal=demoFiscal(),row={collection:'Farm',g:1,id:4000}
-  assert.deepEqual(fiscal.kitchen,[3,2,1,1])
+  assert.deepEqual(fiscal.kitchen,[3,2,1,0])
+  assert.deepEqual(fiscal.demandRules,[100,100])
   assert.equal(Object.keys(fiscal.pools).length,27)
   assert.equal(fiscal.liquidity,String(seed(73000)))
   const preview=poolPrices({fiscal},row)

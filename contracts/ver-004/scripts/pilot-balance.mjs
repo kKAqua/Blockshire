@@ -12,7 +12,7 @@ const baselineStock = [1600,400,800,240,500,80,300,824,260,135,60,90,300,110,65,
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 const prices = [...cfg.crops, ...productPrices].map(c => c.buyback)
 const zones = ['plains', 'coast', 'highlands']
-const defaultPlots = [500,800,1200,1800,2500,3400,4500,6000]
+const archivedPlots = [500,800,1200,1800,2500,3400,4500,6000]
 const durability = [100,100,100,1,100]
 const hoe = [5,10,15,20,25,30,40,55]
 const starter = [0,7,2], bags = [6,4,3]
@@ -26,7 +26,7 @@ const BPS = 10000
 const defaults = {
   choice:false, meals:true, beer:null, tripCost:0,
   days: 90, seed: 2312, hours: 4, n: 13, cap: 240000, limit: 1000, rate: 75, tax: 100,
-  plotPrices:defaultPlots, seasonTicks:81000, starterBags:bags, milkOptional:false, pairedDays:0,
+  plotPrices:archivedPlots, feastUnits:[1,1,1,1], seasonTicks:81000, starterBags:bags, milkOptional:false, pairedDays:0,
   shares: [7500,1000,500,500,500], publicCaps: [1400,400,200], kitchen: 3, demandScale: 1,
   vitality: true, rules:priorVitals, sleep:.70, raw:true, shopFood:true, pantry:55, foodBudget:50, season: true, decay: true, purchase: .25, margin: 1000, quest: .5, review: Infinity, minVolume: 0, fraction: 0, maxBill: 100, publicWeights: [60,30,10]
 }
@@ -68,7 +68,7 @@ export function quote(x, y, q, buy, taxBps) {
   if (!buy && gross<=tax) return null
   return { gross, tax, net: buy ? gross+tax : gross-tax }
 }
-export function order(x, y, menuId, markup = 1000, opening = baselineStock, feastUnits) {
+export function order(x, y, menuId, markup = 1000, opening = baselineStock, feastUnits=releaseDefaults.feastUnits) {
   const items=[], costs=[], units=[]
   for (const [j,i] of menu[menuId].entries()) {
     const qty=menuId===4 && feastUnits ? feastUnits[j] : 1
@@ -87,7 +87,13 @@ export function order(x, y, menuId, markup = 1000, opening = baselineStock, feas
 // each decision, pricing available harvests at the net proceeds foregone.
 // A visit cost represents time preference only and never changes any balance.
 export const priorMenu = {seconds:[21600,21600,21600,21600,21600], effects:[2500,2000,400,1000]}
-export const currentMenu = {seconds:[3600,7200,21600,10800,21600], effects:[2000,3000,800,2500]}
+const archivedMenu = {seconds:[3600,7200,21600,10800,21600], effects:[2000,3000,800,2500]}
+export const currentMenu = {seconds:[3600,7200,21600,10800,10800], effects:[2000,3000,800,2500]}
+export const releaseDefaults = Object.freeze({
+  plotPrices:Object.freeze([250,500,1200,1800,2500,3400,4500,6000]),
+  feastUnits:Object.freeze([3,1,0,1]),plan:currentMenu,milkOptional:true,
+  stockBps:100,volumeBps:100,questLimit:65
+})
 
 export function pickServing(w,o,x,y,stock,now,remaining,source=-1,qty=0) {
   const r=o.rules, s=w.state
@@ -226,7 +232,11 @@ export function shouldReview(buys,sells,opening,volumeBps) {
 // Keep the historical 25% model and its old tool replacement convention
 // isolated in the archive. All new trials use the contract wear rules.
 export function simulate(input={}) {
-  return runModel({choice:true,plan:currentMenu,beer:beerDefaults,tripCost:2,pack:true,...input},false)
+  return runModel({choice:true,beer:beerDefaults,tripCost:2,pack:true,...releaseDefaults,...input},false)
+}
+// Preserve the published comparisons from before the release parameters changed.
+export function archived(input={}) {
+  return runModel({choice:true,plan:archivedMenu,beer:beerDefaults,tripCost:2,pack:true,...input},false)
 }
 export function historical(input = {}) {
   return runModel(input,true)
@@ -1095,7 +1105,7 @@ export function menuSuite() {
     ['高公共支出',{quest:1,events:true,retire:true,deliver:true},360]
   ]
   return cases.map(([label,scenario,days=90])=>[label,Array.from({length:24},(_,j)=>
-    simulate({...scenario,seed:2312+7919*j,days}).rows.filter(row=>checkpoints.includes(row.day)))])
+    archived({...scenario,seed:2312+7919*j,days}).rows.filter(row=>checkpoints.includes(row.day)))])
 }
 export function suite() {
   return {live:menuSuite(),...historySuite()}
@@ -1315,15 +1325,15 @@ const table=(heading,rows)=>[line(heading),line(heading.map((_,i)=>i?'---:':'---
 // Independent planning check. Freeze an opening snapshot before comparing
 // baskets. Quote the meal first, then price the actual personal ingredients
 // against the resulting reserves. One simultaneous drink respects cooldown.
-export function refillBasket(state,{includeFeast=true,canDrink=true,canDine=true}={}) {
+export function refillBasket(state,{includeFeast=true,canDrink=true,canDine=true,feastUnits}={}) {
   const r=vitalsDefaults
   const target=[r[1]*100-state.satiety,r[0]*100-state.stamina]
   const candidates=[]
   for(let id=includeFeast?4:3;id>=-1;id--) {
     if(!canDine && id>=0) continue
     const x=baselineStock.slice(), y=x.map((n,i)=>n*prices[i]*SEED)
-    const ticket=id<0 ? {bill:0,items:[]} : order(x,y,id)
-    ticket.items.forEach((i,j)=>{x[i]--; y[i]+=ticket.costs[j]})
+    const ticket=id<0 ? {bill:0,items:[]} : order(x,y,id,1000,baselineStock,feastUnits)
+    ticket.items.forEach((i,j)=>{x[i]-=ticket.units[j]; y[i]+=ticket.costs[j]})
     const food=id<0 ? 0 : r[30+2*id]*100, energy=id<0 ? 0 : r[31+2*id]*100
     let best=Infinity
     const raw=[0,0,0,0]
@@ -1386,7 +1396,7 @@ export function menuReport(live) {
     '**建议采用短效面包和分工明确的正餐。** 在相同的劳动和补给决策下，付费餐中的面包占比从旧菜单的 '+share(old,0)+' 降至 '+share(now,0)+'。若面包仍提供 10 饱腹、4 体力，其余保持新版，则占 '+share(tested,0)+'。选用 7 饱腹、3 体力，并将效果缩到 1 小时，让玩家可在后续劳动需要时再点正餐。',
     '这是离线情境测算，不能推断真实成交。每组 13 个独立钱包，各管理 1 座农场。每个情景复用 24 个种子，合计 '+format(count)+' 条新路径、'+format(days)+' 个经济结算日。默认每天经营 4 小时、70% 概率睡眠，每现实小时扣 0.50 饱腹至 20 点为止。每次专程到店的时间折价取 2 SEED，仅用于比较选择，不实际扣款。旧版固定点餐概率及 100 组历史基线单列在附录。',
     table(['料理','开池价 SEED','饱腹','体力','持续小时','重点效果'],names.map((name,id)=>[
-      name,format(order(baselineStock,initial,id).bill/SEED,2),...vitalsDefaults.slice(30+id*2,32+id*2),currentMenu.seconds[id]/3600,
+      name,format(order(baselineStock,initial,id,1000,baselineStock,defaults.feastUnits).bill/SEED,2),...vitalsDefaults.slice(30+id*2,32+id*2),archivedMenu.seconds[id]/3600,
       ['浇水工具磨损 −20%','取井水 −30%','首浇进度 +8 个百分点','驯服概率相对 +25%','四种同时生效'][id]
     ])),
     '沿用动态原料成本与 10% 加价。每种原料用后至少保留开池量的一半。核销一份背包食物不再从池里扣一次。饮用每杯恢复 12／12，钱包共享 30 分钟冷却，点餐和饮酒互不重置。',
@@ -1403,7 +1413,7 @@ export function menuReport(live) {
     table(['农场','操作数','剩余饱腹','剩余体力','最省组合','SEED','无盛宴 SEED'],[1,2,3].map(n=>{
       const r=sharedWallet(n,false,vitalsDefaults,1800)
       const s={satiety:Math.round(100*r.satiety),stamina:Math.round(100*r.stamina)}
-      const pick=refillBasket(s)
+      const pick=refillBasket(s,{feastUnits:defaults.feastUnits})
       return [n,r.acts,format(r.satiety,2),format(r.stamina,2),describe(pick),format(pick.bill/100,2),format(refillBasket(s,{includeFeast:false}).bill/100,2)]
     })),
     '日常比价中盛宴成交 '+format(dishes(now,4))+' 份。集中劳动一次补满的目标改变了选择。若能等到下一轮饮酒或回小屋休息，结论也会变化。莓果派另有驯服用途，模拟未给宠物赋予假设收益。',

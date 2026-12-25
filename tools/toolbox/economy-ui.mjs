@@ -12,7 +12,7 @@ const initialPrices = [4,6,7,9,8,25,11,5,9,18,42,26,8,20,37,34,10,37,21,26,11,27
 const demand = [600,250,400,200,300,100,200,500,200,100,50,75,250,100,50,50,400,75,100,80,100,60,50,50,50,50,50]
 const goodsIds = stock.map((_,i)=>i<16?4000+i:5984+i)
 function sample(){
-  return {...villageDefaults(goodsIds),vitality:[...defaultVitality],beer:[...defaultBeer],schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,demandRules:[0,0],kitchen:[3,2,1,1],
+  return {...villageDefaults(goodsIds),vitality:[...defaultVitality],beer:[...defaultBeer],schema:1,cap:240000,supply:77000,rateBps:75,activityBps:10000,target:13,
     cpiBps:10000,dayLimit:1000,taxBps:100,p2pBps:200,income:10000,
     shares:[7500,1000,500,500,500],pools:Object.fromEntries(goodsIds.map((id,i)=>
       ['Farm/1/'+id,{stock:stock[i],reserve:stock[i]*initialPrices[i]}]))}
@@ -126,19 +126,19 @@ class EconomyView extends HTMLElement {
           </div>
           <p id="projection" aria-live="polite"></p>
           ${this.admin?`<details id="demandPanel"><summary>村庄委托与补池 · 需求试算</summary><section>
-            <p>两项门槛均按开池库存计算，100 基点为 1%。库存达到开池量加缓冲后，暂停该品种新单。已接单、浇水、饲料和肥料委托不变。</p>
+            <p>两项门槛默认均为开池库存的 1%（100 基点）。库存达到开池量加缓冲后，暂停该品种新单。已接单、浇水、饲料和肥料委托不变。</p>
             <div class="grid">${numeric('buffer','库存缓冲 · 0–5000 基点')}${numeric('volume','最低成交量 · 0–1000 基点')}</div>
             <p>0 表示不设对应门槛。双向成交合计达到最低量且较少一侧超过 30% 时，日结暂停补池。解除仍需人工复核。</p>
             <div class="grid">${numeric('trialBuys','本期买入 · 份')}${numeric('trialSells','本期卖出 · 份')}</div>
             <p>本期买卖量只用于当期预警演算，不修改库存，不写入草稿。</p>
             <p id="demandHint" aria-live="polite"></p>
             <p id="demandError" role="alert"></p>
-            <label>盛宴试算配方<select id="feastTrial">
-              <option value="standard">4 麦 2 蛋 1 莓</option>
-              <option value="light">3 麦 1 蛋 1 莓</option>
+            <label>要载入的盛宴方案<select id="feastTrial">
+              <option value="light">默认 · 3 麦 1 蛋 1 莓</option>
+              <option value="standard">对照 · 4 麦 2 蛋 1 莓</option>
             </select></label>
-            <p>两种方案均持续 3 小时，加价 10%。按开池库存估算分别为 51.91 和 36.41 SEED，实际价格随商品池变化。</p>
-            <nav><button type="button" id="trialDemand">试算新方案</button><button type="button" id="saveDemand">保存并同步整份试算</button></nav>
+            <p>两种方案均持续 3 小时，加价 10%。按开池库存估算，默认 36.41 SEED，对照 51.91 SEED，实际价格随商品池变化。</p>
+            <nav><button type="button" id="trialDemand">载入试算</button><button type="button" id="saveDemand">保存并同步整份试算</button></nav>
             <p id="demandNotice" role="status"></p>
           </section></details>`:'<p id="demandHint"></p>'}
           ${this.asset?'':`<h4>酒馆日用 · UTC</h4>
@@ -205,7 +205,7 @@ class EconomyView extends HTMLElement {
         this.loadPool()
       }
       this.shadowRoot.querySelector('section').oninput = e=>{
-        if(e.target.id==='item')return
+        if(e.target.id==='item'||e.target.id==='feastTrial')return
         if(this.admin && !['quantity','side','trialBuys','trialSells'].includes(e.target.id)){
           this.dirty = true
           this.put('notice','')
@@ -221,7 +221,7 @@ class EconomyView extends HTMLElement {
       this.el('trialDemand').onclick=()=>{
         if(this.saving||this.stale)return
         const [wheat,eggs]=this.el('feastTrial').value==='light'?[3,1]:[4,2]
-        if(!window.confirm('仅载入沙盒草稿。库存缓冲与最低成交量各 1%，公共厨房牛奶改为可选。盛宴改为 '+wheat+' 小麦、'+eggs+' 鸡蛋、1 草莓，持续 3 小时，加价 10%。保留已设效果与其余参数。保存后才同步，不会发起交易。'))return
+        if(!window.confirm('仅载入沙盒草稿。库存缓冲与最低成交量各 1%，公共厨房牛奶可选。盛宴改为 '+wheat+' 小麦、'+eggs+' 鸡蛋、1 草莓，持续 3 小时，加价 10%。保留已设效果与其余参数。保存后才同步，不会发起交易。'))return
         this.el('buffer').value=100
         this.el('volume').value=100
         this.el('meal3').value=0

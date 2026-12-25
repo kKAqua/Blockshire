@@ -55,7 +55,7 @@ contract QuestFundingTest is NpcFixture {
     }
 
     function testPolicyDefaultsAndPreExistingStockNeverCompleteAnOrder() public {
-        assert(board.globalBudget() == 100 ether && board.walletBudget() == 36 ether);
+        assert(board.globalBudget() == 65 ether && board.walletBudget() == 36 ether);
         (uint16 count, uint16 cap) = board.questTerms(0);
         assert(count == 3 && cap == 6);
         vm.expectRevert(NpcBoard.Unauthorized.selector);

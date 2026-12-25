@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {cropWater,productPrices,toolPrices} from './economy-data.mjs'
-import {currentMenu,pickServing,order,quote,waterToolAfterTap,seasonRule,consume} from './pilot-balance.mjs'
+import {currentMenu,releaseDefaults,pickServing,order,quote,waterToolAfterTap,seasonRule,consume} from './pilot-balance.mjs'
 import {beerDefaults,drink,exert,fresh,recover,restore,vitalsDefaults} from './pilot-balance-vitals.mjs'
 
 const cfg=JSON.parse(readFileSync(new URL('../config/genesis.dashboard.json',import.meta.url)))
@@ -104,7 +104,7 @@ export function matchListing(ask,units,limit,feeBps=200) {
 
 export function simulateSeason({
   days=14,seed=2312,sessions=2,farms=1,plots=9,peerTrade=true,workingCapital=500,hours,
-  feastUnits=[1,1,1,1],feastSeconds=21600,marketFeeBps=200
+  feastUnits=releaseDefaults.feastUnits,feastSeconds=currentMenu.seconds[4],marketFeeBps=200
 }={}) {
   integer(days,1,360);integer(seed,0,0xffffffff);integer(sessions,1,3)
   integer(farms,1,3);integer(plots,1,9);integer(workingCapital,0,1000000)
@@ -351,7 +351,7 @@ export function simulateSeason({
 }
 // Cases 2 and 3 vary only the ability to trade. Extra farms require
 // hypothetical later-generation supply. They are not an issuance proposal.
-export const cases={
+const archivedCases={
   single:{sessions:1},split:{sessions:2},noPeer:{sessions:2,peerTrade:false},threeVisits:{sessions:3},
   twoFarms:{farms:2},threeFarms:{farms:3},
   regularTrial:{feastUnits:[4,2,0,1],feastSeconds:10800},
@@ -364,6 +364,9 @@ export const cases={
   trial6h:{farms:3,sessions:1,hours:6,feastUnits:[4,2,0,1],feastSeconds:21600},
   longLight:{farms:3,sessions:1,hours:6,feastUnits:[3,1,0,1],feastSeconds:10800}
 }
+// Pin the historical split-session report even when the live recipe changes.
+export const cases={release:{},...Object.fromEntries(Object.entries(archivedCases).map(([k,v])=>
+  [k,{feastUnits:[1,1,1,1],feastSeconds:21600,...v}]))}
 export function stressCase(name,paths=24){
   assert.ok(Object.hasOwn(cases,name))
   integer(paths,1,100)

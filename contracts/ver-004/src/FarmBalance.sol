@@ -323,7 +323,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
             // Low to high: eight additional plots, then the three pens.
             // Two bytes per whole price, one per wear value. economy.mjs verifies each entry.
             uint256 slot = pen ? uint256(index) + 8 : uint256(index) - 1;
-            cost = uint256(uint16(uint256(0x07d003200078177011940d4809c4070804b0032001f4) >> (slot * 16))) * 1 ether;
+            cost = uint256(uint16(uint256(0x07d003200078177011940d4809c4070804b001f400fa) >> (slot * 16))) * 1 ether;
             points = uint8(uint256(0x01010137281e19140f0a05) >> (slot * 8));
         }
     }

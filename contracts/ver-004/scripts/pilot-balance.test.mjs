@@ -14,7 +14,8 @@ test('Genesis 13 paired model shares the 27 opening pools, seasons and fiscal po
   assert.deepEqual(run.last.funds,[market.npc,market.livestock,market.events])
   assert.deepEqual(market.budget,[6000,3000,1000])
   assert.deepEqual(market.shares,[7500,1000,500,500,500])
-  assert.deepEqual(market.kitchen,[3,2,1,1])
+  assert.deepEqual(market.kitchen,[3,2,1,0])
+  assert.deepEqual(market.demandRules,[100,100])
   assert.deepEqual([market.rateBps,market.taxBps,market.dayLimit,market.target],[75,100,1000,13])
   goodsIds.forEach((id,i)=>{
     const p=market.pools[id]
@@ -49,8 +50,14 @@ test('All five dynamic menu quotes agree, with cost, markup and half-stock refus
   assert.ok(order(x,y,4))
   x[17]=market.pools[6001].stock=40
   compare()
-  assert.equal(order(x,y,4),null)
+  assert.equal(order(x,y,4).bill,3641) // milk is no longer required
   assert.equal(order(x,y,2),null)
+  x[0]=market.pools[4000].stock=803
+  compare()
+  assert.ok(order(x,y,4))
+  x[0]=market.pools[4000].stock=802
+  compare()
+  assert.equal(order(x,y,4),null)
   assert.ok(order(x,y,0))
 })
 
@@ -448,7 +455,8 @@ test('Each current dish uses the player recipe, duration, effect and service rat
   const source=[0,16,17,6]
   for(const [id,[units,buffs,seconds,markup]] of menuDefaults().entries()){
     const ticket=order(x,y,id)
-    assert.deepEqual(ticket.items,source.flatMap((i,j)=>Array(units[j]).fill(i)))
+    assert.deepEqual(ticket.items,source.filter((_,j)=>units[j]))
+    assert.deepEqual(ticket.units,units.filter(Boolean))
     assert.equal(markup,1000)
     assert.equal(currentMenu.seconds[id],seconds)
     assert.deepEqual(buffs,currentMenu.effects.map((n,k)=>id===4||id===k?n:0))
@@ -495,7 +503,8 @@ test('Full refill after simultaneous harvests compares a single dish, at most on
   }
   assert.deepEqual(refillBasket(fresh()),{id:-1,beer:0,raw:[0,0,0,0],bill:0})
   assert.deepEqual(refillBasket(ask(1)),{id:1,beer:0,raw:[1,0,0,0],bill:1713})
-  assert.deepEqual(refillBasket(ask(2)),{id:1,beer:1,raw:[0,0,3,0],bill:5688})
+  assert.deepEqual(refillBasket(ask(2)),{id:4,beer:0,raw:[0,0,0,0],bill:3641})
+  assert.deepEqual(refillBasket(ask(2),{feastUnits:[1,1,1,1]}),{id:1,beer:1,raw:[0,0,3,0],bill:5688})
   assert.equal(refillBasket(ask(2),{canDrink:false}).beer,0)
   assert.equal(refillBasket(ask(2),{canDine:false}).id,-1)
   assert.equal(refillBasket(ask(3)).id,4)
@@ -523,8 +532,8 @@ test('A water tap ends on the current tool, a hoe charge continues on the next o
 test('Candidate plot prices, hours, calendar, and menu quantities do not leak into the defaults',()=>{
   const before=current({days:3})
   const explicit=current({days:3,hoursByWallet:Array(13).fill(4),seasonTicks:81000,
-    starterBags:[6,4,3],plotPrices:[500,800,1200,1800,2500,3400,4500,6000],
-    feastUnits:[1,1,1,1],milkOptional:false})
+    starterBags:[6,4,3],plotPrices:[250,500,1200,1800,2500,3400,4500,6000],
+    feastUnits:[3,1,0,1],milkOptional:true,stockBps:100,volumeBps:100,questLimit:65})
   assert.deepEqual(explicit,before)
   for(const input of [
     {plotPrices:[500]}, {plotPrices:Array(8).fill(0)}, {plotPrices:Array(8).fill(1.25)},

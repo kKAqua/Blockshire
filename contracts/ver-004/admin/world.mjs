@@ -23,7 +23,7 @@ const spec = (getter,group,title,impact,defaults,fields,params=[],extra={}) => (
   ...extra,
 })
 const weatherOptions = {revision:'weatherRevision'}
-const areas = (pen) => (pen?[120,800,2000]:[500,800,1200,1800,2500,3400,4500,6000]).map((cost,i)=>{
+const areas = (pen) => (pen?[120,800,2000]:[250,500,1200,1800,2500,3400,4500,6000]).map((cost,i)=>{
   const id = pen ? 7005 : 7004
   const index = pen ? i : i+1
   return spec('expansion',pen?'牧栏解锁':'农田开拓',(pen?'牧栏 ':'地块 ')+(index+1),

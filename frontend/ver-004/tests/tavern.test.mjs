@@ -44,7 +44,7 @@ test('All 5 dishes consume only pooled stock, credit each curve and route only t
     assert.equal(s.seed,Math.round((200-q.price)*100)/100)
     assert.equal(m.unallocated,Math.ceil(q.parts.reduce((a,b)=>a+b)/10)/100)
     assert.deepEqual([m.mealsSold,m.mealCost,m.mealSales],[1,q.cost,q.price])
-    const until=10+[1,2,6,3,6][id]*3600
+    const until=10+[1,2,6,3,3][id]*3600
     assert.equal(meal.until,until)
     assert.ok(activeMeal(meal,until-1))
     assert.equal(activeMeal(meal,until),null)
@@ -208,6 +208,9 @@ test('Verified policy discovers a read-only village. Meal review pins the recipe
     await assert.rejects(plan.validate,/menu changed/)
   }
   ctx.session.market.pools[6001].stock=40
+  assert.equal((await readDish(ctx.c,2)).price,undefined)
+  assert.equal((await readDish(ctx.c,4)).price,36.41)
+  ctx.session.market.pools[4000].stock=802
   assert.equal((await readDish(ctx.c,4)).price,undefined)
   ctx.c.Village.quoteMeal=()=>[wei(4),wei(6)]
   await assert.rejects(readDish(ctx.c,0))
@@ -222,13 +225,15 @@ test('Dish selection compares actual recovery, wallet budget and current prices 
   v.stamina=0
   v.satiety=0
   assert.deepEqual(menu.map(q=>recovery(q,v)),expected)
-  assert.equal(relief(menu,v).id,2)
+  assert.equal(relief(menu,v).id,4)
   v.satiety=2200
   v.stamina=1200
   assert.equal(relief(menu,v).id,1)
   assert.deepEqual(recovery(menu[4],v),[78,88])
   assert.equal(relief(menu,v,5),null)
   menu[1].price=undefined
+  assert.equal(relief(menu,v).id,4)
+  menu[4].price=50
   assert.equal(relief(menu,v).id,2)
   menu[4].price=2
   assert.equal(relief(menu,v).id,4)
@@ -302,7 +307,7 @@ test('Single-meal refill and bag guidance respect price, stock, real cooldown an
   assert.equal(menuAdvice(menu,v,bag,100,104).full.id,4)
   assert.equal(menuAdvice(menu,v,bag,100,104).snack,'')
   assert.match(menuAdvice(menu,v,bag,100,105).snack,/Wheat Beer/)
-  assert.equal(menuAdvice(menu,v,bag,68,105).full,null)
+  assert.equal(menuAdvice(menu,v,bag,36.4,105).full,null)
   assert.match(orderText(menu[4],v),/Unused at cap · 25 satiety, 20 stamina/)
   v.stamina=10000
   assert.match(menuAdvice(menu,v,bag).snack,/Carrot/)
@@ -314,6 +319,30 @@ test('Single-meal refill and bag guidance respect price, stock, real cooldown an
   assert.equal(bag.beer.units,1n)
   assert.equal(bag.stock[0],2n)
   assert.equal(s.market.mealsSold,0)
+})
+
+test('Default Feast only charges wheat, an egg and a berry. Saved six-hour recipes retain their own terms',()=>{
+  const s=createPractice(),m=s.market
+  const q=mealQuote(m,4,0)
+  assert.deepEqual(q.units,[3,1,0,1])
+  assert.deepEqual(q.parts,[1203,1003,0,1104])
+  assert.deepEqual([q.cost,q.price,q.seconds],[33.1,36.41,10800])
+  s.seed=36.41
+  assert.equal(purchaseMeal(s,q,0).until,10800)
+  assert.equal(s.seed,0)
+  assert.equal(m.unallocated,3.31)
+  assert.deepEqual(mealGoods.map(id=>m.pools[id].stock),[1597,440,80,299])
+  const legacy=defaultPlan()
+  legacy.menu[4]=[[1,1,1,1],[2000,3000,800,2500],21600,1000]
+  legacy.kitchen=[3,2,1,1]
+  legacy.demandRules=[0,0]
+  const restored=createMarket(legacy,0)
+  assert.equal(mealQuote(restored,4,0).price,68.81)
+  assert.deepEqual(restored.kitchen,[3,2,1,1])
+  assert.deepEqual(restored.demandRules,[0,0])
+  updateMarket(m,legacy)
+  assert.equal(mealQuote(m,4,0).seconds,21600)
+  assert.equal(s.meal.until,10800)
 })
 
 test('Three-hour Feast trial prices the full four wheat, two eggs and berry order, without a milk requirement',()=>{

@@ -2,7 +2,7 @@
 
 [White paper](../MECHANICS.en.md#economy) · [简体中文](MONETARY.zh-CN.md) · [Treasury simulator](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [Game rules](MECHANICS.en.md#vault)
 
-**24 December 2026 · Genesis 13 preview.** These defaults target a fresh round. No new chain deployment is included. See the [Genesis 13 balance study](PILOT-BALANCE.zh-CN.md) for assumptions, results and remaining risks. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)
+**25 December 2026 · Genesis 13 defaults.** These defaults target a fresh round. No new chain deployment is included. See the [Genesis 13 release study](RELEASE-ECONOMY.zh-CN.md) for assumptions, results and remaining risks. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)
 
 > **Players earn SEED by running their farms.** They grow crops, raise animals, process goods and sell to the official market or other players. In the official market, the sale proceeds are the player's earnings. Harvesting carries no additional mining reward. There are no contribution scores, miner rankings, secondary points or separate rewards to claim.
 
@@ -146,9 +146,9 @@ $$
 
 - Supply cap 240,000 SEED. Opening issue 77,000 including 49,335 for 16 crops, 23,665 for 11 livestock products, 2,000 for public spending, 1,500 for strategic reserves and 500 for operations. The remaining 163,000 cannot be withdrawn.
 - Count each productive farm once per UTC day. Divide the mean for the seven completed days by 13, cap at one and round down to basis points. Missing days count as zero. Day zero has no emission. Use 0.75% of pre-burn headroom scaled by activity, capped at 1,000 whole SEED per day.
-- Limit eligible deficits to 15% of opening reserves. Stop top-ups below 10% depth on either side. Pause top-ups pending human review if total ordinary units traded in a UTC day meet the configured minimum and the smaller side strictly exceeds 30% of the total. The minimum is 0–1,000 basis points of opening inventory. Zero preserves the original ratio test without a volume minimum. Paid meal purchases do not count toward this signal. This signal detects two-way volume and cannot establish intent.
+- Limit eligible deficits to 15% of opening reserves. Stop top-ups below 10% depth on either side. Pause top-ups pending human review if total ordinary units traded in a UTC day meet the configured minimum and the smaller side strictly exceeds 30% of the total. The minimum defaults to 100 basis points of opening inventory and can range from 0 to 1,000. Zero preserves the original ratio test without a volume minimum. Paid meal purchases do not count toward this signal. This signal detects two-way volume and cannot establish intent.
 
-**New raw goods requests.** The owner may set an inventory buffer of 0–5,000 basis points. Zero disables this filter. A positive setting stops new requests for that good once stock reaches opening units multiplied by (10,000 + buffer) / 10,000. Accepted rewards, watering and processed goods are unaffected. Daily limits and available quest funds still apply. [Scenario data and reproducible tests in Chinese](VILLAGE-DEMAND.zh-CN.md) distinguish rejected requests from orders excluded by the daily limit.
+**New raw goods requests.** The inventory buffer defaults to 100 basis points. The owner may set it to 0–5,000 basis points. Zero disables this filter. A positive setting stops new requests for that good once stock reaches opening units multiplied by (10,000 + buffer) / 10,000. Accepted rewards, watering and processed goods are unaffected. Daily limits and available quest funds still apply. [Scenario data and reproducible tests in Chinese](VILLAGE-DEMAND.zh-CN.md) distinguish rejected requests from orders excluded by the daily limit.
 - Recycle existing funds before minting for remaining deficits. A quarter of the daily budget becomes available every six hours. Distribute proportionally. Anyone may settle and trades advance settlement. Without a call there is no automatic execution. Entire missed days expire.
 - At full activity, a 900 deficit with 650 available requires at most 250 of new issuance.
 
@@ -205,7 +205,7 @@ Only settled, unallocated SEED can enter a distribution. Multiply net revenue by
 
 | Account | Opening balance and cap | Default share of public receipts | Proposed share of 1,000 | Payment rule |
 |---|---:|---:|---:|---|
-| Quests | 1,400 | 60% | 600 | Reserve on acceptance, pay on completion and release unused commitments on expiry. Default daily limits are 100 globally and 36 per wallet. Deliveries require unused production after acceptance. |
+| Quests | 1,400 | 60% | 600 | Reserve on acceptance, pay on completion and release unused commitments on expiry. Default daily limits are 65 globally and 36 per wallet. Deliveries require unused production after acceptance. |
 | Livestock | 400 | 30% | 300 | One per breed by default. Across breeds, at most three animals and 120 SEED per UTC day. |
 | Events | 200 | 10% | 100 | An administrator must specify the recipient, amount and a nonzero purpose for each payment. |
 
@@ -290,7 +290,7 @@ An activated player with a playable farm can order from the Tavern Maid. The men
 | Omelette | 1 egg | 30% less water drawn from the well for 2 h | 10.03 | 11.04 |
 | Milk bun | 1 wheat, 1 milk | +8 percentage points of progress at first manual watering for 6 h | 41.48 | 45.63 |
 | Berry pie | 1 wheat, 1 strawberry | 25% relative increase in taming chance for 3 h | 15.05 | 16.56 |
-| Feast | 1 wheat, 1 egg, 1 milk, 1 strawberry | All four effects for 6 h | 62.55 | 68.81 |
+| Feast | 3 wheat, 1 egg, 1 strawberry | All four effects for 3 h | 33.10 | 36.41 |
 
 Each row is an independent opening quote in SEED. For quantities $q_i$ and pool balances $X_i,Y_i$, calculate in cents with markup $m$ in basis points.
 
@@ -299,7 +299,7 @@ C=\sum_{i:q_i>0}\left\lceil\frac{Y_i q_i}{X_i-q_i}\right\rceil,\qquad
 B=\left\lceil\frac{C(10000+m)}{10000}\right\rceil
 $$
 
-Each pool receives its own term of $C$. Only $B-C$ is service revenue. With a default markup of 1,000 basis points, a feast routes 62.55 to the pools and 6.26 to public revenue.
+Each pool receives its own term of $C$. Only $B-C$ is service revenue. With a default markup of 1,000 basis points, a feast at opening prices routes 33.10 to the pools and 3.31 to public revenue.
 
 Each wallet can have one active meal. [Recovery and duration](MECHANICS.en.md#menu) depend on the dish. Orders cannot overlap. Recipe edits affect later orders. Reductions subtract the rounded-down discount from the action cost. First watering and taming chance are capped at 100%. A 25% relative bonus takes a 30% taming chance to 37.5%. The game applies the relative increase to the existing multiplier before the final probability calculation. Elapsed growth and completed feeds remain unchanged.
 
@@ -313,7 +313,7 @@ Keep all nine plots available. The [nine-plot study](NINE-PLOTS.zh-CN.md) compar
 
 The first settlement after UTC rollover takes a closing price before consumption. Surplus means units above opening inventory. No close transfers player inventory, mints a reward for consumption or charges a second time for a skipped day.
 
-1. **Public kitchen.** Serve up to three meals, limited to one per distinct productive farm on the previous UTC day and to complete portions of two wheat, one egg and one milk. The cap can be 0–1,000. A zero cap pauses public service. Wheat and eggs require 1–100 units each. Milk at 1–100 remains mandatory. Setting milk to zero enables an optional side, using at most one surplus milk per complete wheat-and-egg serving. The daily event reports the amount used. Paid recipes are independent. With three active farms and surplus of 12 wheat, eight eggs and five milk, three meals leave six, five and two units for the village.
+1. **Public kitchen.** Serve up to three meals, limited to one per distinct productive farm on the previous UTC day and to complete portions of two wheat and one egg. Milk is optional by default. The cap can be 0–1,000. A zero cap pauses public service. Wheat and eggs require 1–100 units each. Milk at 1–100 remains mandatory. Setting milk to zero enables an optional side, using at most one surplus milk per complete wheat-and-egg serving. The daily event reports the amount used. Paid recipes are independent. With three active farms and surplus of 12 wheat, eight eggs and five milk, three meals leave six, five and two units for the village.
 2. **Village.** Let $P$ be the sum of distinct harvested plot counts over seven completed UTC days. Let $d$ be daily demand in hundredths of a unit per plot, $f$ the current seasonal multiplier in basis points and $r$ the previous division remainder. Set $N=\max(91,P)df+r$. Consume the smaller of remaining surplus and $\lfloor N/7{,}000{,}000\rfloor$. Keep only $N\bmod 7{,}000{,}000$. Unfilled whole units expire.
 3. **Spoilage.** For remaining surplus $U>0$, decay rate $b$ in basis points and prior remainder $s$, retire $\lfloor(Ub+s)/10000\rfloor$ units and keep the remainder modulo 10,000. An empty surplus resets the remainder. Each deduction destroys actual goods. The events `KitchenClosed`, `Consumed` and `Spoiled` report the separate channels.
 
@@ -338,7 +338,9 @@ The season at settlement advances every 81,000 game ticks from the world epoch. 
 - Use the [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&plaza=1&economy=1) to rehearse trades. The [NFT Studio asset page](https://kkaqua.github.io/Blockshire/toolbox/assets/?asset=Farm%2F1%2F4000) reads the same scenario by commodity ID. All three tools share saved inputs in the same browser on the same site. Market prices stay separate from intrinsic NFT traits.
 - [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) and [practice model](../../frontend/ver-004/game/monetary.mjs). Simulator edits cannot withdraw funds or modify deployed pool principal.
 
-### Pilot results and outstanding risks
+### Historical pilot results and outstanding risks
+
+For the active defaults, see the [Genesis 13 release study in Chinese](RELEASE-ECONOMY.zh-CN.md).
 
 The [reproducible balance study](PILOT-BALANCE.zh-CN.md) uses 13 characters in 13 wallets with five plains, four coastal and four highland farms. Paired runs apply the same demand, work, stock and travel assumptions to both menus. A separate stress case compares combinations that can immediately refill both bars after work on up to three farms. The earlier random breakfast model remains a historical reference. Check spending per wallet, orders per dish, cooked surplus, meal ingredients, reserve funding and farm expansion after 30, 60 and 90 days. Secondary beer sales are excluded. No modeled sales or reference prices trigger issuance.
 

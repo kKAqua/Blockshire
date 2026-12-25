@@ -128,6 +128,8 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   assert.deepEqual([...rows.keys()],['farms','draw'])
   const operating=operatingSnapshot(s)
   assert.deepEqual(structuredClone(admin.operatingDefaults().cultivation),operating.cultivation)
+  assert.deepEqual(operating.cultivation.tiers.map(([cost])=>cost),[250,500,1200,1800,2500,3400,4500,6000])
+  assert.deepEqual([s.questBudget.globalLimit,s.questBudget.walletLimit],[seed(65),seed(36)])
   const legacy=structuredClone(operating)
   delete legacy.cultivation
   await admin.saveOperating(legacy,0)
@@ -141,11 +143,14 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   operating.cultivation.life=20
   assert.throws(()=>admin.saveOperating(operating,2))
   // Preserve legacy economic plans and never synchronize a wallet's vitals.
-  const plan={...defaultPlan(),pools:{}}
+  const plan={...defaultPlan(),pools:{},demandRules:[0,0],kitchen:[3,2,1,1]}
   delete plan.beer
   delete plan.vitality
   await admin.saveEconomy(plan,0)
-  assert.equal((await load('editor')).read('economy').vitality,undefined)
+  const previous=(await load('editor')).read('economy')
+  assert.equal(previous.vitality,undefined)
+  assert.deepEqual(previous.kitchen,[3,2,1,1])
+  assert.deepEqual(previous.demandRules,[0,0])
   assert.equal((await load('admin','true')).get('Farm/1/6100'),undefined)
   const next={...plan,vitality:[...defaultVitality],beer:[4,10,20,600],kitchen:[3,2,1,0],demandRules:[100,100]}
   for(const terms of [null,[1],[5001,0],[100,1001],[-1,0],[0,1.2],[0,0,0],['1',0]])

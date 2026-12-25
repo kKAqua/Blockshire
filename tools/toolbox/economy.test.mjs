@@ -149,7 +149,7 @@ import {createMarket,defaultPlan,goodsIds,mealQuote} from '../../frontend/ver-00
 test('all 27 season presets, 3 public accounts, 5 meal quotes and margins agree with practice',()=>{
   const defaults=defaultPlan(),m=createMarket(null)
   const v=villageDefaults(goodsIds)
-  for(const key of ['budget','menu','seasonRules'])assert.deepEqual(v[key],defaults[key])
+  for(const key of ['budget','menu','seasonRules','demandRules','kitchen'])assert.deepEqual(v[key],defaults[key])
   const pools=Object.fromEntries(tavernGoods.map(id=>{
     const p=m.pools[id]
     return [id,{stock:p.stock,reserve:p.reserve*100,opening:p.x}]
@@ -160,6 +160,7 @@ test('all 27 season presets, 3 public accounts, 5 meal quotes and margins agree 
     assert.equal(Number(q.price)/100,game.price)
     assert.equal(q.profit,q.price-q.cost)
   }
+  assert.equal(menuQuote(v.menu[4],pools).price,3641n)
   pools[4000].stock=800
   assert.equal(menuQuote(v.menu[0],pools),null)
   assert.ok(menuQuote(v.menu[1],pools))

@@ -14,10 +14,11 @@ const day = 900
 const minutes = 30
 const well = 10800
 const trough = 1036800
-import {createMarket,goodsIds,trade} from '../../../frontend/ver-004/game/monetary.mjs'
+import {createMarket,goodsIds,trade,mealQuote} from '../../../frontend/ver-004/game/monetary.mjs'
 const launch=createMarket(null,0)
 const initial=launch.supply
-const plots=[500,800,1200,1800,2500,3400,4500,6000]
+import {releaseDefaults} from './pilot-balance.mjs'
+const plots=releaseDefaults.plotPrices
 const wear=[5,10,15,20,25,30,40,55]
 const pens=[120,800,2000]
 const climates = ['plains', 'coast', 'highlands']
@@ -174,6 +175,15 @@ const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).p
 requireIncludes(balance, pack([...plots, ...pens], 2))
 requireIncludes(balance, pack([...wear, 1, 1, 1], 1))
 const monetary=solidity('MonetaryPolicy')
+requireIncludes(board,'globalBudget='+releaseDefaults.questLimit+'ether')
+requireIncludes(board,'walletBudget=36ether')
+requireIncludes(monetary,'kitchen=Recipe('+launch.kitchen+')')
+requireIncludes(solidity('VillageEconomy'),'demandRules=DemandRules('+launch.demandRules+',1)')
+assert.deepEqual(launch.demandRules,[releaseDefaults.stockBps,releaseDefaults.volumeBps])
+assert.deepEqual(launch.kitchen,[3,2,1,releaseDefaults.milkOptional?0:1])
+assert.deepEqual(launch.menu[4],[releaseDefaults.feastUnits,releaseDefaults.plan.effects,releaseDefaults.plan.seconds[4],1000])
+const feast=mealQuote(launch,4,1)
+assert.equal(feast.price,36.41)
 requireIncludes(assets,'MAX_SUPPLY='+launch.cap+'ether')
 requireIncludes(monetary,'seed.settleSupply('+initial+'ether,0)')
 requireIncludes(monetary,'shares=['+launch.shares+']')
@@ -380,7 +390,7 @@ const starts=[0,7,2].map((i,k)=>{
 assert.equal(starts[0][3],15.8)
 const fullBuild = sum(plots) + sum(pens) + toolPrices[7004] + 2 * toolPrices[7005]
 assert.equal(sum(wear),200)
-assert.equal(fullBuild,23900)
+assert.equal(fullBuild,23350)
 
 // Topping up a partially filled can replaces only the missing water. Simulate a
 // complete 100-use tool to count leftover water discarded on its last use.
@@ -489,8 +499,8 @@ const chickenMargin=productPrices[0].buyback-reserveMealValue
 const routeRepair=100
 const buildWithFeeders=fullBuild+pens.length*unlockPrice+routeRepair
 const tripleBuild=3*buildWithFeeders+2*(toolPrices[7004]+toolPrices[7005])
-assert.equal(buildWithFeeders,24240)
-assert.equal(tripleBuild,73120)
+assert.equal(buildWithFeeders,23690)
+assert.equal(tripleBuild,71470)
 // Project a single occupied spot under the initial clock, without weather loss.
 // Adoption starts the care clock. A meal resets it. Collection first settles the
 // previous batch, then the same reserve is used at the idle interval.
@@ -672,6 +682,12 @@ const report = `# BlockShire Ver. 004 Genesis 13 农牧经济测算
 
 ${table(['作物','免费播种次数','晴天收获量','首笔税后实收','同量第 13 笔'],starts)}
 
+## 委托、补池与盛宴
+
+每个 UTC 日的委托上限为全服 ${releaseDefaults.questLimit} SEED、每钱包 36 SEED。六种原料交货委托在库存达到开池量的 ${100+releaseDefaults.stockBps/100}% 时暂停接新单。已接单按原条件交付。普通买卖合计达到开池实物的 ${releaseDefaults.volumeBps/100}% 且较小方向严格超过两向总量的 30%，日结暂停补池，需人工复核。
+
+公共厨房按剩余原料配餐，牛奶可选。付费盛宴用 3 小麦、1 鸡蛋、1 草莓，增益持续 ${feast.seconds/3600} 小时。开池时取料 ${feast.cost.toFixed(2)} SEED，连同 10% 服务加价共 ${feast.price} SEED。价格随各商品池变化。
+
 ## 官方交易
 
 开服共发行 ${initial} SEED，存量上限 ${launch.cap}。以下 27 个池合计 ${liquidity}，另有公共预算 2,000、战略储备 1,500、运营 500。每行试卖一份均从开池状态独立计算，已扣 1% 税，金额按分结算。
@@ -834,7 +850,7 @@ ${table(['方案', '作物和畜群', '总地块', '总栏数', '日均需水', 
 
 ## 复算
 
-在 contracts/ver-004 下执行 node scripts/economy.mjs --check。脚本核对合约与前端商品参数、双份创世配置、起步收获、生产用水、养殖和工具成本。测试不构成真实市场价格预测。
+在 contracts/ver-004 下执行 node scripts/economy.mjs --check。用 node scripts/nine-plots.mjs release 复算 360 日经营与逐地 84 日回本情况，用 node scripts/season-play.mjs 24 release 复算 14 日分段经营。脚本核对合约与前端商品参数、双份创世配置、起步收获、生产用水、养殖和工具成本。测试不构成真实市场价格预测。
 `
 const dir = new URL('../../../docs/ver-004/', import.meta.url)
 const dest = new URL('ECONOMY.zh-CN.md', dir)

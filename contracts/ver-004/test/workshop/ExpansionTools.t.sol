@@ -119,8 +119,8 @@ contract ExpansionToolsTest is WorkshopFixture {
         station.claimTool(HOE);
         tools.setApprovalForAll(address(market), true);
         market.list(address(tools), HOE, 1, 2 ether, uint64(block.number + 500));
-        seed.approve(address(station), 500 ether);
-        station.unlockPlot(1, 500 ether);
+        seed.approve(address(station), 250 ether);
+        station.unlockPlot(1, 250 ether);
         assert(market.status(1) == Marketplace.Status.Moved);
         market.list(address(tools), HOE, 1, 2 ether, uint64(block.number + 500));
         vm.stopPrank();

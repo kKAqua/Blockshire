@@ -46,7 +46,7 @@ export function paymentArgs(to,amount,purpose,balance){
 }
 export function demoFiscal(){
   const market=createMarket(null)
-  return {...market,kitchen:market.kitchen??[3,2,1,1],activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
+  return {...market,activityBps:0,liquidity:wei(Object.values(market.pools).reduce((a,p)=>a+p.reserve*100,0)),
     strategy:wei(market.strategy*100),ops:wei(market.ops*100),market:wei(market.market*100)}
 }
 export function policyState(c,at){

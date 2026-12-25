@@ -185,6 +185,11 @@ try{
   for(const page of [admin,assets,editor]){
     await page.waitForFunction(()=>BS.read('economy')?.pools['Farm/1/4000']?.reserve===4400,null,{timeout:10000})
     assert.equal(await pane(page).locator('#revision').textContent(),'1')
+    // Editing the bread and a pool must preserve the new shared defaults.
+    assert.deepEqual(await page.evaluate(()=>{
+      const {menu,kitchen,demandRules}=BS.read('economy')
+      return [menu[4][0],menu[4][2],menu[4][3],kitchen,demandRules]
+    }),[[3,1,0,1],10800,1000,[3,2,1,0],[100,100]])
   }
   for(const page of [admin,assets,editor]){
     assert.deepEqual(await page.evaluate(()=>{

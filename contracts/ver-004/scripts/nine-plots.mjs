@@ -1,5 +1,5 @@
 // Standalone Genesis 13 experiment. No RPC, wallet or release configuration.
-import {simulate,currentMenu} from './pilot-balance.mjs'
+import {simulate,archived,releaseDefaults,currentMenu} from './pilot-balance.mjs'
 import {toolPrices} from './economy-data.mjs'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
@@ -12,6 +12,7 @@ const base={
 }
 const lighter={plotPrices:prices.with(5,20),hoePrice:60}
 const cases={
+  release:{...releaseDefaults,starterBags:[6,4,3],seasonTicks:81000,deliver:true,useFertilizer:true},
   lowerCost:lighter,
   lowerCostGoods:{...lighter,voluntary:{weeklySpendBps:3000,useGoods:true}},
   control:{},doubleDemand:{demandScale:2,pairedDays:0},
@@ -29,9 +30,12 @@ const pct=(a,n)=>n?rounded(100*a/n):null
 export function scenario(name,paths=24) {
   assert.ok(Object.hasOwn(cases,name)&&Number.isSafeInteger(paths)&&paths>0)
   const opts={...base,...cases[name]},runs=[]
+  const run=name==='release'?simulate:archived
   for(let j=0;j<paths;j++){
-    const {users,rows,last,pools,delta}=simulate({...opts,seed:2312+7919*j})
-    runs.push({users,last,pools,delta,avgBusy:sum(rows.slice(-28).map(r=>r.busy))/28,
+    const {users,rows,last,pools,delta}=run({...opts,seed:2312+7919*j})
+    runs.push({users,last,pools,delta,
+      falling:rows[303].liquidity>rows[331].liquidity&&rows[331].liquidity>last.liquidity,
+      avgBusy:sum(rows.slice(-28).map(r=>r.busy))/28,
       lateFeasts:last.soldByDish[4]-rows[89].soldByDish[4]})
   }
   const med=fn=>rounded(median(runs.map(fn)))
@@ -39,6 +43,15 @@ export function scenario(name,paths=24) {
   for(const key of ['plots','busy','cash','liquidity','supply','minted','burned','recycled','village',
       'portion','spoil','voluntarySpend','ingredientsPaid','festivalUnits','paused','daysValid'])
     result[key]=med(r=>r.last[key])
+  if(name==='release'){
+    result.second=med(r=>median(r.users.map(w=>w.dates[0]||361)))
+    result.allOpen=med(r=>r.users.filter(w=>w.fields===9).length)
+    result.falling=runs.filter(r=>r.falling).length
+    result.shortQuest=runs.filter(r=>r.last.refused>0).length
+    result.menu=currentMenu.seconds.map((_,i)=>sum(runs.map(r=>r.last.soldByDish[i])))
+    for(const k of ['goodsTasks','goodsRewards','orders','paid','margin','fertilizerUsed','toolSpend','drunk','consumed'])
+      result[k]=med(r=>r.last[k])
+  }
   result.pools=runs[0].pools.map(({id},i)=>({
     id,stockPct:med(r=>100*r.pools[i].stock/r.pools[i].openingStock),
     reservePct:med(r=>100*r.pools[i].reserve/r.pools[i].openingReserve),
