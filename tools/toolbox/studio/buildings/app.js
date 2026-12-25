@@ -3,6 +3,13 @@ const el=id=>document.getElementById(id)
 const display=el('scene'),paint=display.getContext('2d',{alpha:false})
 const ui={mode:'plaza',site:null,turn:0,v:null,hover:null,way:[],arrival:null,ready:false}
 const cam={x:1685,y:747,k:1,zoom:1,panX:0,panY:0,anchor:null}
+const indoorCam={wide:true,zoom:1,arrival:false,transition:null}
+function setIndoorView(wide){
+ indoorCam.arrival=false
+ indoorCam.wide=wide
+ indoorCam.transition=reduced?null:{start:performance.now(),k:cam.k,x:cam.x,y:cam.y}
+ reposition();updateControls()
+}
 const keys=new Set()
 const mapMode=()=>ui.mode==='plaza'
 const isInside=()=>ui.mode==='ground'||ui.mode==='upper'
@@ -41,7 +48,7 @@ function step(dt){
    if(f.progress===1){
      ui.flight=null
      if(f.up)showSite(ui.site,'upper',ui.turn,true)
-     else{hero.pos=[49,11];hero.moving=false}
+     else{hero.pos=roomPlan.bottom;hero.moving=false}
    }
    return
  }
@@ -67,6 +74,7 @@ function step(dt){
    }
    if(!ui.way.length){finishWalk();return}
  }
+ if(v&&indoorCam.arrival&&prev!==hero.pos)setIndoorView(false)
  const d=norm(prev,hero.pos)
  hero.moving=d>.001
  if(hero.moving){
@@ -97,7 +105,10 @@ function updateControls(){
  for(const id of ['maptools','controls'])el(id).hidden=!map
  for(const id of ['views','options','back','notes'])el(id).hidden=map
  el('frame').className=map?'':inside?'indoor':'model'
- el('shell').hidden=!inside
+ el('controls').hidden=!(map||inside)
+ el('roomZoom').hidden=el('shell').hidden=!inside
+ el('roomZoom').textContent=indoorCam.wide?'跟随人物':'室内全景'
+ el('roomZoom').classList.toggle('on',indoorCam.wide)
  for(const id of ['labels','night','grid','follow','shell','clay','wide']){
    const active=id==='wide'?!optState.follow&&cam.zoom===1:id==='shell'?optState.empty:id==='clay'?optState.grey:optState[id]
    el(id).classList.toggle('on',active);el(id).setAttribute('aria-pressed',String(active))
@@ -107,11 +118,13 @@ function updateControls(){
    b.classList.toggle('on',b.dataset.mode===ui.mode)
    b.hidden=!!(site?.small&&['ground','upper'].includes(b.dataset.mode))
  }
- el('angle').textContent=(ui.turn*90)+'°'
+ el('angle').textContent=Math.round(ui.turn*90)+'°'
+ el('modelAngle').hidden=map||inside
+ el('modelAngle').value=Math.round(ui.turn*90)
  el('area').textContent=map?'河畔广场':site.name
  el('sub').textContent=map?'RIVER MARKET':site.title.toUpperCase()
  el('hint').textContent=map?(optState.grid?'绿色为可行走区域，金色为入口，橙色为建筑占地。':'点击地面行走，点击建筑前往。方向键移动，E 互动，滚轮缩放。'):inside?
-   '点击楼梯换层，点击地面移动。方向键行走，E 互动，Esc 回到广场。':site.note
+   '点击地面行走，滚轮缩放。点楼梯换层，E 互动。':site.note
  el('save').textContent=map?'导出全景':'导出拆分图'
  el('act').hidden=map||site?.small
  el('act').textContent=inside?(ui.mode==='upper'?'走下楼梯':'走上楼梯'):'进入一楼'
@@ -134,6 +147,21 @@ function reposition(){
    cam.x=limit(centre[0]+cam.panX,a,W,w/k)
    cam.y=limit(centre[1]+cam.panY,b,H,h/k)
    cam.k=k
+ }else if(isInside()){
+   const v=ui.v,wide=.96*Math.min(w/v.w,h/v.h)
+   const follow=clamp(Math.min(w/1030,h/780),.48,1.65)*indoorCam.zoom
+   cam.k=indoorCam.wide?wide:Math.max(wide,follow)
+   const [x,y]=roomPoint(v,hero.pos)
+   // Follow the player's torso, staying within the room at its far edges.
+   const constrain=(at,n,p)=>p>=n?n/2:clamp(at,p/2,n-p/2)
+   cam.x=constrain(x,v.w,w/cam.k)
+   cam.y=constrain(y-13*v.s,v.h,h/cam.k)
+   if(indoorCam.transition){
+     const from=indoorCam.transition,p=clamp((performance.now()-from.start)/520,0,1)
+     const k=p*p*(3-2*p)
+     for(const key of ['k','x','y'])cam[key]=from[key]+k*(cam[key]-from[key])
+     if(p===1)indoorCam.transition=null
+   }
  }else{
    cam.x=ui.v.w/2;cam.y=ui.v.h/2
    cam.k=Math.min(w/ui.v.w,h/ui.v.h)
@@ -149,7 +177,7 @@ function refresh(){
  if(!map){
    ui.v=renderSite(ui.site,ui.mode,ui.turn,{w:1056,h:790,grey:optState.grey,empty:optState.empty})
    ui.v.upper=ui.mode==='upper'
-   if(isInside()&&!walkable(...hero.pos,ui.v))hero.pos=ui.v.upper?[33,-24]:[28,37]
+   if(isInside()&&!walkable(...hero.pos,ui.v))hero.pos=ui.v.upper?roomPlan.top:roomPlan.entry
  }
  updateControls()
  resize()
@@ -161,12 +189,13 @@ function openView(s,mode,turn,fromStair=false){
  el('status').hidden=true
  document.body.classList.remove('open')
  Object.assign(ui,{mode,site:s,turn,hover:null})
+ indoorCam.transition=null
  if(map){
    if(previous)hero.pos=door(previous)
    hero.dir=0
  }else if(!same){
    optState.empty=optState.grey=false
-   hero.pos=mode==='upper'?[33,-24]:fromStair?[49,11]:[28,37]
+   hero.pos=mode==='upper'?roomPlan.top:fromStair?roomPlan.bottom:roomPlan.entry
    hero.dir=mode==='upper'?1:2
  }
  refresh()
@@ -175,6 +204,10 @@ function openView(s,mode,turn,fromStair=false){
 function showSite(s,mode='outside',turn=0,fromStair=false,remember=true){
  if(!ui.ready||!s)return
  if(s.small&&['ground','upper'].includes(mode))mode='outside'
+ if(mode==='ground'||mode==='upper'){
+   if(!isInside()||s!==ui.site||!fromStair&&mode!==ui.mode){indoorCam.wide=true;indoorCam.arrival=true;indoorCam.zoom=1}
+   turn=Math.round(turn)&3
+ }
  openView(s,mode,turn,fromStair)
  if(remember)saveHash(s.id+'/'+mode+'/'+turn)
 }
@@ -199,7 +232,7 @@ function restore(){
    }
  }
  const s=sites.find(site=>site.id===id)
- if(s)showSite(s,['outside','exploded','ground','upper'].includes(mode)?mode:'outside',Number(turn)&3,false,false)
+ if(s)showSite(s,['outside','exploded','ground','upper'].includes(mode)?mode:'outside',Number.isFinite(+turn)&&+turn>=0&&+turn<4?+turn:0,false,false)
  else returnStreet(true)
 }
 function overhead(){
@@ -211,6 +244,14 @@ function overview(follow=false){
  updateControls();reposition()
 }
 function zoom(q,p){
+ if(isInside()){
+   const base=clamp(Math.min(display.width/1030,display.height/780),.48,1.65)
+   const level=Math.min(display.width/ui.v.w,display.height/ui.v.h)/base
+   indoorCam.zoom=clamp((indoorCam.wide?level:indoorCam.zoom)*q,level,1.85)
+   indoorCam.wide=indoorCam.zoom<=level
+   indoorCam.arrival=false;indoorCam.transition=null
+   reposition();updateControls();return
+ }
  if(!mapMode())return
  const old=cam.zoom
  if(optState.follow){
@@ -235,9 +276,9 @@ function pickStop(p){
    const [x,y]=v.V(stop.anchor)
    if(Math.hypot(p[0]-x,p[1]-y)<v.s*(stop.kind==='stair'?20:11))return stop
    if(stop.kind==='stair'&&!v.upper){
-     for(let i=0;i<16;i++)if(norm(p,v.V([53,4*i,8-3.3*i]))<v.s*10)return stop
+     for(let i=0;i<16;i++)if(norm(p,v.V([143,4*i,-56-3.3*i]))<v.s*10)return stop
    }
-   if(stop.kind==='maid'&&norm(p,v.V([-52,18,-6]))<v.s*14)return stop
+   if(stop.kind==='maid'&&norm(p,v.V([-142,18,-6]))<v.s*14)return stop
  }
 }
 function atPointer(e){
@@ -283,12 +324,22 @@ display.onpointerup=e=>{
  drag=null
 }
 display.onpointercancel=e=>{if(edit.active)planUp(e,true);else drag=null}
-display.onpointerleave=()=>ui.hover=null
+display.onpointerleave=()=>{ui.hover=null;edit.cursor=null}
 display.onwheel=e=>{
- if(!ui.ready||!mapMode()||edit.drag)return
+ if(!ui.ready||(!mapMode()&&!isInside())||edit.drag)return
  e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),coords(e))
 }
-function rotate(n){if(ui.site)showSite(ui.site,ui.mode,(ui.turn+n)&3)}
+function rotate(n){
+ if(ui.site)showSite(ui.site,ui.mode,isInside()?(ui.turn+n)&3:(Math.round(ui.turn*90)+n*15+360)%360/90)
+}
+el('roomZoom').onclick=()=>{indoorCam.zoom=1;setIndoorView(!indoorCam.wide)}
+let modelRequest=0
+el('modelAngle').oninput=()=>{
+ if(!modelRequest)modelRequest=requestAnimationFrame(()=>{
+   modelRequest=0
+   if(ui.site&&!isInside())showSite(ui.site,ui.mode,(+el('modelAngle').value%360)/90)
+ })
+}
 function interact(){
  if(ui.flight)return
  const v=roomView()
@@ -303,6 +354,7 @@ function interact(){
 }
 addEventListener('keydown',e=>{
  if(edit.active)return planKeyDown(e)
+ if(e.target===el('modelAngle')&&e.key.startsWith('Arrow'))return
  if(!ui.ready||el('record').open||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(k==='escape'){returnStreet();return}
@@ -403,11 +455,12 @@ function animate(now){
  else if(isInside())drawRoom(paint,ui.v,time,ui.way,ui.flight)
  else paint.drawImage(ui.v.canvas,0,0)
 }
-const files={ground:'ground.webp',rail:'rail.png',walker:'walker.png'}
+const files={scenery:'scenery.webp?v=square2',ground:'ground.webp?v=square2',rail:'rail.png',walker:'walker.png'}
 async function start(){
  await Promise.all(Object.entries(files).map(async([k,file])=>{
    const im=new Image();im.src=file;await im.decode();textures[k]=im
  }))
+ preparePaving()
  loadPlan()
  pave()
  for(const s of sites){

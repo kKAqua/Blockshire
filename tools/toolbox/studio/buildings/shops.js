@@ -673,3 +673,181 @@ function shopStructure(g,t,mode){
  }
 }
 
+
+// A room has a much larger usable footprint than the cutaway in the plaza
+// archive. Build its stock at the original scale, using the model kit's part
+// pivots so lamps, nested details and walk blockers move together.
+function fittedHall(g,anchors,draw){
+  const fit=modelKit(Object.fromEntries(Object.entries(anchors).map(
+    ([name,[x,z,turn=0,hide=false]])=>[name,{x,z,turn,hide}])))
+  fit.rotateRoom=g.rotateRoom
+  fit.hall=true
+  fit.group('inside')
+  draw(fit)
+  for(const face of fit.faces)g.faces.push(face)
+  g.parts.push(...fit.parts)
+  g.lights.push(...fit.lights)
+}
+
+// A flat woven border leaves even the narrow side aisles walkable.
+function hallMat(g,name,x,z,w,d,base,trim,edge='#522136'){
+  g.part(name,x,z,w,d,0,'rug',()=>{
+    const {box,beam}=g
+    box(x,.2,z,w,.39,d,edge)
+    box(x,.41,z,w-1.24,.11,d-1.24,trim)
+    box(x,.48,z,w-2.43,.1,d-2.43,base)
+    for(const a of [-1,1]){
+      box(x+a*(w/2-2.23),.55,z,.36,.08,d-3.96,trim)
+      box(x,.55,z+a*(d/2-2.23),w-3.96,.08,.36,trim)
+      for(const b of [-1,1]){
+        const u=x+a*(w/2-5),v=z+b*(d/2-5)
+        for(const s of [-1,1])for(const t of [-1,1])
+          beam([u+s*2.8,.62,v],[u,.62,v+2.8*t],.42,trim)
+      }
+    }
+  })
+}
+
+function shopInsideSpacious(g,tailor){
+  const walls=shopWalls(g)
+  const anchors={
+    'Rose garden carpet':[28,42],'Sprout carpet':[28,44],
+    'Shears banner':[-39,-106],'Joiner’s banner':[-39,-106],
+    'Brass lamp west':[-109,-104],'Brass lamp east':[53,-104],
+    'Brass lamp south':[-150,82],'Trailing ivy':[-150,-83],
+    'Fabric dresser':[-145,-54],'Maple dresser':[-145,-54],
+    'Silk and thread shelf':[27,-105],'Garnet dress':[0,45],
+    'Peacock dress':[56,45],'Brass clothes rail':[-143,-9],
+    'Seamstress table':[-92,45],'Gold fitting mirror':[69,-62],
+    'Velvet fitting booth':[96,-81],'Joiner’s tools':[28,-105]
+  }
+  // Named catalogue pieces share the same pivot convention as custom props.
+  const stock=tailor?[
+    [13,-52,40,-111,47],[9,-36,16,-92,32],[14,52,24,81,-48],[16,60,16,115,-82]
+  ]:[
+    [18,31,-21,98,-95],[20,-60,8,-146,60],[21,-56,28,-120,47],
+    [24,-40,24,81,30],[7,8,-36,29,-95],[11,28,-40,53,-97],
+    [27,54,32,125,81],[16,60,23,137,82],[30,36,-40,-60,-105]
+  ]
+  for(const [id,u,v,x,z] of stock)anchors[specs[id-1][0]+' '+u+' '+v]=[x,z,0,specs[id-1][3]==='wall'&&!walls.back]
+  fittedHall(g,anchors,fit=>shopInside(fit,tailor))
+  const {box:B,beam:L,ball:O,cyl:C}=g
+  const oak='#965039',pine='#d2884d',brass='#d79142',gold='#ffd685',ink='#442134'
+  const teal='#24625f',wine='#882e46',red='#bd3d50',cream='#ffe0a2'
+  const silk=[teal,red,cream,'#725494','#68ab79',wine]
+  const part=(key,x,z,w,d,fn)=>g.part(key,x,z,w,d,0,'floor',()=>fn(x,z))
+  function collection(items){for(const item of items)g.item(...item)}
+  function sampleTable(name,x,z,paint){
+    part(name,x,z,36,14,(x,z)=>{
+      for(const a of [-1,1])for(const b of [-1,1]){
+        B(x+15*a,5,z+5*b,2.2,10,2.2,oak)
+        B(x+15*a,1,z+5*b,2.6,1.5,2.65,brass)
+      }
+      B(x,10,z,36,2,14,ink);B(x,11,z,36.4,1.3,14.3,pine)
+      B(x,11.82,z,32,.47,12.5,tailor?wine:teal)
+      for(const s of [-1,1])B(x+15*s,12.09,z,.42,.18,12.48,gold)
+      paint(x,12.11,z)
+    })
+  }
+  hallMat(g,'Entry weave',28,88,22,31,tailor?wine:teal,brass)
+  if(walls.back)collection([[44,-137,-104],[44,-18,-104],[44,112,-104]])
+  if(walls.left)collection([[44,-150,24,3],[44,-150,-27,3]])
+  for(const [x,z] of [[-137,-104],[-18,-104],[112,-104],[-150,24],[-150,-27]]){
+    if(x===-150?walls.left:walls.back)g.light(x,37,z,26,.76)
+  }
+  if(tailor){
+    // Weaver's bay. Threads turn over the upper roll to become a patterned
+    // length of cloth below the heddle. The shuttle rests in the open shed.
+    hallMat(g,'Loom carpet',-80,-63,64,42,'#5f3756','#e7a45c')
+    part('Rosewood loom',-80,-69,36,19,(x,z)=>{
+      for(const a of [-1,1]){
+        const u=x+16*a
+        B(u,1.9,z,3,3,19,oak);B(u,17,z-4,2.8,34,2.8,oak)
+        B(u,17,z-2.6,1.6,32,.32,pine)
+        L([u,1,z+8],[u,19,z-4],2.1,oak)
+        O(u,34,z-4,1.8,1.7,1.8,brass)
+      }
+      for(const [y,v] of [[31,-4],[14,2],[7,7]]){
+        B(x,y,z+v,36,2.1,2.4,pine)
+        for(const a of [-1,1])B(x+17.4*a,y,z+v,1.25,2.8,2.92,brass)
+      }
+      for(let i=0;i<21;i++){
+        const u=x+(i-10)*1.3
+        L([u,31,z-3],[u,14,z+2],.43,i%4?cream:gold)
+        L([u,14,z+2],[u,7,z+8],1.34,(i%5===0?cream:i%2?red:wine))
+        B(u,5,z+8,1.28,4,.5,i%5===0?gold:wine)
+      }
+      L([x-8,15,z+4],[x+1,16,z+4],1.3,teal)
+    })
+    part('Dyers’ bolts',-42,-96,42,13,(x,z)=>{
+      B(x,1,z,42,2,13,oak)
+      for(const a of [-1,1])B(x+a*20,5,z,2,10,13,pine)
+      for(let i=0;i<7;i++){
+        const u=x+5.29*(i-3),h=12+3*(i%3)
+        C(u,2+h/2,z,2.56,h,silk[i%6],10)
+        for(const y of [4,h])C(u,y,z,2.61,.77,gold,10)
+        C(u,h+2.4,z,1.37,1.06,pine,8);C(u,h+3,z,.68,.3,ink,8)
+      }
+      B(x,5.2,z+5,42,1.4,1.3,brass)
+    })
+    // Front showpieces frame the aisle. Hats have their own stands so the
+    // view from the entrance stays open below the eye line of the dresses.
+    sampleTable('Hat salon',100,36,(x,y,z)=>{
+      for(let i=-1;i<=1;i++){
+        const u=x+10*i,v=z+Math.abs(i),h=y+(i===0?10:6)
+        C(u,y+.6,v,2.78,1.17,oak,10);C(u,(y+h)/2,v,.69,h-y,brass,8)
+        C(u,h,v,4.81,.82,silk[i+2],14);C(u,h+1.97,v,3.12,3.15,silk[i+2],12)
+        C(u,h+1,v,3.21,.73,gold,12)
+        L([u+2,h+.8,v+1],[u+4.1,h+6,v+2],1.22,i?cream:teal)
+      }
+    })
+    sampleTable('Ribbon showcase',-49,51,(x,y,z)=>{
+      for(let i=0;i<6;i++){
+        const u=x+(i-2.5)*4.6,v=z+i%2*4-2
+        C(u,y+2,v,1.94,4,silk[i],9)
+        for(const h of [.1,4.1])C(u,y+h,v,2.24,.57,pine,10)
+        B(u,y+.15,v+3,.92,.14,3.6,silk[i])
+      }
+    })
+    hallMat(g,'Fitting carpet',85,-66,60,62,wine,'#eca069')
+    collection([[34,60,-97],[22,101,-53],[27,100,-38],[48,26,-98],
+      [19,-115,-96],[9,-115,-86],[16,-143,-93],[51,-106,77],
+      [23,-104,92,2],[50,-143,25,3],[27,-146,47,3],[34,-142,72,3],
+      [46,-143,97],[21,91,80,2],[21,116,80,2],
+      [49,103,80],[46,135,75],[50,141,34,1],[16,141,17]])
+    g.part('Sewing patterns',-106,77,32,16,0,'accent',()=>{
+      for(const [u,v,h,c] of [[-8,1,13.26,wine],[-6,0,13.73,cream],[6,-2,13.3,teal]]){
+        B(-106+u,h,77+v,10.61,.44,8.12,c)
+        for(const s of [-1,1])B(-106+u+4.32*s,h+.26,77+v,.43,.14,8.13,brass)
+      }
+      for(let i=0;i<6;i++)B(-116+i*1.36,14,77,.74,.12,.33,wine)
+      for(let i=0;i<3;i++)C(-104+i*3,14.77,81,1.26,3.48,silk[i],9)
+    })
+    if(walls.left)g.item(62,-151,0,3)
+    if(walls.back)g.item(52,-130,-105)
+    hallMat(g,'Hat salon mat',103,77,55,31,'#6c3853',brass)
+  }else{
+    // Three furnished samples: a dining suite, a reading group and a
+    // working kitchen. The workshop behind the till keeps a clear aisle.
+    hallMat(g,'Dining weave',81,30,52,60,'#204b48',brass)
+    hallMat(g,'Library weave',-104,48,67,47,'#722f41',brass)
+    hallMat(g,'Craft weave',-67,-64,65,49,'#734336','#f2be72')
+    collection([[23,66,23,3],[23,66,37,3],[23,96,23,1],[23,96,37,1],
+      [50,136,33,1],[46,136,12],[34,81,82,2],[49,57,83],[16,105,83],
+      [49,-106,47],[21,-92,47,1],[22,-116,60],[46,-140,81],[27,-118,86],
+      [19,-71,-68],[23,-71,-55,2],[48,-39,-96],[20,-94,-99],[16,-113,-94],
+      [39,-141,-11,3],[5,-145,21,3],[6,-142,-29,3],[7,-92,-10],
+      [9,-90,3],[50,95,-42],[23,111,-41,1],[23,79,-41,3],[51,30,-51],[9,30,-65]])
+    if(walls.left)collection([[15,-151,-13,3],[52,-151,10,3]])
+    if(walls.back)g.item(31,-96,-104)
+    sampleTable('Cabinetmakers’ samples',-48,49,(x,y,z)=>{
+      for(let i=0;i<5;i++){
+        const u=x+(i-2)*5.4,h=i%2?5.1:7.27
+        B(u,y+h/2,z,4.97,h,7.5,['#874830','#d0a166','#733f30','#c37149','#f0c894'][i])
+        B(u,y+h+.15,z,4.97,.3,7.51,'#efc179')
+        B(u,y+1.62,z+3.9,4.91,.82,.33,ink)
+        O(u,y+h*.65,z+4,.62,.62,.51,gold)
+      }
+    })
+  }
+}

@@ -5,8 +5,8 @@ import {runInNewContext} from 'node:vm'
 
 const names=['core','shops','heritage','smithyard','stalls','rooms','inn','workshops','path']
 const src=names.map(f=>readFileSync(new URL('./buildings/'+f+'.js',import.meta.url),'utf8')).join('\n')
-const {sites,route,door,siteModel,walkable,visibleStep,maidPose,tavernAtlas}=runInNewContext(
-  src+'\n;({sites,route,door,siteModel,walkable,visibleStep,maidPose,tavernAtlas})',{atob})
+const {sites,route,door,siteModel,walkable,visibleStep,maidPose,tavernAtlas,roomPlan}=runInNewContext(
+  src+'\n;({sites,route,door,siteModel,walkable,visibleStep,maidPose,tavernAtlas,roomPlan})',{atob,Math})
 function check(a,b,room=null){
   assert(walkable(...a,room),'unwalkable origin '+a)
   assert(walkable(...b,room),'unwalkable destination '+b)
@@ -34,11 +34,11 @@ test('all five upstairs rooms have beds, stairs and a free landing at every rota
   for(const s of sites.filter(s=>!s.small))for(let turn=0;turn<4;turn++){
     for(const mode of ['ground','upper']){
       const r=siteModel(s,mode,turn)
-      r.maid=s.id==='tavern'&&mode==='ground'
+      assert.equal(r.maid,s.id==='tavern'&&mode==='ground')
       assert.equal(r.parts.filter(p=>p.type==='bed').length,+r.upper)
-      const entry=r.upper?[33,-24]:[28,37]
-      const service=r.upper?[0,0]:r.maid?[-23,-8]:['tailor','furnisher'].includes(s.id)?[-28,5]:[-4,5]
-      const landing=[49,11]
+      const entry=r.upper?roomPlan.top:roomPlan.entry
+      const service=r.upper?[0,0]:r.maid?[-110,-5]:['tailor','furnisher'].includes(s.id)?[-28,5]:[-4,5]
+      const landing=roomPlan.bottom
       check(entry,landing,r);check(landing,entry,r)
       check(entry,service,r);check(service,landing,r);check(landing,service,r)
     }

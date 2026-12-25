@@ -90,7 +90,7 @@ function designBoard(site){
     text(en,w+x-27,y+42,16,faint,true,'right',w+x-45-end)
   }
   function draw(mode,turn,x,y,w,h,grey=false){
-    const view=renderSite(site,mode,turn,{w,h,grey})
+    const view=renderSite(site,mode,turn,{w,h,grey,fit:true})
     ctx.drawImage(view.canvas,x,y,w,h)
   }
   section(x0,top,x1-x0,'01','外观','EXTERIOR')

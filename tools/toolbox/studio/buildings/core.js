@@ -1451,7 +1451,9 @@ function projectModel(g,opt={}){
   const az=angle*tau/360,C=Math.cos(az),S=Math.sin(az),B=Math.sqrt(.75),mx=flip?-1:1
   const camera=[B*S,.5,B*C],toward=[C*mx,0,-S*mx],up=[S*.5,-B,C*.5],sun=unit([flip?.64:-.36,1,flip?-.36:.64])
   const V=(v,r=0)=>[ox+s*dot(v,toward),oy+s*(dot(v,up)-r*B),dot(v,camera)+r*.5]
-  const depth=new Float32Array(w*h).fill(-1e3),img=new Uint8ClampedArray(w*h*4),pix=new Uint32Array(img.buffer),idmap=new Uint16Array(w*h)
+  const depth=new Float32Array(w*h).fill(-1e3),img=new Uint8ClampedArray(w*h*4),pix=new Uint32Array(img.buffer)
+  // Rooms use floor-space picking. Spare the full-size component ID buffer.
+  const idmap=isRoom?null:new Uint16Array(w*h)
   const ids=[''],off=k=>explode*lift(k,opt.small)
   // Inverse barycentric frame, sampled at texel centres. Edge pixels shared.
   function tri(a,b,c,rgb,id){
@@ -1462,11 +1464,24 @@ function projectModel(g,opt={}){
     const t=1/det,p=cy*t,q=-cx*t,l=-by*t,m=bx*t,dz=b[2]-a[2],ez=c[2]-a[2]
     for(let y=y0;y<=y1;y++){
       let u=(x0+.5-a[0])*p+(y+.5-a[1])*q,v=(x0+.5-a[0])*l+(y+.5-a[1])*m
-      for(let x=x0,i=y*w+x0;x<=x1;x++,u+=p,v+=l,i++){
+      let start=x0,end=x1
+      if(isRoom&&x1-x0>32){
+        // A diagonal rail can span two thousand pixels but cover just a few
+        // on any single scanline. Bound the span by its three half-planes,
+        // leaving a guard pixel for the exact barycentric edge test below.
+        if(p>0)start=Math.max(start,x0+Math.floor((-.00001-u)/p))
+        else if(p<0)end=Math.min(end,x0+Math.ceil((-.00001-u)/p))
+        if(l>0)start=Math.max(start,x0+Math.floor((-.00001-v)/l))
+        else if(l<0)end=Math.min(end,x0+Math.ceil((-.00001-v)/l))
+        if(p+l<0)start=Math.max(start,x0+Math.floor((1.00001-u-v)/(p+l)))
+        else if(p+l>0)end=Math.min(end,x0+Math.ceil((1.00001-u-v)/(p+l)))
+        u+=(start-x0)*p;v+=(start-x0)*l
+      }
+      for(let x=start,i=y*w+start;x<=end;x++,u+=p,v+=l,i++){
         if(u<-.00001||v<-.00001||u+v>1.00001)continue
         const z=a[2]+u*dz+v*ez
         if(z+.00001<depth[i])continue
-        depth[i]=z;pix[i]=rgb;idmap[i]=id
+        depth[i]=z;pix[i]=rgb;if(idmap)idmap[i]=id
       }
     }
   }
@@ -1483,7 +1498,7 @@ function projectModel(g,opt={}){
     const tint=Math.max(0,1-lum)
     const rgb=argb(r*lum+9*tint,gc*lum+5*tint,b*lum+31*tint)
     let id=0
-    if(key){id=ids.indexOf(key);if(id<0)id=ids.push(key)-1}
+    if(key&&idmap){id=ids.indexOf(key);if(id<0)id=ids.push(key)-1}
     for(let j=2;j<world.length;j++)tri(world[0],world[j-1],world[j],rgb,id)
   }
   const side=Math.max(2,Math.round(s*1.5)),mul=1/s
@@ -1948,6 +1963,12 @@ function shopInside(g,tailor){
   }
 }
 
+// Walk-through interiors have a separate floor plan from the compact
+// exploded models. Actors, planks, furniture and steps keep their own scale.
+const roomPlan={
+  halfX:156,halfZ:110,limitX:151,limitZ:105,stairX:90,stairZ:-64,
+  entry:[28,101],bottom:[139,-53],top:[123,-88],maid:[-142,-6]
+}
 // The structural model remains intact when every piece of furniture is removed.
 function shopRoom(g,tailor){
   const {box,beam,ball}=g
@@ -1956,21 +1977,25 @@ function shopRoom(g,tailor){
   let seed=7163
   const roll=n=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n
   const pick=a=>a[Math.floor(roll(a.length))]
+  const {halfX:X,halfZ:Z,stairX,stairZ}=roomPlan
+  const edge=stairX+43,lip=stairZ+10
   g.group('deck')
   if(g.upper){
-    box(-11,-3,0,108,4.9,92,dark)
-    box(54,-3,28,22,4.9,36,dark)
-    box(53,-6.2,-16.5,20,1.2,53,'#321f29')
-  }else box(0,-3,0,130,4.9,92,dark)
+    box((edge-X)/2,-3,0,X+edge,4.9,2*Z,dark)
+    box((X+edge)/2,-3,(Z+lip)/2,X-edge,4.9,Z-lip,dark)
+    box(stairX+53,-6.2,stairZ-16.5,20,1.2,53,'#321f29')
+  }else box(0,-3,0,2*X,4.9,2*Z,dark)
   // Staggered planks share the same pitch on both interiors. Keep the
   // seams recessed and use short, irregular grain marks rather than noise.
-  for(let row=0;row<18;row++){
-    const z=-42.5+5*row
-    for(let left=-64,end=g.upper&&z<10?43:64;left<end;){
-      const n=Math.min(end-left,left===-64?16+row%3*8:28+Math.floor(roll(9)))
+  // Eleven courses end exactly at the stair opening. Continue the remaining
+  // planks across the full room without a solid floor over the shaft.
+  for(let row=0;row<44;row++){
+    const dz=row<11?5:(Z-1-lip)/33,z=row<11?1-Z+5*(row+.5):lip+dz*(row-10.5)
+    for(let left=1-X,end=g.upper&&z<lip?edge:X-1;left<end;){
+      const n=Math.min(end-left,left===1-X?16+row%3*8:28+Math.floor(roll(9)))
       const x=left+n/2
-      box(x,-.44,z,n-.15,.88,4.83,pick(['#9c4a34','#a25139','#974533','#a9553c','#a65439']))
-      box(x,.025,z+2.26,n-.44,.06,.17,'#bb6840')
+      box(x,-.44,z,n-.15,.88,dz-.17,pick(['#9c4a34','#a25139','#974533','#a9553c','#a65439']))
+      box(x,.025,z+dz/2-.24,n-.44,.06,.17,'#bb6840')
       for(let j=0;j<3;j++){
         const w=n*(.06+roll(.29)),lx=left+w/2+roll(n-w)
         box(lx,.018,z+roll(3.89)-1.96,w,.047,.18,pick(['#893d32','#974333','#bc6044']))
@@ -1980,31 +2005,31 @@ function shopRoom(g,tailor){
     }
   }
   for(const i of [-1,1]){
-    box(65*i,-2,0,2,5.8,94,oak)
-    box(0,-2,46*i,128,5.8,2,oak)
-    box(65*i,.98,0,2.13,.55,94,peach)
-    box(0,.98,46*i,128,.55,2.13,peach)
-    box(66*i,-3.7,0,.36,.72,94,bark)
-    box(0,-3.7,47*i,132,.72,.36,bark)
+    box(X*i,-2,0,2,5.8,2*Z+2,oak)
+    box(0,-2,Z*i,2*X-2,5.8,2,oak)
+    box(X*i,.98,0,2.13,.55,2*Z+2,peach)
+    box(0,.98,Z*i,2*X-2,.55,2.13,peach)
+    box((X+1)*i,-3.7,0,.36,.72,2*Z+2,bark)
+    box(0,-3.7,(Z+1)*i,2*X+2,.72,.36,bark)
   }
   // The brass sill marks the front aisle at x=28. Leave both the sill
   // and the path to the counter unobstructed in the default layouts.
   if(!g.upper){
-  box(28,.71,44,24,1.24,6.45,bark)
-  for(const x of [20,28,36]){
-    box(x,1.41,44,7.84,.31,6.5,cedar)
-    for(const z of [41.4,46.7])box(x,1.64,z,7.84,.19,.41,brass)
+    box(28,.71,Z-2,24,1.24,6.45,bark)
+    for(const x of [20,28,36]){
+      box(x,1.41,Z-2,7.84,.31,6.5,cedar)
+      for(const z of [Z-4.6,Z+.7])box(x,1.64,z,7.84,.19,.41,brass)
+    }
+    for(const x of [16,40]){
+      box(x,.39,Z-1,1.27,3.72,4.68,bark)
+      box(x,2.3,Z-1,1.36,.41,4.78,brass)
+    }
   }
-  for(const x of [16,40]){
-    box(x,.39,45,1.27,3.72,4.68,bark)
-    box(x,2.3,45,1.36,.41,4.78,brass)
+  for(const x of [-X,-117,-78,-39,0,16,40,78,117,X]){
+    box(x,-1.94,Z,1.7,6.4,2.46,bark)
+    box(x,-1.94,Z+1.3,.65,5.4,.36,brass)
   }
-  }
-  for(const x of [-65,-32,0,16,40,65]){
-    box(x,-1.94,46,1.7,6.4,2.46,bark)
-    box(x,-1.94,47.3,.65,5.4,.36,brass)
-  }
-  for(const z of [-46,-16,16])box(65,-2,z,2.45,6.32,1.68,bark)
+  for(const z of [-Z,-72,-36,0,36,72])box(X,-2,z,2.45,6.32,1.68,bark)
   const walls=shopWalls(g)
   g.group('wall')
   // Both walls are built in local coordinates. Positive v points into
@@ -2012,13 +2037,13 @@ function shopRoom(g,tailor){
   function wall(left){
     // A camera turn must not change the grain of the surviving wall.
     seed=left?9345:1190
-    const limit=left?46:65
-    const pt=(u,h,v)=>left?[-65+v,h,u]:[u,h,-46+v]
+    const limit=left?Z:X
+    const pt=(u,h,v)=>left?[-X+v,h,u]:[u,h,-Z+v]
     const block=(u,h,v,w,t,d,c)=>box(...pt(u,h,v),left?d:w,t,left?w:d,c)
     const strut=(a,b,t,c)=>beam(pt(...a),pt(...b),t,c)
     const panel=tailor?['#6e3038','#702e36','#773536','#722e32','#833a37']:
       ['#784035','#773934','#844031','#86442f','#71312b']
-    const lo=left?-25:18,hi=left?-6:41,mid=(lo+hi)/2,span=hi-lo
+    const span=left?19:23
     function boards(u,v,a,b){
       const n=Math.ceil((v-u)/5.4),w=(v-u)/n
       block((u+v)/2,(a+b)/2,-.33,v-u,b-a,1.87,dark)
@@ -2032,7 +2057,15 @@ function shopRoom(g,tailor){
         }
       }
     }
-    boards(-limit,lo,0,58);boards(hi,limit,0,58)
+    let start=-limit
+    for(const mid of left?[-55,55]:[-78,0,78]){
+      const lo=mid-span/2,hi=mid+span/2
+      boards(start,lo,0,58)
+      start=hi
+      windowPane(lo,hi,mid)
+    }
+    boards(start,limit,0,58)
+    function windowPane(lo,hi,mid){
     boards(lo,hi,0,26);boards(lo,hi,50,58)
     // A thin glazed panel with a gold lancet lattice and a deep sill.
     block(mid,38,0,span,24,.55,'#f3bd73')
@@ -2055,6 +2088,7 @@ function shopRoom(g,tailor){
     }
     block(mid,24.8,3,span+6,1.1,5.6,cedar)
     g.light?.(...pt(mid,39,2),25,.43)
+    }
     // Rails, framing and iron pegs.
     for(const y of [2.5,20,56.7]){
       const h=y===20?2.08:4.85
@@ -2063,8 +2097,8 @@ function shopRoom(g,tailor){
       block(0,y+h*.38,2.94,2*limit,.44,.4,cedar)
     }
     block(0,59,0,2*limit,1,5,cedar)
-    const posts=left?[-46,1,46]:[-14,45,65]
-    if(!left&&!walls.left)posts.unshift(-65)
+    const posts=left?[-Z,-91,-19,19,91,Z]:[-117,-39,39,117,X]
+    if(!left&&!walls.left)posts.unshift(-X)
     for(const u of posts){
       block(u,29.3,0,4.4,58.6,5,bark)
       block(u+.35,30,2.55,2.86,56,.37,oak)

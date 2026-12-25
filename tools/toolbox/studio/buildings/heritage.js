@@ -294,10 +294,39 @@ function heritage(g,id){
       beam(P(-16,y,18),P(16,y,18),3.1,walnut)
       beam(P(-16,y+1.3,19),P(16,y+1.3,19),1.16,cedar)
     }
-    join(Q(54,20),Q(56,20),walnut)
-    for(let k=-3;k<=3;k++)beam(P(k*4.32,56,18),P(k*4.32,63,18),2.24,walnut)
-    beam(P(-16,64,18),P(16,64,18),3.21,oak)
-    for(let k of sides)beam(P(k*14,64,18),P(k*14,64,-13),3.21,oak)
+    // The diagonal bay ends below the upper wall plate. Glazed returns
+    // follow the corner instead of suggesting a second-floor doorway.
+    for(const k of sides){
+      const R=(v,h,d=0)=>P(k*(14+d),h,v)
+      for(let i=0;i<4;i++){
+        const y=13+i*6
+        poly([R(-10,y,.3),R(15,y,.3),R(15,y+6,.3),R(-10,y+6,.3)],['#ffad47','#e5763d','#b35338','#7b4238'][i])
+      }
+      for(const v of [-10,2,14])beam(R(v,12,.8),R(v,38,.8),1.65,chestnut)
+      for(const y of [6,11,25,39,51]){
+        beam(R(-14,y,.7),R(18,y,.7),y===25?1.3:2.5,y===25?ink:walnut)
+        if(y!==25)beam(R(-14,y+1,1.7),R(18,y+1,1.7),.74,cedar)
+      }
+    }
+    // Three slopes meet the timber corner. The ridge ends at the upper
+    // sill and the drip edges project past all three window frames.
+    join(Q(52,19),Q(54,19),walnut)
+    const rim=[[-17,-16],[-17,21],[17,21],[17,-16]]
+    const pt=(i,t)=>P(rim[i][0]*t,65-11*t,rim[i][1]*t)
+    for(let i=0;i<3;i++){
+      for(let j=0;j<4;j++){
+        const a=j/4,b=a+.25,strip=[pt(i,a),pt(i+1,a),pt(i+1,b),pt(i,b)]
+        join(strip,strip.map(([x,y,z])=>[x,y-1.6,z]),tiles[(j+2*i)%tiles.length])
+        beam(pt(i,b),pt(i+1,b),1.1,'#2b4062')
+        for(let n=1;n<=j;n++){
+          const at=t=>pt(i,t).map((q,k)=>q+(pt(i+1,t)[k]-q)*n/(j+1))
+          beam(at(a),at(b),.55,'#344e75')
+        }
+      }
+      beam(pt(i,1),pt(i+1,1),2.5,deep)
+      beam(pt(i,.98),pt(i+1,.98),1.45,cedar)
+    }
+    for(let i=1;i<3;i++)beam(pt(i,.06),pt(i,1),2.25,oak)
     light(...P(0,19,22),13,.48)
   }
   function tapCask(x,r){
@@ -351,8 +380,8 @@ function heritage(g,id){
   }
   function innFront(){
     bay()
-    for(let x of [-57,56]){
-      opening(0,x,25,D,26,23,true)
+    for(let x of [-57,48]){
+      opening(0,x,25,D,x>0?21:26,23,true)
       for(let k of sides)wall(0,x+18*k,30,D+1,3.3,58,4.6,chestnut)
     }
     door(0,4,D)
@@ -379,7 +408,7 @@ function heritage(g,id){
     swag(0,4,50.41,D+25.6,59,1.5,9)
     // The beer garden is carried by separate pegs and planks on the east wall.
     for(let z of [-34,34]){
-      opening(1,z,28,W,24,22,true)
+      opening(1,z>0?27:z,28,W,z>0?17:24,22,true)
       group('deck')
       const x=W+17
       cyl(x,7,z,2.78,14,walnut)
@@ -400,7 +429,7 @@ function heritage(g,id){
     tapCask(-61,12.7);tapCask(-36,11.4)
     terrace()
     group('frame')
-    lantern(1,48,34,W+4)
+    lantern(1,15,34,W+4)
     lantern(1,-51,34,W+4)
   }
   function innUpper(){

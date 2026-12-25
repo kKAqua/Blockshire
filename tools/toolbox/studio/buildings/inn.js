@@ -3,6 +3,18 @@
 // and three carpets share the old room's plan. The stair run on the right
 // and the door-to-counter aisle remain clear.
 function tavernRoom(g){
+ if(g.spacious){
+   const fit={
+     'Minstrel stage':[-115,-93],'Minstrel pennants':[-118,-106],
+     'Blue Lantern bar':[-131,13],'Cask pyramid':[-146,31],
+     'Bottle shelves':[-150,10],'Bar runner':[-111,16],
+     'Taproom garland':[-151,-6],'Azure dragon':[-148,30],
+     'Lantern west':[-149,-31],'Lantern north':[-53,-103],
+     'Lantern medallion':[-45,-16],'Hearth':[38,-98],'Oak casks':[12,-99]
+   }
+   for(let i=0;i<4;i++)fit['Taproom stool '+(i+1)]=[-119,1+i*10]
+   return fittedHall(g,fit,tavernRoom)
+ }
  const {box:B,beam:L,ball:O,cyl:C,poly:P,light}=g
  const walls=shopWalls(g)
  const ink='#3c2231',shadow='#492535',dark='#572932',wood='#793833',oak='#9e4c35',cedar='#b26944',honey='#dc884c',gold='#f5b33e',brass='#bf762e',shine='#ffe8a4'
@@ -150,7 +162,7 @@ function tavernRoom(g){
  for(let k=0;k<4;k++)part('Taproom stool '+(k+1),-29,1+k*10,8,8,'floor',stool)
  part('Bar runner',-21,16,9,37,'rug',(x,z)=>cloth(x,z,9,37,red,brass))
  // Two separate dining sets along the right, flanking the entry path.
- for(const [n,x,z] of [[1,0,30],[2,46,28]]){
+ for(const [n,x,z] of (g.hall?[[1,-80,25],[2,77,63],[3,-32,-64],[4,77,12],[5,-124,-45]]:[[1,0,30],[2,46,28]])){
   part('Dining carpet '+n,x,z,29,28,'rug',(x,z)=>cloth(x,z,29,31,wine,n===1?brass:sea))
   part('Taproom table '+n,x,z,22,12,'table',(x,z)=>{
     table(x,z,22,12);candle(x+.4,12.41,z-1);beer(x-6,12.41,z+2.2)
@@ -264,6 +276,68 @@ function tavernRoom(g){
  })
  if(walls.left)lantern('Lantern west',-58,-29)
  if(walls.back)lantern('Lantern north',-7,-39)
+ if(!g.hall)return
+ // A festival table opposite the musicians, with one place set per guest.
+ // The service passage from the maid to the stair remains clear.
+ hallMat(g,'Banquet weave',-43,69,88,48,'#213f52',brass)
+ part('Harvest feast',-43,69,69,19,'table',(x,z)=>{
+   table(x,z,68,18)
+   B(x,12.48,z,59,.29,6,teal)
+   for(const s of [-1,1]){
+     B(x,12.7,z+2.57*s,59,.13,.42,gold)
+     candle(x+28*s,12.65,z)
+     bottle(x+10*s,12.65,z,s>0?teal:wine)
+     for(let n=0;n<5;n++){
+       const u=x-23+11.5*n,v=z+5.85*s
+       C(u,12.64,v,2.53,.53,cream,9)
+       C(u,12.99,v,1.89,.25,ivory,9)
+       if((n+s)%3===0)beer(u+4.53,12.5,v)
+       else L([u+3,12.74,v+1.7],[u+3,12.74,v-1.7],.52,rim)
+     }
+   }
+   for(const k of [-1,0,1]){
+     const u=x+k*18
+     C(u,13,z,4,.55,brass,10,2.78)
+     for(const s of [-1,1])O(u+s*1.51,14,z,1.9,1.24,1.92,k===1?honey:oak)
+     O(u,15,z,2.22,1.23,1.51,k===1?cream:cedar)
+   }
+ })
+ for(const s of [-1,1])for(const i of [-1,1])
+   part('Feast bench '+s+' '+i,-43+i*16,69+s*14,30,6,'floor',(x,z)=>bench(x,z,30))
+ // A low, upholstered reading nook by the fireplace. The low seats keep
+ // the fire and the original brass-and-blue trophy visible from the door.
+ hallMat(g,'Hearth weave',38,-64,68,40,red,brass)
+ for(const [id,x,z,q] of [
+   [21,15,-66,3],[21,61,-66,1],[8,38,-66],[22,38,-52],
+   [34,-43,-97],[50,-8,-99],[16,-69,-97],[48,93,-99],[27,115,-99],
+   [39,-143,57,3],[5,-122,97],[27,-104,82],[28,-146,-88],
+   [28,-85,-95],[26,-92,-57],[26,-92,-43],[46,117,74],[50,140,76,1],
+   [20,144,31,1],[21,122,31,1],[49,110,31],[16,143,10]
+ ])g.item(id,x,z,q)
+ if(walls.left){
+   lantern('Kitchen lantern',-149,86)
+   lantern('Stage lantern',-149,-85)
+   g.item(15,-150,73,3)
+ }
+ if(walls.back){
+   lantern('Firelight west',17,-104)
+   lantern('Firelight east',60,-104)
+   lantern('Gallery light',114,-104)
+   g.item(62,-39,-105)
+ }
+ // Geometric inlay for the dance floor. Slivers sit above the existing rug.
+ const star=(x,z,r,y,c)=>{
+   for(let j=0;j<8;j++){
+     const a=j*TAU/8,p=(t,k)=>[x+Math.cos(t)*k,y,z+Math.sin(t)*k]
+     P([p(a,r),p(a+.393,r*.38),[x,y,z],p(a-.393,r*.38)],c)
+   }
+ }
+ part('Compass rose',-45,-16,30,30,'rug',(x,z)=>{
+   star(x,z,13,.4,gold);star(x,z,9,.48,blu)
+   C(x,.53,z,2,.1,brass)
+ })
+ hallMat(g,'Blue Lantern threshold',28,75,25,58,blu,gold)
+ for(const i of [0,1,2])star(28,58+17*i,5.9,.64,i===1?shine:gold)
 }
 
 // Blue Lantern, Ver. 004. Source tools/editor/art/tavern/maid.png
@@ -299,8 +373,9 @@ function maidPose(t){
 // depth buffer. Keep the model pristine for exports and the next frame.
 function drawMaid(ctx,view,clock,turn=0,reduced=false){
  const {V,w,h,depth,img}=view
- const [x,y,d]=V([-52,.4,-6])
- const pitch=(y-V([-52,33.4,-6])[1])/38
+ const barX=view.spacious?roomPlan.maid[0]:-52
+ const [x,y,d]=V([barX,.4,-6])
+ const pitch=(y-V([barX,33.4,-6])[1])/38
  const l=Math.max(0,Math.floor(x-12*pitch)),t=Math.max(0,Math.floor(y-38*pitch))
  const rw=Math.min(w,Math.ceil(x+15*pitch))-l,rh=Math.min(h,Math.ceil(y+9*pitch))-t
  if(rw<=0||rh<=0)return

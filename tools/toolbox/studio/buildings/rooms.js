@@ -23,6 +23,7 @@ const bedPlans={
  furnisher:[[33,-43,-28],[49,-18,-37],[2,3,-37],[20,26,-37],[19,-56,15,3],[23,-41,16,3],[25,-5,4],[21,11,27,2],[16,56,31],[27,-31,36],[28,-56,-7]]
 }
 function bedroom(g,id){
+ if(g.spacious)return spaciousBedroom(g,id)
  for(const item of bedPlans[id])g.item(...item)
  if(shopWalls(g).back){
    g.item(id==='fishery'?45:31,-36,-42)
@@ -32,7 +33,82 @@ function bedroom(g,id){
  g.light(-14,23,-37,42,1.35)
  g.light(17,18,3,49,.36)
 }
+// Keep a human-scale bed and fittings. Give each resident a separate craft
+// corner, a window seat, a reading area and a clear aisle from the stairs.
+function spaciousBedroom(g,id){
+ const rooms={
+   tavern:    {bed:17,closet:2,rug:43,desk:19,study:[[28,42,28],[51,66,28],[23,66,43],[28,91,24],[26,73,6]]},
+   forge:     {bed:1,closet:18,rug:41,desk:7,study:[[27,43,22],[7,80,19],[9,76,36],[14,53,36],[6,109,15]]},
+   fishery:   {bed:33,closet:48,rug:42,desk:38,study:[[37,68,21],[38,104,16,1],[9,89,15],[47,50,44],[46,87,44]]},
+   tailor:    {bed:17,closet:18,rug:43,desk:19,study:[[50,62,19],[13,86,17],[21,67,48,2],[22,65,33],[46,43,17]]},
+   furnisher: {bed:33,closet:2,rug:41,desk:19,study:[[51,69,18],[23,64,33],[27,102,18],[9,86,33],[16,43,19]]}
+ }
+ const theme=rooms[id],item=g.item
+ item(theme.bed,-126,-73)
+ item(3,-132,-97)
+ item(theme.closet,-104,-96)
+ item(27,-78,-99)
+ item(theme.rug,-108,-44)
+ item(20,-54,-100)
+ item(30,-35,-98)
+ item(16,-145,-32)
+ item(14,-82,-58)
+ item(34,0,-95)
+ item(theme.desk,53,-95)
+ item(23,53,-77,2)
+ item(16,84,-97)
+ item(50,-145,-2,3)
+ item(8,-89,45)
+ item(21,-113,45,3)
+ item(21,-65,45,1)
+ item(49,-134,38)
+ item(26,-89,71,2)
+ item(16,-136,74)
+ item(id==='fishery'?42:43,68,28)
+ for(const prop of theme.study)item(...prop)
+ item(27,127,74,1)
+ item(16,135,54)
+ // The long woven runner stays unobstructed through the middle of the loft.
+ const wool={tavern:'#783940',forge:'#794331',fishery:'#315473',tailor:'#87374b',furnisher:'#315949'}[id]
+ g.part('Woven runner',0,42,40,98,0,'rug',()=>{
+   g.box(0,.17,42,40,.22,98,'#452338')
+   g.box(0,.3,42,38,.15,96,wool)
+   for(const k of [-1,1]){
+     g.box(k*17,.42,42,.8,.12,91,'#cf9151')
+     g.box(0,.42,42+45*k,34,.12,.86,'#cf9151')
+     for(let i=-7;i<=7;i++)g.box(i*2.53,.23,42+49.7*k,.85,.24,2.6,'#dcab6d')
+   }
+   for(const z of [10,42,74])for(const k of [-1,1])for(const m of [-1,1]){
+     g.beam([0,.51,z+10*k],[9*m,.51,z],.55,'#e5ac65')
+     g.beam([0,.51,z+6*k],[5*m,.51,z],.62,'#c88d56')
+   }
+ })
+ const walls=shopWalls(g)
+ if(walls.back){
+   item(id==='fishery'?45:31,-135,-105)
+   item(44,-59,-105)
+   item(44,59,-105)
+   item(id==='tavern'?62:61,-35,-105)
+ }
+ if(walls.left){
+   item(id==='tavern'?29:45,-151,-30,3)
+   item(44,-151,0,3)
+   item(44,-151,79,3)
+ }
+ g.light(-130,22,-90,47,1.1)
+ g.light(-133,25,44,59,.69)
+ g.light(55,27,-90,50,.82)
+ g.light(76,22,27,55,.72)
+}
 function stair(g,up,rise){
+ if(g.spacious){
+   const shift=([x,y,z])=>[x+roomPlan.stairX,y,z+roomPlan.stairZ]
+   return stair({
+     box:(x,y,z,...q)=>g.box(...shift([x,y,z]),...q),
+     ball:(x,y,z,...q)=>g.ball(...shift([x,y,z]),...q),
+     beam:(a,b,...q)=>g.beam(shift(a),shift(b),...q)
+   },up,rise)
+ }
  const {box,beam,ball}=g,oak='#80402e',copper='#c5793b',shade='#492437'
  const n=16,r=rise/n,step=53/n,base=up?-rise:0
  for(let i=up?14:0;i<n;i++){
@@ -73,10 +149,12 @@ function siteModel(site,mode,turn,empty=false){
  const rise=business(site)?61:64
  if(mode==='ground'||mode==='upper'){
    const up=g.upper=mode==='upper'
+   g.spacious=true
+   g.maid=!up&&id==='tavern'&&!empty
    shopRoom(g,t)
    if(!empty){
      if(up)bedroom(g,id)
-     else if(business(site))shopInside(g,t)
+     else if(business(site))shopInsideSpacious(g,t)
      else if(id==='tavern')tavernRoom(g)
      else workshopRoom(g,id)
    }
@@ -121,12 +199,21 @@ function makeCanvas(w,h){
 function lift(group,small){
  return ({roof:small?94:166,upper:108,frame:51,front:51,details:51,inside:11,wall:51,deck:0})[group]||0
 }
+// The intact exterior has no camera-dependent cutaway. Reuse a single mesh
+// while scrubbing the angle instead of rebuilding tens of thousands of
+// polygons per input, without retaining meshes for the entire village.
+let lastExterior
+function renderMesh(site,mode,turn,empty,world){
+ if(!world||mode!=='outside')return siteModel(site,mode,turn,empty)
+ if(lastExterior?.site!==site)lastExterior={site,mesh:siteModel(site,'outside',0)}
+ return lastExterior.mesh
+}
 // Fit all corners of every part, including eaves, signs and projecting treads.
 function renderSite(site,mode,turn=0,opt={}){
  const {w=920,h=760,grey=false,empty=false,world=false}=opt
  const inside=mode==='ground'||mode==='upper',small=site.small
- const g=siteModel(site,mode,turn,empty),flip=!inside&&site.flip,explode=mode==='exploded'?1:0
- const theta=(turn+.5)*Math.PI/2,C=Math.cos(theta),S=Math.sin(theta),mx=flip?-1:1
+ const g=renderMesh(site,mode,turn,empty,world),flip=!inside&&site.flip,explode=mode==='exploded'?1:0
+ const theta=(45+90*turn)*Math.PI/180,C=Math.cos(theta),S=Math.sin(theta),mx=flip?-1:1
  let l=Infinity,r=-Infinity,b=-Infinity,t=Infinity
  for(const [pts,,,group] of g.faces){
    const dy=explode*lift(group,small)
@@ -135,17 +222,23 @@ function renderSite(site,mode,turn=0,opt={}){
      l=Math.min(l,u);r=Math.max(r,u);b=Math.max(b,v);t=Math.min(t,v)
    }
  }
- const s=world?site.scale:Math.min(w/(r-l),h/(b-t))*.935
- const W=world?Math.ceil(s*(r-l))+6:w,H=world?Math.ceil(s*(b-t))+6:h
+ // Preserve the actor and model resolution in the live camera. A static
+ // archive board requests a fitted single-cell rendering with fit:true.
+ const live=inside&&!opt.fit
+ if(live)t=Math.min(t,-(roomPlan.limitX*Math.abs(S)+roomPlan.limitZ*Math.abs(C))*.5-32)
+ const s=world?site.scale:live?6.2:Math.min(w/(r-l),h/(b-t))*.935
+ const W=world||live?Math.ceil(s*(r-l))+6:w,H=world||live?Math.ceil(s*(b-t))+6:h
  const ox=Math.round((W-s*(r+l))/2),oy=Math.round((H-s*(b+t))/2)
- const view=projectModel(g,{w:W,h:H,ox,oy,s,flip,turn,explode,grey,small})
+ const view=projectModel(g,{w:W,h:H,ox,oy,s,flip,turn,explode,grey,small,isRoom:inside})
  if(world)for(let i=0;i<view.img.length;i+=4){
    if(!view.img[i+3])continue
    view.img[i]=view.img[i]*.88+9;view.img[i+1]=view.img[i+1]*.89+7;view.img[i+2]=view.img[i+2]*.88+11
  }
  const canvas=makeCanvas(W,H),ctx=canvas.getContext('2d')
  ctx.putImageData(new ImageData(view.img,W,H),0,0)
- const maid=mode==='ground'&&site.id==='tavern'&&!empty
+ const maid=!!g.maid
+ Object.assign(view,{spacious:inside,upper:mode==='upper'})
  if(maid)drawMaid(ctx,view,0,turn,true)
+ if(inside&&!maid)delete view.img
  return Object.assign(view,{canvas,ox,oy,s,turn,parts:g.parts,maid,lights:g.lights})
 }

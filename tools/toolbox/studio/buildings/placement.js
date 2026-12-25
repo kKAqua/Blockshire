@@ -10,13 +10,36 @@ const plazaLots=[
 ]
 const plazaEntry=[1110,925]
 
-// Convert the four projected corners into orthogonal ground coordinates.
-// Quarter turns and mirrored storefronts still give axis-aligned intervals.
 function lotFootprint(s){
   const a=s.a,b=s.b
   const corners=[[-a,-b],[a,-b],[a,b],[-a,b]].map(([x,z])=>street(s,x,z))
-  const u=corners.map(([x,y])=>2*y+x),v=corners.map(([x,y])=>2*y-x)
-  return {corners,u0:Math.min(...u),u1:Math.max(...u),v0:Math.min(...v),v1:Math.max(...v)}
+  return {corners}
+}
+// Separating axes in actual ground space, including the same five-unit
+// walking clearance on each side as the route planner. With two independent
+// bearings the four normals can all differ.
+function lotsOverlap(a,b){
+  const f=lotFrame(a),g=lotFrame(b)
+  const x=b.x-a.x,y=(b.y-a.y)*2
+  const aw=(a.a+5)*a.scale,ah=(a.b+5)*a.scale,bw=(b.a+5)*b.scale,bh=(b.b+5)*b.scale
+  const c=Math.abs(f.xx*g.xx+f.xy*g.xy),d=Math.abs(f.xx*g.zx+f.xy*g.zy)
+  return Math.abs(x*f.xx+y*f.xy)<aw+c*bw+d*bh-1e-8&&
+    Math.abs(x*f.zx+y*f.zy)<ah+d*bw+c*bh-1e-8&&
+    Math.abs(x*g.xx+y*g.xy)<bw+c*aw+d*ah-1e-8&&
+    Math.abs(x*g.zx+y*g.zy)<bh+d*aw+c*ah-1e-8
+}
+function onBank(s,corners,bank){
+  if(!corners.every(([x,y])=>inBank(x,y,bank)))return false
+  // The tree line and riverbank are concave. Four corners on land still
+  // permit a long edge of the foundation to cut across an inlet.
+  const f=lotFrame(s)
+  for(let i=0,j=bank.length-1;i<bank.length;j=i++){
+    const u=bank[j][0]-s.x,v=2*(bank[j][1]-s.y)
+    const dx=bank[i][0]-bank[j][0],dy=2*(bank[i][1]-bank[j][1])
+    if(cutsBox(u*f.xx+v*f.xy,u*f.zx+v*f.zy,dx*f.xx+dy*f.xy,dx*f.zx+dy*f.zy,
+      s.a*s.scale,s.b*s.scale))return false
+  }
+  return true
 }
 function lotTouches(corners,[x,y,w,h]){
   if(inBank(x,y,corners))return true
@@ -29,18 +52,19 @@ function lotTouches(corners,[x,y,w,h]){
   })
 }
 function placementIssue(s,all=sites){
-  if(!Number.isFinite(s.x)||!Number.isFinite(s.y)||![0,1,2,3].includes(s.turn??0))return '位置或朝向无效'
+  const turn=s.turn??0
+  if(!Number.isFinite(s.x)||!Number.isFinite(s.y)||!Number.isFinite(turn)||turn<0||turn>=4)return '位置或朝向无效'
   const p=lotFootprint(s),bank=plazaLots[s.x>2250?1:0]
-  if(!p.corners.every(([x,y])=>inBank(x,y,bank)))return '请将整栋建筑放在岸上，避开森林和石桥'
-  const names=['许愿池','回收箱','路灯','公告牌','长椅']
-  for(let i=0;i<names.length;i++)if(lotTouches(p.corners,townObstacles[i]))return '请避开'+names[i]
+  if(!onBank(s,p.corners,bank))return '请将整栋建筑放在岸上，避开森林和石桥'
+  const names=['许愿池','回收箱','路灯','公告牌','长椅','苔石','灌木']
+  for(let i=0;i<townObstacles.length;i++){
+    const o=townObstacles[i]
+    if(lotTouches(p.corners,o))return '请避开'+(o[4]||names[i]||'景物')
+  }
   if(lotTouches(p.corners,[...plazaEntry,25,14]))return '请留出广场落脚点'
   for(const other of all){
     if(s.id===other.id)continue
-    const q=lotFootprint(other)
-    // Leave a little clearance for the actors' feet at shared lot edges.
-    const gap=5*Math.SQRT2*(s.scale+other.scale)
-    if(Math.max(p.u0-q.u1,q.u0-p.u1,p.v0-q.v1,q.v0-p.v1)<gap)return '离'+other.name+'太近，请留出间距'
+    if(lotsOverlap(s,other))return '离'+other.name+'太近，请留出间距'
   }
   return ''
 }

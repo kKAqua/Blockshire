@@ -15,12 +15,19 @@ const propAt=(lot,x,y)=>{
  if(a<0||b<0||a>=lot.w||b>=lot.h)return -1000
  return lot.depth[a+b*lot.w]
 }
-function buildingAt(x,y){
- if(edit.active&&edit.selected&&propAt(lots.get(edit.selected),x,y)>-900)return edit.selected
- for(let i=facades.length-1;i>=0;i--){
-   const s=facades[i],v=lots.get(s)
-   if(v&&propAt(v,x,y)>-900)return s
+function orderedPlaza(selected){
+ const items=[...facades,...scenery].sort((a,b)=>a.y-b.y)
+ if(selected&&items.includes(selected))items.push(...items.splice(items.indexOf(selected),1))
+ return items
+}
+function pickObject(x,y){
+ for(const s of orderedPlaza(edit.active&&edit.selected).reverse()){
+   if(s.kind?onFeature(s,x,y):propAt(lots.get(s),x,y)>-900)return s
  }
+}
+function buildingAt(x,y){
+ const s=pickObject(x,y)
+ if(s&&!s.kind)return s
 }
 function patch(c,pts,color){
  c.beginPath()
@@ -53,6 +60,7 @@ function pave(){
  const c=surface.getContext('2d')
  c.drawImage(textures.ground,0,0)
  c.translate(-bounds[0],-bounds[1])
+ paintPaving(c)
  for(const s of facades)shadeLot(c,s)
 }
 function mapGrid(c){
@@ -93,7 +101,8 @@ function lampPass(c){
    }
    const [x,y]=edit.active?street(s,s.dx,s.dz):door(s);glowSpot(c,x,y-21,98,'#ffbd5f67')
  }
- for(const [x,y] of [[1554,754],[2078,610],[2429,615],[812,230],[1274,230]])glowSpot(c,x,y,92,'#ffb94294')
+ for(const s of scenery)if(s.kind==='lamp')glowSpot(c,s.x+(s.face?-30:30),s.y-74,116,'#ffb942b0')
+ for(const [x,y] of [[2078,610],[2429,615]])glowSpot(c,x,y,92,'#ffb94294')
  c.restore()
 }
 function chevron(c,x,y,k){
@@ -148,16 +157,24 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  const arranging=edit.active&&!printing
  c.drawImage(arranging?textures.ground:surface,...bounds)
  if(arranging){
+   paintPaving(c)
    for(const s of facades)shadeLot(c,s)
    drawLots(c)
  }
  plazaRipples(c,time,night?.9:0)
- pool.paint(c,time,'sprout')
+ const fountain=scenery.find(s=>s.kind==='pool')
  const [x,y]=hero.pos
  const hidden=[]
  const selected=arranging&&edit.selected
- const ordered=selected?[...facades.filter(s=>s!==selected),selected]:facades
- for(const s of ordered){
+ const covers=[]
+ for(const s of orderedPlaza(selected)){
+   if(s.kind){
+     const behind=!arranging&&y<s.y&&onFeature(s,x,y-35)
+     c.globalAlpha=s===selected?(edit.problem?.6:1):behind?.55:selected?.8:1
+     featurePaint(c,s,time)
+     if(behind)covers.push(s)
+     continue
+   }
    const l=lots.get(s)
    const z=(y-s.y)*2*Math.sqrt(.75)/s.scale
    const inLot=x>l.left-25&&x<l.left+l.w+25&&y>l.top&&y<l.top+l.h+85
@@ -174,11 +191,11 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  c.globalAlpha=1
  if(grid&&!printing&&!arranging)mapGrid(c)
  if(!printing&&!arranging)drawPath(c,way,p=>p,2)
- if(!arranging)player(c,x,y,2,(u,v,h)=>hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
+ if(!arranging)player(c,x,y,2,(u,v,h)=>covers.some(s=>onFeature(s,u,v))||hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
  c.drawImage(textures.rail,2010,575)
  if(night)lampPass(c)
- pool.lights(c,time,night?1:0)
- if(arranging){highlightLot(c);return}
+ c.save();c.translate(fountain.x-1156,fountain.y-680);pool.lights(c,time,night?1:0);c.restore()
+ if(arranging){highlightLot(c);paintCursor(c,time);return}
  if(!printing){
    if(!way.length)chevron(c,x,y-79+Math.sin(time*3)*3,1.75)
    for(const s of sites)if(labels||hover===s){
@@ -194,9 +211,9 @@ function floorAt(v,x,y){
 }
 function roomStops(v){
  const up=v.upper
- const stops=[{target:up?[33,-24]:[49,11],anchor:up?[46,10,-32]:[54,21,-1],kind:'stair',label:up?'下楼':'上楼'}]
- if(!up)stops.push({target:[28,37],anchor:[28,0,44],kind:'exit',label:'出门'})
- if(v.maid)stops.push({target:[-20,-5],anchor:[-52,34,-6],kind:'maid',label:'酒馆女仆'})
+ const stops=[{target:up?roomPlan.top:roomPlan.bottom,anchor:up?[136,10,-96]:[144,21,-65],kind:'stair',label:up?'下楼':'上楼'}]
+ if(!up)stops.push({target:roomPlan.entry,anchor:[28,0,108],kind:'exit',label:'出门'})
+ if(v.maid)stops.push({target:[-110,-5],anchor:[-142,34,-6],kind:'maid',label:'酒馆女仆'})
  return stops
 }
 function drawRoom(c,v,t,way,flight){
@@ -206,7 +223,7 @@ function drawRoom(c,v,t,way,flight){
  c.drawImage(v.canvas,0,0)
  drawPath(c,way,p=>roomPoint(v,p),v.s*.43)
  const q=flight?(flight.up?flight.progress:1-flight.progress):0
- const [x,y,z]=flight?v.V([49+4*Math.min(1,q*5),Math.floor(q*16)*4,11-52*q]):roomPoint(v,hero.pos)
+ const [x,y,z]=flight?v.V([139+4*Math.min(1,q*5),Math.floor(q*16)*4,-53-52*q]):roomPoint(v,hero.pos)
  player(c,x,y,v.s*.77,(a,b,h)=>v.depth[Math.floor(b)*v.w+Math.floor(a)]>z+h/(v.s*Math.sqrt(3))+3.5)
  if(flight)return
  for(const stop of roomStops(v)){

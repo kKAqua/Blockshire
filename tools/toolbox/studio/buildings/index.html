@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c24">
 <title>Building Studio · BlockShire</title>
-<link rel="icon" href="../brand.png"><link rel="stylesheet" href="studio.css?v=layout1">
+<link rel="icon" href="../brand.png"><link rel="stylesheet" href="studio.css?v=square2">
 </head>
 <body>
 <header>
@@ -16,21 +16,37 @@
 <main>
  <aside id="drawer">
   <div class="eyebrow">PLAZA <span> / </span> <b>建筑档案</b> <small>10</small></div>
+  <div id="paletteTabs" hidden><button data-tab="lot">建筑</button><button data-tab="prop">景物</button><button data-tab="road">铺路</button></div>
+  <nav id="propList" hidden></nav>
+  <div id="roadTools" hidden>
+   <div class="slabDemo"></div>
+   <button data-tool="pave">铺石板</button><button data-tool="erase">橡皮擦</button>
+   <p>画笔宽度</p><div class="widths"><button data-size="18">单块</button><button data-size="45">中</button><button data-size="78">宽</button></div>
+   <p>在地上拖动绘制。按住空格或拖动鼠标中键平移地图。</p>
+   <button id="bare">清空石板路</button><button id="original">还原原路</button>
+  </div>
   <nav id="catalog"></nav>
  </aside>
  <section id="stage">
   <div id="bar">
    <div id="maptools"><button id="wide">全景</button><button id="follow">跟随人物</button><button id="labels">地标</button><button id="grid">路网</button><button id="night">夜景</button></div>
    <div id="placebar" hidden>
-    <button id="rotateLeft" title="逆时针旋转 90° · Shift + R">↶ 左转</button>
-    <button id="rotateRight" title="顺时针旋转 90° · R">↷ 右转</button>
-    <span id="heading"></span><i></i>
+    <button id="selectMode" title="结束添加或绘制，移动对象">选取</button>
+    <div class="cluster" id="turnControl">
+      <button id="rotateLeft" title="逆时针 15° · Shift + R">↶</button>
+      <input type="range" min="0" max="360" step="1" id="angleRange" aria-label="旋转建筑">
+      <label class="exact"><input id="bearing" type="number" min="0" max="360" step="1" aria-label="建筑角度">°</label>
+      <button id="rotateRight" title="顺时针 15° · R">↷</button><span id="heading"></span>
+    </div>
+    <div id="propControl" class="cluster" hidden><button id="mirrorProp">翻转</button><button id="copyProp">复制</button><button id="removeProp">移除</button></div>
+    <div id="brushControl" class="cluster" hidden><button data-tool="pave">铺石板</button><button data-tool="erase">擦除</button><button id="brushSize">中笔</button></div><i></i>
     <button id="undoPlan" title="撤销 · Ctrl / ⌘ Z">撤销</button><button id="redoPlan" title="重做 · Ctrl / ⌘ Shift Z">重做</button>
     <button id="snap" aria-pressed="false" title="对齐等距网格">吸附</button><button id="fitPlan">全景</button>
    </div>
    <div id="views" hidden><button data-mode="outside">外观</button><button data-mode="exploded">拆分</button><button data-mode="ground">1F 营业</button><button data-mode="upper">2F 卧室</button></div>
    <div class="spacer"></div>
-   <div id="options" hidden><button id="shell" hidden>空房</button><button id="clay">白模</button><button id="prev" aria-label="向左旋转">↶</button><span id="angle"></span><button id="next" aria-label="向右旋转">↷</button></div>
+   <button id="roomZoom" hidden>室内全景</button>
+   <div id="options" hidden><button id="shell" hidden>空房</button><button id="clay">白模</button><button id="prev" aria-label="向左旋转">↶</button><input id="modelAngle" type="range" min="0" max="360" step="1" aria-label="外观角度" hidden><span id="angle"></span><button id="next" aria-label="向右旋转">↷</button></div>
    <button id="full" title="收起侧边栏" aria-label="收起侧边栏">⛶</button>
   </div>
   <div id="frame">
@@ -63,6 +79,6 @@
  <div id="history"></div>
  <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
 </dialog>
-<script src="core.js?v=layout1"></script><script src="shops.js?v=layout1"></script><script src="stalls.js?v=layout1"></script><script src="smithyard.js?v=layout1"></script><script src="heritage.js?v=layout1"></script>
-<script src="inn.js?v=layout1"></script><script src="workshops.js?v=layout1"></script><script src="rooms.js?v=layout1"></script><script src="path.js?v=layout1"></script><script src="water.js?v=layout1"></script><script src="board.js?v=layout1"></script><script src="plaza.js?v=layout1"></script><script src="plan.js?v=layout1"></script><script src="placement.js?v=layout1"></script><script src="arrange.js?v=layout1"></script><script src="app.js?v=layout1"></script>
+<script src="core.js?v=square2"></script><script src="shops.js?v=square2"></script><script src="stalls.js?v=square2"></script><script src="smithyard.js?v=square2"></script><script src="heritage.js?v=square2"></script>
+<script src="inn.js?v=square2"></script><script src="workshops.js?v=square2"></script><script src="rooms.js?v=square2"></script><script src="path.js?v=square2"></script><script src="water.js?v=square2"></script><script src="board.js?v=square2"></script><script src="plaza.js?v=square2"></script><script src="plan.js?v=square2"></script><script src="placement.js?v=square2"></script><script src="scenery-atlas.js?v=square2"></script><script src="paving.js?v=square2"></script><script src="scenery.js?v=square2"></script><script src="palette.js?v=square2"></script><script src="arrange.js?v=square2"></script><script src="app.js?v=square2"></script>
 </body></html>

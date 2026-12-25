@@ -3,6 +3,26 @@
 // room-local. A part's footprint travels with its surfaces and fittings.
 function workshopRoom(g,id){
   const forge=id==='forge',walls=shopWalls(g)
+  if(g.spacious){
+    const fit=forge?{
+      'Guild runner':[28,88],'Sconce':[-149,-26],
+      'Charcoal furnace':[-115,-96],'Hardy anvil':[-109,-61],
+      'Quench tub':[-85,-59],'Star ore':[-138,-49],
+      'Crystal stock':[-84,-94],'Ingot chest':[-67,-95],
+      'Smithing bench':[-37,-97],'Shield and hammer rack':[-38,-105],
+      'Spear stand':[-145,11],'Timber pile':[125,92],
+      'Smiths guild colours':[-150,1]
+    }:{
+      'Tidal runner':[28,88],'Sconce':[-149,-28],
+      'King salmon trophy':[-117,-104],'Hemp net':[-42,-105],
+      'Rescue buoy':[-150,15],'Skiff display':[-117,-89],
+      'Bamboo rod rack':[41,-98],'Ice display':[-70,-6],
+      'Live bait':[-95,-9],'Salt barrel':[-136,78],
+      'Wicker trap':[-118,79],'Eel basket':[-102,77],
+      'Chart table':[104,55],'Mooring rope':[-81,-85],'Cork floats':[-102,-70]
+    }
+    return fittedHall(g,fit,room=>workshopRoom(room,id))
+  }
   const {box:B,beam:L,poly:P,ball:O,cyl:C,join:J,light}=g
   const part=(name,x,z,w,d,type,fn)=>g.part(name,x,z,w,d,0,type,()=>fn(x,z))
   const ink='#352335',dark='#502831',bark='#712e2c',wood='#844334',oak='#a65539',cedar='#bc693b',peach='#df8a4a'
@@ -78,13 +98,16 @@ function workshopRoom(g,id){
   if(forge){
     g.group('deck')
     const stone=['#755555','#805c55','#755451','#70545a','#825e59','#7a5958']
-    B(0,.11,0,128,.07,90,iron)
-    for(let i=0;i<12;i++)for(let j=0;j<(i%2?9:8);j++){
-      const a=Math.max(-64,-64+j*16-(i%2)*8),b=Math.min(64,-48+j*16-(i%2)*8)
-      const z=7.5*i-41.25
-      B((a+b)/2,.21,z,b-a-.26,.13,7.21,stone[(i+7*j+j*j+i*j*3)%6])
+    const span=g.hall?roomPlan.halfX:64,depth=g.hall?roomPlan.halfZ:45
+    const rows=Math.round(depth/3.75),step=depth*2/rows
+    B(0,.11,0,span*2,.07,depth*2,iron)
+    for(let i=0;i<rows;i++)for(let j=0;-span+j*16-(i%2)*8<span;j++){
+      const left=-span+j*16-(i%2)*8
+      const a=Math.max(-span,left),b=Math.min(span,left+16)
+      const z=step*(i+.5)-depth
+      B((a+b)/2,.21,z,b-a-.26,.13,step-.29,stone[(i+7*j+j*j+i*j*3)%6])
       B((a+b)/2,.286,z+3.39,b-a-.61,.058,.24,'#92695b')
-      for(const s of signs)B((a+b)/2+s*(b-a)*.27,.29,z+s*1.37,.47,.08,.33,'#65474c')
+      if(!g.hall||(i*3+j)%5===0)for(const s of signs)B((a+b)/2+s*(b-a)*.27,.29,z+s*1.37,.47,.08,.33,'#65474c')
     }
     g.group('inside')
   }
@@ -136,6 +159,13 @@ function workshopRoom(g,id){
     L([x-5,40,z],[x,40,z],1.21,iron);L([x,40,z],[x,35,z],.59,iron)
     lamp(x,26,z)
   })
+  if(g.hall){
+    hallMat(g,forge?'Guild seal':'Dock seal',-4,16,44,24,forge?garnet:deep,forge?gold:foam)
+    if(walls.back)for(const x of [-145,-61,19,112])g.item(44,x,-104)
+    if(walls.left)for(const z of [-84,84])g.item(44,-150,z,3)
+    for(const x of [-145,-61,19,112])if(walls.back)light(x,37,-104,27,.7)
+    for(const z of [-84,84])if(walls.left)light(-150,37,z,27,.7)
+  }
   if(forge){
     part('Charcoal furnace',-43,-32,36,22,'floor',(x,z)=>{
       const stones=['#796872','#806a6b','#8a7172','#745f63','#95756d']
@@ -280,6 +310,93 @@ function workshopRoom(g,id){
       B(x+.77,37.78,z,.57,1.47,7.51,gold)
       P([[x+.99,44.11,z+4.56],[x+.99,44.11,z+6.18],[x+.99,42.11,z+4.56]],gold)
     })
+    if(g.hall){
+      // A foot-powered sharpening station. The rim turns on a real axle
+      // between two cheek boards; a shallow tray below catches the grit.
+      part('Grinding wheel',-79,-9,33,21,'floor',(x,z)=>{
+        B(x,1.95,z,30,3.1,17,dark);B(x,3.67,z,28,1.11,15,lead)
+        B(x,4.27,z,26,.31,13,sea)
+        for(const s of signs){
+          for(const d of signs)L([x+9*d,0,z+s*7],[x+4*d,14,z+s*7],2.7,oak)
+          B(x,13.8,z+s*7,18,3.16,3,wood)
+          B(x,14,z+s*8.62,3.9,4.13,.8,bronze)
+        }
+        const disc=(r,z0,z1,c)=>{
+          const face=v=>Array.from({length:22},(_,i)=>[x+Math.cos(i*tau/22)*r,14+Math.sin(i*tau/22)*r,v])
+          J(face(z0),face(z1),c)
+        }
+        disc(10.3,z-4,z+4,steel)
+        for(const s of signs){
+          disc(8.57,z+4*s,z+4.2*s,lead);disc(3,z+4*s,z+4.6*s,bronze)
+        }
+        L([x,14,z-10],[x,14,z+10],2,iron)
+        L([x,14,z+10],[x+5,11,z+10],1.4,bronze)
+        L([x+5,11,z+10],[x+5,11,z+14],1.46,oak)
+      })
+      // The racks on the east wall hold the finished wares. Leave the
+      // landing and the cross-passage between these islands completely free.
+      hallMat(g,'Forged colours',83,-49,60,39,deep,bronze)
+      part('Helm display',83,-51,49,15,'floor',(x,z)=>{
+        bench(x,z,49,15)
+        for(const n of [-1,0,1]){
+          const u=x+n*14,h=n===0?21:18
+          C(u,11.62,z,4.27,1.24,bronze)
+          C(u,(12+h)*.5,z,.84,h-12,oak)
+          O(u,h,z,5,5,5,n===0?bronze:steel)
+          B(u,h-1,z+4.67,8.16,2.08,1.03,ink)
+          B(u,h-.62,z+5.36,.82,6.18,.77,n?steel:gold)
+          for(const a of signs)B(u+3.74*a,h-2,z+2.56,1.65,6.64,2.7,lead)
+          L([u,h+4,z-3],[u,h+5.08,z+2],1.16,n?iron:red)
+        }
+      })
+      // Sorting bench with cut turquoise, ore boxes and a warming lamp.
+      part('Assayer’s bench',-71,60,39,17,'table',(x,z)=>{
+        bench(x,z,39,17);lamp(x-15,11,z-4)
+        for(let j=-1;j<=1;j++){
+          const u=x+10*j+3
+          B(u,11.67,z,9,1.31,11,dark)
+          if(j===1)hammer(u,12.36,z)
+          else crystal(u,12.31,z,j?0:3)
+        }
+      })
+      part('Stock bins',-124,67,27,23,'floor',(x,z)=>{
+        for(let j=0;j<2;j++)for(const s of signs)crate(x+s*6.5,.17,z-5+j*11)
+        crate(x-6.5,9.7,z-5);crystal(x+6.5,9.71,z+5)
+      })
+      part('Joinery vice',91,43,40,19,'table',(x,z)=>{
+        bench(x,z,40,19,13);hammer(x+6,13,z+1)
+        for(let i=0;i<4;i++)B(x-11,13.74,z-5+i*3.44,13.78,1.47,2.85,i%2?peach:cedar)
+        B(x+15,14.9,z,4,3.79,11,lead)
+        for(const s of signs)B(x+15,17.28,z+4*s,5.9,2.72,2.23,steel)
+        L([x+15,14.62,z+4],[x+15,14.62,z+10],1.46,iron)
+        L([x+15,18.62,z+10],[x+15,10.62,z+10],.73,silver)
+      })
+      cask('Rain barrel',-118,-31,true)
+      cask('Iron filings',-135,-28)
+      cask('Wood stain',130,55)
+      for(const item of [[9,-72,75],[9,90,59],[27,-37,80],[27,-18,80],
+        [7,31,-92],[48,96,-98],[50,70,-99],[51,-12,-63],[9,-8,-77],
+        [9,-12,-49],[27,120,-96],[26,115,-9],[9,139,45],[51,72,89]])g.item(...item)
+      part('Horseshoes',-12,-63,32,16,'accent',(x,z)=>{
+        hammer(x+9,13.1,z+2)
+        for(const u of [-10,0]){
+          for(let i=0;i<8;i++){
+            const pt=n=>[x+u+3.7*Math.cos(n*.52-.25),13.68,z-3.7*Math.sin(n*.52-.25)]
+            L(pt(i),pt(i+1),1.27,i%2?lead:steel)
+          }
+        }
+        lamp(x+11,13,z-4)
+      })
+      part('Brass fastenings',72,89,32,16,'accent',(x,z)=>{
+        B(x-6,13.84,z,15,1.64,10,wood)
+        for(const d of signs)for(let i=-1;i<2;i++){
+          C(x-6+4.4*i,15.01,z+2.16*d,1.89,.9,bronze,8)
+          C(x-6+4.4*i,15.62,z+2.16*d,.98,.49,gold,6)
+        }
+        hammer(x+8,13.1,z)
+      })
+      if(walls.back)g.item(52,31,-105)
+    }
   }else{
     function floats(x,y,z,c){
       O(x,y,z,1.77,2.54,1.76,c)
@@ -424,5 +541,74 @@ function workshopRoom(g,id){
       crate(x,0,z,13,11,8)
       for(let i=-1;i<=1;i++)floats(x+i*3.72,10.55,z,i===0?teal:red)
     })
+    if(g.hall){
+      // Make the water visible from all four cutaway angles. Each shallow
+      // trough contains its own school and glints, framed by a brass lip.
+      function tidePool(name,x,z,colors){
+        part(name,x,z,54,25,'floor',(x,z)=>{
+          B(x,5,z,52,10,23,dark)
+          for(const s of signs){
+            B(x,6,z+s*11.35,52,11,1.3,sea)
+            B(x,11.82,z+s*11.71,54,1.49,2.04,rope)
+            B(x+s*25.96,6,z,2,12,24,wood)
+            B(x+s*25.96,11.82,z,2,1.49,24,rope)
+            for(let i=-2;i<=2;i++)B(x+12*i,5.52,z+s*11.96,1.71,11.31,1.21,bronze)
+          }
+          B(x,10.2,z,50,.83,21,teal)
+          for(let i=0;i<5;i++){
+            const u=x+9*(i-2),v=z+5*(i%2?1:-1),d=i%2?-1:1
+            O(u,10.42,v,5.23,.85,1.94,colors[i%3])
+            for(const s of signs)L([u-4*d,10.81,v],[u-6.28*d,10.86,v+s*1.8],1.05,colors[i%3])
+            O(u+3.5*d,11.2,v+.63,.5,.33,.49,ink)
+            B(u+.37,11.28,v+1,3.62,.31,.39,white)
+            B(u-1,10.73,z+Math.sin(i),3.08,.3,.44,foam)
+          }
+          for(const s of signs)B(x+18*s,10.84,z+8*s,6.43,.22,.63,sky)
+        })
+      }
+      tidePool('Copper carp',-82,41,[rose,cream,peach])
+      tidePool('River char',79,-43,[sky,silver,blue])
+      // The compass marks the navigator's corner beside the chart desk.
+      hallMat(g,'Navigation chart',90,53,77,54,deep,foam)
+      part('Compass',74,52,32,32,'rug',(x,z)=>{
+        C(x,.68,z,15,.11,bronze,32)
+        C(x,.77,z,14,.12,blue,32)
+        for(let i=0;i<8;i++){
+          const pt=(k,r)=>[x+Math.sin(k*tau/8)*r,.88,z-Math.cos(k*tau/8)*r]
+          const color=i===0?rose:cream
+          P([[x,.88,z],pt(i-.56,4),pt(i,i%2?8:13)],color)
+          P([[x,.88,z],pt(i+.56,4),pt(i,i%2?8:13)],rope)
+        }
+        C(x,.94,z,2,.11,gold,10)
+      })
+      part('Rigging station',-38,-75,36,15,'table',(x,z)=>{
+        bench(x,z,36,15)
+        ropes(x-10,11,z,4.44);lamp(x+13,11,z-4)
+        for(let i=-1;i<=1;i++)floats(x+i*4.31+2,13.66,z+2.47,i?red:teal)
+      })
+      part('Reed rod rest',-142,-34,13,41,'floor',(x,z)=>{
+        for(const s of signs){
+          B(x,11,z+18*s,3,22,2.4,oak)
+          B(x,1,z+18*s,12,2,4,cedar)
+        }
+        for(let i=0;i<4;i++){
+          const h=5+4.8*i
+          L([x+2,h,z-20],[x+2,h+.53,z+20],1.67,rope)
+          L([x+2,h,z+4],[x+2,h+.22,z+13],2.17,wood)
+        }
+      })
+      part('Line and bobbins',100,1,32,16,'accent',(x,z)=>{
+        ropes(x-9,13,z,4.5)
+        for(let i=0;i<3;i++)floats(x+4.3*i+2,15.64,z+2.2,i===1?teal:red)
+        B(x+6,13.42,z-3.25,13,.82,3,peach)
+        for(let i=0;i<6;i++)B(x+.9+2*i,14,z-3.25,.41,.47,1.7,cream)
+      })
+      cask('Brine tub',-136,30,true)
+      creel('Oyster basket',-139,46)
+      creel('Reed trap',-120,59)
+      for(const item of [[37,128,53],[9,104,69],[38,72,-98],[48,105,-99],
+        [9,-37,-61],[50,5,-99],[16,-20,-97],[16,118,88],[34,77,90,2],
+        [27,109,-88],[27,-49,79],[26,-75,79],[51,100,1],[9,102,15]])g.item(...item)
+    }
   }
 }
