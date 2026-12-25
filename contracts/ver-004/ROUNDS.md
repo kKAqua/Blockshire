@@ -22,6 +22,8 @@
 node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" "$MANIFEST" > manifest-with-wish.json
 ```
 
+许愿池的第一个子合约是本轮 Wardrobe。绑定前确认角色合集来自同一构建。调用 `Genesis.bindWishingPool` 时一并绑定，不增加额外签名。建议在创世抽取开放前完成。已在本轮铸造的角色可领取一次初始装扮，合约钱包需要支持 ERC-1155 接收。Dashboard 的「资产 → 换衣间」仅在角色、许愿池、装扮合约相互指向且运行码匹配后才允许管理员另行发行。旧版已部署角色没有转移钩子，无法通过前端更新接入。
+
 复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
 
 ## Base Sepolia 测试部署

@@ -139,8 +139,8 @@ function dressedRow(row,id,t,image){
   return {...row,image,components,visualTraits:[...traits]}
 }
 
-// A new art/cast reference triggers a world reload. Keep renders stable through
-// account polling and binding-only changes. Cache only the latest look per hero.
+// Keep renders stable through account polling and binding-only changes.
+// Only the latest look per hero is retained for this design.
 const rendered=new WeakMap()
 export function applyLook(design,hero,look){
   const id=Number(hero),base=genesis.get(id)

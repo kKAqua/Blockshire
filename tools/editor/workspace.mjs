@@ -10,6 +10,7 @@ const preview=/^[012]$/.test(route)
 const candidate = preview||url.searchParams.get('version') === '004'
 const other = new URL(url)
 other.searchParams.delete('trail')
+other.searchParams.delete('wardrobe')
 other.searchParams.delete('plaza')
 other.searchParams.delete('lightTick')
 other.searchParams.delete('workshop')
@@ -111,6 +112,10 @@ function options(){
     link.href='?view=play&version=004&map=1&farms='+mounted.join(',')+'&owned='+ids.slice(0,64).join(',')
     link.textContent='多农场试玩 · 已装配 '+mounted.length+' 个 →'
     row.append(link);list.append(row)
+    const outfits=document.createElement('div'),room=document.createElement('a')
+    room.href='?view=play&version=004&wardrobe=1'
+    room.textContent='换衣间 · 试穿与绑定 →'
+    outfits.append(room);list.append(outfits)
     const names=document.createElement('div'),board=document.createElement('a')
     const fee=window.BS?.read('operating','ver-004-rc4')?.renameFee??100
     board.href='?view=play&version=004&plaza=1&spot=news'
@@ -227,7 +232,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=grove4'+lighting+plazaPreview+farmPreview+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=grove4'+lighting+plazaPreview+farmPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

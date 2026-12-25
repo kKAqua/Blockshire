@@ -12,8 +12,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'8e379b521ac1b688614dd1c9c1a6c4b10cdca79da406adcd29dddf68482a7dff',
-  abiSha256:'e99c3c5349762faef44c155a2eb8b5b7679af2bf6d7cd51e093226d07c516e77',
+  buildSha256:'bd45df39975f34de3dfbed5bd5aac8ca0b3dbd7c78f58518e4cc4ed4f6cf11dc',
+  abiSha256:'095932cafe87d3329a0af0232ae37b5715cc134393347eb2fd4213b039a985d6',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })
@@ -52,6 +52,8 @@ function sample(genesis=dashboard,atomic=false) {
 test('the published RC4 importer refuses a mismatched bundle before any writes',()=>{
   const m=sample()
   assert.equal(publishedCheck(m,Buffer.from(abiText)).preset,'dashboard')
+  m.buildSha256='8e379b521ac1b688614dd1c9c1a6c4b10cdca79da406adcd29dddf68482a7dff'
+  assert.throws(()=>publishedCheck(m,Buffer.from(abiText)),/Manifest differs from published/)
   m.buildSha256='81857a312fdec93d31009ee07162070315bf924aab78efeee86f95f674a13801'
   assert.throws(()=>publishedCheck(m,Buffer.from(abiText)),/Manifest differs from published/)
   m.buildSha256='ae9df18177408872b074f6342223211a5cb9f9e0553c704d178ee86b233760ca'

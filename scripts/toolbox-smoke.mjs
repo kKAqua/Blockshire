@@ -113,6 +113,7 @@ async function checkGrove(editor){
     await view.locator('body[data-arrival=playing] #game:not([inert]) #dock [data-open=album]').waitFor()
     await sameFarm()
     await farm.dispose()
+    const screen=await view.locator('#world iframe').first().elementHandle()
     const room=view.locator('dialog#panel[open][data-section=wardrobe]')
     async function dress(){
       await view.locator('#user').click()
@@ -132,6 +133,8 @@ async function checkGrove(editor){
     await dress()
     assert.equal(await room.locator('.wd-species').textContent(),origin)
     assert.equal(await choice.getAttribute('aria-pressed'),'true')
+    assert.ok(await screen.evaluate(el=>el.isConnected),'Changing clothes replaced the current farm')
+    await screen.dispose()
     if(!selected)await room.locator('[aria-label="Unbind headwear"]').waitFor()
     console.log(path,'Dressing room · preview, save, reopen and locked race verified')
     assert.deepEqual(await splash.evaluate(()=>window.walletCalls),[],path+' contacted a wallet during practice')
@@ -199,6 +202,26 @@ try{
     })
   })
   assert.deepEqual(startup,[[true,0,6,0,0,true],[true,0,4,7,0,true],[true,0,3,2,0,true]])
+  // Verify that the two administrator surfaces use precisely the same masks
+  // and token IDs as the player, while a preview cannot authorize a mint.
+  await admin.goto(base+'/ver-004/#wardrobe',{waitUntil:'domcontentloaded'})
+  await admin.waitForFunction(()=>{
+    const tiles=[...document.querySelectorAll('canvas[data-garment]')]
+    return tiles.length===16&&tiles.every(tile=>tile.getContext('2d').getImageData(0,0,32,32).data.some(x=>x))
+  },null,{timeout:15000})
+  assert.equal(await admin.locator('[data-act=issueGarment]').count(),0)
+  const catalog=await admin.locator('canvas[data-garment]').evaluateAll(tiles=>tiles.map(tile=>[tile.dataset.garment,tile.toDataURL()]))
+  await studio.goto(base+'/toolbox/studio/?asset=GenesisCharacters%2F1%2F0',{waitUntil:'domcontentloaded'})
+  await studio.waitForFunction(()=>document.querySelector('#wardrobeCatalog')?.hidden===false)
+  await studio.locator('#wardrobeCatalog').evaluate(panel=>{panel.open=true})
+  await studio.waitForFunction(()=>document.querySelectorAll('#wardrobeItems canvas').length===16)
+  assert.deepEqual(await studio.locator('#wardrobeItems li').evaluateAll(list=>list.map(el=>[
+    el.querySelector('small').textContent.slice(1),el.querySelector('canvas').toDataURL()])),catalog)
+  console.log('All 16 wardrobe IDs and pixel tiles agree in Dashboard and NFT Studio')
+  await editor.goto(base+'/editor/?view=play&version=004&wardrobe=1',{waitUntil:'domcontentloaded'})
+  const fitting=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]').locator('#panel[open][data-section=wardrobe]')
+  await fitting.locator('.wd-room').waitFor({timeout:30000})
+  assert.equal(await fitting.locator('.wd-selector option').count(),13)
   // Compare one saved pool across all three tools before simulating a trade.
   await admin.goto(base+'/ver-004/?economy=1#treasury',{waitUntil:'domcontentloaded'})
   await assets.goto(base+'/toolbox/assets/?asset=Farm%2F1%2F4000',{waitUntil:'domcontentloaded'})

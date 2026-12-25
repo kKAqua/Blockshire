@@ -92,3 +92,29 @@ test('the generated runtime swaps decoded sheets atomically, ignoring a late pre
   assert.equal(env.BS.cast[0].portrait,'new')
   assert.deepEqual(responses,['ready'])
 })
+
+test('two visitors of the same race keep distinct sheets, including out-of-order decodes',async()=>{
+  const events={},parent={postMessage(){}},origin='https://demo.invalid',pixels=new Map()
+  const people=[{}],BS={query:'',cast:[{}],raster:key=>new Promise(resolve=>pixels.set(key,resolve))}
+  const square=runInNewContext(readFileSync(new URL('world/plaza.js',root),'utf8')+'\ncreateSquare({BS,people})',{
+    BS,people,parent,location:{origin},performance,URLSearchParams,addEventListener:(event,fn)=>{events[event]=fn},
+    document:{body:{}},makeWishingPool:()=>({paint(){}}),makePlazaBin:()=>({y:830,paint(){}})
+  })
+  function push(id,cmd,data){
+    events.message({source:parent,origin,data:{channel,type:'square',cmd,id,...data}})
+  }
+  const sheet=n=>'data:image/png;base64,'+n
+  for(const [id,y] of [['alice',300],['bob',311]]){
+    push(id,'peer',{pose:{hero:0,x:200,y,dir:'down'}})
+    push(id,'dress',{sheet:sheet(id)})
+  }
+  push('alice','dress',{sheet:sheet('new')})
+  pixels.get(sheet('new'))('cloak')
+  pixels.get(sheet('alice'))('former')
+  pixels.get(sheet('bob'))('robe')
+  await tick()
+  const drawn=[]
+  square.draw({},1,{x:200,y:201},1,{},(...args)=>drawn.push(args.at(-1)?.[0]),false)
+  assert.deepEqual(drawn,['cloak','robe'])
+  assert.deepEqual(people,[{}])
+})

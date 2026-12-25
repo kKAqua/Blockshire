@@ -569,6 +569,7 @@ async function enterPractice(mode='direct'){
         attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
         editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
         back:fn=>{dialog={onBack:fn}},leave:welcome})
+      if(direct&&startWardrobe)lesson.open('wardrobe')
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
@@ -686,6 +687,7 @@ title({practiceOnly,editorMode})
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
+const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
 const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
 const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
@@ -701,7 +703,7 @@ async function boot(){
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
-    const direct=practiceOnly&&(startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    const direct=practiceOnly&&(startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
     if(!direct)arrival.home(design)
     if(editorMode)watchDesign(assets.data.rows,next=>{
       baseDesign=design=next=startingDesign(next)
