@@ -1,4 +1,22 @@
-// Runs in the opaque scene frame. No storage, network or wallet access.
+// Only the packaged world supplies this relative, build-pinned script.
+// Do not load models on farms or read a Studio draft in the player.
+{
+  const street=document.currentScript?.dataset?.street
+  globalThis.loadRiverMarket=async function(){
+    if(!street)return null
+    try{
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script')
+        script.onload=resolve;script.onerror=reject;script.src=street
+        document.head.append(script)
+      })
+      return await globalThis.createRiverStreet()
+    }catch(error){
+      console.warn('Published plaza unavailable, using the classic market.',error)
+      return null
+    }
+  }
+}
 // Project saved Editor coordinates once for both layers and spawn points.
 // Coordinates beyond the old 1672 × 941 atlas are already world positions.
 globalThis.plazaPosition=function(x,y){
@@ -8,9 +26,10 @@ globalThis.plazaPosition=function(x,y){
   if(x<=760)return y<605?[x+110,y+18]:[x+166,y+298]
   return y>575?[x+548,y+382]:[x+578,y+12]
 }
-globalThis.createSquare=function({scene,BS,people,reduced}){
+globalThis.createSquare=function({scene,BS,people,reduced,river,locals=[],merchants}){
   document.body.classList?.add('in-plaza')
-  const pool=makeWishingPool(),bin=makePlazaBin(),peers=new Map(),bubbles=new Map()
+  if(river&&document.body.dataset)document.body.dataset.plaza='published'
+  const pool=river?null:makeWishingPool(),bin=river?null:makePlazaBin(),peers=new Map(),bubbles=new Map()
   const booths=[['tailor',892],['furnisher',1310]].map(([id,x])=>({id,x}))
   const send=payload=>parent.postMessage({channel:'blockshire:world:3',type:'plaza',...payload},location.origin)
   const dist=(x,y)=>Math.hypot((x-1156)/238,(y-680)/132)
@@ -71,6 +90,13 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
   return {
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
+      if(river){
+        const at=river.arrival(entry)
+        if(at)return at
+        if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140)
+          return river.nearest(...plazaPosition(spawn.x,spawn.y))
+        return river.spawn()
+      }
       const booth=booths.find(b=>b.id===entry)
       if(booth)return [booth.x,1265]
       if(entry==='workshop')return [1936,474]
@@ -96,10 +122,12 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       return [1156+Math.round((Math.random()-.5)*252),861+Math.round(Math.random()*28)]
     },
     speaking:()=>bubbles.has('self'),
-    nextTo:p=>dist(p.x,p.y)<1.32,
-    nearBin:bin.near,
+    nextTo:river?.nextTo||(p=>dist(p.x,p.y)<1.32),
+    nearBin:river?.nearBin||bin.near,
+    closest:river?.closest,
     pick(x,y){
       const hit=actors.findLast(a=>Math.abs(a.x-x)<size*.38&&y>=a.y-size&&y<a.y+5)
+      if(river)return hit?'player:'+hit.id:river.target(x,y,locals)
       if(bin.contains(x,y)&&(!hit||hit.y<bin.y))return 'discard'
       const shop=booths.find(({x:u})=>Math.abs(u-x)<(y<1060?78:108)&&y>=1028&&y<=1224)
       if(shop&&(!hit||hit.y<1158))return shop.id
@@ -130,9 +158,15 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
         actors.push(me)
       }
       actors.sort((a,b)=>a.y-b.y)
-      const draw=a=>{
+      const draw=(a,ctx=c)=>{
+        if(a.row!=null)return drawMerchants(ctx,t,reduced,[a],merchants)
         if(a===me)BS.follow(c,player,t,2*scale)
-        cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true,a.dressed)
+        cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true,a.dressed,...(ctx===c?[]:[ctx]))
+      }
+      if(river){
+        for(const a of actors)a.size=size
+        const crowd=actors.concat(locals.map(([,p])=>p).filter(p=>!p.hidden)).sort((a,b)=>a.y-b.y)
+        return river.paint(c,reduced?1:t,crowd,draw,river.objects[hover],figure,art,night)
       }
       for(const a of actors)if(a.y<680)draw(a)
       const behind=actors.some(a=>Math.abs(a.x-1156)<95&&a.y>445&&a.y<570)
@@ -171,8 +205,9 @@ globalThis.createSquare=function({scene,BS,people,reduced}){
       }
     },
     afterLight(c,view,t,night){
-      pool.lights(c,reduced?1:t,night)
-      if(night>0)for(const {x} of booths){
+      if(river)river.lights(c,reduced?1:t,night)
+      else pool.lights(c,reduced?1:t,night)
+      if(!river&&night>0)for(const {x} of booths){
         c.save()
         c.globalAlpha=Math.min(1,night)*.72
         c.globalCompositeOperation='lighter'

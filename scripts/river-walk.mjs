@@ -1,0 +1,68 @@
+// Extend the shared walk controller after the Editor and daylight passes.
+// Keep its input, camera, multiplayer and game callbacks. If a previous
+// release is opened without a packaged street, use its own atlas end to end.
+export function withRiverWalk(source){
+  const a=source.indexOf('async function createWalk('),b=source.indexOf('return {createWalk}',a)
+  if(a<0||b<a)throw Error('Missing market controller')
+  let body=source.slice(a,b)
+  function edit(before,after){
+    if(!body.includes(before))throw Error('Unexpected market source: '+before)
+    body=body.replace(before,after)
+  }
+  body=body.replaceAll('streets.can','roads.can').replaceAll('streets.nearest','roads.nearest').replaceAll('streets.route','roads.route')
+  edit('const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([',
+    `const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.()
+  const roads=river||streets
+  const [board,people,woodland,smithy,merchants,quarter]=river?await Promise.all([
+    null,loadCast(path=>load(path.slice(0,-4))),null,null,load(new URL('vendors.png',location.href).href,true),null
+  ]):await Promise.all([`)
+  edit('const original=plazaGround(', 'const original=river?.surface||plazaGround(')
+  edit("  const square=createSquare({scene,BS,people,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})","")
+  edit('const spots=Object.fromEntries(Object.entries(points)',`const square=createSquare({scene,BS,people,river,locals,merchants,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches})
+  if(river){
+    river.setHosts(locals,id=>residentVisible(id,studio))
+    for(const p of props){
+      const host=local[p.key.slice(4)]
+      p.x=host.x;p.y=host.y
+    }
+  }
+  const spots=river?.spots||Object.fromEntries(Object.entries(points)`)
+  edit('square.pick(x,y,player,heroScale)||hit(x,y,hosts)','square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))')
+  edit('    if(id)return go(id)',`    if(river&&id==='home'&&river.gate(x,y))return start(...river.gate(x,y),id)
+    if(id)return go(id)`)
+  edit('    let d=108,id=', '    if(square.closest)return square.closest(player)\n    let d=108,id=')
+  edit('const bridgeHeight=function deckY', 'const bridgeHeight=river?.deck||function deckY')
+  edit('const rise=dx&&player.y>=640&&(x>=2050||player.x>=2050)&&(x<=2470||player.x<=2470)',
+    'const rise=dx&&player.y>=640&&(x>=2010||player.x>=2010)&&(x<=2495||player.x<=2495)')
+  edit('if(roads.can(x,y)){player.x=x;player.y=y}',`if(river?river.clear(player.x,player.y,x,y):roads.can(x,y)){player.x=x;player.y=y}
+      else if(river&&dx&&river.clear(player.x,player.y,x,player.y+rise)){player.x=x;player.y+=rise}
+      else if(river&&dy&&river.clear(player.x,player.y,player.x,y))player.y=y`)
+  edit('if(hypot(a-player.x,b-player.y)<speed*dt+1)', 'if(hypot(a-player.x,b-player.y)<speed*dt+1&&(!river||river.clear(player.x,player.y,a,b)))')
+  edit('if(player.walk&&!pending&&player.y<293&&player.x>=1339&&player.x<=1529)',
+    'if(player.walk&&!pending&&(river?player.y<319&&river.gate(player.x,player.y):player.y<293&&player.x>=1339&&player.x<=1529))')
+  edit('stride=0,shadow=true,dressed){\n    drawGenesis(c,','stride=0,shadow=true,dressed,ctx=c){\n    drawGenesis(ctx,')
+  edit('const footY=(player.y-view.y)', 'river?.constrain(view)\n    const footY=(player.y-view.y)')
+  edit(`    c.drawImage(bg,west,north);c.imageSmoothingEnabled=false
+    if(studio)applyHosts()
+    forgeEmbers(c,t,reduced,quarter)
+    drawMerchants(c,t,reduced,local,merchants,restore)`,`    if(river){
+      c.imageSmoothingEnabled=false
+      c.drawImage(bg,...river.bounds)
+    }else{
+      c.drawImage(bg,west,north);c.imageSmoothingEnabled=false
+      if(studio)applyHosts()
+      forgeEmbers(c,t,reduced,quarter)
+      drawMerchants(c,t,reduced,local,merchants,restore)
+    }`)
+  edit('    square.draw(c,t,player,heroScale,view,cast,showHero,hover,state.night,',
+    '    const sky=sunlight()\n    square.draw(c,t,player,heroScale,view,cast,showHero,hover,sky.lamps,')
+  edit('if(player.y<345||(state.pet>=0&&pet.y<345))','if(!river&&(player.y<345||(state.pet>=0&&pet.y<345)))')
+  edit('    const sky=sunlight()\n    if(bg===original)drawPlazaAir','    if(!river&&bg===original)drawPlazaAir')
+  edit('    else paintSky(c,sky,-864', "    else if(river)paintSky(c,sky,...river.bounds,'#10194d85')\n    else paintSky(c,sky,-864")
+  edit("speech({x:1770,y:540,size:55},active==='smith')",`if(river){
+        const [x,y]=spots.smith
+        speech({x,y:y-16,size:65},active==='smith')
+      }else speech({x:1770,y:540,size:55},active==='smith')`)
+  edit('pin(points.river[0],points.river[1]-26','pin(spots.river[0],spots.river[1]-26')
+  return source.slice(0,a)+body+source.slice(b)
+}

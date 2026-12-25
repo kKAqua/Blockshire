@@ -9,6 +9,7 @@ import { initial, metadata } from './model.mjs'
 import { catalog, json } from '../scripts/rounds.mjs'
 const out = resolve(process.argv[2] || 'deployments/admin')
 import { assetPath } from '../../../scripts/asset-paths-v3.mjs'
+import { buildRiverStreet } from '../../../scripts/river-street.mjs'
 const art = process.env.BLOCKSHIRE_ART || 'repo'
 // An optional asset map lets a Git tree build reuse the original, pinned image blobs.
 const assetList = process.env.BLOCKSHIRE_ASSET_LIST
@@ -200,8 +201,9 @@ function bind(text, marker, value) {
 const digest = name => sha256(readFileSync(join(out, name))).slice(2)
 cpSync(client, join(out, 'play'), {
   recursive: true,
-  filter: path => !['build.mjs','test.mjs','player.js'].some(name => path.endsWith(join('world',name))),
+  filter: path => !['build.mjs','test.mjs','player.js','river-market.mjs','street-scene.mjs'].some(name => path.endsWith(join('world',name))),
 })
+buildRiverStreet((path,content)=>write('play/'+path,content))
 // Stable external wallet thumbnails and the dressing-room tiles use the same masks.
 for(const {id} of data.wardrobe.items){
   const paths=new Map()

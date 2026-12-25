@@ -738,7 +738,7 @@ async function market(){
   const {createWalk}=use('walk.mjs')
   const state={hero:BS.loadout.hero,night:live.night,pet:-1}
   const board=createNoticeBoard(visible=>send({type:'bulletin',visible}),()=>action('paidRename'))
-  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing'}
+  const labels={news:'Game updates',home:'Farm',inn:'The Blue Lantern',seeds:'Produce Stall',smith:'Workshop counter',forge:'Workshop',camp:'Caravan Camp',trade:'Player Market',river:'River Landing',fishery:'River Fishery'}
   function open(id){
     if(id==='news'){game.stop();return board.open()}
     if(id==='home')return BS.link('home')
@@ -749,6 +749,7 @@ async function market(){
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
     if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
+    if(id==='fishery')return notice('River Fishery · Follow the stone bridge back to the market.')
     if(id==='river')return notice('River Landing · Cross the stone bridge to reach the fishery.')
     notice('Walk up to a merchant or tap their stall.')
   }

@@ -23,7 +23,7 @@
    <button data-tool="pave">铺石板</button><button data-tool="erase">橡皮擦</button>
    <p>画笔宽度</p><div class="widths"><button data-size="18">单块</button><button data-size="45">中</button><button data-size="78">宽</button></div>
    <p>在地上拖动绘制。按住空格或拖动鼠标中键平移地图。</p>
-   <button id="bare">清空石板路</button><button id="original">还原原路</button>
+   <button id="bare">清空石板路</button><button id="original">还原默认石板路</button>
   </div>
   <nav id="catalog"></nav>
  </aside>
@@ -61,13 +61,13 @@
     <p id="guidance" role="status"></p>
     <div class="filebar">
      <button id="resetPlan">还原默认</button><button id="readPlan">导入</button><input type="file" accept="application/json,.json" id="planFile" hidden>
-     <button id="writePlan">导出</button><button id="sharePlan" title="复制当前布局链接，对方可打开预览">复制布局链接</button>
+     <button id="writePlan" class="hot" title="下载当前广场布局 JSON 文件">导出布局</button><button id="sharePlan" title="复制当前布局链接，对方可打开预览">复制布局链接</button>
     </div>
   </footer>
   <footer id="regular">
    <div class="legend"><strong id="area">河畔广场</strong><span id="sub">RIVER MARKET</span></div>
    <p id="hint">点击地面行走，点击建筑前往。方向键移动，E 互动。</p>
-   <div id="exports"><button id="notes" hidden>设计记录</button><button id="save">导出全景</button></div>
+   <div id="exports"><button id="notes" hidden>设计记录</button><button id="exportPlan" class="hot" title="下载当前广场布局 JSON 文件" hidden>导出布局</button><button id="save">导出全景图</button></div>
   </footer>
  </section>
 </main>
@@ -80,5 +80,5 @@
  <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
 </dialog>
 <script src="core.js?v=square2"></script><script src="shops.js?v=square2"></script><script src="stalls.js?v=square2"></script><script src="smithyard.js?v=square2"></script><script src="heritage.js?v=square2"></script>
-<script src="inn.js?v=square2"></script><script src="workshops.js?v=square2"></script><script src="rooms.js?v=square2"></script><script src="path.js?v=square2"></script><script src="water.js?v=square2"></script><script src="board.js?v=square2"></script><script src="plaza.js?v=square2"></script><script src="plan.js?v=square2"></script><script src="placement.js?v=square2"></script><script src="scenery-atlas.js?v=square2"></script><script src="paving.js?v=square2"></script><script src="scenery.js?v=square2"></script><script src="palette.js?v=square2"></script><script src="arrange.js?v=square2"></script><script src="app.js?v=square2"></script>
+<script src="inn.js?v=square2"></script><script src="workshops.js?v=square2"></script><script src="rooms.js?v=square2"></script><script src="path.js?v=square2"></script><script src="water.js?v=square2"></script><script src="board.js?v=square2"></script><script src="plaza.js?v=square2"></script><script src="plan.js?v=square2"></script><script src="placement.js?v=square2"></script><script src="scenery-atlas.js?v=square2"></script><script src="paving.js?v=square2"></script><script src="scenery.js?v=square2"></script><script src="palette.js?v=square2"></script><script src="arrange.js?v=published1"></script><script src="app.js?v=published1"></script>
 </body></html>

@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-26 · Ver.004 河畔广场布局
+
+- [查看定稿](https://kkaqua.github.io/Blockshire/toolbox/studio/buildings/#published)。沿用设计师提交的 10 栋建筑、79 件景物和 1,054 块石板。服装店和家具店位于西南，果蔬摊朝向 90°，交易摊朝向 270°。
+- Building Studio 和 Ver.004 的游戏、Editor 预览使用同一份布局。交互位置跟随建筑入口、许愿池、公告栏和回收箱，保留酒馆、工坊及原有交易流程。
+- 广场全景和布置模式都可以直接「导出布局」。保存布局只更新本机草稿。打开定稿网址不覆盖已有草稿。
+
 ## 2026-12-25 · Ver.004 服饰与家具合集、随房交割\n\n- 衣物和头饰统一归入 Apparel。Furniture 独立发行，余额、上架和授权分别核验。Dashboard、Editor、NFT Studio 同步展示。\n- 三款住宅首次配发床和布帘衣柜。装修支持逐件绑定，保存会更新布局并使旧挂单失效。交易前可预览随房交割的房间。\n- 睡眠需要摆放床，换装需要衣柜。公开练习使用样品，链上更新需要独立部署新轮次。\n\n## 2026-12-25 · NFT Studio 家具四向预览
 
 - [Shop Studio 的 Furniture 目录](https://kkaqua.github.io/Blockshire/toolbox/studio/?studio=shops&item=1001)支持逐款查看 64 件家具的四面、对照占地格数、按名称或编号查找和导出当前角度的 PNG。

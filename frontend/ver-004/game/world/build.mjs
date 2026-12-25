@@ -1,3 +1,4 @@
+import {withRiverWalk} from '../../../../scripts/river-walk.mjs'
 import {withDaylight} from './daylight-build.mjs'
 import {installHomeFrame,installHomeVoid,roomMotion} from './room-camera.mjs'
 import {extendPlaza} from '../../../../tools/editor/plaza/patch.mjs'
@@ -169,7 +170,7 @@ const original=extendPlaza(extendFarm([
   readFileSync(join(dir,'player.js'),'utf8'),
   '})()'
 ].join('\n')))
-const bundle=withDaylight(original,readFileSync(join(dir,'sunlight.mjs'),'utf8'))
+const bundle=withRiverWalk(withDaylight(original,readFileSync(join(dir,'sunlight.mjs'),'utf8')))
 new Script(bundle)
 if(Buffer.byteLength(bundle)>398000)throw Error('Split runtime before publication')
 writeFileSync(join(dir,'runtime.js'),bundle)

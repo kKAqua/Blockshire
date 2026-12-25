@@ -144,7 +144,7 @@ test('holding left or right follows the arch, with room to steer across the deck
   const input=walkCode.slice(walkCode.indexOf('const bridgeHeight='),walkCode.indexOf('}else if(path.length){'))+'}}'
   const held=new Set(),player={x:2040,y:728}
   const advance=runInNewContext(input+'\nadvance',{
-    held,player,stick:null,max:Math.max,hypot:Math.hypot,streets:{can,nearest},dir:()=>''
+    held,player,stick:null,max:Math.max,hypot:Math.hypot,river:null,roads:{can,nearest},dir:()=>''
   })
   function hold(key,steps){
     held.add(key)

@@ -449,6 +449,7 @@ try{
     await editor.goto(base+'/editor/?view=play&version=004&plaza=1&spot='+spot,{waitUntil:'domcontentloaded'})
     const game=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]')
     const scene=game.frameLocator('iframe[src*="world/scene.html"]')
+    await scene.locator('body[data-plaza="published"]').waitFor({state:'attached',timeout:30000})
     const talk=scene.locator('#talk').filter({hasText:shop})
     await talk.waitFor({state:'visible',timeout:30000})
     await talk.evaluate(el=>el.click())
