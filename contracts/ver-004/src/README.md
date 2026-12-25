@@ -1,5 +1,9 @@
 # Ver. 004 合约索引
 
+[2026-12-25 · 重构和兼容边界](../../../docs/ver-004/OPTIMIZATION.zh-CN.md) · [55 笔回放](../scripts/gas-play.mjs)
+
+[ActionGuard](ActionGuard.sol) 使用 Cancun 瞬态锁。[FarmScope](FarmScope.sol) 独立管理同一交易内的农场选择。[InventoryLens](InventoryLens.sol) 由 VaultFactory 复用，按指定注册表只读解析库存。RoundFactory 负责将 [AnimalAppraisal](AnimalAppraisal.sol) 绑定至当前 Homestead。新增功能先检查运行时代码和包含构造参数的初始化代码余量。
+
 [构建与测试](../README.md#构建与测试) · [部署与恢复](../ROUNDS.md) · [游戏规则](../../../docs/ver-004/README.md) · [农牧经济表](../../../docs/ver-004/ECONOMY.zh-CN.md)
 
 [部署地址与接口对照](../README.md#合约结构) · [合并回归](../test/economy/Consolidation.t.sol)

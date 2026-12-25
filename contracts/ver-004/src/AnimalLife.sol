@@ -106,7 +106,7 @@ abstract contract AnimalLife is FarmScope {
     }
 
     mapping(uint256 => Sale) private animalOrders;
-    bool private changingAnimals;
+    bool transient private changingAnimals;
 
     error InvalidLife();
     error InvalidAnimalOrder();

@@ -1,5 +1,7 @@
 # BlockShire · Ver. 004 RC4 游戏规则
 
+[Ver. 004 · 合约重构、Gas 实测与安全复核](OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。
+
 > 本页对应 Genesis 13 的新轮次候选代码。开局 0 SEED，首批播种免费。详细的发行、销毁、定价公式和资金流向见[货币制度专章](MONETARY.zh-CN.md)。
 
 [English](MECHANICS.en.md) · [农牧测算](ECONOMY.zh-CN.md) · [合约](../../contracts/ver-004/) · [管理台手册](../../contracts/ver-004/admin/) · [玩家客户端](../../frontend/ver-004/) · [共用 NFT 素材](../../nft/ver-003/)

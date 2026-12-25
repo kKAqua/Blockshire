@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "../ActionGuard.sol";
 import {VRFV2PlusWrapperConsumerBase} from "chainlink/vrf/VRFV2PlusWrapperConsumerBase.sol";
 import {VRFV2PlusClient} from "chainlink/vrf/libraries/VRFV2PlusClient.sol";
 import {EngineFactory} from "../GameEngine.sol";

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /// @notice Ver. 004 shared settlement rules. Initial product and tool quotes use whole SEED.
 /// @dev Keep in sync with scripts/economy-data.mjs and both genesis plans using scripts/economy.mjs.
@@ -19,6 +18,10 @@ library Economy {
     // Paid is a whole-token amount in base units. Charge once per fill,
     // including livestock, using the fee locked by that individual order.
     function marketFee(uint256 paid, uint256 rate) internal pure returns (uint256) {
-        return Math.ceilDiv((paid / 1e16) * rate, 10_000) * 1e16;
+        // Live and locked fees are < 10,000 bps. Even at uint256.max paid,
+        // the numerator fits after converting wei to cents. The rounded fee
+        // cannot exceed the original count of cents.
+        assert(rate <= 10_000);
+        unchecked { return ((paid / 1e16) * rate + 9_999) / 10_000 * 1e16; }
     }
 }

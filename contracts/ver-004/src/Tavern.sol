@@ -5,7 +5,7 @@ import {IRoundAccess} from "./IRoundAccess.sol";
 
 import {GenesisPlan} from "./GenesisPlan.sol";
 
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {ITraitReader} from "./Traits.sol";
 

@@ -4,6 +4,14 @@
 
 本次内部审查覆盖 [src](src/) 中的合约源码，包含测试网适配器和测试币，以及配套的部署、管理台和玩家钱包入口。复核依据为源码、Foundry 回归、构建体积检查和 Anvil 演练。旧轮次、主网资产、应用外的钱包与 RPC、真实链上随机回调、第三方依赖的内部实现不在本次验证范围内。本记录不能替代独立安全审计。
 
+## 2026-12-25 · Ver. 004 新部署的内部复核
+
+[完整报告、Gas 对照和约束](../../docs/ver-004/OPTIMIZATION.zh-CN.md) · [构建与体积检查](scripts/check-contracts.mjs)
+
+- [同笔交易内切换农场](test/economy/RoutedAction.t.sol)与[结算回调](test/economy/SettlementPacking.t.sol)分别覆盖调用者保留、嵌套拒绝、失败回滚和后续调用解锁。仅面向支持 Cancun 的执行环境。
+- [地块](test/farming/PlotStorage.t.sol)、[牧场](test/ranch/PositionStorage.t.sol)与[订单](test/economy/Marketplace.t.sol)覆盖重复使用、不同位置隔离和历史费率。开池库存来自 12 位配置，收盘样本写入前校验 48 位上限。扩大经济规模或改变报价精度前需重算位宽。
+- 实现代码、部署包和接口清单需配套验证。保留原部署和资产，禁止把新布局直接接到旧状态。该复核不替代第三方审计，也没有验证公网预言机服务或真实签名流程。
+
 ## 2026-12-22 多农场与付款路径复查
 
 | 场景 | 防护和剩余风险 | 验证 |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {VaultFactory} from "./VaultFactory.sol";
 import {FarmSupport} from "./FarmSupport.sol";
 import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
 import {Bestiary} from "./Bestiary.sol";
@@ -9,7 +10,7 @@ import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
-import {Homestead, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
+import {Homestead, IWildlife, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
@@ -66,52 +67,7 @@ contract GameEngine is IGameEngine {
     }
 
     function inventoryTraits(bool tools, uint256 id) external view returns (Traits.Data memory t) {
-        t.typeId = id;
-        t.generation = 1;
-        if (!tools) {
-            if (id >= 3000 && id <= 3015) {
-                t.category = Traits.Category.Seed;
-                t.variant = id - 3000;
-                // Unplanted seeds show the neutral-climate reference. Each planted
-                // bed uses its own climate-adjusted target for all care thresholds.
-                (GenesisPlan.Crop memory crop,) = _home().balanceRules().cropRule(uint8(t.variant));
-                uint256 base = crop.baseBlocks;
-                (uint16 interval,,,) = _home().balanceRules().cropCare(uint8(t.variant));
-                t.waterCapacity = uint32((base * interval + 9999) / 10000);
-                t.waterPerBlock = 1;
-            } else if (id >= 4000 && id <= 4015) {
-                t.category = Traits.Category.Crop;
-                t.variant = id - 4000;
-            } else if (id >= 5000 && id <= 5010) {
-                t.category = Traits.Category.Livestock;
-                t.variant = id - 5000;
-                (t.waterCapacity,) = _home().balanceRules().troughRule();
-                (,t.waterPerBlock,) = _home().balanceRules().breedRule(uint8(t.variant));
-            } else if ((id >= 6000 && id <= 6010) || id == 6100) {
-                t.category = Traits.Category.Product;
-                t.variant = id - 6000;
-            } else {
-                revert UnknownType();
-            }
-        } else if (id == 7000) {
-            t.category = Traits.Category.Fertilizer;
-            t.effect = Traits.Effect.FertilizerCredit;
-            t.bonusBps = _home().talentLogic().effectBps(7000);
-        } else if (id == 7001) {
-            t.category = Traits.Category.Feed;
-            t.effect = Traits.Effect.FeedCredit;
-            t.bonusBps = _home().talentLogic().effectBps(7001);
-        } else if (id == 7002 || id == 7003) {
-            t.category = id == 7002 ? Traits.Category.WateringCan : Traits.Category.Bucket;
-            (t.wellCostBps, t.usesPerFill) = _home().talentLogic().fill(id);
-        } else if (id >= 7004 && id <= 7006) {
-            t.category = Traits.Category(uint8(Traits.Category.Hoe) + uint8(id - 7004));
-        } else {
-            t.generation = attributes.itemGeneration(id);
-            if (t.generation == 0) revert UnknownType();
-            t.category = Traits.Category.Item;
-            t.variant = id;
-        }
+        return VaultFactory(_support().estates().vaultFactory()).inventoryTraits(attributes, tools, id);
     }
 
     function _attribute(string memory key, string memory value) private pure returns (string memory) {
@@ -242,8 +198,9 @@ contract GameEngine is IGameEngine {
             region = uint8(climate);
             if (climate == AssetRegistry.Climate.Coast) total.growth += total.coast;
         }
-        if (address(home.wildlife()) != address(0)) {
-            uint256 stats = IPetBoost(home.wildlife().habitat()).partyStats(player, version, region);
+        IWildlife wildlife = home.wildlife();
+        if (address(wildlife) != address(0)) {
+            uint256 stats = IPetBoost(wildlife.habitat()).partyStats(player, version, region);
             uint256 pets = uint32(stats);
             total.water += uint32(stats >> 32);
             total.fertilizer += uint32(stats >> 64);

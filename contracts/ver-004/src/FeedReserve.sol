@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 import {FarmScope} from "./FarmScope.sol";
 
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 
@@ -183,7 +183,9 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
     // also prevents a later deposit from buying back missed meals.
     function _settle(address player, uint8 slot, Reserve storage r, bool depositing) private returns (uint8 eligible) {
         uint256 tick = _feedHome().gameTick();
-        if (r.meals != 0 || depositing) {
+        // No meal can be due twice at the same checkpoint. Deposits always
+        // project eligibility, even after another operation in this tick.
+        if ((r.meals != 0 && r.checkpoint != tick) || depositing) {
             Projection memory p = _project(player, slot, tick, false);
             r.last = p.last;
             r.cursor = p.cursor;

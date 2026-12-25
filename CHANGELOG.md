@@ -224,3 +224,8 @@
 
 - [玩家试玩](https://kkaqua.github.io/Blockshire/ver-004/play/)与 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 共用农场首屏。主按钮旁的 Collection 直接打开图鉴，Explore grove 移至 Seasons。游戏内的图鉴入口保留。
 - 激活和创世抽卡浮在原场景上。进入相同农场时保留已有画面，沿用原镜头、缩放和人物出生点。公开试玩和 Editor 不请求钱包。Editor 可通过 The world 中的 Play scene 直接测试已保存场景，Ver. 003 入口保留。
+
+### 2026-12-25 · Ver. 004 合约重构与 Gas 优化
+
+- 沿用 Genesis 13 定稿机制和经济参数，调整地块、栏位、订单与日结存储，拆分构造和只读逻辑，更新公开部署包校验。仅供新世界独立部署。
+- [同场景回放与内部复核](docs/ver-004/OPTIMIZATION.zh-CN.md)覆盖 55 笔交易，合计 Gas 从 17,758,566 降至 16,267,780，下降 8.39%。新增跨槽、回调、异常回滚和构建余量检查。

@@ -38,24 +38,29 @@ library NextEconomy {
         uint256 y = pool.seed;
         if (taxBps >= BPS) revert InvalidPolicy();
         if (x == 0 || y == 0 || quantity == 0) revert InvalidTrade();
-        if (side == Side.PlayerBuys) {
-            if (quantity >= x) revert InvalidTrade();
-            x -= quantity;
-            t.gross = Math.ceilDiv(y * quantity, x);
-            y += t.gross;
-        } else {
-            x += quantity;
-            t.gross = y * quantity / x;
-            y -= t.gross;
-        }
-        if (x > type(uint128).max || y > type(uint128).max) revert InvalidTrade();
-        t.afterTrade = Pool(uint128(x), uint128(y));
-        t.tax = Math.ceilDiv(t.gross * taxBps, BPS);
-        if (side == Side.PlayerBuys) {
-            t.playerAmount = t.gross + t.tax;
-        } else {
-            if (t.gross <= t.tax) revert InvalidTrade();
-            t.playerAmount = t.gross - t.tax;
+        // All terms start as uint128. Even y * quantity + y is < 2**256.
+        // The buy branch checks x > quantity. On sells, gross < y. Check both
+        // reserves again before calculating tax, which is bounded by gross.
+        unchecked {
+            if (side == Side.PlayerBuys) {
+                if (quantity >= x) revert InvalidTrade();
+                x -= quantity;
+                t.gross = Math.ceilDiv(y * quantity, x);
+                y += t.gross;
+            } else {
+                x += quantity;
+                t.gross = y * quantity / x;
+                y -= t.gross;
+            }
+            if (x > type(uint128).max || y > type(uint128).max) revert InvalidTrade();
+            t.afterTrade = Pool(uint128(x), uint128(y));
+            t.tax = Math.ceilDiv(t.gross * taxBps, BPS);
+            if (side == Side.PlayerBuys) {
+                t.playerAmount = t.gross + t.tax;
+            } else {
+                if (t.gross <= t.tax) revert InvalidTrade();
+                t.playerAmount = t.gross - t.tax;
+            }
         }
     }
 
@@ -82,16 +87,20 @@ library NextEconomy {
     /// Reconcile actual totalSupply before and after burning the burn allocation.
     /// Neither a transfer nor a treasury withdrawal is a supply reduction.
     function allocate(uint128 receipts, uint16[5] memory weights) internal pure returns (Budget memory b) {
-        uint256 sum;
-        for (uint256 i; i < weights.length; ++i) sum += weights[i];
-        if (sum != BPS) revert InvalidPolicy();
-        uint256 amount = receipts;
-        b.liquidity = amount * weights[0] / BPS;
-        b.publicSpending = amount * weights[1] / BPS;
-        b.reserve = amount * weights[2] / BPS;
-        b.operations = amount * weights[3] / BPS;
-        b.burn = amount * weights[4] / BPS;
-        b.remainder = amount - b.liquidity - b.publicSpending - b.reserve - b.operations - b.burn;
+        // A sum of five uint16s fits. The validated weights total BPS, so
+        // the sum of the five rounded-down allocations cannot exceed receipts.
+        unchecked {
+            uint256 sum;
+            for (uint256 i; i < weights.length; ++i) sum += weights[i];
+            if (sum != BPS) revert InvalidPolicy();
+            uint256 amount = receipts;
+            b.liquidity = amount * weights[0] / BPS;
+            b.publicSpending = amount * weights[1] / BPS;
+            b.reserve = amount * weights[2] / BPS;
+            b.operations = amount * weights[3] / BPS;
+            b.burn = amount * weights[4] / BPS;
+            b.remainder = amount - b.liquidity - b.publicSpending - b.reserve - b.operations - b.burn;
+        }
     }
 
     struct Policy {
@@ -115,9 +124,13 @@ library NextEconomy {
         private pure returns (uint256)
     {
         if (p.cap == 0 || supply > p.cap || p.rateBps > BPS || activityBps > BPS) revert InvalidPolicy();
-        uint256 room = p.cap - supply;
-        uint256 target = room * p.rateBps * activityBps * factorBps / (BPS ** 3);
-        return Math.min(target, Math.min(room, p.dailyLimit));
+        // Room is nonnegative and at most uint128. The only callers supply
+        // BPS or sqrt(BPS**3 / positive CPI) <= 1e6. Product fits in 175 bits.
+        unchecked {
+            uint256 room = p.cap - supply;
+            uint256 target = room * p.rateBps * activityBps * factorBps / (BPS ** 3);
+            return Math.min(target, Math.min(room, p.dailyLimit));
+        }
     }
 
     struct PriceSample {

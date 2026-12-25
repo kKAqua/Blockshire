@@ -1,5 +1,7 @@
 # BlockShire White Paper · SEED Issuance, Commodity Markets and Public Finances
 
+[Ver. 004 contract review and gas measurements (Chinese)](OPTIMIZATION.zh-CN.md) · Genesis 13 rules and economic settings remain unchanged. The revised storage layout requires a fresh deployment.
+
 [White paper](../MECHANICS.en.md#economy) · [简体中文](MONETARY.zh-CN.md) · [Treasury simulator](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [Game rules](MECHANICS.en.md#vault)
 
 **25 December 2026 · Genesis 13 defaults.** These defaults target a fresh round. No new chain deployment is included. See the [Genesis 13 release study](RELEASE-ECONOMY.zh-CN.md) for assumptions, results and remaining risks. Existing deployments keep their own rules. Publishing the source neither migrates assets nor sends a transaction. [Opening balances](ECONOMY.zh-CN.md) · [Settlement contract](../../contracts/ver-004/src/MonetaryPolicy.sol) · [Integration tests](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)

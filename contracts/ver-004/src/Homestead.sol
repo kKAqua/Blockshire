@@ -21,6 +21,7 @@ import {WorldClock} from "./WorldClock.sol";
 interface ITalentLogicFactory {
     function balanceFactory() external view returns (BalanceFactory);
     function createTalentLogic() external returns (TalentLogic);
+    function createAppraisal() external returns (AnimalAppraisal);
 }
 
 interface IInventoryFactory {
@@ -167,15 +168,16 @@ contract Homestead is WorldClock {
     event Redeemed(address indexed player, uint8 indexed crop, uint256 units, uint256 proceeds);
 
     constructor(address admin, Seed token, address shopTreasury, address game) AssetRegistry(admin, game) {
-        IInventoryFactory factory = IInventoryFactory(engine.factory());
-        talentLogic = ITalentLogicFactory(factory.roundFactory()).createTalentLogic();
-        require(address(talentLogic.home()) == address(this));
-        animalAppraisal = new AnimalAppraisal();
-        landFactory = ITalentLogicFactory(factory.roundFactory()).balanceFactory().support();
+        ITalentLogicFactory factory = ITalentLogicFactory(IInventoryFactory(engine.factory()).roundFactory());
+        BalanceFactory tuning = factory.balanceFactory();
+        talentLogic = factory.createTalentLogic();
+        animalAppraisal = factory.createAppraisal();
+        require(address(talentLogic.home()) == address(this) && address(animalAppraisal.home()) == address(this));
+        landFactory = tuning.support();
         currency = token;
         treasury = shopTreasury;
         (farmGoods, items) = IEngineInventory(address(engine)).inventories();
-        balanceRules = ITalentLogicFactory(factory.roundFactory()).balanceFactory().create(plan);
+        balanceRules = tuning.create(plan);
         require(address(balanceRules.home()) == address(this));
     }
 

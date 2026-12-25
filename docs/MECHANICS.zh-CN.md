@@ -1,5 +1,7 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
+[Ver. 004 · 合约重构、Gas 实测与安全复核](ver-004/OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。
+
 [Ver. 004 · Genesis 13 经营参数定稿与回本测算](ver-004/RELEASE-ECONOMY.zh-CN.md)
 
 [体力、饱腹自然消耗与睡眠](ver-004/README.md#vitality) · [13 人新旧对照](ver-004/PILOT-BALANCE.zh-CN.md) · [小麦酿造与交易](ver-004/README.md#beer) · [酒馆菜单与补给](ver-004/README.md#menu)

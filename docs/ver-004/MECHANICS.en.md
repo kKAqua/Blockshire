@@ -1,5 +1,7 @@
 # BlockShire · Ver. 004 RC4
 
+[Ver. 004 contract review and gas measurements (Chinese)](OPTIMIZATION.zh-CN.md) · Genesis 13 rules and economic settings remain unchanged. The revised storage layout requires a fresh deployment.
+
 > Genesis 13 preview for a new round. See the [release study in Chinese](RELEASE-ECONOMY.zh-CN.md) for the 13-wallet simulation and risks. You start with 0 SEED and free regional plantings. See the [monetary policy chapter](MONETARY.en.md) for pricing, issuance, burns and treasury diagrams.
 
 [中文规则](README.md) · [Production tables](ECONOMY.zh-CN.md) · [Contract package](../../contracts/ver-004/) · [Store operations](../../contracts/ver-004/admin/#english) · [Player client](../../frontend/ver-004/)

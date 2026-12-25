@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {VaultFactory} from "./VaultFactory.sol";
+import {AnimalAppraisal} from "./AnimalAppraisal.sol";
 import {BalanceFactory} from "./FarmBalance.sol";
 import {Treasury} from "./Admission.sol";
 import {Inventory} from "./GenesisAssets.sol";
@@ -30,7 +32,11 @@ contract RoundFactory {
     }
 
     function createTalentLogic() external returns (TalentLogic) {
-        return new TalentLogic(Homestead(msg.sender));
+        return VaultFactory(balanceFactory.support().estates().vaultFactory()).createTalentLogic(Homestead(msg.sender));
+    }
+
+    function createAppraisal() external returns (AnimalAppraisal) {
+        return new AnimalAppraisal(msg.sender);
     }
 
     function createWorkshop(Homestead farm, address ranch) external returns (Workshop) {

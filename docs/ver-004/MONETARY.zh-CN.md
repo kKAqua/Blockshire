@@ -1,5 +1,7 @@
 # BlockShire 白皮书专章 · SEED 发行、商品市场与国家财政
 
+[Ver. 004 · 合约重构、Gas 实测与安全复核](OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。
+
 [白皮书目录](../MECHANICS.zh-CN.md#economy) · [English](MONETARY.en.md) · [财政试算](https://kkaqua.github.io/Blockshire/ver-004/?economy=1#treasury) · [游戏规则](README.md#vault)
 
 **2026-12-25 · [Genesis 13 经营参数定稿](RELEASE-ECONOMY.zh-CN.md)**　以下参数适用于新版独立轮次。已部署的旧轮次保持原规则。发布代码不会迁移资产，也不会发起链上交易。[开池清单与复算](ECONOMY.zh-CN.md) · [资金结算合约](../../contracts/ver-004/src/MonetaryPolicy.sol) · [端到端合约用例](../../contracts/ver-004/test/economy/MonetaryPolicy.t.sol)

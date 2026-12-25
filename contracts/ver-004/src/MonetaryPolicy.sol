@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {VillageEconomy} from "./VillageEconomy.sol";
 import {NextEconomy as Rules} from "./economy/NextEconomy.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
@@ -58,6 +58,10 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     IMoneyGame public immutable game;
     IMoneyStock public immutable goods;
     address private immutable items;
+    // Genesis.linkHomestead seals all three destinations in the same transaction.
+    IMoneyHome private immutable home;
+    address private immutable plotsLedger;
+    address private immutable appraiser;
     bool public initialized;
     uint256 public liquidity;
     uint256 public npc;
@@ -84,7 +88,8 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     event KitchenClosed(uint256 indexed day,uint256 meals,uint256 wheat,uint256 eggs,uint256 milk);
     mapping(uint256 => Rules.Pool) public pools;
     struct Terms {
-        uint32 stock;
+        // Opening stocks are decoded from 12 bits and never edited.
+        uint16 stock;
         uint32 reserve;
         uint16 demand;
         uint16 remainder;
@@ -93,14 +98,17 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         uint64 sells;
         uint32 pending;
     }
-    mapping(uint256 => Terms) public terms;
+    mapping(uint256 => Terms) private records;
     mapping(uint256 => uint256) public activeFarms;
     mapping(uint256 => uint256) public activePlots;
-    mapping(uint256 => uint256) private farmStamp;
-    mapping(bytes32 => uint256) private plotStamp;
+    // One UTC activity word per permanent farm. The low 9 bits count distinct
+    // plots. A separate bit tracks any goods production, including livestock.
+    mapping(uint256 => uint256) private farmActivity;
     mapping(address => mapping(uint256 => uint256)) public produced;
     mapping(address => mapping(uint256 => uint256)) public used;
-    mapping(uint256 => mapping(uint256=>uint256)) public closePrice;
+    // Five adjacent commodity closes share one word for each UTC day. Keep
+    // the complete history (including skipped days), not a rolling buffer.
+    mapping(uint256 => mapping(uint256 => uint48[5])) private history;
     uint256 public animalDay;
     uint256 public animalSpent;
     uint256 public animals;
@@ -124,13 +132,25 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         seed=IMoney(token);
         game=IMoneyGame(seed.issuer());
         shop=store;
-        IMoneyHome home=IMoneyHome(game.homestead());
+        home=IMoneyHome(game.homestead());
+        plotsLedger=home.cropland();
+        appraiser=home.animalAppraisal();
         goods=IMoneyStock(home.farmGoods());
         items=home.items();
         village=new VillageEconomy(address(home));
     }
     function owner() public view returns(address){return game.owner();}
     function _id(uint256 i) private pure returns(uint256){return i<16?4000+i:5984+i;}
+
+    function terms(uint256 id) external view returns(
+        uint32 stock,uint32 reserve,uint16 demand,uint16 remainder,bool paused,uint64 buys,uint64 sells,uint32 pending
+    ) {
+        Terms storage t=records[id];
+        return (t.stock,t.reserve,t.demand,t.remainder,t.paused,t.buys,t.sells,t.pending);
+    }
+    function closePrice(uint256 id,uint256 day) public view returns(uint256) {
+        return history[day][id/5][id%5];
+    }
 
     function initialize() external admin nonReentrant {
         require(!initialized && seed.monetary()==address(this) && seed.totalSupply()==0);
@@ -148,6 +168,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
             hex"0321e032032270320322e032";
         uint256[] memory ids=new uint256[](27);
         uint256[] memory amounts=new uint256[](27);
+        uint256 initial;
         for(uint256 i;i<27;++i){
             uint256 id=_id(i);
             ids[i]=id;
@@ -159,10 +180,14 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
             uint32 y=x*uint8(row>>12)*100;
             amounts[i]=x;
             pools[id]=Rules.Pool(uint128(x),y);
-            terms[id]=Terms(x,y,uint16(row&4095),0,false,0,0,0);
-            liquidity+=y;
+            Terms storage t=records[id];
+            t.stock=uint16(x);
+            t.reserve=y;
+            t.demand=uint16(row&4095);
+            initial+=y;
         }
-        require(liquidity==7_300_000);
+        require(initial==7_300_000);
+        liquidity=initial;
         goods.openLiquidity(ids,amounts);
         for(uint256 i;i<27;++i) require(goods.balanceOf(address(this),ids[i])>=amounts[i]);
         npc=200_000;
@@ -188,7 +213,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     }
     function setConsumption(uint256 id,uint16 demand,bool paused) external admin live nonReentrant {
         _settle();
-        Terms storage t=terms[id];
+        Terms storage t=records[id];
         require(t.stock!=0);
         t.demand=demand;
         t.paused=paused;
@@ -215,12 +240,12 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         pools[id]=q.afterTrade;
         unallocated+=q.tax;
         if(buy){
-            terms[id].buys+=uint64(units);
+            records[id].buys+=uint64(units);
             liquidity+=q.gross;
             require(seed.transferFrom(msg.sender,address(this),amount));
             goods.safeTransferFrom(address(this),msg.sender,id,units,"");
         }else{
-            terms[id].sells+=uint64(units);
+            records[id].sells+=uint64(units);
             liquidity-=q.gross;
             goods.safeTransferFrom(msg.sender,address(this),id,units,"");
             require(seed.transfer(msg.sender,amount));
@@ -232,7 +257,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         return village.adjust(player,value,effect);
     }
     function _foodAccess(address player,bool atTavern) private view {
-        require(game.active(player) && IMoneyHome(game.homestead()).canPlay(player));
+        require(game.active(player) && home.canPlay(player));
         game.checkOpen(4);
         if(atTavern) game.requireService(1,7,0);
     }
@@ -268,22 +293,20 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     function recordProduction(uint256 farm,address player,uint256 item,uint256 units) external {
         require(msg.sender==address(goods) || msg.sender==items);
         produced[player][item]+=units;
-        if(msg.sender==address(goods)){
-            uint256 day=block.timestamp/1 days;
-            if(farmStamp[farm]!=day+1){
-                farmStamp[farm]=day+1;
-                ++activeFarms[day];
-            }
-        }
+        if(msg.sender==address(goods)) _record(farm,512);
     }
     function recordPlot(uint256 farm,uint256 plot) external {
-        require(msg.sender==IMoneyHome(game.homestead()).cropland());
+        require(msg.sender==plotsLedger && plot<9);
+        _record(farm,1<<plot);
+    }
+    function _record(uint256 farm,uint256 bit) private {
         uint256 day=block.timestamp/1 days;
-        bytes32 k=keccak256(abi.encode(farm,plot));
-        if(plotStamp[k]!=day+1){
-            plotStamp[k]=day+1;
-            ++activePlots[day];
-        }
+        uint256 word=farmActivity[farm];
+        if(word>>10!=day) word=day<<10;
+        if(word&bit!=0) return;
+        farmActivity[farm]=word|bit;
+        if(bit==512) ++activeFarms[day];
+        else ++activePlots[day];
     }
     function mark(address player,uint256 id) external view returns(uint256){
         return produced[player][id];
@@ -305,17 +328,17 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         // New raw-goods commissions stop when there is enough inventory.
         // Accepted rewards are held by NpcBoard and never repriced here.
         (uint256 buffer,,)=village.demandRules();
-        if(buffer!=0 && uint256(pools[id].stock)*10000>=uint256(terms[id].stock)*(10000+buffer))return 0;
+        if(buffer!=0 && uint256(pools[id].stock)*10000>=uint256(records[id].stock)*(10000+buffer))return 0;
         return Math.min(ceiling,_value(id,units));
     }
     function _value(uint256 id,uint256 units) private view returns(uint256){
-        Terms storage t=terms[id];
+        Terms storage t=records[id];
         Rules.Pool memory p=pools[id];
         if(units>=p.stock)return 0;
         uint256 sum;
         uint256 day=block.timestamp/1 days;
         for(uint256 i=1;i<=7;++i){
-            uint256 sample=day>=i?closePrice[id][day-i]:0;
+            uint256 sample=day>=i?closePrice(id,day-i):0;
             sum+=sample==0?uint256(t.reserve)*1e6/t.stock:sample;
         }
         uint256 v=Math.min(sum*units/7e6,_quote(id,true,uint128(units)).playerAmount);
@@ -375,7 +398,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     }
     function _available(uint256 id) private view returns(uint256){
         uint256 x=pools[id].stock;
-        uint256 floor=terms[id].stock;
+        uint256 floor=records[id].stock;
         return x>floor?x-floor:0;
     }
     // Zero makes milk an optional side (at most one per meal). Positive
@@ -391,21 +414,29 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         milk=n*r.milk;
     }
     function _closePool(uint256 id,uint256 day,uint256 population,uint256 food,uint8 current,uint256 volumeBps) private {
-        Terms storage t=terms[id];
+        Terms storage t=records[id];
         Rules.Pool storage p=pools[id];
-        closePrice[id][day-1]=uint256(p.seed)*1e6/p.stock;
+        // Even the entire SEED cap in one pool with one item gives only
+        // 24,000,000 * 1e6. Check the bound in case a future cap changes.
+        uint256 sample=uint256(p.seed)*1e6/p.stock;
+        require(sample<=type(uint48).max);
+        history[day-1][id/5][id%5]=uint48(sample);
         uint256 volume=uint256(t.buys)+t.sells;
         if(volume*10000>=uint256(t.stock)*volumeBps && Math.min(t.buys,t.sells)*100>volume*30){
             t.paused=true;
             emit RefillControl(id,t.demand,true);
         }
         bool excluded=t.paused || uint256(p.stock)*10<t.stock || uint256(p.seed)*10<t.reserve;
-        p.stock-=uint128(food);
-        (uint256 usedUnits,uint256 spoiled,uint16 fraction)=village.consume(id,_available(id),population*t.demand,current,excluded);
+        uint256 remaining=p.stock-food;
+        uint256 surplus=remaining>t.stock?remaining-t.stock:0;
+        (uint256 usedUnits,uint256 spoiled,uint16 fraction)=village.consume(id,surplus,population*t.demand,current,excluded);
         t.remainder=fraction;
         if(usedUnits!=0) emit Consumed(id,usedUnits);
-        p.stock-=uint128(usedUnits+spoiled);
-        if(usedUnits+spoiled+food!=0)goods.burnHeld(id,usedUnits+spoiled+food);
+        uint256 consumed=food+usedUnits+spoiled;
+        if(consumed!=0) {
+            p.stock-=uint128(consumed);
+            goods.burnHeld(id,consumed);
+        }
         t.buys=0; t.sells=0;
         t.pending=uint32(Math.min(_deficit(p,t),uint256(t.reserve)*15/100));
     }
@@ -418,7 +449,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
         uint256 total;
         for(uint256 i;i<27;++i){
             uint256 id=_id(i);
-            Terms storage t=terms[id];
+            Terms storage t=records[id];
             if(t.pending>0){
                 needs[i]=Math.min(t.pending,_deficit(pools[id],t));
                 total+=needs[i];
@@ -437,7 +468,7 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
             if(needs[i]==0)continue;
             uint256 id=_id(i);
             uint256 give=available*needs[i]/total;
-            terms[id].pending-=uint32(give);
+            records[id].pending-=uint32(give);
             pools[id].seed+=uint128(give);
             total-=needs[i]; available-=give;
             emit LiquidityAdded(id,give);
@@ -462,11 +493,10 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     }
     // Quotes use exactly the same livestock budget and daily headroom as settlement.
     function availableCash(address reader) external view returns(uint256) {
-        if(reader==IMoneyHome(game.homestead()).animalAppraisal()){
-            (uint256[3] memory cash,,)=village.budgets();
+        if(reader==appraiser){
             uint256 today=block.timestamp/1 days;
             if(today==animalDay && animals>=3)return 0;
-            return Math.min(cash[1],today==animalDay?12000-animalSpent:12000)*CENT;
+            return Math.min(village.livestockCents(),today==animalDay?12000-animalSpent:12000)*CENT;
         }
         uint256 locked=IMoneyBoard(game.npcBoard()).reservedRewards();
         return npc*CENT>locked?npc*CENT-locked:0;
@@ -474,16 +504,19 @@ contract MonetaryPolicy is ERC1155Holder, ReentrancyGuard {
     function questCash() public view returns(uint256){
         return village.questCents()*CENT;
     }
+    function _payment(address to,uint256 amountWei,bytes32 purpose) private view returns(uint256){
+        require(to!=address(0) && to!=address(this) && amountWei!=0 && purpose!=0 && amountWei%CENT==0);
+        return amountWei/CENT;
+    }
     function fundEvent(address recipient,uint256 amountWei,bytes32 purpose) external admin live nonReentrant {
-        require(recipient!=address(0) && recipient!=address(this) && amountWei>0 && amountWei%CENT==0 && purpose!=0);
-        village.debit(2,amountWei/CENT);
-        npc-=amountWei/CENT;
+        uint256 cents=_payment(recipient,amountWei,purpose);
+        village.debit(2,cents);
+        npc-=cents;
         require(seed.transfer(recipient,amountWei));
         emit EventFunded(recipient,amountWei,purpose);
     }
     function withdrawOperations(address to,uint256 amountWei,bytes32 purpose) external admin live nonReentrant {
-        require(to!=address(0) && to!=address(this) && amountWei!=0 && purpose!=0 && amountWei%CENT==0);
-        ops-=amountWei/CENT;
+        ops-=_payment(to,amountWei,purpose);
         require(seed.transfer(to,amountWei));
         emit TreasuryAction(0,to,amountWei,purpose);
     }

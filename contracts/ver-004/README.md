@@ -1,5 +1,7 @@
 # BlockShire · Ver. 004 创世 13 人经济候选版
 
+[Ver. 004 · 合约重构、Gas 实测与安全复核](../../docs/ver-004/OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。
+
 [经济制度](../../docs/ver-004/MONETARY.zh-CN.md) · [规则计算库](src/economy/NextEconomy.sol) · [专项测试](test/economy/NextEconomy.t.sol)
 
 本目录是新轮次源码。经济规则通过 [MonetaryPolicy](src/MonetaryPolicy.sol) 接入实际交易、财政和结算。历史部署保留原合约与原账本，以下规则只适用于启用了新策略的轮次。

@@ -236,18 +236,38 @@ contract AttributeRegistry {
         _beginDraw(Traits.Category.Farm, msg.sender, 3, 13);
         // Pet issuance always uses the one bound Wildlife contract.
         _begin(Traits.Category.Pet, address(0), 15);
-        for (uint8 i; i < 13; ++i) {
-            _write(Traits.Category.Character, 1, i, plan.race(i), plan.character(i));
-        }
-        for (uint8 i; i < 3; ++i) {
-            _write(Traits.Category.House, 1, i, 0, plan.house(i));
-            _write(Traits.Category.Farm, 1, i, 0, plan.farm(i));
-            _addWeight(Traits.Category.House, 1, i, i == 0 ? 70 : i == 1 ? 25 : 5);
-            _addWeight(Traits.Category.Farm, 1, i, i == 0 ? 34 : 33);
-        }
-        for (uint8 species = 1; species <= 15; ++species) {
-            Traits.Bonuses memory b = plan.petBase(species - 1);
-            _write(Traits.Category.Pet, 1, species, species, b);
+        // One write path keeps the original event order: 13 characters,
+        // 3 interleaved pairs of properties and 15 one-based pet species.
+        for (uint8 row; row < 34; ++row) {
+            Traits.Category c;
+            uint8 id;
+            uint8 variant;
+            Traits.Bonuses memory bonuses;
+            if (row < 13) {
+                c = Traits.Category.Character;
+                id = row;
+                variant = plan.race(id);
+                bonuses = plan.character(id);
+            } else if (row < 19) {
+                id = (row - 13) / 2;
+                if (row % 2 == 1) {
+                    c = Traits.Category.House;
+                    bonuses = plan.house(id);
+                } else {
+                    c = Traits.Category.Farm;
+                    bonuses = plan.farm(id);
+                }
+            } else {
+                c = Traits.Category.Pet;
+                id = row - 18;
+                variant = id;
+                bonuses = plan.petBase(id - 1);
+            }
+            _write(c, 1, id, variant, bonuses);
+            if (c == Traits.Category.Farm) {
+                _addWeight(Traits.Category.House, 1, id, id == 0 ? 70 : id == 1 ? 25 : 5);
+                _addWeight(Traits.Category.Farm, 1, id, id == 0 ? 34 : 33);
+            }
         }
     }
 
@@ -385,26 +405,16 @@ contract AttributeRegistry {
     /// @dev Called in the mint transaction before safe delivery. Any receiver revert undoes all counters.
     function _record(Traits.Category category, uint32 generation, uint256 typeId) private returns (Profile memory p) {
         Edition storage e = editions[category][generation];
-        if (controller != address(0) && generation > 1) {
-            p = profileAt(category, generation, typeId, 0);
-            ++e.totalMints;
-            if (!minted[category][generation][typeId]) {
-                minted[category][generation][typeId] = true;
-                emit Counted(category, generation, typeId, ++e.completed);
-            }
-            return p;
-        }
-        if (e.closed || (category == Traits.Category.Character && e.completed >= e.quantity)) {
-            revert SeriesUnavailable();
-        }
+        bool managed = controller != address(0) && generation > 1;
+        bool unique = !managed && category == Traits.Category.Character;
+        if (!managed && (e.closed || (unique && e.completed >= e.quantity))) revert SeriesUnavailable();
         p = profileAt(category, generation, typeId, 0);
         ++e.totalMints;
-        if (category != Traits.Category.Character && minted[category][generation][typeId]) return p;
-        if (e.completed >= e.quantity) revert SeriesUnavailable();
+        if (!unique && minted[category][generation][typeId]) return p;
+        if (!managed && e.completed >= e.quantity) revert SeriesUnavailable();
         minted[category][generation][typeId] = true;
-        ++e.completed;
-        emit Counted(category, generation, typeId, e.completed);
-        if (e.completed == e.quantity) emit EditionCompleted(category, generation);
+        emit Counted(category, generation, typeId, ++e.completed);
+        if (!managed && e.completed == e.quantity) emit EditionCompleted(category, generation);
     }
 
     function recordMint(Traits.Category category, uint32 generation, uint256 typeId, address issuer)

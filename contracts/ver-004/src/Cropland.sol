@@ -10,6 +10,7 @@ import {ICharacterSource} from "./Equipment.sol";
 import {IHarvestCurrency} from "./GenesisAssets.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";
+import {FarmBalance} from "./FarmBalance.sol";
 import {Growth} from "./Growth.sol";
 
 import {Bestiary} from "./Bestiary.sol";
@@ -27,8 +28,37 @@ interface ISpawnRules {
 contract Cropland {
     using SafeCast for uint256;
     Homestead public immutable home;
-    mapping(uint256 => mapping(uint8 => Homestead.Bed)) private beds;
-    mapping(uint256 => mapping(uint8 => uint256)) public expiration;
+    // Three storage words per plot. Keep the public Homestead.Bed view unchanged.
+    // Death and weather outcomes are projected at inspection, never persisted.
+    struct Row {
+        uint64 lastBlock;
+        uint64 duration;
+        uint80 progress;
+        uint8 harvestsLeft;
+        bool watered;
+        bool fertilized;
+        bool droughtDamaged;
+        bool lucky;
+        uint8 crop;
+        // Hydration and care.
+        uint64 hydratedAt;
+        uint64 checkedAt;
+        uint64 matureAt;
+        uint16 intervalBps;
+        uint16 damageBps;
+        uint16 deathBps;
+        uint8 waterCost;
+        uint8 tags;
+        // Immutable for this planting, including all regrowth cycles.
+        uint64 plantedAt;
+        uint64 talentVersion;
+        uint64 regrowTicks;
+        uint32 life;
+        uint8 cropFactor;
+        uint8 cropUnits;
+    }
+
+    mapping(uint256 => mapping(uint8 => Row)) private beds;
     mapping(uint256 => uint8) public planted;
     mapping(uint256 => uint256) public harvests;
     mapping(uint256 => uint256) public revision;
@@ -40,20 +70,66 @@ contract Cropland {
         _;
     }
 
+    function expiration(uint256 key, uint8 plot) public view returns (uint256) {
+        Row storage r = beds[key][plot];
+        return uint256(r.plantedAt) + r.life;
+    }
+
+    function _load(Row storage r) private view returns (Homestead.Bed memory b) {
+        b.clock = Growth.Plot(r.lastBlock, r.duration, r.progress);
+        if (b.clock.duration == 0) return b;
+        b.crop = r.crop;
+        b.watered = r.watered;
+        b.fertilized = r.fertilized;
+        b.plantedAt = r.plantedAt;
+        b.talentVersion = r.talentVersion;
+        b.matureAt = r.matureAt;
+        b.hydratedAt = r.hydratedAt;
+        b.checkedAt = r.checkedAt;
+        b.droughtDamaged = r.droughtDamaged;
+        b.lucky = r.lucky;
+        b.waterCost = r.waterCost;
+        b.cropFactor = r.cropFactor;
+        b.cropUnits = r.cropUnits;
+        b.intervalBps = r.intervalBps;
+        b.damageBps = r.damageBps;
+        b.deathBps = r.deathBps;
+        b.tags = r.tags;
+        b.harvestsLeft = r.harvestsLeft;
+        b.regrowTicks = r.regrowTicks;
+    }
+
+    function _update(Row storage r, Homestead.Bed memory b) private {
+        r.lastBlock = b.clock.lastBlock;
+        r.duration = b.clock.duration;
+        // Growth always caps progress at uint64(duration) * 10,000 (< 2**78).
+        r.progress = b.clock.progress.toUint80();
+        r.harvestsLeft = b.harvestsLeft;
+        r.watered = b.watered;
+        r.fertilized = b.fertilized;
+        r.droughtDamaged = b.droughtDamaged;
+        r.lucky = b.lucky;
+        r.hydratedAt = b.hydratedAt;
+        r.checkedAt = b.checkedAt;
+        r.matureAt = b.matureAt;
+    }
+
     function sow(address player, uint8 plot, uint8 crop, AssetRegistry.Climate climate)
         external onlyHome returns (uint64 target, bool covered)
     {
         uint256 key = home.farmKey(player);
         if (key == type(uint256).max) revert Homestead.NoFarm();
-        Homestead.Bed storage bed = beds[key][plot];
-        if (bed.clock.duration != 0) revert Homestead.Occupied();
-        (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = home.balanceRules().planting(crop, uint8(climate));
-        (bed.intervalBps, bed.damageBps, bed.deathBps, bed.tags) = home.balanceRules().cropCare(crop);
-        uint256 life = IRoundAccess(address(home.admission())).maxLifespan(3000 + uint256(crop));
-        if (life <= target) revert Homestead.InvalidCrop();
+        Row storage bed = beds[key][plot];
+        if (bed.duration != 0) revert Homestead.Occupied();
+        FarmBalance rules = home.balanceRules();
+        (target, bed.waterCost, bed.cropFactor, bed.cropUnits) = rules.planting(crop, uint8(climate));
+        (bed.intervalBps, bed.damageBps, bed.deathBps, bed.tags) = rules.cropCare(crop);
+        address admission = address(home.admission());
+        bed.life = IRoundAccess(admission).maxLifespan(3000 + uint256(crop));
+        if (bed.life <= target) revert Homestead.InvalidCrop();
         uint64 tick = home.gameTick().toUint64();
-        expiration[key][plot] = tick + life;
-        bed.clock = Growth.Plot(tick, target, 0);
+        bed.lastBlock = tick;
+        bed.duration = target;
         bed.crop = crop;
         bed.talentVersion = home.attributes().talentRevision();
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = tick;
@@ -65,7 +141,7 @@ contract Cropland {
         if (desk != address(0)) IVitalLink(desk).village().work(player, 0, 0);
         ++planted[key];
         ++revision[key];
-        covered = ICharacterSource(address(home.admission())).paidDraw().usePlanting(player, key, plot, crop, uint8(climate));
+        covered = ICharacterSource(admission).paidDraw().usePlanting(player, key, plot, crop, uint8(climate));
     }
 
     function _settle(Homestead.Bed memory bed, address player, uint64 tick) private view {
@@ -91,12 +167,12 @@ contract Cropland {
         if (planted[key] == 0) return;
         uint64 tick = home.gameTick().toUint64();
         for (uint8 i; i < 9; ++i) {
-            if (tick >= expiration[key][i]) continue;
-            Homestead.Bed storage saved = beds[key][i];
-            if (saved.matureAt != 0 || saved.clock.lastBlock == tick) continue;
-            Homestead.Bed memory bed = saved;
+            Row storage saved = beds[key][i];
+            if (saved.duration == 0 || saved.lastBlock == tick || saved.matureAt != 0 || tick >= expiration(key, i)) continue;
+            Homestead.Bed memory bed = _load(saved);
             _settle(bed, dormant ? address(0) : player, tick);
-            saved.clock = bed.clock;
+            saved.lastBlock = tick;
+            saved.progress = bed.clock.progress.toUint80();
             saved.matureAt = bed.matureAt;
         }
     }
@@ -139,10 +215,11 @@ contract Cropland {
     /// Use the same farm and crop settlement as the plot inspector. The
     /// caller only supplies read-only spawn rules, never production state.
     function scoutConditions(address player, uint256 farmId, uint8 region) external view returns (Pool memory p) {
-        p.harvests = harvests[home.farmKey(player)];
+        uint256 key = home.farmKey(player);
+        p.harvests = harvests[key];
         uint256 seen;
         for (uint8 i; i < 9; ++i) {
-            (Homestead.Bed memory bed, bool mature,,) = inspect(player, i);
+            (Homestead.Bed memory bed, bool mature,,) = _inspect(key, player, i);
             if (bed.clock.duration == 0 || bed.dead || bed.weatherDead) continue;
             uint256 bit = uint256(1) << bed.crop;
             if ((seen & bit) == 0) {
@@ -187,10 +264,10 @@ contract Cropland {
         returns (Homestead.Bed memory bed, bool mature, WorldClock.Weather weather, uint256 units)
     {
         if (plot >= 9) revert Homestead.InvalidPlot();
-        bed = beds[key][plot];
+        bed = _load(beds[key][plot]);
         if (bed.clock.duration == 0) return (bed, false, weather, 0);
         uint64 tick = home.gameTick().toUint64();
-        if (tick >= expiration[key][plot]) {
+        if (tick >= expiration(key, plot)) {
             bed.dead = true;
             return (bed, false, weather, 0);
         }
@@ -210,7 +287,8 @@ contract Cropland {
     function tend(address player, uint8 plot, bool fertilizer)
         external onlyHome returns (uint256 credit, uint8 cost)
     {
-        (Homestead.Bed memory bed, bool mature,,) = inspect(player, plot);
+        uint256 key = home.farmKey(player);
+        (Homestead.Bed memory bed, bool mature,,) = _inspect(key, player, plot);
         if (bed.clock.duration == 0) revert Homestead.InvalidPlot();
         if (bed.dead) revert Homestead.CropDead();
         if (mature) revert Homestead.AlreadyMature();
@@ -232,8 +310,7 @@ contract Cropland {
         if (credit > target - bed.clock.progress) credit = target - bed.clock.progress;
         bed.clock.progress += credit;
         if (bed.clock.progress == target) bed.matureAt = bed.clock.lastBlock;
-        uint256 key = home.farmKey(player);
-        beds[key][plot] = bed;
+        _update(beds[key][plot], bed);
         ++revision[key];
     }
 
@@ -242,11 +319,11 @@ contract Cropland {
     {
         Homestead.Bed memory bed;
         bool mature;
-        (bed, mature, weather, units) = inspect(player, plot);
+        uint256 key = home.farmKey(player);
+        (bed, mature, weather, units) = _inspect(key, player, plot);
         if (!mature && !bed.dead) revert Homestead.NotMature();
         dead = bed.dead || bed.weatherDead;
         crop = bed.crop;
-        uint256 key = home.farmKey(player);
         ++revision[key];
         ICharacterSource(address(home.admission())).paidDraw().resolvePlanting(player, key, plot, !dead && units > 0);
         if (!dead) {
@@ -262,10 +339,9 @@ contract Cropland {
             bed.matureAt = 0;
             bed.watered = bed.fertilized = bed.droughtDamaged = false;
             bed.lucky = home.talentLogic().lucky(player, bed.talentVersion);
-            beds[key][plot] = bed;
+            _update(beds[key][plot], bed);
         } else {
             delete beds[key][plot];
-            delete expiration[key][plot];
             --planted[key];
         }
     }

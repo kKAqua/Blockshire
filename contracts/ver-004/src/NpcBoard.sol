@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {FarmScope} from "./FarmScope.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {Traits} from "./Traits.sol";
 import {Homestead} from "./Homestead.sol";
@@ -166,12 +166,16 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         globalBudget = 65 ether;
         walletBudget = 36 ether;
         emit BudgetsChanged(globalBudget, walletBudget);
-        uint16[9] memory ids = [uint16(0), 4000, 6000, 7001, 7000, 4001, 4002, 6001, 4004];
-        uint16[9] memory rewards = [uint16(6), 20, 30, 16, 36, 12, 14, 36, 8];
-        for (uint256 i; i < ids.length; ++i) {
-            (uint16 units,) = questTerms(ids[i]);
-            templates[ids[i]] = Template(units, rewards[i]);
-            emit QuestTermsChanged(questRevision, ids[i], units, rewards[i]);
+        // Low row first, each 24-bit row stores (item << 8) | whole reward.
+        // Read the current unit count, including edits made before binding.
+        uint256 rows = 0xfa4081771240fa20e0fa10c1b58241b591017701e0fa014000006;
+        for (uint256 i; i < 9; ++i) {
+            uint16 item = uint16(rows >> 8);
+            uint8 reward = uint8(rows);
+            (uint16 units,) = questTerms(item);
+            templates[item] = Template(units, reward);
+            emit QuestTermsChanged(questRevision, item, units, reward);
+            rows >>= 24;
         }
     }
 
@@ -383,7 +387,8 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
         t.expiresDay = t.day + TASK_DAYS;
         uint256 roll = uint256(keccak256(abi.encode(block.chainid, address(this), npcId, t.day)));
         uint256 ticket = roll % 16;
-        t.item = [uint16(0), 0, 0, 0, 4000, 4000, 4000, 6000, 6000, 7001, 7001, 7000, 4001, 4002, 6001, 4004][ticket];
+        // Same 16 tickets, read a single 16-bit ID instead of building an array.
+        t.item = uint16(uint256(0xfa417710fa20fa11b581b591b59177017700fa00fa00fa00000000000000000) >> (ticket << 4));
         if (t.item == 0) t.kind = Kind.Water;
         else t.asset = t.item >= 7000 ? home.items() : home.farmGoods();
         (uint16 units, uint16 base) = questTerms(t.item);

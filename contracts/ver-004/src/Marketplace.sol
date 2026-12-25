@@ -6,7 +6,7 @@ import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Economy} from "./Economy.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
 import {Outflow} from "./Outflow.sol";
@@ -44,7 +44,13 @@ contract Marketplace is ReentrancyGuard {
 
     uint256 public FEE_BPS = 200;
     uint64 public feeRevision;
-    mapping(uint256 => uint256) public orderFeeBps;
+    // A rate fits 14 bits. Keep the public uint256 getter and fix the
+    // quote at listing time. Sixteen orders share a storage word.
+    mapping(uint256 => uint16[16]) private feePages;
+
+    function orderFeeBps(uint256 id) public view returns (uint256) {
+        return feePages[id >> 4][id & 15];
+    }
     event FeeChanged(uint64 indexed revision, uint256 bps);
 
     function setFee(uint256 bps, uint64 expectedRevision) external {
@@ -136,12 +142,18 @@ contract Marketplace is ReentrancyGuard {
         revert UnknownAsset();
     }
 
-    function _approved(address asset, address seller, uint256 tokenId) private view returns (bool) {
-        if (_is721(asset)) {
-            return IERC721(asset).isApprovedForAll(seller, address(this))
-                || IERC721(asset).getApproved(tokenId) == address(this);
+    function _approved(address asset, address seller, uint256 tokenId, bool unique) private view returns (bool) {
+        // Both token standards implement the same isApprovedForAll selector.
+        return IERC1155(asset).isApprovedForAll(seller, address(this))
+            || (unique && IERC721(asset).getApproved(tokenId) == address(this));
+    }
+
+    function _checkInventory(address asset, address seller, uint256 id, uint128 amount, bool unique) private view {
+        if (unique) {
+            if (IERC721(asset).ownerOf(id) != seller) revert InsufficientInventory();
+        } else if (IERC1155(asset).balanceOf(seller, id) < amount) {
+            revert InsufficientInventory();
         }
-        return IERC1155(asset).isApprovedForAll(seller, address(this));
     }
 
     /// @notice Orders are numbered from one. Expiry is the first block where a purchase must fail.
@@ -166,8 +178,7 @@ contract Marketplace is ReentrancyGuard {
     {
         marketRound.checkOpen(3);
         bool unique = _is721(asset);
-        // Every fill must leave at least one whole SEED for both the seller
-        // and the reserve, including a buyer purchasing just one unit.
+        // A one-unit fill must pay a positive fee and leave positive proceeds.
         uint256 rate = FEE_BPS;
         if (
             quantity == 0 || (unique && quantity != 1) || expiry <= block.number
@@ -175,16 +186,12 @@ contract Marketplace is ReentrancyGuard {
         ) {
             revert InvalidTerms();
         }
-        if (unique) {
-            if (IERC721(asset).ownerOf(tokenId) != msg.sender) revert InsufficientInventory();
-        } else if (IERC1155(asset).balanceOf(msg.sender, tokenId) < quantity) {
-            revert InsufficientInventory();
-        }
-        if (!_approved(asset, msg.sender, tokenId)) revert MissingApproval();
+        _checkInventory(asset, msg.sender, tokenId, quantity, unique);
+        if (!_approved(asset, msg.sender, tokenId, unique)) revert MissingApproval();
         uint256 prior = latest[msg.sender][asset][tokenId];
         if (prior != 0 && status(prior) == Status.Open) revert AlreadyListed();
         id = ++orderCount;
-        orderFeeBps[id] = rate;
+        feePages[id >> 4][id & 15] = uint16(rate);
         latest[msg.sender][asset][tokenId] = id;
         orders[id] = Order(
             msg.sender,
@@ -220,7 +227,7 @@ contract Marketplace is ReentrancyGuard {
         if (o.cancelled) return Status.Cancelled;
         if (block.number >= o.expiry) return Status.Expired;
         if (_version(o.asset, o.seller, o.tokenId) != o.version) return Status.Moved;
-        if (!_approved(o.asset, o.seller, o.tokenId)) return Status.Unapproved;
+        if (!_approved(o.asset, o.seller, o.tokenId, _is721(o.asset))) return Status.Unapproved;
         return Status.Open;
     }
 
@@ -248,8 +255,9 @@ contract Marketplace is ReentrancyGuard {
         if (status(id) != Status.Open) revert NotOpen();
         Order storage o = orders[id];
         if (units == 0 || units > o.remaining) revert InvalidQuantity();
-        paid = uint256(units) * o.unitPrice;
-        fee = Economy.marketFee(paid, orderFeeBps[id]);
+        // Both factors are uint128.
+        unchecked { paid = uint256(units) * o.unitPrice; }
+        fee = Economy.marketFee(paid, orderFeeBps(id));
         proceeds = paid - fee;
     }
 
@@ -270,11 +278,7 @@ contract Marketplace is ReentrancyGuard {
         if (paid > maxPayment) revert PriceLimit();
         if (msg.sender == o.seller || recipient == address(0) || recipient == o.seller) revert InvalidRecipient();
         bool unique = _is721(o.asset);
-        if (unique) {
-            if (IERC721(o.asset).ownerOf(o.tokenId) != o.seller) revert InsufficientInventory();
-        } else if (IERC1155(o.asset).balanceOf(o.seller, o.tokenId) < units) {
-            revert InsufficientInventory();
-        }
+        _checkInventory(o.asset, o.seller, o.tokenId, units, unique);
 
         // Exactly one positive outgoing transfer is expected for this fill. Any other
         // departure during receiver callbacks invalidates the rest, even if inventory returns.

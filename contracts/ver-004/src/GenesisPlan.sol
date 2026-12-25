@@ -152,22 +152,14 @@ contract GenesisPlan {
     /// @notice Immutable race ordering shared by all character generations.
     function raceName(uint8 raceId) external pure returns (string memory) {
         if (raceId >= 13) revert InvalidPlan();
-        string[13] memory names = [
-            "Human",
-            "Elf",
-            "Drakari",
-            "Lunari",
-            "Flugel",
-            "Vampire",
-            "Dwarf",
-            "Maridian",
-            "Wildkin",
-            "Floralis",
-            "Automata",
-            "Nivara",
-            "Aetherborn"
-        ];
-        return names[raceId];
+        bytes memory names = "HumanElfDrakariLunariFlugelVampireDwarfMaridianWildkinFloralisAutomataNivaraAetherborn";
+        // Byte offsets of the thirteen ASCII names, followed by the end offset.
+        bytes14 offsets = hex"0005080f151b22272f363e464c56";
+        uint256 start = uint8(offsets[raceId]);
+        uint256 length = uint8(offsets[raceId+1]) - start;
+        bytes memory result = new bytes(length);
+        assembly ("memory-safe") { mcopy(add(result,32), add(add(names,32),start), length) }
+        return string(result);
     }
 
     function race(uint8 id) external view returns (uint8) {

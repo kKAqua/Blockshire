@@ -93,6 +93,18 @@ for (const [key, [path, name]] of Object.entries(publicCreations)) {
 const modules = catalog(false)
 checkReleaseInterface(releaseTag, modules)
 const { genesisDigest } = genesisInput(modules.GenesisPlan.abi, json('config/genesis.dashboard.json'), releaseTag)
+// Keep space for future fixes in the three previously saturated constructors.
+// These are build budgets in bytes, independent of game or governance settings.
+const margins = {
+  RoundRandomness: [1800,1800],
+  Homestead: [700,4800],
+  MonetaryPolicy: [800,1100]
+}
+for (const [name,[runtime,init]] of Object.entries(margins)) {
+  const size = sizes.find(s => s.name === name)
+  check(size && size.runtimeFree >= runtime && size.initFree >= init,
+    name + ' expansion margin below budget (runtime ' + runtime + ', init ' + init + ')')
+}
 const reserve = row => Math.min(row.runtimeFree, row.initFree)
 console.table(sizes.sort((a, b) => reserve(a) - reserve(b)))
 console.log(releaseTag, sources.size, 'sources,', targets.size, 'artifacts,', sizes.length, 'with bytecode,',

@@ -18,7 +18,15 @@ interface IToolLimits {
     function durability(uint256 id) external view returns (uint32);
 }
 
+interface ITermChecks {
+    function checkCrop(GenesisPlan plan, uint8 id, GenesisPlan.Crop calldata spec, uint8 water) external view;
+    function checkBreed(GenesisPlan plan, uint8 id, GenesisPlan.Breed calldata spec, uint16 thirst, uint8 units,
+        uint32 volume, uint32 hunger) external view;
+    function checkCapacity(uint32 capacity) external view;
+}
+
 interface IFarmOwner {
+    function animalAppraisal() external view returns (ITermChecks);
     function talentLogic() external view returns (IToolLimits);
     function owner() external view returns (address);
 }
@@ -284,13 +292,7 @@ contract FarmBalance is WeatherRules, FeedReserve {
         external checked(expectedRevision)
     {
         if (capacity < 900 || capacity > 2_073_600 || evaporationRate < 8) revert InvalidTerms();
-        if (capacity < volume) {
-            for (uint8 i; i < 11; ++i) {
-                (GenesisPlan.Breed memory b, uint16 thirst,) = breedRule(i);
-                uint256 period = _slowest(b);
-                if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
-            }
-        }
+        if (capacity < volume) home.animalAppraisal().checkCapacity(capacity);
         (volume, evaporation) = (capacity, evaporationRate);
         emit TroughRuleSet(balanceRevision, capacity, evaporationRate);
     }
@@ -363,29 +365,11 @@ contract FarmBalance is WeatherRules, FeedReserve {
         emit EncounterRateSet(balanceRevision, bps);
     }
 
-    function _region(uint256 base, uint8 factor, uint256 thirst, uint256 capacity) private pure {
-        if (factor == 0) return;
-        // Callers pass at most uint32 base, uint8 factor, uint16 thirst, uint32 capacity.
-        unchecked {
-            uint256 ticks = (base * factor + 9) / 10;
-            if (ticks < 900 || ticks > 324_000 || ticks * 3 * thirst > capacity * 4 / 5) {
-                revert InvalidTerms();
-            }
-        }
-    }
-
     function setCropRule(uint8 id, GenesisPlan.Crop calldata spec, uint8 water, uint64 expectedRevision)
         external checked(expectedRevision)
     {
         if (id >= 16) revert InvalidCrop();
-        GenesisPlan.Crop memory initial = plan.crop(id);
-        if (spec.buyback != initial.buyback || spec.seedCost < 5 || spec.units == 0 || water == 0 || water > 3) {
-            revert InvalidTerms();
-        }
-        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
-        _region(spec.baseBlocks, spec.plains, 0, volume);
-        _region(spec.baseBlocks, spec.coast, 0, volume);
-        _region(spec.baseBlocks, spec.highlands, 0, volume);
+        home.animalAppraisal().checkCrop(plan, id, spec, water);
         seeds[id] = SeedTerms(spec, water);
         emit CropRuleChanged(id, balanceRevision, spec, water);
     }
@@ -394,15 +378,8 @@ contract FarmBalance is WeatherRules, FeedReserve {
         external checked(expectedRevision)
     {
         if (id >= 11) revert InvalidAnimal();
-        GenesisPlan.Breed memory initial = plan.breed(id);
-        if (spec.feedHours != initial.feedHours || spec.cost < 5 || spec.food >= 16 || spec.amount == 0
-            || units == 0 || units > 20 || thirst < 8) revert InvalidTerms();
-        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
-        _region(spec.blocks, spec.plains, thirst, volume);
-        _region(spec.blocks, spec.coast, thirst, volume);
-        _region(spec.blocks, spec.highlands, thirst, volume);
         (uint32 hunger,,,,) = animalCare(id);
-        _beforeHunger(spec, hunger);
+        home.animalAppraisal().checkBreed(plan, id, spec, thirst, units, volume, hunger);
         livestock[id] = AnimalTerms(spec, thirst, units);
         emit BreedRuleChanged(id, balanceRevision, spec, thirst, units);
     }

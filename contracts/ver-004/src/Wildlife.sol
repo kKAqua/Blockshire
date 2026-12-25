@@ -274,8 +274,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
 
     function _end(address player, uint256 tick) private {
         delete visits[player];
-        cooldown[player] = tick + habitat.lockedCooldown(player);
-        emit Departed(player, cooldown[player]);
+        uint256 until = tick + habitat.lockedCooldown(player);
+        cooldown[player] = until;
+        emit Departed(player, until);
     }
 
     /// @dev Separating ERC-721 delivery from fulfillment preserves wins if the receiver rejects a transfer.
@@ -296,8 +297,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableAsset {
     {
         if (msg.sender != attributes.controller()) revert NotOwner();
         id = ++issued;
-        habitat.birth(id, species, 0, player, _tick());
-        _deliver(player, id, gen, design, species, _tick());
+        uint256 born = _tick();
+        habitat.birth(id, species, 0, player, born);
+        _deliver(player, id, gen, design, species, born);
     }
 
     function _deliver(address player, uint256 id, uint32 gen, uint64 design, uint8 species, uint256 born) private {

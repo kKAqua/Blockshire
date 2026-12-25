@@ -5,7 +5,7 @@ import {GenesisPlan} from "./GenesisPlan.sol";
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {GenesisCharacters, PropertyCollection, Seed} from "./GenesisAssets.sol";
 
 import {AttributeRegistry} from "./AttributeRegistry.sol";

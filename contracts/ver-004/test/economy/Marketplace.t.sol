@@ -312,6 +312,51 @@ contract MarketplaceTest is MarketScenario {
     }
 }
 
+contract MarketplaceFeePageTest is MarketScenario {
+    function testLockedRatesAcrossOrders15To16And31To32() public {
+        _wheat(ALICE, 1);
+        uint64 end = _expiry();
+        vm.startPrank(ALICE);
+        items.setApprovalForAll(address(market), true);
+        vm.stopPrank();
+
+        // A different rate in every position exposes aliasing both inside and across pages.
+        market.setFee(252, 0);
+        for (uint64 id = 1; id <= 32; ++id) {
+            uint256 rate = 251 * id + 1;
+            assert(market.orderFeeBps(id) == 0);
+            vm.startPrank(ALICE);
+            assert(market.listAtFee(address(items), 4000, 3, 1 ether, end, rate) == id);
+            vm.stopPrank();
+            market.setFee(rate + 251, id);
+            (, uint256 fee, uint256 net) = market.quote(id, 1);
+            assert(fee == ((rate + 99) / 100) * 1e16 && fee + net == 1 ether);
+            if (id == 32) break;
+            vm.startPrank(ALICE);
+            market.cancel(id);
+            vm.stopPrank();
+            vm.expectRevert(Marketplace.NotOpen.selector);
+            market.quote(id, 1);
+        }
+
+        // Order 32 locked 8,033 bps. Two units round up together to 1.61, not 1.62.
+        uint256 beforeVault = seed.balanceOf(treasury);
+        _allow(BOB, 3 ether);
+        vm.startPrank(BOB);
+        market.buy(32, 2, 2 ether, BOB);
+        assert(seed.balanceOf(treasury) == beforeVault + 1.61 ether);
+        market.buy(32, 1, 1 ether, BOB);
+        vm.stopPrank();
+        assert(seed.balanceOf(treasury) == beforeVault + 2.42 ether);
+        assert(market.status(32) == Marketplace.Status.Filled);
+        assert(market.orderFeeBps(0) == 0 && market.orderFeeBps(33) == 0);
+        for (uint256 id = 1; id <= 32; ++id) {
+            assert(market.orderFeeBps(id) == 251 * id + 1);
+            if (id < 32) assert(market.status(id) == Marketplace.Status.Cancelled);
+        }
+    }
+}
+
 contract MarketplaceTreasuryTest is EconomyFixture {
     WishingPool well;
 

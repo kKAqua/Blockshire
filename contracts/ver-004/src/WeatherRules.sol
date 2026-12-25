@@ -74,7 +74,7 @@ abstract contract WeatherRules {
 
     function _weightKey(uint8 climate, uint8 season) private pure returns (uint256) {
         if (climate == 0 || climate > 3 || season > 3) revert InvalidWeather();
-        return 8 + climate * 4 + season;
+        unchecked { return 8 + climate * 4 + season; } // validated key in [12,23]
     }
 
     /// @notice Values are percentages; residual weight belongs to clear weather.
@@ -96,7 +96,7 @@ abstract contract WeatherRules {
         if (climate == 0) revert InvalidClimate();
         IWeatherHome farm = IWeatherHome(_weatherHome());
         (rain, thunder, snow) = weights(climate, season, (farm.gameTick() - farm.epochBlock()) / 900);
-        clear = 100 - rain - thunder - snow;
+        unchecked { clear = 100 - rain - thunder - snow; } // setWeights checks the sum
     }
 
     function setWeights(uint8 climate, uint8 season, uint8 rain, uint8 thunder, uint8 snow, uint64 expected) external {
@@ -113,9 +113,12 @@ abstract contract WeatherRules {
         if (climate == 0) revert InvalidClimate();
         (uint8 rain, uint8 thunder, uint8 snow) = weights(climate, uint8(day % 360 / 90), day);
         uint256 draw = uint256(keccak256(abi.encode(_weatherHome(), block.chainid, climate, day))) % 100;
-        if (draw < rain) return 1;
-        if (draw < rain + thunder) return 2;
-        if (draw < rain + thunder + snow) return 3;
+        // Weights have a validated sum <= 100.
+        unchecked {
+            if (draw < rain) return 1;
+            if (draw < rain + thunder) return 2;
+            if (draw < rain + thunder + snow) return 3;
+        }
         return 0;
     }
 
@@ -123,12 +126,8 @@ abstract contract WeatherRules {
     /// snow and the additional neglected yield multiplier, respectively.
     function productionRates(uint8 mode, uint256 day) public view returns (uint16 yieldBps, uint16 deathBps) {
         if (mode > 6) revert InvalidWeather();
-        uint32 base = 10_000;
-        if (mode == 1 || mode == 5) base = 12_000;
-        if (mode == 2) base = 7_000 | (500 << 16);
-        if (mode == 3) base = 6_000 | (800 << 16);
-        if (mode == 4) base = 7_500 | (300 << 16);
-        if (mode == 6) base = 7_500;
+        // One (deathBps, yieldBps) pair per mode, mode zero in the low word.
+        uint32 base = uint32(uint256(0x1d4c00002ee0012c1d4c0320177001f41b5800002ee000002710) >> (uint256(mode) << 5));
         uint32 v = _read(mode, day, base);
         return (uint16(v), uint16(v >> 16));
     }

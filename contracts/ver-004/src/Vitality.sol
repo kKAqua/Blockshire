@@ -49,7 +49,6 @@ abstract contract Vitality is IVitality {
         uint32 factor;
         uint32 secondsPerPoint;
         uint32 ceiling;
-        bool resting;
         uint256 house;
         uint32 loss;
         uint32 floor;
@@ -57,6 +56,7 @@ abstract contract Vitality is IVitality {
         uint32 slow;
         uint32 empty;
         uint32 remainder;
+        bool resting;
     }
     mapping(address => State) private players;
 
@@ -126,14 +126,18 @@ abstract contract Vitality is IVitality {
     // Snapshot each interval, including the threshold and recovery rates. Frequent
     // actions preserve the unbilled fraction of a hundredth (denominator 3600).
     function _checkpoint(State memory s) private view {
-        s.timestamp=uint64(block.timestamp);
-        s.ceiling=rules[0];
-        s.loss=rules[40];
-        s.floor=rules[41]*100;
-        s.hungry=rules[10]*100;
-        s.slow=rules[13];
-        s.empty=rules[14];
-        if(s.food<=s.floor) s.remainder=0;
+        // The administrator caps floor and hunger at 1000 whole points. Actual
+        // food is therefore bounded by 100,000 hundredths of a point.
+        unchecked {
+            s.timestamp=uint64(block.timestamp);
+            s.ceiling=rules[0];
+            s.loss=rules[40];
+            s.floor=rules[41]*100;
+            s.hungry=rules[10]*100;
+            s.slow=rules[13];
+            s.empty=rules[14];
+            if(s.food<=s.floor) s.remainder=0;
+        }
     }
 
     // Integer real seconds spent at or above a threshold. The second completing
@@ -141,7 +145,11 @@ abstract contract Vitality is IVitality {
     function _above(State memory s,uint256 threshold,uint256 elapsed) private pure returns(uint256) {
         if(s.food<threshold) return 0;
         if(s.loss==0 || s.floor>=threshold) return elapsed;
-        return Math.min(elapsed,Math.ceilDiv((s.food-threshold+1)*3600-s.remainder,s.loss));
+        // Food is bounded by 100,000 and the carry is below 3600. At
+        // least one unit of numerator remains after subtracting it.
+        unchecked {
+            return Math.min(elapsed,Math.ceilDiv((s.food-threshold+1)*3600-s.remainder,s.loss));
+        }
     }
 
     function _progress(State memory s,uint256 elapsed) private pure returns(uint256 weighted) {
@@ -166,8 +174,13 @@ abstract contract Vitality is IVitality {
 
     function _project(address player) private view returns(State memory s,uint256 fullAt) {
         s=players[player];
-        uint256 cap=uint256(rules[0])*POINT;
-        uint256 maxFood=uint256(rules[1])*100;
+        uint256 cap;
+        uint256 maxFood;
+        unchecked {
+            // 1000 points max.
+            cap=uint256(rules[0])*POINT;
+            maxFood=uint256(rules[1])*100;
+        }
         if(s.secondsPerPoint==0) {
             s.energy=uint64(cap);
             s.food=uint32(maxFood);
@@ -260,17 +273,21 @@ abstract contract Vitality is IVitality {
     }
 
     function _refill(address player,uint256 food,uint256 stamina,uint256 units,bool personal) private {
-        (State memory s,)=_project(player);
-        food*=100;
-        stamina*=POINT;
-        uint256 cap=uint256(rules[0])*POINT;
-        uint256 maxFood=uint256(rules[1])*100;
-        if(personal && (food==0 || s.food+food*(units-1)>=maxFood)
-            && (stamina==0 || s.energy+stamina*(units-1)>=cap)) revert InvalidFood();
-        s.food=uint32(Math.min(maxFood,s.food+food*units));
-        if(food!=0 && s.food==maxFood) s.remainder=0;
-        s.energy=uint64(Math.min(cap,s.energy+stamina*units));
-        _save(player,s);
+        // The only callers pass 1..100 units. Recovery and both caps are
+        // limited to 1000 points, so each scaled product is at most 1e16.
+        unchecked {
+            (State memory s,)=_project(player);
+            food*=100;
+            stamina*=POINT;
+            uint256 cap=uint256(rules[0])*POINT;
+            uint256 maxFood=uint256(rules[1])*100;
+            if(personal && (food==0 || s.food+food*(units-1)>=maxFood)
+                && (stamina==0 || s.energy+stamina*(units-1)>=cap)) revert InvalidFood();
+            s.food=uint32(Math.min(maxFood,s.food+food*units));
+            if(food!=0 && s.food==maxFood) s.remainder=0;
+            s.energy=uint64(Math.min(cap,s.energy+stamina*units));
+            _save(player,s);
+        }
     }
 
     function setBeerRules(uint16 wheat,uint16 satiety,uint16 stamina,uint32 cooldown,uint64 expected) external {
@@ -319,12 +336,16 @@ abstract contract Vitality is IVitality {
         (State memory s,)=_project(player);
         if(action==5 && s.energy<uint256(rules[9])*POINT) revert Exhausted();
         if(s.energy>=uint256(rules[7])*POINT) wear-=wear*rules[11]/10000;
-        uint256 base=rules[15+action];
-        uint256 cost=base;
-        if(s.energy<uint256(rules[8])*POINT) cost+=Math.ceilDiv(base*rules[12],10000);
-        uint256 food=Math.ceilDiv(base*rules[21],10000);
-        s.food=uint32(food>=s.food?0:s.food-food);
-        s.energy=uint64(cost*SCALE>=s.energy?0:s.energy-cost*SCALE);
+        unchecked {
+            // Action 0..5, base <= 10,000, both charges <= 20,000. Wear
+            // is supplied externally and stays checked above this block.
+            uint256 base=rules[15+action];
+            uint256 cost=base;
+            if(s.energy<uint256(rules[8])*POINT) cost+=Math.ceilDiv(base*rules[12],10000);
+            uint256 food=Math.ceilDiv(base*rules[21],10000);
+            s.food=uint32(food>=s.food?0:s.food-food);
+            s.energy=uint64(cost*SCALE>=s.energy?0:s.energy-cost*SCALE);
+        }
         _save(player,s);
         emit Activity(player,action,s.energy/SCALE,s.food);
         return wear;

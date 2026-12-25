@@ -112,7 +112,7 @@ requireIncludes(farmRules,'ANIMAL_LIFETIME='+animalLife)
 requireIncludes(farmRules,'CROP_LIFETIME=864000')
 for(const owner of [life,solidity('Genesis')])requireIncludes(owner,'FarmRules.defaultLife(tokenId)')
 for(const market of [life,solidity('Marketplace')])requireIncludes(market,'Economy.marketFee(')
-requireIncludes(economy,'Math.ceilDiv((paid/1e16)*rate,10000)*1e16')
+requireIncludes(economy,'((paid/1e16)*rate+9999)/10000*1e16')
 assert.equal(animalLife, 140 * dayAway)
 assert.equal(care.hunger * care.capacity, 10 * dayAway)
 assert.equal(care.critical, 300 * hour)
@@ -125,7 +125,9 @@ const init = balance.match(/functioninitialize\([^{]+\{([^}]+)\}/)?.[1] ?? ''
 for (const word of ['home=IFarmOwner(farm)', '_initReserve()', 'disposalBps=500', 'lowerFee=2', 'upperFee=10',
   'volume=FarmRules.TROUGH_CAPACITY', 'evaporation=' + evaporation, 'wellRecovery=FarmRules.REFILL_BLOCKS',
   'encounterRate=2000', 'starterCounts=StarterCounts(6,4,3)', 'plan=source']) requireIncludes(init, word)
-requireIncludes(solidity('WeatherRules'), 'if(mode==6)base=7500')
+const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).padStart(2 * bytes, '0')).join('')
+const rates = [[10000,0],[12000,0],[7000,500],[6000,800],[7500,300],[12000,0],[7500,0]]
+requireIncludes(solidity('WeatherRules'), '0x'+BigInt(pack(rates.flat(),2)).toString(16) + ')>>(uint256(mode)<<5)')
 requireIncludes(board, 'questScale=10000')
 requireIncludes(solidity('Marketplace'), 'FEE_BPS=200')
 requireIncludes(solidity('FarmBalance'), 'DEFAULT_WATER=hex"' + Buffer.from(cropWater).toString('hex') + '"')
@@ -171,7 +173,6 @@ requireIncludes(life, 'animalNFT.deliver(seller,msg.sender,id)')
 requireIncludes(life, 'a.deceased=dead')
 assert.ok(!life.slice(life.indexOf('functionbuyAnimal('),life.indexOf('contractAnimalNFT')).includes('_retire('))
 requireIncludes(life, 'safeTransferFrom(msg.sender,h.shop(),fee)')
-const pack = (row, bytes) => '0x' + [...row].reverse().map(n => n.toString(16).padStart(2 * bytes, '0')).join('')
 requireIncludes(balance, pack([...plots, ...pens], 2))
 requireIncludes(balance, pack([...wear, 1, 1, 1], 1))
 const monetary=solidity('MonetaryPolicy')
@@ -364,7 +365,8 @@ for (const [id, a, b] of [[7000, 6000, 6001], [7001, 4000, 4004]]) {
 const jobs = [...board.matchAll(/if\(item==([467]00\d)\)return\((\d+),(\d+)\)/g)]
 assert.equal(jobs.length, 8)
 requireIncludes(board, 'if(item==0)return(3,12)')
-requireIncludes(board, '[0,0,0,0,4000,4000,4000,6000,6000,7001,7001,7000,4001,4002,6001,4004][ticket]')
+const tickets = [0,0,0,0,4000,4000,4000,6000,6000,7001,7001,7000,4001,4002,6001,4004]
+requireIncludes(board, '0x'+BigInt(pack(tickets,2)).toString(16)+')>>(ticket<<4)')
 requireIncludes(board, 'uint256whole=uint256(base)*questScale/10000')
 requireIncludes(board, 't.reward=(whole==0?1:whole)*1ether')
 for (const [, id, units, base] of jobs) {

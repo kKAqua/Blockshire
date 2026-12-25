@@ -6,7 +6,7 @@ import {FarmScope} from "./FarmScope.sol";
 
 import {GenesisPlan} from "./GenesisPlan.sol";
 
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {ReentrancyGuard} from "./ActionGuard.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {AssetRegistry, IAdmission} from "./AssetRegistry.sol";
 import {WorldClock} from "./WorldClock.sol";

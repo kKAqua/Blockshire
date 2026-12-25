@@ -27,7 +27,57 @@ interface IAppraisalHome {
 /// @notice One ledger per farm world, created by Homestead. This contract
 /// cannot transfer assets, edit shop policy, mint, burn or pay out SEED.
 contract AnimalAppraisal {
-    IAppraisalHome private home = IAppraisalHome(msg.sender);
+    IAppraisalHome public home;
+
+    constructor(address farm) { home = IAppraisalHome(farm); }
+
+    // Run infrequent cross-climate validation on this world's read-only assessor.
+    // All writes, owner checks, version changes and events stay on FarmBalance.
+    error InvalidTerms();
+
+    function _region(uint256 base, uint8 factor, uint256 thirst, uint256 capacity) private pure {
+        if (factor == 0) return;
+        // Callers pass at most uint32 base, uint8 factor, uint16 thirst, uint32 capacity.
+        unchecked {
+            uint256 ticks = (base * factor + 9) / 10;
+            if (ticks < 900 || ticks > 324_000 || ticks * 3 * thirst > capacity * 4 / 5) {
+                revert InvalidTerms();
+            }
+        }
+    }
+
+    function checkCrop(GenesisPlan plan, uint8 id, GenesisPlan.Crop calldata spec, uint8 water) external view {
+        GenesisPlan.Crop memory initial = plan.crop(id);
+        if (spec.buyback != initial.buyback || spec.seedCost < 5 || spec.units == 0 || water == 0 || water > 3) {
+            revert InvalidTerms();
+        }
+        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
+        _region(spec.baseBlocks, spec.plains, 0, 0);
+        _region(spec.baseBlocks, spec.coast, 0, 0);
+        _region(spec.baseBlocks, spec.highlands, 0, 0);
+    }
+
+    function checkBreed(GenesisPlan plan, uint8 id, GenesisPlan.Breed calldata spec, uint16 thirst,
+        uint8 units, uint32 volume, uint32 hunger) external view
+    {
+        GenesisPlan.Breed memory initial = plan.breed(id);
+        if (spec.feedHours != initial.feedHours || spec.cost < 5 || spec.food >= 16 || spec.amount == 0
+            || units == 0 || units > 20 || thirst < 8) revert InvalidTerms();
+        if ((spec.plains | spec.coast | spec.highlands) == 0) revert InvalidTerms();
+        _region(spec.blocks, spec.plains, thirst, volume);
+        _region(spec.blocks, spec.coast, thirst, volume);
+        _region(spec.blocks, spec.highlands, thirst, volume);
+        if (_longest(spec.blocks, spec.plains, spec.coast, spec.highlands) >= hunger) revert InvalidTerms();
+    }
+
+    function checkCapacity(uint32 capacity) external view {
+        FarmBalance rules = home.balanceRules();
+        for (uint8 i; i < 11; ++i) {
+            (GenesisPlan.Breed memory b, uint16 thirst,) = rules.breedRule(i);
+            uint256 period = _longest(b.blocks, b.plains, b.coast, b.highlands);
+            if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
+        }
+    }
 
     function _longest(uint256 base, uint8 a, uint8 b, uint8 c) private pure returns (uint256) {
         return (base * Math.max(Math.max(a,b),c) + 9) / 10;

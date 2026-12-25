@@ -1,5 +1,7 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+[Ver. 004 contract review and gas measurements (Chinese)](ver-004/OPTIMIZATION.zh-CN.md) · Genesis 13 rules and economic settings remain unchanged. The revised storage layout requires a fresh deployment.
+
 [Ver. 004 · Genesis 13 defaults and plot payback (Chinese)](ver-004/RELEASE-ECONOMY.zh-CN.md)
 
 [Stamina, satiety decay and sleep](ver-004/MECHANICS.en.md#vitality) · [Genesis 13 results](ver-004/PILOT-BALANCE.zh-CN.md) · [Wheat Beer](ver-004/MECHANICS.en.md#beer) · [Tavern menu](ver-004/MECHANICS.en.md#menu)

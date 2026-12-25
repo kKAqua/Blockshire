@@ -23,15 +23,18 @@ contract VillageEconomy is Vitality {
     IVillageLedger public immutable policy;
     IVillageClock private immutable clock;
     uint256 private constant CENT = 1e16;
+    // Fixed arrays occupy whole storage words. Four uint16 lanes in a uint64
+    // keep each recipe, purchased effect and seasonal rule in one word.
+    // Public callers always see the original, ordered four-element arrays.
     struct Recipe {
-        uint16[4] units;
-        uint16[4] buffs;
+        uint64 units;
+        uint64 buffs;
         uint32 secondsActive;
         uint16 markupBps;
         uint64 revision;
     }
-    struct Active { uint16[4] buffs; uint64 until; uint8 id; }
-    struct Rule { uint16[4] factors; uint16 decay; uint64 revision; }
+    struct Active { uint64 buffs; uint64 until; uint8 id; }
+    struct Rule { uint64 factors; uint16 decay; uint64 revision; }
     struct Fractions { uint32 demand; uint16 decay; }
     mapping(uint8 => Recipe) private menu;
     mapping(address => Active) private active;
@@ -73,32 +76,45 @@ contract VillageEconomy is Vitality {
     constructor(address home) Vitality(home) {
         policy=IVillageLedger(msg.sender);
         clock=IVillageClock(home);
-        // Two bits per quantity, from low to high: wheat, egg, milk, berries. The compact tables keep
-        // the ledger + child below the EIP-3860 creation limit.
-        bytes5 ingredients=0x0104114147;
+        // Each 16-byte row has four buffs (high half) and four ingredient
+        // counts (low half). Wheat, eggs, milk, berries occupy lanes 0..3.
+        bytes memory dishes =
+            hex"00000000000007d00000000000000001"
+            hex"000000000bb800000000000000010000"
+            hex"00000320000000000000000100000001"
+            hex"09c40000000000000001000000000001"
+            hex"09c403200bb807d00001000000010003";
         bytes5 hoursPerMeal=0x0102060303;
-        bytes4 boosts=0x141e0819; // 20%, 30%, 8%, 25%
         for(uint256 i;i<5;++i) {
-            Recipe storage r=menu[uint8(i)];
-            r.secondsActive=uint32(uint8(hoursPerMeal[i]))*1 hours;
-            r.markupBps=1000;
-            r.revision=1;
-            for(uint256 j;j<4;++j){
-                r.units[j]=(uint16(uint8(ingredients[i]))>>(2*j))&3;
-                if(i==4 || i==j) r.buffs[j]=uint16(uint8(boosts[j]))*100;
-            }
+            uint256 row;
+            assembly ("memory-safe") { row := mload(add(dishes,mul(add(i,1),16))) }
+            menu[uint8(i)]=Recipe(uint64(row),uint64(row>>64),uint32(uint8(hoursPerMeal[i]))*1 hours,1000,1);
         }
-        // One index per crop, then per animal product. Spring through winter
-        // are percentages. The last byte of each group is decay in tens of bps.
+        // One group per commodity. Each 10-byte row is decay bps followed
+        // by winter, autumn, summer and spring factors (spring in lane 0).
         bytes27 group=0x000202020002010201010102010102020304050603060604050404;
-        bytes memory table=hex"69556e7802647d6450146964695f0a645a647808646964781e55506982006464646400";
+        bytes memory table =
+            hex"00142ee02af821342904"
+            hex"00c81f40271030d42710"
+            hex"0064251c290427102904"
+            hex"00502ee0271023282710"
+            hex"012c2ee0271029042710"
+            hex"000032c829041f402134"
+            hex"00002710271027102710";
         for(uint256 i;i<27;++i) {
-            Rule storage r=seasons[i<16?4000+i:5984+i];
-            uint256 k=uint256(uint8(group[i]))*5;
-            r.revision=1;
-            r.decay=uint16(uint8(table[k+4]))*10;
-            for(uint256 j;j<4;++j) r.factors[j]=uint16(uint8(table[k+j]))*100;
+            uint256 row;
+            uint256 offset=(uint256(uint8(group[i]))+1)*10;
+            // Read through the last byte of this row, as in the menu above.
+            assembly ("memory-safe") { row := mload(add(table,offset)) }
+            seasons[i<16?4000+i:5984+i]=Rule(uint64(row),uint16(row>>64),1);
         }
+    }
+
+    function _pack(uint16[4] calldata v) private pure returns(uint64 word) {
+        for(uint256 i;i<4;++i) word|=uint64(v[i])<<uint8(16*i);
+    }
+    function _unpack(uint64 word) private pure returns(uint16[4] memory v) {
+        for(uint256 i;i<4;++i) v[i]=uint16(word>>(16*i));
     }
 
     function _mealRevised(uint8 id) internal override {
@@ -107,7 +123,7 @@ contract VillageEconomy is Vitality {
     function meal(uint8 id) external view returns(uint16[4] memory,uint16[4] memory,uint32,uint16,uint64) {
         Recipe storage r=menu[id];
         require(r.revision!=0);
-        return (r.units,r.buffs,r.secondsActive,r.markupBps,r.revision);
+        return (_unpack(r.units),_unpack(r.buffs),r.secondsActive,r.markupBps,r.revision);
     }
     function setMeal(uint8 id,uint16[4] calldata units,uint16[4] calldata buffs,uint32 secondsActive,uint16 markupBps,uint64 revision) external admin {
         require(id<5 && menu[id].revision==revision && secondsActive>=60 && secondsActive<=1 days && markupBps<=5000);
@@ -119,17 +135,18 @@ contract VillageEconomy is Vitality {
             food+=units[i]; benefit+=buffs[i];
         }
         require(food>0 && benefit>0);
-        menu[id]=Recipe(units,buffs,secondsActive,markupBps,revision+1);
+        menu[id]=Recipe(_pack(units),_pack(buffs),secondsActive,markupBps,revision+1);
         emit MealChanged(id,revision+1);
     }
     function effects(address player) external view returns(uint16[4] memory buffs,uint64 until,uint8 id) {
         Active storage a=active[player];
-        if(a.until>block.timestamp) return (a.buffs,a.until,a.id);
+        if(a.until>block.timestamp) return (_unpack(a.buffs),a.until,a.id);
     }
     function adjust(address player,uint256 value,uint8 effect) external view returns(uint256) {
         Active storage a=active[player];
         if(a.until<=block.timestamp) return value;
-        uint256 b=a.buffs[effect];
+        // The fixed-array access also preserves the bounds check on effect.
+        uint256 b=_unpack(a.buffs)[effect];
         if(effect==2) return Math.min(10000,value+b);
         uint256 delta=Math.mulDiv(value,b,10000);
         return effect==3?value+delta:value-delta;
@@ -138,7 +155,7 @@ contract VillageEconomy is Vitality {
         require(r.revision!=0);
         uint16[4] memory ids=[uint16(4000),6000,6001,4006];
         for(uint256 i;i<4;++i) {
-            uint256 n=r.units[i];
+            uint256 n=uint16(r.units>>(16*i));
             if(n==0) continue;
             (uint128 x,uint128 y)=policy.pools(ids[i]);
             (uint32 opening,,,,,,,)=policy.terms(ids[i]);
@@ -160,7 +177,7 @@ contract VillageEconomy is Vitality {
         active[player]=Active(r.buffs,until,id);
         ++mealsSold; salesCents+=price; costCents+=cost;
         emit MealSold(player,id,price,cost,until);
-        return (r.units,cost,price);
+        return (_unpack(r.units),cost,price);
     }
 
     function budgets() external view returns(uint256[3] memory,uint16[3] memory,uint64) {
@@ -172,6 +189,7 @@ contract VillageEconomy is Vitality {
         emit WeightsChanged(++weightRevision);
     }
     function questCents() external view returns(uint256) { return balances[0]; }
+    function livestockCents() external view returns(uint256) { return balances[1]; }
     function debit(uint8 kind,uint256 cents) external onlyPolicy {
         balances[kind]-=cents;
         emit BudgetChanged(balances[0],balances[1],balances[2]);
@@ -192,12 +210,12 @@ contract VillageEconomy is Vitality {
     function seasonRule(uint256 id) external view returns(uint16[4] memory,uint16,uint64) {
         Rule storage r=seasons[id];
         require(r.revision!=0);
-        return (r.factors,r.decay,r.revision);
+        return (_unpack(r.factors),r.decay,r.revision);
     }
     function setSeasonRule(uint256 id,uint16[4] calldata factors,uint16 decay,uint64 revision) external admin {
         require(seasons[id].revision==revision && revision!=0 && decay<=500);
         for(uint256 i;i<4;++i) require(factors[i]>=8000 && factors[i]<=13000);
-        seasons[id]=Rule(factors,decay,revision+1);
+        seasons[id]=Rule(_pack(factors),decay,revision+1);
         emit SeasonChanged(id,revision+1);
     }
     function beginDay(uint256 day,Rules.Policy calldata parameters,uint128 outstanding,uint16 activeBps) external onlyPolicy {
@@ -212,7 +230,8 @@ contract VillageEconomy is Vitality {
         if(excluded) invalidClose[id]=observedDay;
         Rule storage r=seasons[id];
         Fractions storage c=carry[id];
-        uint256 raw=demand*r.factors[seasonId]+c.demand;
+        assert(seasonId < 4);
+        uint256 raw=demand*uint16(r.factors>>(16*seasonId))+c.demand;
         used=Math.min(surplus,raw/7000000);
         c.demand=uint32(raw%7000000);
         normalized=uint16(c.demand/10000);
@@ -231,7 +250,8 @@ contract VillageEconomy is Vitality {
         if(day<7 || day!=block.timestamp/1 days) return (0,0,0);
         uint16[7] memory ids=[uint16(4000),4004,4001,4002,6000,6001,6002];
         uint16[7] memory w=[uint16(2500),1500,1000,1000,1500,1500,1000];
-        Rules.PriceSample[] memory basket=new Rules.PriceSample[](7);
+        // The basket weights are fixed and sum to 10,000. Apply the same
+        // two floors as Rules.priceIndex, first the mean then each weight.
         for(uint256 i;i<7;++i) {
             uint256 id=ids[i];
             if(invalidClose[id]>day-7) continue;
@@ -243,12 +263,11 @@ contract VillageEconomy is Vitality {
             }
             if(sum==0) continue;
             (uint32 qty,uint32 cash,,,,,,)=policy.terms(id);
-            basket[i]=Rules.PriceSample(uint128(sum/7),uint128(uint256(cash)*1e6/qty),w[i]);
+            indexBps+=uint256(w[i])*(sum/7)/(uint256(cash)*1e6/qty);
             ++samples;
         }
         if(samples==7) {
-            indexBps=Rules.priceIndex(basket);
             (,shadowLimit)=Rules.shadowRelease(projection,supply,activity,indexBps);
-        }
+        } else indexBps=0;
     }
 }
