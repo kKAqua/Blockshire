@@ -2,50 +2,111 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#163f36">
+<meta name="theme-color" content="#284373">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>BlockShire · Ver. 004</title>
 <link rel="icon" href="./sprout.svg?v=3">
-<link rel="preload" as="image" href="../../editor/art/plaza/plaza.png">
-<link rel="stylesheet" href="./pixel.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./style.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./menu.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./album.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./forecast.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./atlas.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./care.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./tools.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./homestead.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./admission.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./pixel.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./style.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./menu.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./album.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./forecast.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./atlas.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./care.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./tools.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./homestead.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./admission.css?v=82cf3fe7562e2e46">
 <style>
 /* Let the interaction control stay visible while a route notice is up. */
 #toast:not([hidden]){bottom:max(calc(136px + env(safe-area-inset-bottom)),18vh);pointer-events:none}
 
 </style>
-<link rel="stylesheet" href="./plaza.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./plaza-profile.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./plaza-wish.css?v=088619e1c28fde2f">
-<link rel="stylesheet" href="./discard.css?v=088619e1c28fde2f">
+<link rel="stylesheet" href="./plaza.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./plaza-profile.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./plaza-wish.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./discard.css?v=82cf3fe7562e2e46">
+<link rel="stylesheet" href="./grove.css?v=82cf3fe7562e2e46">
 </head><body>
-<section id="splash" aria-label="BlockShire">
-<div class="splash-air" aria-hidden="true"></div>
-<header class="bar">
-  <div class="row">
-  <button class="glass square" title="Music" aria-label="Play music" id="audio"></button>
-  <button class="glass square" title="Full screen" aria-label="Full screen" id="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+<section id="splash" data-theme="day" aria-label="BlockShire">
+  <div class="scene" aria-hidden="true">
+    <div class="sky"></div>
+    <div class="night"></div>
+    <div class="mark"></div>
+    <canvas id="garden"></canvas>
+    <div class="shade"></div>
   </div>
-</header>
-<main class="welcome">
-  <h1><canvas width="788" height="155" class="brand" aria-label="BlockShire">BlockShire</canvas></h1>
-  <div class="edition" aria-hidden="true"><img data-art="4000" alt="">FARM &amp; RANCH<img data-art="7006" alt=""></div>
-  <nav class="menu" aria-label="Game menu">
-    <button class="enter" id="play" disabled><img src="../../art/items/icons/cottage-key.png" alt=""><span>Loading…</span></button>
-    <button class="wood" data-open="album"><svg class="book" viewBox="0 0 24 20" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges"><path d="M1 2h3v13h6v2H1zm4-2h5v2H5zm5 2h4v15h-4zm4-2h5v2h-5zm6 2h3v15h-9v-2h6zM9 17h6v2H9z"/></svg>Collection</button>
-    <button class="wood" data-open="help"><img src="../../art/items/icons/map.png" alt="">Guide</button>
-  </nav>
-</main>
-<footer class="bar"><span>BlockShire Ver. 004</span><span id="network">Editor · No wallet</span></footer>
+  <div class="stage">
+    <header>
+      <button class="grove-brand" aria-label="BlockShire home" data-home><img src="./sprout.svg?v=3" width="36" height="36" alt="">BlockShire</button>
+      <nav aria-label="Main" id="nav">
+        <div class="menu">
+          <button aria-controls="grove-world" aria-expanded="false">The world<svg class="down" viewBox="0 0 14 14"><path d="m3 5 4 4 4-4"/></svg></button>
+          <section class="popup grove-glass" id="grove-world" hidden>
+            <button data-guide="farm">Farm</button>
+            <button data-guide="ranch">Ranch</button>
+            <button data-guide="plaza">Plaza</button>
+            <button data-open="album" disabled>Collection</button>
+            <button data-open="help" disabled>Field guide</button>
+            <div id="grove-offer"></div>
+            <div class="grove-settings">
+              <button title="Music" aria-label="Play music" id="audio"></button>
+              <button title="Full screen" aria-label="Full screen" id="full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7" fill="none" stroke="currentColor" stroke-width="3"/></svg></button>
+            </div>
+          </section>
+        </div>
+        <div class="menu">
+          <button aria-controls="seasons" aria-expanded="false">Seasons<svg class="down" viewBox="0 0 14 14"><path d="m3 5 4 4 4-4"/></svg></button>
+          <section class="popup grove-glass" id="seasons" hidden>
+            <button data-season="0" aria-pressed="true">All seasons</button>
+            <button data-season="1" aria-pressed="false">Spring</button>
+            <button data-season="2" aria-pressed="false">Summer</button>
+            <button data-season="3" aria-pressed="false">Autumn</button>
+            <button data-season="4" aria-pressed="false">Winter</button>
+          </section>
+        </div>
+        <button data-guide="start">How to play</button>
+      </nav>
+      <div class="tools">
+        <span class="base"><i></i><span id="network">Editor · No wallet</span></span>
+        <button id="theme" type="button" role="switch" aria-label="Night mode" aria-checked="false"></button>
+        <button class="hamburger" aria-label="Menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
+      </div>
+    </header>
+    <main id="intro">
+      <h1>Plant a seed.<br><span>Grow your<br>own world.</span></h1>
+      <div class="action">
+        <p>Tend your farm, raise animals, and trade with neighbors in a pixel world on Base.</p>
+        <div class="buttons">
+          <button class="pill white" id="play" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M19 8V4.8c0-1-.8-1.8-1.9-1.6L5.6 5.1C4 5.4 3 6.4 3 7.9v10c0 1.6 1.1 2.6 2.7 2.6h13.1c1.3 0 2.2-.9 2.2-2.2v-8.1C21 8.9 20.1 8 18.8 8H5.6C4.2 8 4 7.6 4 6.6"/><path d="M21 12h-4a2.2 2.2 0 1 0 0 4.4h4"/></svg><span aria-live="polite">Loading…</span></button>
+          <button class="pill outline" id="explore">Explore grove</button>
+        </div>
+      </div>
+    </main>
+    <section id="immersive" hidden aria-label="Interactive grove">
+      <p id="tip">Brush the branches to scatter leaves.</p>
+      <div class="grove-tools grove-glass">
+        <button id="wind"><svg viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/></svg>Gust</button>
+        <button id="regrow"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg>Regrow</button>
+        <button id="leave" class="pill white">Back</button>
+      </div>
+    </section>
+  </div>
+  <dialog id="grove-info" class="grove-glass" aria-labelledby="dialog-title">
+    <button id="grove-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    <div id="grove-content">
+      <img src="./sprout.svg?v=3" alt="">
+      <h2 id="dialog-title"></h2>
+      <div class="chapters" role="group" aria-label="Chapters">
+        <button data-page="start">Start</button>
+        <button data-page="farm">Farm</button>
+        <button data-page="ranch">Ranch</button>
+        <button data-page="plaza">Plaza</button>
+      </div>
+      <p></p>
+      <button class="pill white" id="grove-start" disabled></button>
+    </div>
+  </dialog>
 </section>
 <main id="game" hidden>
 <div id="world" hidden></div><div id="draw" hidden></div><section id="admission" hidden></section>
@@ -70,5 +131,5 @@
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./editor-game.mjs?v=d8dfbc6dc632c5ab"></script>
+<script type="module" src="./editor-game.mjs?v=8a6d10199ebb0754"></script>
 </body></html>

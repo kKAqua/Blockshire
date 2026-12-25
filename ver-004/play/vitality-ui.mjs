@@ -1,6 +1,6 @@
-import {renderDrink} from './beer-ui.mjs?v=088619e1c28fde2f'
-import {beerPlan} from './beer.mjs?v=088619e1c28fde2f'
-import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs?v=088619e1c28fde2f'
+import {renderDrink} from './beer-ui.mjs?v=82cf3fe7562e2e46'
+import {beerPlan} from './beer.mjs?v=82cf3fe7562e2e46'
+import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs?v=82cf3fe7562e2e46'
 
 const show=n=>String(Math.round(n*100)/100)
 const duration=seconds=>seconds>=3600?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m':

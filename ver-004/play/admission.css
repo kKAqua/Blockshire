@@ -1,5 +1,4 @@
 /* A sealed pack is a collection, never an example token or a promised result. */
-#splash button.local-offer{margin-left:10px;padding:5px 12px;min-height:42px}
 #game:has(>#admission:not([hidden])){background:linear-gradient(#08182999,#061326b8),url(../../editor/art/plaza/plaza.png) center/cover}
 #admission{padding:18px 16px 32px;grid-template-columns:minmax(0,1fr);overscroll-behavior:contain}
 #game:has(>#hud[hidden]) #admission{top:0}

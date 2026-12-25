@@ -1,4 +1,4 @@
-import {commodity} from './commodity.mjs?v=088619e1c28fde2f'
+import {commodity} from './commodity.mjs?v=82cf3fe7562e2e46'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
