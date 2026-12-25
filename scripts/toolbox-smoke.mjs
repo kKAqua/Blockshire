@@ -70,6 +70,10 @@ async function checkInteriors(){
           const r=box(el)
           if(!inside(r,viewport)||!inside(r,box(panel)))failures.push([name,r.toJSON()])
         }
+        if(innerWidth>=520){
+          if(box(list).right>box(stage).left)failures.push(['drawer should sit on the left'])
+          if(innerHeight>=630&&list.clientHeight<190)failures.push(['drawer fits too few cards',list.clientHeight])
+        }
         const cards=[]
         for(const tile of list.querySelectorAll('.home-tile')){
           const r=box(tile),img=tile.querySelector('img'),id=tile.dataset.sku
@@ -96,6 +100,7 @@ async function checkInteriors(){
         'Furniture layout at '+width+'×'+height+' '+JSON.stringify(result))
     }
     await checkFurnitureLayout(1440,900)
+    await checkFurnitureLayout(607,750)
     await checkFurnitureLayout(390,844)
     await checkFurnitureLayout(1440,900)
     const cabinet=decorate.locator('.home-stage .home-piece[data-index="1"]')
