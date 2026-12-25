@@ -13,7 +13,7 @@ const rim=runInNewContext(runtime.match(/const rim=\[[\s\S]*?\n  \]/)[0]+'\nrim'
 function mount(innerWidth,innerHeight,zoom=1,heroScale=1){
   return runInNewContext(dimensions+'\n'+camera+'\n'+project+'\n({view,player,resize,camera,project})',{
     innerWidth,innerHeight,zoom,heroScale,player:{},view:{x:0,y:0},scene:{},
-    devicePixelRatio:2,editing:()=>false,reduced:false
+    devicePixelRatio:2,rooms:null,editing:()=>false,reduced:false
   })
 }
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' should equal '+b)

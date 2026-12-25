@@ -13,7 +13,7 @@ async function checkInteriors(){
     page.on('framenavigated',f=>console.log('Editor navigation',f.url().slice(0,160)))
     const loaded=new Set()
     page.on('response',r=>{if(r.ok())loaded.add(new URL(r.url()).pathname)})
-    await page.goto(base+'/editor/?version=004&scene=room-0-0',{waitUntil:'domcontentloaded'})
+    await page.goto(base+'/editor/?version=004&view=design&scene=room-0-0&layers=1',{waitUntil:'domcontentloaded'})
     const design=page.frameLocator('#design iframe[src*="app-004.html"]')
     const link=design.locator('#arrange-room[href*="interior=0-0"]')
     await link.waitFor({timeout:45000})
@@ -453,7 +453,18 @@ try{
     const talk=scene.locator('#talk').filter({hasText:shop})
     await talk.waitFor({state:'visible',timeout:30000})
     await talk.evaluate(el=>el.click())
+    const floor=scene.locator('body[data-interior="'+spot+'"][data-floor="ground"]')
+    await floor.waitFor({state:'attached',timeout:20000})
     const store=game.locator('#panel[open][data-section=boutique]')
+    assert.equal(await store.count(),0,'Entering a shop must not start a purchase')
+    if(spot==='tailor'){
+      await scene.locator('[data-room-stop="stair"]').click()
+      await scene.locator('body[data-floor="upper"]').waitFor({state:'attached',timeout:20000})
+      assert.equal(await scene.locator('[data-room-stop="merchant"]').count(),0)
+      await scene.locator('[data-room-stop="stair"]').click()
+      await floor.waitFor({state:'attached',timeout:20000})
+    }
+    await scene.locator('[data-room-stop="merchant"]').click()
     await store.locator('.bt-card').first().waitFor({timeout:20000})
     assert.equal(await store.locator('.bt-card').count(),spot==='tailor'?16:furnitureCount)
     if(spot==='furnisher'){
@@ -461,7 +472,7 @@ try{
       assert.match(await curtains.textContent(),/73 SEED/)
     }
   }
-  console.log('Both plaza storefronts, furniture artwork and Dashboard listing sync verified')
+  console.log('Two-storey shops, merchant interactions, furniture artwork and Dashboard sync verified')
   await editor.goto(base+'/editor/?view=play&version=004&wardrobe=1',{waitUntil:'domcontentloaded'})
   const fitting=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]').locator('#panel[open][data-section=wardrobe]')
   await fitting.locator('.wd-room').waitFor({timeout:30000})

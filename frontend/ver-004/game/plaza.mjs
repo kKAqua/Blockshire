@@ -79,7 +79,7 @@ function loadSculptures(){
 }
 
 export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings,shopDemo,sendShop}){
-  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
+  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true,venue=''
   const peers=new Map(),styles=new Map()
   let reads=0
   function displayPeer(id,hero,look){
@@ -258,7 +258,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     chat=entry=status=onlineButton=null
   }
   function connect(){
-    if(!active||!send||network)return
+    if(!active||!send||network||venue)return
     chat=add($('game'),'div',null,'plaza-chat')
     const rail=add(chat,'div')
     status=btn(rail,'Joining…',roster)
@@ -291,7 +291,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(latest)network.update({...latest,profile:profile()})
   }
   function receive(m){
-    if(!send||visit||!active)return
+    if(!send||visit||!active||venue&&m.cmd!==venue)return
     if(m.cmd==='pose'){
       if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>3300||m.y>1472)return
       latest={x:m.x,y:m.y,dir:m.dir,moving:!!m.moving}
@@ -300,8 +300,8 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     }
     if($('panel').open||$('review').open)return
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
-      const post=send
-      const current=()=>active&&!visit&&send===post
+      const post=send,openedAt=venue
+      const current=()=>active&&!visit&&send===post&&venue===openedAt
       import('./boutiques.mjs').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
           return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
@@ -313,7 +313,15 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='discard')discard()
     if(m.cmd==='inspect'&&(m.id==='self'||peers.has(m.id)))inspect(m.id)
   }
+  function setVenue(id){
+    if(venue===id)return
+    venue=id
+    latest=null
+    if(venue)disconnect()
+    else connect()
+  }
   function leave(){
+    venue=''
     const end=visit?.leave
     disconnect()
     send=latest=null
@@ -324,5 +332,5 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     sky=value
     visit?.syncLight(value)
   }
-  return {syncLight,join(post){send=post;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
+  return {syncLight,setVenue,join(post,id=''){send=post;venue=id;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
 }

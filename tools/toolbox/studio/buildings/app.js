@@ -93,7 +93,7 @@ function handleStop(stop){
    }
  }
  else if(stop.kind==='exit')returnStreet()
- else if(stop.kind==='maid')notify('蓝灯酒馆 · 女仆在吧台接待客人。预览内不发起交易。',3400)
+ else if(stop.kind==='maid'||stop.kind==='merchant')notify(ui.site.name+' · '+stop.label+'在一楼接待客人。预览内不发起交易。',3400)
 }
 function goBuilding(s){
  const d=door(s)
@@ -220,8 +220,27 @@ function returnStreet(wide=false){
 function saveHash(route){
  try{history.replaceState(null,'','#'+route)}catch{}
 }
+const inEditor=parent!==window&&new URLSearchParams(location.search).get('workspace')==='editor'
+if(inEditor){
+ document.body.classList.add('in-editor')
+ document.title='BlockShire Editor · 广场布置'
+ document.querySelector('h1').textContent='广场布置'
+ el('storePlan').title='保存到本机，再点上方的「试玩本机布局」'
+}else{
+ el('arrange').textContent='去 Editor 布置 ↗'
+ el('arrange').title='在场景制作中布置建筑、景物和石板路'
+}
+function editorLayout(hash){
+ const target=new URL('../../../editor/?version=004&view=design&scene=layout',location.href)
+ target.hash=hash
+ return target.href
+}
+function resumeLayout(){
+ if(inEditor&&!edit.active&&ui.ready)startPlan()
+}
 function restore(){
  const [id,mode,turn]=location.hash.slice(1).split('/')
+ if(!inEditor&&(id==='arrange'||id==='layout'))return location.replace(editorLayout(location.hash))
  if(edit.active){saveHash('arrange');return}
  // A hash-only navigation need not reload the page. Rebuild picking, shadows
  // and the player location together when switching to or from the preview.
@@ -287,7 +306,7 @@ function pickStop(p){
    if(stop.kind==='stair'&&!v.upper){
      for(let i=0;i<16;i++)if(norm(p,v.V([143,4*i,-56-3.3*i]))<v.s*10)return stop
    }
-   if(stop.kind==='maid'&&norm(p,v.V([-142,18,-6]))<v.s*14)return stop
+   if((stop.kind==='maid'||stop.kind==='merchant')&&hostHit(v,p))return stop
  }
 }
 function atPointer(e){
@@ -495,4 +514,6 @@ async function start(){
  addEventListener('hashchange',restore)
  requestAnimationFrame(animate)
 }
-start().catch(error=>{console.error(error);el('loadText').textContent='载入失败，请刷新页面。'+error.message})
+// Old bookmarks and shared v1/v2 links still work. Avoid building two scenes.
+if(!inEditor&&/^#(?:arrange$|layout\/)/.test(location.hash))location.replace(editorLayout(location.hash))
+else start().catch(error=>{console.error(error);el('loadText').textContent='载入失败，请刷新页面。'+error.message})

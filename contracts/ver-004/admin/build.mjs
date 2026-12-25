@@ -201,7 +201,7 @@ function bind(text, marker, value) {
 const digest = name => sha256(readFileSync(join(out, name))).slice(2)
 cpSync(client, join(out, 'play'), {
   recursive: true,
-  filter: path => !['build.mjs','test.mjs','player.js','river-market.mjs','street-scene.mjs'].some(name => path.endsWith(join('world',name))),
+  filter: path => !['build.mjs','test.mjs','player.js','river-market.mjs','street-scene.mjs','river-interior.mjs'].some(name => path.endsWith(join('world',name))),
 })
 buildRiverStreet((path,content)=>write('play/'+path,content))
 // Stable external wallet thumbnails and the dressing-room tiles use the same masks.

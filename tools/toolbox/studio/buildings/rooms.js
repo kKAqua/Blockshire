@@ -143,6 +143,15 @@ function stair(g,up,rise){
    box(63,7,10,2,15,2,shade)
  }
 }
+// Staff stand on the guest side of the counter. The visitor's landing is
+// beside the host, so interacting never covers the host with the player's head.
+const floorStaff={
+ tavern:{name:'酒馆女仆',get pos(){return roomPlan.maid},target:[-82,-13]},
+ forge:{name:'锻造师',pos:[-20,18],target:[3,18]},
+ fishery:{name:'鱼铺店员',pos:[-23,17],target:[0,17]},
+ tailor:{name:'裁缝',pos:[2,19],target:[19,6]},
+ furnisher:{name:'家具师',pos:[-34,17],target:[-11,17]}
+}
 function siteModel(site,mode,turn,empty=false){
  const g=modelKit(),{id,small}=site,t=id==='tailor'
  g.rotateRoom={turn}
@@ -150,7 +159,8 @@ function siteModel(site,mode,turn,empty=false){
  if(mode==='ground'||mode==='upper'){
    const up=g.upper=mode==='upper'
    g.spacious=true
-   g.maid=!up&&id==='tavern'&&!empty
+   if(!up&&!empty&&floorStaff[id])g.host={id,...floorStaff[id]}
+   g.maid=g.host?.id==='tavern'
    shopRoom(g,t)
    if(!empty){
      if(up)bedroom(g,id)
@@ -236,9 +246,9 @@ function renderSite(site,mode,turn=0,opt={}){
  }
  const canvas=makeCanvas(W,H),ctx=canvas.getContext('2d')
  ctx.putImageData(new ImageData(view.img,W,H),0,0)
- const maid=!!g.maid
- Object.assign(view,{spacious:inside,upper:mode==='upper'})
- if(maid)drawMaid(ctx,view,0,turn,true)
- if(inside&&!maid)delete view.img
- return Object.assign(view,{canvas,ox,oy,s,turn,parts:g.parts,maid,lights:g.lights})
+ Object.assign(view,{canvas,ox,oy,s,turn,parts:g.parts,maid:!!g.maid,lights:g.lights,
+   spacious:inside,upper:mode==='upper',host:g.host})
+ if(view.host)paintHost(view,0,true)
+ if(inside&&!view.maid)delete view.img
+ return view
 }

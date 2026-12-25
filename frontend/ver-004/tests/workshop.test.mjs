@@ -17,7 +17,7 @@ test('the workshop never inherits an old NPC override from the market',()=>{
   assert.equal(resolveScene(project,{...gear,hero:13},'workshop'),null)
 })
 
-test('Editor preview, both native doors and smith interaction use the real world adapter',t=>{
+test('A legacy custom backdrop still uses native workshop doors and the outdoor counter',t=>{
   // Stand in for the iframe transport only. Follow the links sent to the renderer.
   let receive,frame,boot,world
   const events=[]
@@ -38,7 +38,8 @@ test('Editor preview, both native doors and smith interaction use the real world
   })
   Object.assign(globalThis,env)
   const container={replaceChildren(el){frame=el;frame?.load()}}
-  world=mountWorld(container,{...gear,project,cast:[{}],startWorkshop:true},
+  const custom={scenes:[{...market,settings:{...market.settings,background:'custom.png'}}]}
+  world=mountWorld(container,{...gear,project:custom,cast:[{}],startWorkshop:true},
     (action,detail)=>events.push(action==='scene'?detail.kind:detail.npcId))
   const send=(type,data={})=>receive({origin:'null',source:frame.contentWindow,data:{channel:boot.channel,type,...data}})
   function door(key){
@@ -61,6 +62,27 @@ test('Editor preview, both native doors and smith interaction use the real world
   world.travel('market','counter')
   assert.equal(boot.arrival,'counter')
   assert.deepEqual(market.links,[],'opening the workshop must preserve saved Editor links')
+  world.destroy()
+  events.length=0
+  const seats=[]
+  const plaza={leave(){},destroy(){},join(_,id){seats.push(id)},setVenue(id){seats.push(id)}}
+  world=mountWorld(container,{...gear,project,cast:[{}],startWorkshop:true,plaza},
+    (action,detail)=>events.push(action==='scene'?detail.kind:detail.npcId))
+  assert.equal(boot.arrival,'inside-forge')
+  send('venue',{id:'forge'})
+  send('ready')
+  send('action',{action:'npc',detail:{npcId:2}})
+  send('venue',{id:''})
+  send('venue',{id:'tavern'})
+  send('action',{action:'npc',detail:{npcId:2}})
+  send('action',{action:'npc',detail:{npcId:1}})
+  send('venue',{id:'unknown'})
+  send('venue',{id:''})
+  send('action',{action:'npc',detail:{npcId:1}})
+  assert.deepEqual(events,['market',2,'market','tavern',1,'market'])
+  assert.deepEqual(seats,['forge','','tavern',''])
+  world.travel('tavern')
+  assert.equal(boot.arrival,'inside-tavern')
 })
 
 test('the threshold and counter share a clear aisle and furniture blocks footsteps',()=>{

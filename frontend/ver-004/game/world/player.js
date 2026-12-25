@@ -28,7 +28,7 @@ function allowed(path){
   }catch{}
   return ''
 }
-function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
+function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plazaDraft}){
   live=state
   const settings={...scene.settings}
   const viewing=!!state.visiting
@@ -163,6 +163,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   }
   addEventListener('keydown',e=>{
     if(!ready||BS.arranging||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
+    if(document.body.dataset?.interior&&['KeyE','Escape','KeyG'].includes(e.code))return
     if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
@@ -198,6 +199,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+    plazaDraft:scene.kind==='market'?plazaDraft:null,
     fromRoom,query:'arrival='+arrival,environment,done,dress,roomLayers,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
@@ -744,6 +746,7 @@ async function market(){
     if(id==='home')return BS.link('home')
     if(id==='inn')return BS.link('tavern')
     if(id==='forge')return BS.link('workshop')
+    if(id==='maid')return action('npc',{npcId:1})
     if(id==='smith')return action('npc',{npcId:2})
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')

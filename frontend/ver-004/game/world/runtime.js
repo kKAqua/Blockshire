@@ -4846,7 +4846,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const studio=globalThis.BS?.studio===true?globalThis.BS:null
   const editing=()=>studio&&!studio.active
   const scaleOf=n=>Number.isFinite(n)?clamp(n,.05,20):1
-  const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.()
+  const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.(BS.plazaDraft)
   const roads=river||streets
   const [board,people,woodland,smithy,merchants,quarter]=river?await Promise.all([
     null,loadCast(path=>load(path.slice(0,-4))),null,null,load(new URL('vendors.png',location.href).href,true),null
@@ -4859,7 +4859,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   ])
   const original=river?.surface||plazaGround(board,woodland,smithy,quarter,streets.woodpath)
   const openMerchant=open
-  open=id=>id==='tailor'||id==='furnisher'?square.inspect(id):openMerchant(id)
+
 
   // Never mutate the shared NPC catalogue. Server actions and menu portraits
   // use the same identity even when an editor moves the corresponding host.
@@ -4918,6 +4918,39 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const held=new Set(),dust=[],view={x:0,y:0,z:1,overview:new URLSearchParams(BS.query).get('arrival')==='riverfront'?1:0}
   let path=[],pending=null,t=0,prev=performance.now(),stick=null,hover=null,near='',timer=0,zoom=1,aim=null,press=null
   const stickUI=$('#stick'),hint=$('#hint'),talk=$('#talk'),prompt=$('#near')
+  // A building door changes the local scene only. The shop is dispatched
+  // separately, after walking up to its ground-floor attendant.
+  const rooms=river?.createInterior({scene,c,cast,hero:()=>state.hero,scale:()=>heroScale,
+    serve(id){
+      if(!rooms.active||rooms.upper||rooms.id!==id)return
+      if(id==='tailor'||id==='furnisher')return square.inspect(id)
+      if(id==='tavern')return openMerchant('maid')
+      if(id==='forge')return openMerchant('smith')
+      if(id==='fishery')return openMerchant('trade')
+    },
+    leave(id){
+      const [x,y]=spots[id==='tavern'?'inn':id]
+      stop();unhover();near=''
+      Object.assign(player,{x,y,face:'front',stride:0})
+      Object.assign(pet,{x:x-59,y:y+21,steps:0})
+      square.venue('')
+      resize()
+    }})
+  function enterRoom(id,upper=false){
+    stop();unhover();near='';prompt.hidden=true
+    if(rooms.enter(id,upper)){
+      square.venue(id)
+      return true
+    }
+    return false
+  }
+  open=id=>{
+    const site=river?.objects[id]
+    if(rooms&&site?.id&&!site.small&&enterRoom(site.id))return
+    if(id==='tailor'||id==='furnisher')return square.inspect(id)
+    return openMerchant(id)
+  }
+  const directRoom=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.exec(new URLSearchParams(BS.query).get('arrival'))
   const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
   const target=(x,y)=>square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))
   const restore=(x,y,w,h)=>{if(bg===original)c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)}
@@ -4944,6 +4977,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     const w=innerWidth,h=innerHeight,r=min(2,devicePixelRatio||1,2250/max(w,h))
     if(scene.width!==round(w*r))scene.width=round(w*r)
     if(scene.height!==round(h*r))scene.height=round(h*r)
+    if(rooms?.active)return rooms.resize()
     if(editing()){
       Object.assign(view,{x:0,y:0,w:W,h:H,z:w/W})
       return
@@ -5062,6 +5096,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       if(timer>.13){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
     }
     if(player.walk&&!pending&&(river?player.y<319&&river.gate(player.x,player.y):player.y<293&&player.x>=1339&&player.x<=1529)){stop();open('home');return}
+    if(rooms?.active)return
     const n=nearest()
     if(n!==near||(n&&!talk.textContent.includes(caption(n)))){
       near=n
@@ -5108,6 +5143,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     c.restore()
   }
   function draw(){
+    if(rooms?.active)return rooms.draw(t)
     river?.constrain(view)
     const footY=(player.y-view.y)*view.z
     const low=footY>innerHeight-108
@@ -5157,8 +5193,8 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(!ui.hidden){
       const active=pending||hover||near
       if(river){
-        const [x,y]=spots.smith
-        speech({x,y:y-16,size:65},active==='smith')
+        const smith=locals.find(([id])=>id==='smith')?.[1]
+        if(smith&&!smith.hidden)speech(smith,active==='smith')
       }else speech({x:1770,y:540,size:55},active==='smith')
       for(const [id,p] of hosts)if(id!=='inn'&&!p.hidden)speech(p,id===active)
       if(showHero&&!square.speaking()&&player.y>80*heroScale+52)pin(player.x,player.y-80*heroScale-18,'#ffb831')
@@ -5221,12 +5257,15 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   addEventListener('resize',resize)
   if(studio)await update()
   else resize()
+  if(rooms&&directRoom)enterRoom(directRoom[2],directRoom[1]==='upper')
+  if(BS.plazaDraft&&river&&!river.preview)notice('Draft unavailable. Showing the published plaza.')
   function frame(now){
     const dt=min(.42,max(0,(now-prev)/1000))
-    if(!panel.open&&dt>(path.length||player.walk||stick||held.size ? .013 : .032)){
+    if(!panel.open&&dt>(rooms?.active||path.length||player.walk||stick||held.size ? .013 : .032)){
       prev=now;t+=dt
-      if(!editing()){
-        for(let remaining=dt;remaining>0&&!panel.open;remaining-=1/45)advance(min(remaining,1/45))
+      if(rooms?.active)rooms.update(dt)
+      else if(!editing()){
+        for(let remaining=dt;remaining>0&&!panel.open&&!rooms?.active;remaining-=1/45)advance(min(remaining,1/45))
         camera(dt)
       }
       draw()
@@ -5864,7 +5903,7 @@ function allowed(path){
   }catch{}
   return ''
 }
-function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
+function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plazaDraft}){
   live=state
   const settings={...scene.settings}
   const viewing=!!state.visiting
@@ -5999,6 +6038,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
   }
   addEventListener('keydown',e=>{
     if(!ready||BS.arranging||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
+    if(document.body.dataset?.interior&&['KeyE','Escape','KeyG'].includes(e.code))return
     if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
     if(e.code==='KeyE'){
       const near=links.find(l=>{
@@ -6034,6 +6074,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state}){
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+    plazaDraft:scene.kind==='market'?plazaDraft:null,
     fromRoom,query:'arrival='+arrival,environment,done,dress,roomLayers,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
@@ -6580,6 +6621,7 @@ async function market(){
     if(id==='home')return BS.link('home')
     if(id==='inn')return BS.link('tavern')
     if(id==='forge')return BS.link('workshop')
+    if(id==='maid')return action('npc',{npcId:1})
     if(id==='smith')return action('npc',{npcId:2})
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')

@@ -12,6 +12,7 @@
 html,body,#world,#placed{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none}
 body{background:#172c32;color:#fff2ce;font:700 14px/1.3 var(--pixel)}
 canvas{display:block;outline:none}
+body[data-interior] :is(#placed,.speech){display:none}
 #placed,#cover{position:absolute;inset:0;pointer-events:none}
 #cover{display:grid;place-content:center;text-align:center;letter-spacing:.02em;background:#172c32}
 #cover::before{content:"";width:30px;height:12px;margin:0 auto 16px;background:linear-gradient(90deg,#ffdc97 20%,transparent 20% 40%,#ffdc97 40% 60%,transparent 60% 80%,#ffdc97 80%);animation:pulse 1s infinite}
@@ -59,9 +60,9 @@ body:has(#placed [aria-label="Resting hero"]) :is(#near,#stick,#action){visibili
 <script defer src="workshop-walk.js?v=wharf5"></script>
 <script defer src="plaza-ground.js?v=copse8"></script>
 <script defer src="bin.js?v=wharf5"></script>
-<script defer src="plaza.js?v=river1"></script>
+<script defer src="plaza.js?v=river2"></script>
 <script defer src="notice.js?v=grid1"></script>
-<script defer src="runtime.js?v=river1"></script>
+<script defer src="runtime.js?v=river2"></script>
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Walk using WASD or the arrow keys. Tap to move. Press E to interact."></canvas>

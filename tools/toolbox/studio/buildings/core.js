@@ -1967,7 +1967,7 @@ function shopInside(g,tailor){
 // exploded models. Actors, planks, furniture and steps keep their own scale.
 const roomPlan={
   halfX:156,halfZ:110,limitX:151,limitZ:105,stairX:90,stairZ:-64,
-  entry:[28,101],bottom:[139,-53],top:[123,-88],maid:[-142,-6]
+  entry:[28,101],bottom:[139,-53],top:[123,-88],maid:[-104,-13]
 }
 // The structural model remains intact when every piece of furniture is removed.
 function shopRoom(g,tailor){

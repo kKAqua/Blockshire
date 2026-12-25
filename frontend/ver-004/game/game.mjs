@@ -711,11 +711,17 @@ const interior=practiceOnly&&/^(0-0|1-[0-2]|2-[0-4])$/.test(previewLocation.get(
 const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
 const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
-const plazaSpot=startPlaza&&['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath','tailor','furnisher'].includes(previewLocation.get('spot'))?previewLocation.get('spot'):''
+const requestedSpot=previewLocation.get('spot')
+const inside=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.test(requestedSpot)
+const plazaSpot=startPlaza&&(inside||['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath','tailor','furnisher'].includes(requestedSpot))?requestedSpot:''
 const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
 function startingDesign(d){
   if(!editorMode||startRegion===undefined)return d
-  return {...d,selection:{...d.selection,scene:'farm',region:startRegion}}
+  const house=previewLocation.get('house')
+  const scene=previewLocation.get('district')==='ranch'?'ranch':'farm'
+  const selection={...d.selection,scene,region:startRegion}
+  if(/^[012]$/.test(house))selection.house=Number(house)
+  return {...d,selection}
 }
 async function boot(){
   $('play').disabled=true
@@ -747,7 +753,7 @@ async function boot(){
         },'local-offer')
         const {resumeEditorDraw}=await import('./editor-draw.mjs?v=grove4')
         if(direct)await enterPractice()
-        else if(previewLocation.get('draw')==='1'||resumeEditorDraw(design))await enterPractice('draw')
+        else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
       }else if(direct)await enterPractice()
     }else{
       playText.textContent='Connect wallet'

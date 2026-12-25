@@ -1,0 +1,331 @@
+// Packaged in the same closure as the Building Studio model and path modules.
+// Only the room is local. The caller owns the player sheet and every shop action.
+export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
+  const $=id=>document.getElementById(id)
+  const prompt=$('near'),talk=$('talk'),hint=$('hint'),stick=$('stick')
+  const keys=new Set(),touches=new Map(),markers=[]
+  const labels={tavern:'Tavern Maid',forge:'Blacksmith',fishery:'Fishmonger',tailor:'Clothing Shop',furnisher:'Furniture Shop'}
+  const directions=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
+  const actor=makeCanvas(1,1),ink=actor.getContext('2d')
+  let site=null,v=null,pos,way=[],goal=null,face='back',moving=false,stride=0,flight=null
+  let press=null,delta=null,pinch=0,zoom=1,fade=0,hover=null,arriving=true
+  let width,height,k,left,top
+  const near=()=>markers.find(({target})=>norm(pos,target)<18&&visibleStep(pos,target,v))
+  const screen=([x,y])=>[left+k*x,top+k*y]
+  const local=e=>[(e.clientX-left)/k,(e.clientY-top)/k]
+  const heading=([a,b],[x,y])=>Math.abs(x-a)>Math.abs(y-b)*1.25?x<a?'left':'right':y<b?'back':'front'
+
+  function resize(){
+    if(!v)return
+    width=innerWidth;height=innerHeight
+    // Start at a full cutaway with space for the game HUD. A zoomed camera
+    // follows the player without clipping the outer doors or landing.
+    const margin=Math.min(62,height*.085)
+    const fit=Math.min(width*.97/v.w,(height-margin*2)/v.h)
+    k=fit*zoom
+    const [x,y]=roomPoint(v,pos)
+    const edge=(at,size,pixels)=>size*k<=pixels?(pixels-size*k)/2:clamp(pixels/2-at*k,pixels-size*k,0)
+    left=edge(x,v.w,width);top=edge(y-v.s*13,v.h,height)
+  }
+  function stop(){
+    if(!site)return
+    keys.clear();touches.clear()
+    way=[];goal=press=delta=hover=null;pinch=0;moving=false
+    scene.style.cursor='default'
+    hint.hidden=prompt.hidden=stick.hidden=true
+  }
+  function resetMarkers(){
+    for(const m of markers)m.button.remove()
+    markers.length=0
+  }
+  // Use the same world-space hit as clicking the scene. Accessible buttons
+  // keep small targets operable on phones without opening a separate menu.
+  function marker(stop){
+    const merchant=stop.kind==='merchant'||stop.kind==='maid'
+    const kind=merchant?'merchant':stop.kind
+    const label=merchant?labels[site.id]:kind==='exit'?'Back to Plaza':v.upper?'Downstairs':'Upstairs'
+    const button=document.createElement('button'),icon=makeCanvas(21,18)
+    button.type='button';button.dataset.roomStop=kind;button.title=label
+    button.setAttribute('aria-label',label)
+    button.style.cssText='position:absolute;z-index:1;left:0;top:0;width:38px;height:38px;min-height:0;display:grid;place-items:center;padding:0;border:none;background:none;outline:none;outline-offset:-2px'
+    button.onfocus=()=>button.style.outline='2px solid #ffdf84'
+    button.onblur=()=>button.style.outline='none'
+    icon.style.cssText='width:32px;height:27px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 #150e1b80)'
+    const ctx=icon.getContext('2d')
+    const rect=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+    const shade='#351f2e',gold='#ffdf84'
+    if(merchant){
+      rect(1,3,19,9,shade);rect(3,1,15,13,shade);rect(8,13,5,2,shade);rect(9,15,3,2,shade)
+      rect(3,4,15,7,'#fff0c8');rect(4,3,13,9,'#fff0c8');rect(9,11,3,3,'#fff0c8')
+      for(const x of [5,9,13])rect(x,6,2,3,shade)
+    }else{
+      const up=kind==='stair'&&!v.upper
+      for(const [n,color] of [[2,shade],[0,gold]]){
+        for(let i=0;i<4;i++)for(const dir of [-1,1])
+          rect(9+dir*i*2-n,(up?4+i*2:11-i*2)-n,3+2*n,3+2*n,color)
+      }
+    }
+    const m={...stop,kind,label,button}
+    button.append(icon);button.onclick=()=>{if(v&&!flight)select(m)}
+    document.body.append(button);markers.push(m)
+  }
+  function floor(upper,fromStair=false){
+    stop();resetMarkers()
+    v=renderSite(site,upper?'upper':'ground',0)
+    pos=[...(upper?roomPlan.top:fromStair?roomPlan.bottom:roomPlan.entry)]
+    face=upper?'left':fromStair?'front':'back'
+    arriving=true;fade=reduced?0:.24;flight=null
+    document.body.dataset.floor=upper?'upper':'ground'
+    for(const m of roomStops(v))marker(m)
+    resize()
+  }
+  function enter(id,upper=false){
+    const target=sites.find(s=>s.id===id&&!s.small)
+    if(!target||site)return false
+    site=target;zoom=1;stride=0
+    document.body.dataset.interior=id
+    scene.focus({preventScroll:true})
+    floor(upper)
+    return true
+  }
+  function exit(){
+    if(!site)return
+    const id=site.id
+    stop();resetMarkers()
+    site=v=flight=null
+    delete document.body.dataset.interior
+    delete document.body.dataset.floor
+    document.body.classList.remove('south')
+    scene.focus({preventScroll:true});leave(id)
+  }
+  function finish(){
+    moving=false
+    if(!goal)return
+    const m=goal
+    goal=null
+    if(m.kind==='exit')return exit()
+    if(m.kind==='merchant'){
+      face=heading(roomPoint(v,pos),roomPoint(v,v.host.pos))
+      serve(site.id)
+      return
+    }
+    const up=!v.upper
+    if(reduced)return floor(up,true)
+    if(!up)floor(false,true)
+    flight={up,t:0}
+    face=up?'right':'left'
+    for(const item of markers)item.button.hidden=true
+  }
+  function walk(point,m=null){
+    stop()
+    arriving=false
+    way=route(pos,point,v)
+    const end=way.at(-1)||pos
+    if(m&&norm(end,m.target)<1.2)goal=m
+    if(!way.length)finish()
+  }
+  function select(m){
+    scene.focus({preventScroll:true})
+    walk(m.target,m)
+  }
+  function pick(point){
+    if(v.host&&hostHit(v,point))return markers.find(m=>m.kind==='merchant')
+    for(const m of markers){
+      if(m.kind==='merchant')continue
+      if(norm(point,v.V(m.anchor))<v.s*(m.kind==='stair'?19:12))return m
+      if(m.kind==='stair'&&!v.upper){
+        for(let i=0;i<16;i++)if(norm(point,v.V([143,4*i,-56-3.3*i]))<v.s*12)return m
+      }
+    }
+  }
+  function update(dt){
+    if(!v)return
+    fade=Math.max(0,fade-dt)
+    if(flight){
+      flight.t=Math.min(1,flight.t+dt*1.15);stride+=dt*380
+      if(flight.t===1){
+        if(flight.up)floor(true,true)
+        else{flight=null;face='front'}
+      }
+      return
+    }
+    const held=(a,b)=>Number(keys.has(a)||keys.has(b))
+    const [dx,dy]=delta||[held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),held('KeyS','ArrowDown')-held('KeyW','ArrowUp')]
+    const prev=pos
+    let remain=(keys.has('ShiftLeft')||keys.has('ShiftRight')?133:86)*dt
+    if(dx||dy){
+      arriving=false
+      way=[];goal=null
+      const [a,b]=floorAt(v,v.ox+v.s*dx,v.oy+v.s*dy)
+      const f=remain/Math.hypot(a,b)
+      for(const [u,w] of [[a*f,b*f],[a*f,0],[0,b*f]]){
+        if(!u&&!w)continue
+        const next=[pos[0]+u,pos[1]+w]
+        if(walkable(...next,v)&&visibleStep(pos,next,v)){pos=next;break}
+      }
+    }else while(way.length&&remain>0){
+      const d=norm(pos,way[0])
+      if(d>remain){pos=pos.map((p,i)=>p+(way[0][i]-p)*remain/d);break}
+      remain-=d;pos=way.shift()
+    }
+    const d=norm(prev,pos)
+    moving=d>.001
+    if(moving){
+      stride+=d*v.s
+      face=heading(roomPoint(v,prev),roomPoint(v,pos))
+    }
+    if(goal&&!way.length)finish()
+  }
+
+  // Composite the equipped character once. Cut a translucent silhouette
+  // against the model depth buffer without reading opaque-origin sprites.
+  function playerAt([x,y,z]){
+    const size=40*v.s*.77*clamp(scale(),.5,2)
+    const u=Math.floor(x-size*.62),b=Math.floor(y-size*1.1)
+    const w=Math.ceil(size*1.24),h=Math.ceil(size*1.25)
+    if(actor.width!==w||actor.height!==h){actor.width=w;actor.height=h}
+    ink.save();ink.clearRect(0,0,w,h);ink.translate(-u,-b)
+    ink.imageSmoothingEnabled=false
+    cast(hero(),x,y,face,size,moving||!!flight,stride,true,undefined,ink)
+    ink.restore()
+    const step=Math.max(1,Math.floor(size/40))
+    ink.save();ink.beginPath()
+    for(let j=0;j<h;j+=step){
+      const sy=b+j+Math.floor(step/2)
+      const d=z+(y-sy)/(v.s*Math.sqrt(3))+3.5
+      let start=-1
+      for(let i=0;i<w;i+=step){
+        const sx=u+i+Math.floor(step/2)
+        const covered=(sx>=0&&sx<v.w&&v.depth[sy*v.w+sx]>d)||
+          (v.host&&typeof hostCovers==='function'&&hostCovers(v,sx,sy,d))
+        if(covered&&start<0)start=i
+        if(!covered&&start>=0){ink.rect(start,j,i-start,step);start=-1}
+      }
+      if(start>=0)ink.rect(start,j,w-start,step)
+    }
+    ink.globalCompositeOperation='destination-out';ink.globalAlpha=.7;ink.fill()
+    ink.restore()
+    c.drawImage(actor,u,b)
+  }
+  function draw(t){
+    if(!v)return
+    resize()
+    if(v.host)paintHost(v,t,reduced)
+    const ratioX=scene.width/width,ratioY=scene.height/height
+    c.save()
+    c.setTransform(1,0,0,1,0,0);c.globalAlpha=1
+    c.fillStyle='#000';c.fillRect(0,0,scene.width,scene.height)
+    c.setTransform(k*ratioX,0,0,k*ratioY,left*ratioX,top*ratioY)
+    c.imageSmoothingEnabled=false
+    c.drawImage(v.canvas,0,0)
+    if(way.length){
+      const [x,y]=roomPoint(v,way.at(-1))
+      c.beginPath();c.ellipse(x,y,5*v.s,2.5*v.s,0,0,Math.PI*2)
+      c.lineWidth=2/k;c.strokeStyle='#ffe6ac';c.stroke()
+    }
+    const q=flight&&(flight.up?flight.t:1-flight.t)
+    const rise=business(site)?61:64
+    const at=flight?v.V([139+4*Math.min(1,q*5),Math.floor(q*16)*rise/16,-53-52*q]):roomPoint(v,pos)
+    playerAt(at)
+    const opacity=Math.max(fade/.24,flight?.up?clamp((flight.t-.88)/.12,0,1):0)
+    if(opacity){
+      c.setTransform(1,0,0,1,0,0);c.globalAlpha=opacity;c.fillStyle='#000';c.fillRect(0,0,scene.width,scene.height)
+    }
+    c.restore()
+    for(const m of markers){
+      const [x,y]=screen(v.V(m.anchor))
+      const yy=y-(m.kind==='merchant'?15:m.kind==='exit'?-19:10)
+      const button=m.button
+      button.hidden=!!flight||opacity>.5||x<0||x>width||yy<0||yy>height
+      if(!button.hidden){
+        button.style.transform='translate('+Math.round(x-19)+'px,'+Math.round(yy-19)+'px)'
+        button.style.filter=hover===m||goal===m?'brightness(1.25)':''
+      }
+    }
+    const m=!flight&&!arriving&&!moving&&!way.length&&near()
+    prompt.hidden=!m
+    if(m){
+      document.body.classList.toggle('south',screen(at)[1]>height-128)
+      const label=(matchMedia('(pointer:fine)').matches?'E · ':'')+m.label
+      if(talk.textContent!==label)talk.textContent=label
+    }
+  }
+
+  // Capture only while indoors. Street controls, chat and the parent shop
+  // dialogs keep their normal lifetime and never receive indoor gestures.
+  function listen(el,name,fn){
+    el.addEventListener(name,e=>{
+      if(!site)return
+      e.stopImmediatePropagation()
+      if(!flight)fn(e)
+    },{capture:true,passive:false})
+  }
+  function focusHint(e){
+    hover=pick(local(e))
+    hint.hidden=!hover
+    scene.style.cursor=hover?'pointer':'default'
+    if(hover){
+      hint.textContent=hover.label
+      hint.style.transform='translate('+clamp(e.clientX+12,4,width-hint.offsetWidth-4)+'px,'+Math.max(4,e.clientY-42)+'px)'
+    }
+  }
+  listen(talk,'click',()=>{const m=near();if(m)select(m)})
+  listen(scene,'pointerdown',e=>{
+    if(e.button!==0)return
+    scene.focus({preventScroll:true})
+    scene.setPointerCapture(e.pointerId)
+    const p=[e.clientX,e.clientY]
+    touches.set(e.pointerId,p)
+    if(touches.size===2){
+      pinch=norm(...touches.values());press=delta=null;stick.hidden=true
+    }else if(e.isPrimary)press=p
+    hint.hidden=true
+  })
+  listen(scene,'pointermove',e=>{
+    const point=[e.clientX,e.clientY]
+    if(touches.has(e.pointerId))touches.set(e.pointerId,point)
+    if(touches.size===2){
+      const length=norm(...touches.values())
+      if(pinch)zoom=clamp(zoom*length/pinch,1,5)
+      pinch=length;return
+    }
+    if(!press){if(e.pointerType==='mouse')focusHint(e);return}
+    const distance=norm(press,point)
+    if(distance<8&&!delta)return
+    delta=point.map((n,i)=>n-press[i])
+    stick.hidden=false
+    stick.style.left=press[0]-38+'px';stick.style.top=press[1]-38+'px'
+    const [x,y]=delta.map(n=>n*28/Math.max(28,distance))
+    stick.firstElementChild.style.transform='translate('+x+'px,'+y+'px)'
+  })
+  listen(scene,'pointerup',e=>{
+    touches.delete(e.pointerId)
+    const tap=press&&!delta
+    press=delta=null;stick.hidden=true
+    if(!tap)return
+    const p=local(e),m=pick(p)
+    if(m)select(m)
+    else walk(floorAt(v,...p))
+  })
+  listen(scene,'pointercancel',stop)
+  listen(scene,'pointerleave',()=>{hover=null;hint.hidden=true})
+  listen(scene,'wheel',e=>{
+    if(e.ctrlKey)return
+    e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0016),1,5)
+  })
+  addEventListener('keydown',e=>{
+    if(!site||e.altKey||e.ctrlKey||e.metaKey)return
+    const code=e.code
+    const move=directions.includes(code)||code==='ShiftLeft'||code==='ShiftRight'
+    if(!move&&!['KeyG','KeyE','Escape','Digit0'].includes(code))return
+    e.preventDefault();e.stopImmediatePropagation()
+    if(code==='Escape'||code==='KeyG'){if(!e.repeat)exit();return}
+    if(flight)return
+    if(move)keys.add(code)
+    else if(code==='Digit0')zoom=1
+    else if(code==='KeyE'&&!e.repeat){const m=near();if(m)select(m)}
+  },true)
+  addEventListener('keyup',e=>keys.delete(e.code))
+  addEventListener('blur',stop)
+  return {enter,exit,resize,stop,update,draw,get active(){return !!site},get id(){return site?.id},get upper(){return !!v?.upper}}
+}

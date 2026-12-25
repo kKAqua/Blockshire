@@ -1,11 +1,22 @@
-export async function renderRiverStreet(){
-  // Last part of createRiverStreet(). The build supplies the approved plan and
-  // the Studio model functions in this private scope. No editor or draft state.
-  parsePlan(plan).forEach((p,i)=>Object.assign(sites[i],p))
-  scenery.splice(0,scenery.length,...readScenery(plan.scenery))
-  applyPaving(plan.paving)
-  syncObstacles()
-  facades.sort((a,b)=>a.y-b.y||a.index-b.index)
+export async function renderRiverStreet(draft){
+  // Validate the complete Editor snapshot before deriving paths, doorways,
+  // lights and meshes. A damaged draft cannot partially override the street.
+  function install(doc){
+    if(doc?.version!==2)invalidPlan()
+    parsePlan(doc).forEach((p,i)=>Object.assign(sites[i],p))
+    scenery.splice(0,scenery.length,...readScenery(doc.scenery))
+    applyPaving(doc.paving)
+    syncObstacles()
+    facades.sort((a,b)=>a.y-b.y||a.index-b.index)
+  }
+  let preview=false
+  if(draft){
+    try{
+      install(draft)
+      preview=!sceneryIssue()&&!layoutIssue()
+    }catch{ /* Fall back to the packaged plan below. */ }
+  }
+  if(!preview)install(plan)
 
   // The frame has an opaque origin. Only read pixels from the inline prop atlas
   // and the generated model buffers. Ground and rail are display-only images.
@@ -132,7 +143,7 @@ export async function renderRiverStreet(){
     const frame=c.getTransform?.()
     const people=actors.map(actor=>{
       // Vendors use 80 × 72 cells at size / 64. Allow for their full sleeves.
-      const {x,y,size=80}=actor,r=Math.ceil(size*(actor.row==null?.5:.625))+2
+      const {x,y,size=80}=actor,r=Math.ceil(size*(actor.row==null&&!actor.smith?.5:.625))+2
       const u=Math.round(x),v=Math.round(y)
       return {actor,left:u-r,right:u+r,top:v-2*r,bottom:v+12,occluders:[]}
     })
@@ -148,7 +159,7 @@ export async function renderRiverStreet(){
         if(s.kind&&y>=s.y)continue
         const z=s.kind?0:(y-s.y)*Math.sqrt(3)/s.scale
         p.occluders.push({s,lot,z})
-        if(row==null&&(s.kind?onFeature(s,x,y-size*.44):propAt(lot,x,y-size*.39)>z+12))fade=true
+        if(row==null&&!p.actor.smith&&(s.kind?onFeature(s,x,y-size*.44):propAt(lot,x,y-size*.39)>z+12))fade=true
       }
       c.globalAlpha=fade?(s.kind?.55:.49):1
       if(s===fountain){
@@ -186,6 +197,7 @@ export async function renderRiverStreet(){
     pool.lights(c,time,night)
     c.restore()
   }
-  return {surface,bounds,sites,scenery,door,street,can:walkable,clear,
+  return {surface,bounds,sites,scenery,door,street,can:walkable,clear,preview,
+    smithPoint:smithClerkPoint,paintSmith:paintSmithClerk,
     route:(x,y,u,v)=>route([x,y],[u,v]),nearest,pick,paint,lights}
 }

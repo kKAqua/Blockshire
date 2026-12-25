@@ -1,3 +1,4 @@
+import {groups,scenes,currentVersion,designStart,designTarget} from './scenes.mjs?v=street4'
 import {installDock} from './dock.mjs?v=crossings4'
 import {paid,reset,cost,fee,eligible} from './trails/gate.mjs?v=estate4'
 const el = id => document.getElementById(id)
@@ -7,8 +8,11 @@ const route=url.searchParams.get('trail')
 const tick=url.searchParams.get('lightTick')
 const lighting=/^[0-8]?[0-9]{1,2}$/.test(tick)?'&lightTick='+tick:''
 const preview=/^[012]$/.test(route)
-const candidate = preview||url.searchParams.get('version') === '004'
+const candidate=currentVersion(url)
+const editorGame='../ver-004/play/editor.html?v=grove4'
 const other = new URL(url)
+other.hash=''
+for(const k of ['scene','layers','previewLayout','entry','house','district'])other.searchParams.delete(k)
 other.searchParams.delete('trail')
 other.searchParams.delete('wardrobe')
 other.searchParams.delete('interior')
@@ -34,7 +38,7 @@ for(const key of ['farms','owned','houses']){
 const spot=url.searchParams.get('spot')==='board'?'news':url.searchParams.get('spot')
 const plazaPreview=url.searchParams.get('map')==='1'?'&plaza=1&map=1':
   url.searchParams.get('workshop')==='1'?'&workshop=1':
-  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['tailor','furnisher','forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)?'&spot='+spot:''):''
+  url.searchParams.get('plaza')==='1'?'&plaza=1'+(['tailor','furnisher','forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath'].includes(spot)||/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.test(spot)?'&spot='+spot:''):''
 other.searchParams.set('view', 'play')
 other.searchParams.set('version', candidate ? '003' : '004')
 el('version-switch').href = other.href
@@ -47,9 +51,9 @@ if (candidate) {
   plaza.rel='noopener'
   plaza.title='Ver. 004 · 广场、许愿池和在线参观'
   const workshop=plaza.cloneNode(false)
-  workshop.href='?view=play&version=004&workshop=1'
+  workshop.href='?view=play&version=004&plaza=1&spot=inside-forge'
   workshop.textContent='工坊 ↗'
-  workshop.title='Ver. 004 · 工坊室内预览，交易在室外条纹棚'
+  workshop.title='Ver. 004 · 锻造工坊一楼'
   const pricing=document.createElement('button')
   pricing.textContent='经济试算'
   pricing.setAttribute('aria-haspopup','dialog')
@@ -62,7 +66,7 @@ if (candidate) {
   document.querySelector('[role=tablist]').setAttribute('aria-label', 'Ver. 004 制作流程')
   el('tab-play').lastChild.textContent = 'Ver. 004 试玩'
   el('version-switch').textContent = '试玩 003 ↗'
-}
+}else document.title='BlockShire Editor · Ver. 003'
 if(preview){
   document.title='BlockShire Editor · Ver. 004 秘境路线'
   el('tab-play').lastChild.textContent=['004 平原试玩','004 海边试玩','004 雪地试玩'][route]
@@ -73,6 +77,72 @@ const views = new Map(tabs.map(tab => [tab.dataset.view, {
 const play = views.get('play')
 const review = views.get('review')
 let active, saveState = '', trip=null, pending=null
+const design=views.get('design')
+let sceneId=candidate?designStart(url):'layers'
+const cached=new Map()
+const select=el('scene-list')
+if(candidate){
+  design.panel.classList.add('current')
+  el('scene-tools').hidden=false
+  for(const [group,rows] of groups){
+    const opt=document.createElement('optgroup')
+    opt.label=group
+    for(const [key,label] of rows)opt.append(new Option(label,key))
+    select.append(opt)
+  }
+  for(const [id,name] of [['draft','河畔广场 · 本机布局'],['layers','原项目 · 图层编辑']]){
+    const label=new Option(name,id)
+    label.hidden=true
+    select.append(label)
+  }
+  select.onchange=()=>chooseScene(select.value)
+  el('place-plaza').onclick=()=>chooseScene('layout')
+  el('layer-tools').onclick=()=>chooseScene('layers')
+  el('test-plaza').onclick=()=>{
+    if(sceneId!=='layout'||!design.ready)return
+    if(design.frame.contentWindow.previewSavedLayout?.())chooseScene('draft')
+  }
+  showSceneTools()
+}
+function showSceneTools(){
+  if(!candidate)return
+  select.value=sceneId
+  const layout=sceneId==='layout',legacy=sceneId==='layers',local=sceneId==='draft'
+  el('place-plaza').hidden=layout
+  el('layer-tools').hidden=legacy
+  el('test-plaza').hidden=!layout
+  el('scene-tag').textContent=layout?'保存到本机后可试玩':local?'本机草稿':legacy?'旧版图层 · 保留原项目':'Ver. 004 实景'
+  el('scene-tag').toggleAttribute('data-local',local||legacy)
+  design.title=select.selectedOptions[0]?.textContent||'场景制作'
+}
+// Preserve both editable surfaces, including unsaved changes and undo history.
+// Live scenes are disposable game previews with no wallet, not new projects.
+function chooseScene(id){
+  if(!candidate||design.loading||!['layers','draft'].includes(id)&&!scenes.has(id))return
+  if(id===sceneId)return
+  if(design.frame){
+    if(sceneId==='layout'||sceneId==='layers'){
+      cached.set(sceneId,design.frame)
+      design.frame.hidden=true
+    }else design.frame.remove()
+  }
+  sceneId=id
+  design.frame=cached.get(id)
+  design.ready=!!design.frame
+  design.error=false
+  showSceneTools()
+  url.hash=''
+  for(const k of ['asset','project','layers'])url.searchParams.delete(k)
+  if(id==='layers')url.searchParams.set('layers','1')
+  else url.searchParams.set('scene',id==='draft'?'layout':id)
+  history.replaceState(history.state,'',url)
+  if(!design.ready)return void mount('design',design)
+  design.frame.hidden=false
+  render()
+  design.frame.contentWindow.dispatchEvent(new Event('resize'))
+  if(id==='layout')design.frame.contentWindow.resumeLayout?.()
+  if(id==='layers')designGate?.sync()
+}
 function arrival(){
   const view=views.get('encounters')
   if(!pending||!view.ready||active!=='encounters')return
@@ -189,6 +259,10 @@ el('dismiss-routes').onclick=()=>el('route-options').close()
 for (const img of document.images) img.src = document.querySelector('link[rel=icon]').href
 
 function render() {
+  if(candidate){
+    select.disabled=!!design.loading
+    for(const id of ['layer-tools','place-plaza','test-plaza'])el(id).disabled=!!design.loading
+  }
   const view = views.get(active)
   el('status').hidden = !!view.ready
   el('status').querySelector('p').textContent = view.error
@@ -197,8 +271,8 @@ function render() {
   el('retry').hidden = !view.error
   el('refresh').hidden = active !== 'play' || !view.ready
   const warning = /正在保存|受限|不可用|冲突|失败/.test(saveState)
-  const hint = active === 'encounters' ? '遭遇预览 · 不消耗道具' : active === 'play' ? '本机试玩 · 仅加载已保存的场景' :
-    active === 'review' ? '核对本机定稿 · 不会自动发布' : '请先保存场景，再试玩和核对'
+  const hint = active === 'encounters' ? '遭遇预览 · 不消耗道具' : active === 'play' ? candidate?'Ver. 004 · 广场使用定稿布局':'本机试玩 · 仅加载已保存的场景' :
+    active === 'review' ? '核对本机定稿 · 不会自动发布' : candidate&&sceneId!=='layers'?'当前版本 · 无需钱包':'请先保存场景，再试玩和核对'
   el('hint').toggleAttribute('data-warn', warning)
   el('hint').textContent = warning ? saveState : hint
 }
@@ -206,6 +280,9 @@ function render() {
 function notify(visible, refresh = false) {
   const encounter = views.get('encounters')
   if (encounter.ready) encounter.frame.contentWindow.postMessage({type:'blockshire:encounter:visible', visible:active==='encounters'&&!document.hidden},location.origin)
+  if(design.ready&&sceneId!=='layers'&&sceneId!=='layout'){
+    design.frame.contentWindow.postMessage({type:'blockshire:editor:visibility',visible:active==='design'&&!document.hidden},location.origin)
+  }
   if (!play.ready) return
   const send = message => play.frame.contentWindow.postMessage(message, location.origin)
   send({type: 'blockshire:editor:visibility', visible})
@@ -235,8 +312,11 @@ async function mount(name, view) {
   frame.allowFullscreen = true
   frame.title = 'BlockShire Editor · ' + view.title
   let project
+  const current=name==='design'&&sceneId!=='layers'
   try {
-    if (name === 'design') {
+    if(current){
+      frame.src=designTarget(sceneId,url,editorGame)
+    }else if (name === 'design') {
       const res = await fetch('./release.json?t=' + Date.now(), {cache: 'no-store'})
       if (!res.ok) throw Error('Release unavailable')
       const release = await res.json()
@@ -254,7 +334,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=grove4'+lighting+plazaPreview+farmPreview+roomPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? editorGame+lighting+plazaPreview+farmPreview+roomPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
@@ -263,11 +343,11 @@ async function mount(name, view) {
       view.panel.append(frame)
     })
     const doc = frame.contentDocument
-    if (name === 'design') {
+    if (name === 'design'&&!current) {
       const id = JSON.parse(doc.getElementById('seed').textContent).id
       if (id !== project || !doc.getElementById('editor')) throw Error('Release mismatch')
       watchSave(doc.getElementById('state'))
-      designGate=installDock(frame,enter,()=>active==='design')
+      designGate=installDock(frame,enter,()=>active==='design'&&sceneId==='layers')
     } else if (!doc?.body || doc.title.startsWith('Page not found')) {
       throw Error('View unavailable')
     }
@@ -282,6 +362,7 @@ async function mount(name, view) {
   view.loading = false
   render()
   if (name === 'encounters') { notify(active === 'play' && !document.hidden);arrival() }
+  if(current)notify(active==='play'&&!document.hidden)
   if (name === 'play') notify(active === name && !document.hidden, true)
   if (view.ready && active === name) frame.contentWindow.dispatchEvent(new Event('resize'))
 }
@@ -303,7 +384,7 @@ function openView(name) {
   if (view.ready) {
     view.frame.contentWindow.dispatchEvent(new Event('resize'))
     if (name==='encounters')arrival()
-    if(name==='design')designGate?.sync()
+    if(name==='design'&&sceneId==='layers')designGate?.sync()
     if (name==='design'||name==='play') view.frame.contentDocument.querySelector('#host iframe, #game:not([inert]) #world iframe')?.contentWindow?.focus()
     if (name === 'review') view.frame.contentDocument.getElementById('refresh')?.click()
   } else if (!view.loading) void mount(name, view)
@@ -328,6 +409,10 @@ window.addEventListener('pageshow', () => notify(active === 'play' && !document.
 addEventListener('message', event=>{
   if(event.origin!==location.origin)return
   const m=event.data
+  if(candidate&&design.frame&&event.source===design.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
+    if(m.scouted)enter('design',m.region,m.hero,m.house,m.meal)
+    return
+  }
   if(candidate&&play.frame&&event.source===play.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
     if(m.scouted)enter('play',m.region,m.hero,m.house,m.meal)
     return
@@ -351,7 +436,12 @@ addEventListener('message', event=>{
         const a=views.get('design').frame.contentWindow.BS_SCENE?.scene
         if(a?.id)dest.searchParams.set('scene',a.id)
       }
-      url.href=dest.href;openView('design')
+      url.href=dest.href
+      if(candidate&&sceneId!=='layers'&&!design.ready){
+        sceneId=designStart(url)
+        showSceneTools()
+      }
+      openView('design')
     }
     return
   }

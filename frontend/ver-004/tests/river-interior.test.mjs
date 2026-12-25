@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {createRiverInterior} from '../game/world/river-interior.mjs'
+
+const source=['core','shops','stalls','smithyard','heritage','inn','workshops','rooms','path','plaza']
+  .map(file=>readFileSync(new URL('../../../tools/toolbox/studio/buildings/'+file+'.js',import.meta.url),'utf8'))
+  .join('\n')
+
+function mount(reduced=false){
+  const buttons=new Set(),fields={},served=[],exits=[]
+  const paint={createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),
+    save(){},restore(){},putImageData(){},setTransform(){},translate(){},fillRect(){},clearRect(){},
+    drawImage(){},beginPath(){},rect(){},fill(){},ellipse(){},stroke(){}}
+  function node(){
+    const events={}
+    return {style:{},dataset:{},classList:{remove(){},toggle(){}},getContext:()=>paint,focus(){},setAttribute(){},
+      setPointerCapture(){},append(item){if(this===document.body)buttons.add(item)},remove(){buttons.delete(this)},
+      addEventListener:(type,fn)=>events[type]=fn,
+      emit:(type,data)=>events[type]({preventDefault(){},stopImmediatePropagation(){},...data})}
+  }
+  const document={body:node(),createElement:node,getElementById:id=>fields[id]??=node()}
+  const env={document,atob,innerWidth:1280,innerHeight:800,makeWishingPool(){},
+    ImageData:class{},matchMedia:()=>({matches:reduced}),...node()}
+  // Exercise the real meshes, collision shapes, transformed stops and character
+  // masks, using smaller Studio rasters to keep CI independent of GPU support.
+  const create=runInNewContext(source+`
+    const real=renderSite
+    renderSite=(s,m,t)=>real(s,m,t,{w:420,h:290,fit:true})
+    ;(${createRiverInterior.toString()})`,env)
+  const scene={...node(),width:1280,height:800}
+  const inside=create({scene,c:paint,hero:()=>2,scale:()=>1,cast:id=>assert.equal(id,2),
+    serve:id=>served.push(id),leave:id=>exits.push(id)})
+  const el=kind=>[...buttons].find(b=>b.dataset.roomStop===kind)
+  const advance=(n=280)=>{
+    for(let i=0;i<n;i++)inside.update(1/30)
+    inside.draw(3)
+  }
+  return {inside,served,exits,el,advance,scene,env,buttons,body:document.body}
+}
+
+test('all five buildings require an explicit conversation and have a two-way stair and front exit',()=>{
+  const {inside,served,exits,el,advance,buttons,body}=mount()
+  assert(!inside.enter('trade'))
+  for(const id of ['tavern','forge','fishery','tailor','furnisher']){
+    assert(inside.enter(id))
+    assert(!inside.enter(id))
+    assert.equal(body.dataset.interior,id)
+    advance()
+    assert.equal(served.length,0)
+    assert.equal(el('merchant').hidden,false)
+    el('merchant').onclick()
+    assert.equal(served.length,0)
+    advance()
+    assert.deepEqual(served,[id])
+    el('stair').onclick()
+    advance()
+    assert.equal(inside.upper,true)
+    assert.equal(body.dataset.floor,'upper')
+    assert(!el('merchant')&&!el('exit'))
+    el('stair').onclick()
+    advance()
+    assert.equal(inside.upper,false)
+    el('exit').onclick()
+    advance()
+    assert.deepEqual(exits,[id])
+    assert.deepEqual(served,[id])
+    assert(!inside.active&&buttons.size===0)
+    assert.equal(body.dataset.interior,undefined)
+    exits.length=served.length=0
+  }
+})
+
+test('Editor upstairs arrival, keyboard return, cancelling a shop approach and escaping leave no active room',()=>{
+  const {inside,served,exits,el,advance,env}=mount(true)
+  inside.enter('tailor',true)
+  advance()
+  assert(!el('merchant'))
+  env.emit('keydown',{code:'KeyE'})
+  advance()
+  assert.equal(inside.upper,false)
+  el('merchant').onclick()
+  inside.stop()
+  advance()
+  assert(!served.length)
+  env.emit('keydown',{code:'Escape'})
+  assert(!inside.active)
+  assert.deepEqual(exits,['tailor'])
+})
+

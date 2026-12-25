@@ -25,7 +25,7 @@ async function editor(doc=published){
     preparePaving()
     ;({initialPlan,loadPublishedPlan,loadPlan,packPlan,checkPlan,bindPlan,planUndo,edit})`,ctx)
   await api.loadPublishedPlan()
-  assert.deepEqual(requests,[file+'?v=published1'])
+  assert.deepEqual(requests,[file+'?v=published2'])
   api.bindPlan()
   return {...api,controls,downloads,writes,plan:()=>structuredClone(api.packPlan()),
     save:doc=>{localStorage.getItem=()=>JSON.stringify(doc)}}

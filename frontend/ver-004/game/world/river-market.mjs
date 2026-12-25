@@ -63,7 +63,12 @@ export function bindRiverMarket(map){
   // Leave the interaction tile to the visitor. Choose a shoulder on the
   // walkable side of the transformed frontage for the animated attendants.
   function setHosts(locals,visible){
+    if(map.smithPoint&&!locals.some(([id])=>id==='smith')){
+      const [x,y]=map.smithPoint(objects.smith)
+      locals.push(['smith',{name:'Tool Merchant',x,y,size:76,smith:true,hidden:!visible('smith')}])
+    }
     for(const [id,p] of locals){
+      if(p.smith)continue
       const [x,y]=spots[id],s=objects[id]
       const sign=x<s.x?-1:1
       const offsets=[[-sign*50,19],[sign*50,12],[-sign*40,-20],[sign*40,-18],[0,42]]

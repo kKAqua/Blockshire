@@ -11,7 +11,7 @@ export function withRiverWalk(source){
   }
   body=body.replaceAll('streets.can','roads.can').replaceAll('streets.nearest','roads.nearest').replaceAll('streets.route','roads.route')
   edit('const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([',
-    `const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.()
+    `const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.(BS.plazaDraft)
   const roads=river||streets
   const [board,people,woodland,smithy,merchants,quarter]=river?await Promise.all([
     null,loadCast(path=>load(path.slice(0,-4))),null,null,load(new URL('vendors.png',location.href).href,true),null
@@ -27,6 +27,52 @@ export function withRiverWalk(source){
     }
   }
   const spots=river?.spots||Object.fromEntries(Object.entries(points)`)
+  edit("  open=id=>id==='tailor'||id==='furnisher'?square.inspect(id):openMerchant(id)",'')
+  edit('  const caption=id=>',`  // A building door changes the local scene only. The shop is dispatched
+  // separately, after walking up to its ground-floor attendant.
+  const rooms=river?.createInterior({scene,c,cast,hero:()=>state.hero,scale:()=>heroScale,
+    serve(id){
+      if(!rooms.active||rooms.upper||rooms.id!==id)return
+      if(id==='tailor'||id==='furnisher')return square.inspect(id)
+      if(id==='tavern')return openMerchant('maid')
+      if(id==='forge')return openMerchant('smith')
+      if(id==='fishery')return openMerchant('trade')
+    },
+    leave(id){
+      const [x,y]=spots[id==='tavern'?'inn':id]
+      stop();unhover();near=''
+      Object.assign(player,{x,y,face:'front',stride:0})
+      Object.assign(pet,{x:x-59,y:y+21,steps:0})
+      square.venue('')
+      resize()
+    }})
+  function enterRoom(id,upper=false){
+    stop();unhover();near='';prompt.hidden=true
+    if(rooms.enter(id,upper)){
+      square.venue(id)
+      return true
+    }
+    return false
+  }
+  open=id=>{
+    const site=river?.objects[id]
+    if(rooms&&site?.id&&!site.small&&enterRoom(site.id))return
+    if(id==='tailor'||id==='furnisher')return square.inspect(id)
+    return openMerchant(id)
+  }
+  const directRoom=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.exec(new URLSearchParams(BS.query).get('arrival'))
+  const caption=id=>`)
+  edit('  if(studio)await update()\n  else resize()',`  if(studio)await update()
+  else resize()
+  if(rooms&&directRoom)enterRoom(directRoom[2],directRoom[1]==='upper')
+  if(BS.plazaDraft&&river&&!river.preview)notice('Draft unavailable. Showing the published plaza.')`)
+  edit('    const footY=', '    if(rooms?.active)return rooms.draw(t)\n    const footY=')
+  edit('    if(editing()){\n      Object.assign(view,', '    if(rooms?.active)return rooms.resize()\n    if(editing()){\n      Object.assign(view,')
+  edit('    if(!panel.open&&dt>(path.length', '    if(!panel.open&&dt>(rooms?.active||path.length')
+  edit('      if(!editing()){\n        for(let remaining=dt;remaining>0&&!panel.open;',`      if(rooms?.active)rooms.update(dt)
+      else if(!editing()){
+        for(let remaining=dt;remaining>0&&!panel.open&&!rooms?.active;`)
+  edit('    const n=nearest()','    if(rooms?.active)return\n    const n=nearest()')
   edit('square.pick(x,y,player,heroScale)||hit(x,y,hosts)','square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))')
   edit('    if(id)return go(id)',`    if(river&&id==='home'&&river.gate(x,y))return start(...river.gate(x,y),id)
     if(id)return go(id)`)
@@ -60,8 +106,8 @@ export function withRiverWalk(source){
   edit('    const sky=sunlight()\n    if(bg===original)drawPlazaAir','    if(!river&&bg===original)drawPlazaAir')
   edit('    else paintSky(c,sky,-864', "    else if(river)paintSky(c,sky,...river.bounds,'#10194d85')\n    else paintSky(c,sky,-864")
   edit("speech({x:1770,y:540,size:55},active==='smith')",`if(river){
-        const [x,y]=spots.smith
-        speech({x,y:y-16,size:65},active==='smith')
+        const smith=locals.find(([id])=>id==='smith')?.[1]
+        if(smith&&!smith.hidden)speech(smith,active==='smith')
       }else speech({x:1770,y:540,size:55},active==='smith')`)
   edit('pin(points.river[0],points.river[1]-26','pin(spots.river[0],spots.river[1]-26')
   return source.slice(0,a)+body+source.slice(b)

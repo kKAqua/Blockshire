@@ -1,9 +1,10 @@
 // Build a self-contained street for the opaque world iframe. Read only the
-// published plan, not the Studio's edit UI, imports, or local draft storage.
+// published plan at build time. Only the Editor parent may request a draft.
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {Script} from 'node:vm'
 import {bindRiverMarket} from '../frontend/ver-004/game/world/river-market.mjs'
+import {createRiverInterior} from '../frontend/ver-004/game/world/river-interior.mjs'
 import {renderRiverStreet} from '../frontend/ver-004/game/world/street-scene.mjs'
 
 const studio=new URL('../tools/toolbox/studio/buildings/',import.meta.url)
@@ -26,11 +27,13 @@ export function buildRiverStreet(write){
     write('world/'+name,bytes)
   }
   const script=[
-    "globalThis.createRiverStreet=async function(){'use strict'",
+    "globalThis.createRiverStreet=async function(draft){'use strict'",
     'const plan='+JSON.stringify(plan)+',atlasURI='+JSON.stringify(uri),
     ...modules.map(name=>read(name+'.js').toString()),
-    renderer,bindRiverMarket.toString(),
-    'return bindRiverMarket(await renderRiverStreet())',
+    renderer,bindRiverMarket.toString(),createRiverInterior.toString(),
+    'const market=bindRiverMarket(await renderRiverStreet(draft))',
+    'market.createInterior=createRiverInterior',
+    'return market',
     '}'
   ].join('\n')
   new Script(script)
