@@ -1,15 +1,77 @@
-.shop-studio{display:grid;grid-template-columns:2fr 3fr;align-items:start;gap:18px;padding-bottom:36px}
-.shop-stage,.shop-library{padding:20px;display:grid;align-items:start;justify-items:center;gap:16px;min-width:0}
-.shop-stage{text-align:center}
-.shop-stage :is(h2,p){margin:0;color:#ffdb8d}
-.shop-stage small,.shop-pieces small{color:#c4bbdb;line-height:1.5}
-.shop-sprite{display:grid;place-items:center;background:#262d55;width:100%;border:2px solid #705875;min-height:260px;box-shadow:inset 0 0 0 4px #151831}
-.shop-sprite :is(img,canvas){width:196px;height:196px;image-rendering:pixelated;object-fit:contain}
-.shop-tabs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.shop-tabs .metal{text-decoration:none;font-size:13px}
-.shop-tabs [aria-pressed=true]{color:#ffda8b;box-shadow:0 0 0 2px #fcb65d}
-.shop-pieces{display:grid;width:100%;grid-template-columns:repeat(auto-fill,minmax(114px,1fr));gap:10px;overflow:auto;max-height:62vh;padding:5px}
-.shop-pieces button{display:grid;gap:6px;justify-items:center;align-content:start;padding:10px;font-size:13px;background:#292d50;color:#fff4cf;border:2px solid #4e4973;border-radius:7px}
-.shop-pieces button:hover,.shop-pieces button[aria-pressed=true]{background:#383759;border-color:#ffdc87}
-.shop-pieces :is(img,canvas){width:76px;height:76px;object-fit:contain;image-rendering:pixelated}
-@media(max-width:780px){.shop-studio{grid-template-columns:1fr}.shop-sprite{min-height:126px}.shop-sprite :is(img,canvas){width:104px;height:104px}.shop-pieces{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}.shop-stage,.shop-library{padding:12px;gap:10px}.shop-pieces :is(img,canvas){width:65px;height:65px}}
+.shopsMode .shell{width:min(1180px,calc(100% - 64px));padding-block:clamp(16px,2.7vh,35px) 25px}
+.shopsMode .topbar{margin-bottom:23px;padding-bottom:17px}
+.shopsMode .studioNav .metal{padding:8px 13px;font-size:16px}
+.shop-studio{display:grid;grid-template-columns:minmax(360px,5fr) minmax(0,6fr);align-items:start;gap:20px}
+.shop-stage,.shop-library{padding:20px;display:grid;grid-template-columns:minmax(0,1fr);gap:15px;min-width:0;text-align:center}
+.shop-stage{scroll-margin-top:12px}
+.shop-heading{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+.shop-heading>div{grid-column:2}
+.shop-heading .metal{height:39px;width:39px;font:700 30px/1 monospace;padding:0 0 5px}
+.shop-heading h2{display:block;color:var(--paper);font-size:clamp(20px,2.2vw,27px);line-height:1.2;overflow-wrap:anywhere}
+.shop-heading small,.shop-info small,.shop-pieces small,.shop-empty{display:block;color:var(--lilac);font-size:14px;line-height:1.3}
+.shop-heading small,.shop-info small{margin-top:5px}
+.shop-info p{margin:0;color:var(--gold);font-size:17px}
+.shop-viewer{display:grid;min-width:0;grid-template-columns:100%;gap:10px}
+.shop-sprite{position:relative;display:grid;place-items:center;width:100%;height:clamp(202px,30vh,320px);padding:14px;
+ background:radial-gradient(ellipse,#42487999 0%,#1c2142bb 92%),repeating-conic-gradient(#2e355c 0 25%,#242a51 0 50%) 50%/24px 24px;
+ border:2px solid #605779;box-shadow:inset 0 0 0 3px #151831;border-radius:6px}
+button.shop-sprite{cursor:pointer}
+.shop-picture{display:block;position:absolute;inset:7% 9%}
+.shop-picture :is(img,canvas),.shop-views canvas,.shop-pieces :is(img,canvas){width:100%;height:100%;image-rendering:pixelated;object-fit:contain;pointer-events:none}
+.shop-sprite>canvas{width:168px;height:168px}
+.shop-angle,.shop-footprint{position:absolute;bottom:9px;background:#141834eb;padding:4px 6px;border-radius:3px;color:#ded9f2;line-height:1.15;font-size:13px;pointer-events:none}
+.shop-angle{left:9px;color:var(--gold)}
+.shop-footprint{right:9px}
+.shop-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.shop-views button,.shop-pieces button{display:grid;min-width:0;gap:5px;justify-items:center;padding:8px;color:var(--paper);background:#282e51;border:2px solid #4b4e75;border-radius:6px}
+.shop-views button{grid-template-rows:clamp(52px,8vh,80px) auto;grid-template-columns:minmax(0,1fr);font-size:14px;color:var(--lilac)}
+.shop-views canvas{min-height:0;min-width:0}
+.shop-views button[aria-pressed=true],.shop-pieces button[aria-pressed=true]{border-color:var(--gold);background:#3b3651;color:var(--gold);box-shadow:inset 0 0 0 2px #27243c}
+.shop-views button:hover,.shop-pieces button:hover{border-color:#beb5dd}
+.shop-error{color:#ff9e8b}
+.shop-tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.shop-tabs .metal{padding:8px 10px;font-size:14px;line-height:1.18}
+.shop-tabs button{flex:1}
+.shop-tabs [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#39304a}
+.shop-tabs a:not([href]){opacity:.58;pointer-events:none}
+.shop-search{width:100%;min-width:0;border:2px solid #494d73;border-radius:5px;background:#14182e;padding:9px 12px;color:var(--paper);font-size:16px}
+.shop-search::placeholder{color:#a2a8cb}
+.shop-pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(106px,100%),1fr));gap:9px;overflow:auto;overscroll-behavior:contain;max-height:clamp(350px,62vh,680px);padding:4px;scrollbar-width:thin;scrollbar-color:#816a83 #191c36}
+.shop-pieces button{grid-template-columns:minmax(0,1fr);grid-template-rows:78px auto auto;align-content:start;font-size:14px;line-height:1.17;overflow-wrap:anywhere}
+.shop-pieces small{font-size:13px}
+.shop-pieces :is(img,canvas){min-height:0;min-width:0}
+@media(max-width:942px){
+ .shopsMode .shell{width:calc(100% - 32px);padding-top:13px}
+ .shopsMode .topbar{margin-bottom:16px;row-gap:6px;padding-bottom:10px}
+ .shopsMode .studioNav .metal{font-size:14px;padding:6px 9px}
+ .shop-studio{gap:15px;grid-template-columns:minmax(310px,5fr) minmax(0,6fr)}
+ .shop-stage,.shop-library{padding:15px;gap:11px}
+ .shop-pieces{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px}
+ .shop-pieces button{grid-template-rows:66px auto auto;font-size:13px;padding:7px}
+ .shop-tabs{gap:6px}
+ .shop-tabs .metal{font-size:13px;padding:8px 6px}
+}
+@media(max-width:740px){
+ .shopsMode .shell{width:min(564px,calc(100% - 28px))}
+ .shop-studio{grid-template-columns:minmax(0,1fr)}
+ .shop-stage,.shop-library{gap:9px;padding:13px}
+ .shop-heading .metal{width:36px;height:36px}
+ .shop-heading h2{font-size:20px}
+ .shop-heading small,.shop-info small{font-size:12px;margin-top:3px}
+ .shop-info p{font-size:15px}
+ .shop-sprite{height:clamp(162px,25vh,237px)}
+ .shop-sprite>canvas{width:130px;height:130px}
+ .shop-views{gap:5px}
+ .shop-views button{padding:5px 3px;grid-template-rows:clamp(44px,7.2vh,70px) auto;font-size:13px}
+ .shop-viewer{gap:7px}
+ .shop-search{padding:7px 10px}
+ .shop-pieces{max-height:50vh;overscroll-behavior:auto}
+ .shop-angle,.shop-footprint{font-size:12px;bottom:7px}
+}
+@media(max-width:420px){
+ .shop-tabs .metal{padding:7px 5px;font-size:12px}
+ .shop-tabs{gap:4px}
+ .shop-pieces{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shop-pieces button{padding:5px;font-size:12px}
+ .shop-angle,.shop-footprint{font-size:11px}
+}

@@ -242,7 +242,7 @@ async function mount(name, view) {
       const release = await res.json()
       project = release.project
       if (!project || !/^[a-f0-9]{16}$/.test(release.build)) throw Error('Invalid release')
-      const query = new URLSearchParams({v:candidate?'571eb8830439':release.build})
+      const query = new URLSearchParams({v:candidate?'7a43aeabd0b1':release.build})
       for (const key of ['asset', 'scene', 'project']) {
         if (url.searchParams.has(key) && !(key==='asset' && url.searchParams.get(key).startsWith('Wildlife/'))) query.set(key, url.searchParams.get(key))
       }
@@ -254,7 +254,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=571eb8830439'+lighting+plazaPreview+farmPreview+roomPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=7a43aeabd0b1'+lighting+plazaPreview+farmPreview+roomPreview+(url.searchParams.get('wardrobe')==='1'?'&wardrobe=1':'')+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {

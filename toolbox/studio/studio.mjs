@@ -22,7 +22,7 @@ pick.onchange=()=>{
 }
 addEventListener('pageshow',()=>{pick.value=kind})
 try{
-  if(shops)await import('./shops.mjs?v=shops1')
+  if(shops)await import('./shops.mjs?v=iso5')
   else if(house||pet)await import('./houses.mjs?v=estate4')
   else {
     document.querySelector('main').hidden=false
