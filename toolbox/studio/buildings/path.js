@@ -1,9 +1,18 @@
 // Studio navigation shares projectModel's isometric floor transform. World
 // coordinates exclude the extra tree border baked around the ground texture.
 function street(site,x,z){
-  const d=site.scale*Math.SQRT1_2
-  return [site.x+(site.flip?-1:1)*(x-z)*d,site.y+(x+z)*d*.5]
+  const d=site.scale*Math.SQRT1_2,sign=site.flip?-1:1
+  // A mirrored shop needs the inverse model rotation for a clockwise map turn.
+  const u=sign*(x-z)*d,v=(x+z)*d
+  switch((site.turn||0)&3){
+    case 1:return [site.x-v,site.y+u*.5]
+    case 2:return [site.x-u,site.y-v*.5]
+    case 3:return [site.x+v,site.y-u*.5]
+    default:return [site.x+u,site.y+v*.5]
+  }
 }
+function lotHalfWidth(s){return ((s.turn&1)?s.b:s.a)+5}
+function lotHalfDepth(s){return ((s.turn&1)?s.a:s.b)+5}
 
 // The two walkable banks meet only at the bridge. Points are in world pixels.
 const townBank=[
@@ -53,13 +62,17 @@ function walkable(x,y,room=null){
   for(const s of sites){
     // Undo mirroring, then rotate back into the individual lot's x,z frame.
     const dx=(x-s.x)*(s.flip?-1:1),dy=(y-s.y)*2,d=s.scale*Math.SQRT2
-    if(Math.abs(dy+dx)<(s.a+5)*d&&Math.abs(dy-dx)<(s.b+5)*d)return false
+    if(Math.abs(dy+dx)<lotHalfWidth(s)*d&&Math.abs(dy-dx)<lotHalfDepth(s)*d)return false
   }
   return true
 }
 
 function door(site){
   const at=street(site,site.dx,site.dz)
+  if(typeof reachableDoor==='function'){
+    const p=reachableDoor(site,at)
+    if(p)return p
+  }
   if(walkable(...at))return at
   // Object dimensions may change. Prefer a new landing on the same frontage.
   for(let r=2;r<=144;r+=2)for(let i=0;i<32;i++){
@@ -122,7 +135,7 @@ function visibleStep(a,b,room){
   }
   for(const s of sites){
     const u=(x-s.x)*(s.flip?-1:1),v=(y-s.y)*2,t=dx*(s.flip?-1:1),d=s.scale*Math.SQRT2
-    if(cutsBox(v+u,v-u,dy*2+t,dy*2-t,(s.a+5)*d,(s.b+5)*d))return false
+    if(cutsBox(v+u,v-u,dy*2+t,dy*2-t,lotHalfWidth(s)*d,lotHalfDepth(s)*d))return false
   }
   for(const [u,v,w,h] of townObstacles){
     const i=(x-u)/w,j=(y-v)/h,l=dx/w,m=dy/h

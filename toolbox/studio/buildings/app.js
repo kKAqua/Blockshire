@@ -32,6 +32,7 @@ function finishWalk(){
  if(cb)cb()
 }
 function step(dt){
+ if(edit.active)return
  if(!mapMode()&&!isInside())return
  if(ui.flight){
    const f=ui.flight
@@ -88,9 +89,10 @@ function handleStop(stop){
 }
 function goBuilding(s){
  const d=door(s)
- walkTo(d,()=>showSite(s,s.small?'outside':'ground'))
+ walkTo(d,()=>showSite(s,s.small?'outside':'ground',s.small?cameraTurn(s):0))
 }
 function updateControls(){
+ if(edit.active){updatePlanPanel();return}
  const map=mapMode(),inside=isInside(),site=ui.site
  for(const id of ['maptools','controls'])el(id).hidden=!map
  for(const id of ['views','options','back','notes'])el(id).hidden=map
@@ -187,6 +189,15 @@ function saveHash(route){
 }
 function restore(){
  const [id,mode,turn]=location.hash.slice(1).split('/')
+ if(edit.active){saveHash('arrange');return}
+ if(id==='arrange'||id==='layout'){
+   try{startPlan(id==='layout'?parseShare(mode):null);return}
+   catch(err){
+     if(edit.active)finishPlan(false)
+     else returnStreet(true)
+     notify(err.message||'此布局链接无效',4200);return
+   }
+ }
  const s=sites.find(site=>site.id===id)
  if(s)showSite(s,['outside','exploded','ground','upper'].includes(mode)?mode:'outside',Number(turn)&3,false,false)
  else returnStreet(true)
@@ -243,11 +254,13 @@ function atPointer(e){
 }
 let drag=null
 display.onpointerdown=e=>{
+ if(edit.active)return planDown(e)
  if(!ui.ready||e.button!==0||ui.flight)return
  display.setPointerCapture(e.pointerId)
  drag={x:e.clientX,y:e.clientY,a:cam.panX,b:cam.panY,turn:ui.turn,moved:false}
 }
 display.onpointermove=e=>{
+ if(edit.active)return planMove(e)
  if(!ui.ready)return
  if(drag){
    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
@@ -263,15 +276,16 @@ display.onpointermove=e=>{
  }else display.style.cursor=isInside()?(pickStop(coords(e))?'pointer':'crosshair'):'grab'
 }
 display.onpointerup=e=>{
+ if(edit.active)return planUp(e)
  if(!drag)return
  if(!drag.moved)atPointer(e)
  else if(!mapMode()&&Math.abs(e.clientX-drag.x)>35)rotate(e.clientX>drag.x?1:-1)
  drag=null
 }
-display.onpointercancel=()=>drag=null
+display.onpointercancel=e=>{if(edit.active)planUp(e,true);else drag=null}
 display.onpointerleave=()=>ui.hover=null
 display.onwheel=e=>{
- if(!ui.ready||!mapMode())return
+ if(!ui.ready||!mapMode()||edit.drag)return
  e.preventDefault();zoom(Math.exp(-e.deltaY*.0016),coords(e))
 }
 function rotate(n){if(ui.site)showSite(ui.site,ui.mode,(ui.turn+n)&3)}
@@ -288,6 +302,7 @@ function interact(){
  }else if(!ui.site.small)showSite(ui.site,'ground',ui.turn)
 }
 addEventListener('keydown',e=>{
+ if(edit.active)return planKeyDown(e)
  if(!ui.ready||el('record').open||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(k==='escape'){returnStreet();return}
@@ -348,7 +363,7 @@ el('notes').onclick=()=>{
  el('ref').textContent='BS-004 / '+String(s.index).padStart(2,'0')
  el('record').querySelector('h2').textContent=s.name+' · '+s.title
  el('desc').textContent=s.note
- el('meta').textContent=(s.small?'开放式场地':'两层 · 一楼营业 · 二楼卧室')+'　坐标 '+s.x+' / '+s.y+'　比例 '+s.scale
+ el('meta').textContent=(s.small?'开放式场地':'两层 · 一楼营业 · 二楼卧室')+'　坐标 '+s.x+' / '+s.y+'　朝向 '+planHeading(s)+'　比例 '+s.scale
  el('memo').value=''
  el('history').replaceChildren()
  for(const n of notes){
@@ -393,25 +408,26 @@ async function start(){
  await Promise.all(Object.entries(files).map(async([k,file])=>{
    const im=new Image();im.src=file;await im.decode();textures[k]=im
  }))
+ loadPlan()
  pave()
  for(const s of sites){
-   const v=renderSite(s,'outside',0,{world:true})
-   v.left=s.x-v.ox;v.top=s.y-v.oy
-   lots.set(s,v)
+   const v=ensureLot(s)
    const b=document.createElement('button'),art=makeCanvas(124,120),d=document.createElement('div'),caption=document.createElement('small')
    const k=Math.min(118/v.w,114/v.h)
    art.getContext('2d').drawImage(v.canvas,62-v.w*k/2,60-v.h*k/2,v.w*k,v.h*k)
    b.dataset.id=s.id;d.textContent=s.name;caption.textContent=s.title;d.append(caption)
-   b.append(art,d);b.onclick=()=>showSite(s)
+   b.append(art,d);b.onclick=()=>edit.active?chooseLot(s,true):showSite(s,'outside',cameraTurn(s))
    el('catalog').append(b)
    el('loading').querySelector('progress').value=s.index
    await waitFrame()
  }
  ui.ready=true
+ bindPlan()
  new ResizeObserver(resize).observe(display)
  el('loading').hidden=true
  restore()
- if(mapMode()&&overhead())overview(true)
+ if(!edit.active&&mapMode()&&overhead())overview(true)
+ if(edit.warning)notify(edit.warning)
  addEventListener('hashchange',restore)
  requestAnimationFrame(animate)
 }

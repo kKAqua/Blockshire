@@ -87,3 +87,48 @@ textarea{display:block;width:100%;margin:8px 0;white-space:pre-wrap;font:14px/1.
 }
 @media(max-width:450px){h1{font-size:10px}header{padding:0 6px;gap:5px}header a img{width:24px;height:24px}button{font-size:12px}#sub{font-size:9px}#angle{display:none}}
 @media(max-height:520px){header{min-height:40px}#bar,footer{min-height:38px;padding:3px 6px}#hint,#sub{display:none}aside{top:40px}}
+
+/* A persistent editing toolbar keeps the plaza usable while moving a lot. */
+#arrange{color:#ffe4a0;background:#483824;border-color:#967647}
+#arrange:hover{background:#614830}
+body.arranging #showMap,body.arranging #arrange,body.arranging #maptools,body.arranging #regular{display:none}
+#placebar,.filebar{display:flex;gap:6px;align-items:center;flex-shrink:0}
+#placebar i{width:1px;height:20px;background:#385059;margin:0 5px}
+#heading{min-width:70px;text-align:center;font-weight:600;color:var(--gold)}
+#placebar button:disabled{opacity:.42;cursor:default;box-shadow:none}
+#placebar button[aria-pressed=true]{background:#215545;border-color:#568d75;color:#b4f6d9}
+#placebar #rotateLeft,#placebar #rotateRight{color:#ffe4a0}
+#storePlan{background:#f7d28c;color:#362915;border-color:#ffe9ae}
+#storePlan:hover{background:#ffdf9f}
+#position{color:var(--accent);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#lotName{color:var(--gold);font-size:16px}
+#placefoot{flex-wrap:wrap;gap:8px 16px}
+#placefoot .legend{min-width:116px}
+#guidance{margin:0;color:#bad3ce;font-size:13px;flex:1;min-width:225px}
+#guidance.warn{color:#ffbaa1}
+.filebar{margin-left:auto}
+#resetPlan{background:transparent;color:#b0c6c3}
+#sharePlan{color:#abf0d0}
+body.arranging nav button.on{background:#423525;border-color:#d4ac64}
+body.arranging #scene{cursor:grab}
+body.arranging #scene:focus-visible{outline:1px solid #fbd370;outline-offset:-2px}
+@media(max-width:810px){
+ #placebar{gap:4px}
+ #placebar i{display:none}
+ #placefoot{padding:8px 10px;gap:6px 10px}
+ #guidance{font-size:12px;min-width:155px}
+ .filebar{margin-left:0}
+ .filebar button{padding:5px 9px}
+ #heading{min-width:56px;font-size:12px}
+}
+@media(max-width:600px){
+ #bar:has(#placebar:not([hidden])){overflow-x:auto;min-height:48px}
+ #placebar{width:100%;justify-content:space-between;gap:2px}
+ #placebar button{padding:6px}
+ #placebar #fitPlan{display:none}
+ .filebar{width:100%;justify-content:space-between}
+ .filebar button{flex:1}
+ body.arranging h1{font-size:11px}
+}
+@media(max-width:460px){body.arranging h1{display:none}#placebar button{padding:5px}#placefoot .legend{min-width:97px}}
+@media(max-height:515px){#placefoot .legend{flex-direction:row;align-items:center}#guidance:not(.warn){display:none}#placefoot{gap:4px 10px}}
