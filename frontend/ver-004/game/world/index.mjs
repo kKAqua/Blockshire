@@ -255,7 +255,7 @@ export function mountWorld(container,initial,interact) {
     const bedChanged=scene?.kind==='room'&&(old.sleeping!==data.sleeping||old.restAvailable!==data.restAvailable||JSON.stringify(old.decor)!==JSON.stringify(data.decor))
     const look=changed&&frame&&spriteChange(old,data)
     if(equipped||changed&&!look||!scene||bedChanged){
-      if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
+      if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':!scene&&initial.startRoom?initial.startRoom:equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(!loaded){
       if(look)pendingLook=look
     }else{

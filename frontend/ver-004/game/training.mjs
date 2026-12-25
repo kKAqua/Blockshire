@@ -1249,13 +1249,15 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),
       pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse(),house??0)})
   })
-  world=(attachWorld||mountWorld)($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
+  // Direct room previews must not launch and immediately dispose a farm iframe.
+  const startRoom=!attachWorld&&!startPlaza&&start?.startsWith('room-')?start:null
+  world=(attachWorld||mountWorld)($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot,startRoom},handle)
   if(!farms.playable){
     $('world').inert=true
     $('world').style.visibility='hidden'
     open('profile')
   }else if(beerTrial||menuTrial)world.travel('tavern')
-  else if(!startPlaza&&start!=='farm')world.travel(start)
+  else if(!startRoom&&!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
   document.addEventListener('visibilitychange',pin)
   const timer=setInterval(loop,400)

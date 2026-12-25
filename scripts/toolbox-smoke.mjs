@@ -8,6 +8,9 @@ const pages=[],errors=[]
 async function checkInteriors(){
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
   try{
+    page.on('pageerror',e=>console.error('Room error:',e.message,e.stack))
+    page.on('console',m=>{if(m.type()==='error')console.log('Room console:',m.text().slice(0,210))})
+    page.on('framenavigated',f=>console.log('Editor navigation',f.url().slice(0,160)))
     const loaded=new Set()
     page.on('response',r=>{if(r.ok())loaded.add(new URL(r.url()).pathname)})
     await page.goto(base+'/editor/?version=004&scene=room-0-0',{waitUntil:'domcontentloaded'})
@@ -24,7 +27,8 @@ async function checkInteriors(){
     const game=page.frameLocator('iframe[src*="ver-004/play/editor.html"]')
     const scene=game.frameLocator('iframe[src*="world/scene.html"]')
     const button=(root,name)=>root.getByRole('button',{name,exact:true})
-    await button(scene,'Dressing Room').click({timeout:45000})
+    const closet=scene.locator('#placed [aria-label="Dressing Room"]')
+    await closet.click({timeout:25000})
     const wardrobe=game.locator('#panel[open][data-section=wardrobe]')
     await wardrobe.locator('.wd-room').waitFor()
     await wardrobe.locator('#dismiss').click()
@@ -44,6 +48,14 @@ async function checkInteriors(){
     await button(decorate,'Restore basics').click()
     await count(2)
     console.log('Editor DESIGN → cabin → curtain wardrobe → clear and restore starter furniture verified')
+  }catch(error){
+    for(const f of page.frames())console.log(f.url().slice(0,150),await f.evaluate(()=>({
+      text:document.body.innerText.slice(0,350),
+      name:document.querySelector('#world')?.getAttribute('aria-label'),
+      actions:Array.from(document.querySelectorAll('#placed [role=button]'),n=>n.getAttribute('aria-label')),
+      scene:window.BS?.scene?.id
+    })).catch(()=>null))
+    throw error
   }finally{await page.close()}
 }
 
@@ -185,9 +197,9 @@ async function checkGrove(editor){
 }
 
 try{
+  await checkInteriors()
   await checkGrove(false)
   await checkGrove(true)
-  await checkInteriors()
   for(const path of ['/ver-004/?asset=Farm%2F1%2F5000#nfts','/toolbox/assets/?asset=Farm%2F1%2F5000','/editor/?view=play&version=004&plaza=1&spot=fishery','/toolbox/studio/']){
     const page=await context.newPage()
     pages.push(page)
