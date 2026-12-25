@@ -68,9 +68,9 @@ export function title({practiceOnly,editorMode}){
   const menu=find('.buttons')
   const chapters={
     start:['How to play',editorMode
-      ?'Play the selected scene or choose Try activation in The world to rehearse the first draw. The Editor uses local data and needs no wallet.'
+      ?'Choose Try activation to open your three Genesis packs, or select Play scene in The world to test your saved scene. No wallet is needed.'
       :practiceOnly
-        ?'Choose Practice Farm to start a local game. Try planting, raising animals and visiting the plaza without a wallet.'
+        ?'Choose Practice Farm to try activation and open three Genesis packs. Plant, raise animals and visit the plaza without a wallet.'
         :'Connect a wallet on Base Sepolia and activate your account. Draw a character, a house, and a farm, then equip all three to enter BlockShire.'],
     farm:['On the farm','Plant a seed in an open plot. Water the soil as your crop grows, or let the rain do it for you. Harvest ripe crops to make feed or sell at the plaza.'],
     ranch:['At the ranch','Redeem an adoption voucher at the ranch to bring an animal straight into a pen. Keep food and water stocked. Animals still need care while you are away.'],
@@ -157,7 +157,8 @@ export function title({practiceOnly,editorMode}){
     find('#intro').hidden=exploring
     find('#immersive').hidden=!exploring
     grove.explore(exploring)
-    find(exploring?'#leave':'#explore').focus({preventScroll:true})
+    if(exploring)find('#leave').focus({preventScroll:true})
+    else focusNav('[aria-controls="seasons"]')
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       canvas.animate?.([{opacity:.1},{opacity:1}],{duration:520})
       find(exploring?'#immersive':'#intro').animate?.([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:420})
@@ -175,7 +176,7 @@ export function title({practiceOnly,editorMode}){
   }).observe(splash,{attributes:true,attributeFilter:['hidden']})
 
   window.addEventListener('keydown',event=>{
-    if(splash.hidden||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||
+    if(splash.hidden||splash.inert||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||
        document.querySelector('dialog[open]'))return
     const expanded=find('.menu>button[aria-expanded=true]')
     if(event.key==='Escape'){

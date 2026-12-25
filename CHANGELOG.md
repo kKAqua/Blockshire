@@ -212,10 +212,15 @@
 ### 2026-12-25 · Ver. 004 林间首屏定稿
 
 - [玩家试玩](https://kkaqua.github.io/Blockshire/ver-004/play/)与 [Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 共用 V3 芽苗标志、BlockShire Pixel 字体和可互动的四季树景。支持拨动枝叶、昼夜切换、阵风与树叶再生。切换仅影响首屏，进入游戏后暂停树景动画。
-- 正式版沿用钱包选择与连接流程。公开试玩页和 Editor 保持免钱包，支持从「The world」查看图鉴和指南。现有场景直达链接继续有效。
+- 正式版沿用钱包选择与连接流程。公开试玩页和 Editor 保持免钱包，保留玩家图鉴和指南。现有场景直达链接继续有效。
 
 ### 2026-12-25 · Ver. 004 经营参数定稿
 
 - 新建世界和新试玩采用同一套[默认参数](docs/ver-004/RELEASE-ECONOMY.zh-CN.md)。保留九块农田，第二、三块分别收 250、500 SEED，其余价格保留。
 - 酒馆盛宴用 3 小麦、1 鸡蛋、1 草莓，持续 3 小时。开池约 36.41 SEED。公共厨房有余奶才配奶。
 - 委托全服每日限额改为 65 SEED，每钱包仍为 36。库存缓冲与补池预警最低成交量均为开池实物的 1%。三工具沿用已有页面，保留管理员保存值和已接单条件。没有对已有部署发起交易。
+
+### 2026-12-25 · Ver. 004 农场首屏与入场过渡
+
+- [玩家试玩](https://kkaqua.github.io/Blockshire/ver-004/play/)与 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 共用农场首屏。主按钮旁的 Collection 直接打开图鉴，Explore grove 移至 Seasons。游戏内的图鉴入口保留。
+- 激活和创世抽卡浮在原场景上。进入相同农场时保留已有画面，沿用原镜头、缩放和人物出生点。公开试玩和 Editor 不请求钱包。Editor 可通过 The world 中的 Play scene 直接测试已保存场景，Ver. 003 入口保留。

@@ -107,7 +107,7 @@ Ver. 004 RC4 正在准备 Base Sepolia 测试，部署核验前仅开放本机�
 
 ## 自动喂食槽与离线照料
 
-从 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 进入 **Play scene → Practice → Try automatic feeding**。这个独立示例不会唤起钱包或改变练习农场。
+从 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 进入 **The world → Play scene → Practice → Try automatic feeding**。这个独立示例不会唤起钱包或改变练习农场。
 
 1. 例子从 80 SEED、12 份小麦和同栏 3 只刚开始生产的鸡开始。点 **Unlock feeder · 80 SEED**，再点 **Store 6 → + 10h**。
 2. 三只鸡共用一槽粮，每只吃了两份小麦。分别点三次 **Collect egg**，三个位置就都空闲了。
@@ -143,13 +143,15 @@ Ver. 004 RC4 正在准备 Base Sepolia 测试，部署核验前仅开放本机�
 
 ## 主菜单
 
-启动页使用 [市场空景](../../tools/editor/art/plaza/plaza.png)。[标题和菜单](game/title.mjs)加载[像素字形](game/stone.mjs)及[市场光效](game/market-air.mjs)。首屏没有角色或 NPC，进入市场后由场景引擎读取 Editor 的角色与交互。系统启用减少动态效果时，光效暂停。
+[玩家试玩](https://kkaqua.github.io/Blockshire/ver-004/play/)和 [Ver. 004 Editor](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004) 共享[农场首屏](game/arrival.mjs)。主按钮旁的 **Collection** 可直接查看图鉴。**Seasons → Explore grove** 进入树景互动，**Back** 返回首屏。昼夜开关只影响首屏。
+
+激活与抽卡使用半透明面板。首屏期间农场不接收操作，试玩计时从进入游戏开始。相同装配沿用已加载的场景、视角与人物出生点。换用其他装配时以实际角色、房屋和农场为准。Editor 的 **The world → Play scene** 可直接测试已保存场景。
 
 鼠标或触屏直接选择。键盘用方向键切换，Home 和 End 跳到首尾，Enter 打开，Esc 关闭弹窗。游戏内可用方向键或 WASD 移动，E 互动，B 打开背包，T 查看委托。
 
 ## 连接与进度
 
-在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)右上角点 **Try activation**，可以查看激活报价和密封卡包，并通过 **Try Genesis Draw** 进入本机抽卡。演示使用固定示例库存，玩家版从链上读取剩余数量。卡包不代表已抽到的资产。
+在 [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)点 **Try activation**，可以查看激活报价和密封卡包，并通过 **Try Genesis Draw** 进入本机抽卡。公开试玩与 Editor 使用示例库存，钱包版从链上读取剩余数量。卡包不代表已抽到的资产。
 
 已授权的钱包先读取当前账户。首次连接或权限已撤销时才请求授权。临时限流、超时或节点未同步到目标区块时，客户端只重试失败的读取，最多重试三次。授权、切换网络、签名和交易均不自动重发。
 

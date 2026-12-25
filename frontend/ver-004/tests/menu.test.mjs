@@ -47,3 +47,23 @@ test('Grove styling stays on the welcome screen and exposes all four seasons',()
   assert.doesNotMatch(css,/@font-face|:root|plaza\.png/)
   assert.deepEqual([...read('index.html').matchAll(/data-season="(\d)"/g)].map(m=>m[1]),['0','1','2','3','4'])
 })
+test('Collection sits beside Play, Explore grove lives in Seasons and the farm keeps its own Collection',()=>{
+  const html=read('index.html')
+  const [splash,game]=html.split('<main id="game"')
+  const actions=splash.match(/<div class="buttons">([\s\S]*?)<\/div>/)[1]
+  const seasons=splash.match(/<section[^>]+id="seasons"[^>]*>([\s\S]*?)<\/section>/)[1]
+  assert.match(actions,/id="play"[\s\S]*data-open="album"[^>]*>Collection<\/button>/)
+  assert.equal(splash.match(/data-open="album"/g)?.length,1)
+  assert.match(seasons,/id="explore"[^>]*>Explore grove<\/button>/)
+  assert.doesNotMatch(actions,/id="explore"/)
+  assert.match(game,/<nav id="dock"[\s\S]*data-open="album"/)
+})
+test('The Grove skyline overlays the farm without a watermark and leaves onboarding outside the inert game',()=>{
+  const html=read('index.html')
+  assert.match(html,/href="\.\/arrival\.css/)
+  assert.match(html,/class="skyline"[\s\S]*class="sky"[\s\S]*class="night"/)
+  assert.doesNotMatch(html,/class="mark"|grove-mark\.svg/)
+  const [game,overlays]=html.split('<main id="game"')[1].split('</main>')
+  assert.match(game,/id="world"/)
+  for(const id of ['admission','draw'])assert.ok(overlays.includes('id="'+id+'"'))
+})

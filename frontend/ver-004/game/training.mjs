@@ -49,7 +49,7 @@ export function practiceRack(s){
 import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=multifarm1'
 import {realms,trailBadge} from './scout.mjs'
 
-export function startPractice({design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
+export function startPractice({attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   let example=createShopExample(),lesson=createFeederExample()
   let site='',sceneId='',ended=false,world,hero=0,house=0,region=0,elapsed=0,last=performance.now()
   function selection(){
@@ -1188,7 +1188,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     }
     see(nav(),'Open map','map')
   }
-  $('splash').hidden=true
+  if(!attachWorld)$('splash').hidden=true
   $('game').hidden=$('world').hidden=dock.hidden=false
   $('draw').hidden=$('admission').hidden=true
   clock.disabled=false
@@ -1207,7 +1207,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
     wish:openPool,
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),pets:farms.pets()})
   })
-  world=mountWorld($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
+  world=(attachWorld||mountWorld)($('world'),{...equipment(),...snapshot(),plaza,startPlaza,startWorkshop,plazaSpot},handle)
   if(!farms.playable){
     $('world').inert=true
     $('world').style.visibility='hidden'
@@ -1243,7 +1243,7 @@ export function startPractice({design,previewRules,plan,startRegion,startPlaza=f
       open(section,section==='npc'&&detail?.dish?{npcId:1}:detail,message)
     }
   })
-  if(farms.playable&&!startPlaza)toast('Practice · Walk east or tap the trail guide.')
+  if(farms.playable&&!startPlaza&&!attachWorld)toast('Practice · Walk east or tap the trail guide.')
   return {open,focus:()=>world.focus(),visible(value){
     editorVisible=value;pin();showTrial()
     if(value){

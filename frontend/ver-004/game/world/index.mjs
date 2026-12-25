@@ -78,7 +78,7 @@ export function mountWorld(container,initial,interact) {
       priorLayer=undefined
     }
   }
-  const focus=()=>{if(!closed&&loaded)frame?.contentWindow?.focus()}
+  const focus=()=>{if(!closed&&loaded&&!container.closest?.('[inert]'))frame?.contentWindow?.focus()}
   const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
   // Pass only images into the isolated scene. Reuse Studio's original flight strips.
   const clips=new Map()
@@ -180,7 +180,7 @@ export function mountWorld(container,initial,interact) {
       update({})
       return
     }
-    if(!loaded)return
+    if(!loaded||container.closest?.('[inert]'))return
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
@@ -227,7 +227,18 @@ export function mountWorld(container,initial,interact) {
   }
   addEventListener('message',receive)
   update(initial)
-  return {update,travel,focus,destroy(){
+  // Transfer the already loaded welcome farm to the active controller.
+  // update() retains the same iframe unless the loadout or design changed.
+  function adopt(options,handler){
+    interact=handler
+    update(options)
+    if(!loaded)return
+    const current=frame
+    queueMicrotask(()=>{
+      if(!closed&&loaded&&frame===current)interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+    })
+  }
+  return {update,travel,focus,adopt,destroy(){
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)

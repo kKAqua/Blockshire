@@ -33,37 +33,51 @@ async function checkGrove(editor){
       },selectors)
       assert.deepEqual(clipped,[],path+' missing or clipped: '+clipped.join(', '))
     }
-    await splash.locator('#play:enabled').waitFor({timeout:25000})
+    const welcome=view.locator('body[data-arrival=welcome] #splash #play:enabled')
+    await welcome.waitFor({timeout:50000})
     assert.equal((await splash.locator('#network').textContent()).trim(),editor?'Editor · No wallet':'Local practice · No wallet')
-    assert.match((await splash.locator('#play span').textContent()).trim(),editor?/^(Play scene|Genesis Draw|Try activation)$/:/^Practice Farm$/)
-    const intro=['h1','#play','#explore','#theme']
-    await fit(intro)
-    await click('#theme[aria-checked=false]')
-    await view.locator('#splash[data-theme=night] #theme[aria-checked=true]').waitFor()
-    await click('#theme')
-    await view.locator('#splash[data-theme=day] #theme[aria-checked=false]').waitFor()
+    assert.equal((await splash.locator('#play span').textContent()).trim(),editor?'Try activation':'Practice Farm')
+    const farm=await view.locator('#game[inert] #world iframe').elementHandle()
+    const sameFarm=async()=>assert.ok(await farm.evaluate(frame=>
+      frame.isConnected&&document.querySelector('#world iframe')===frame),path+' replaced the welcome farm')
+    const collection='.buttons [data-open="album"]'
+    const intro=['h1','#play',collection,'#theme']
     const openNav=async()=>{
       const menu=splash.locator('.hamburger')
       if(await menu.isVisible()&&await menu.getAttribute('aria-expanded')==='false')await menu.click()
     }
-    await openNav()
-    await click('[aria-controls=seasons]')
-    await click('[data-season="3"]')
-    assert.equal(await splash.locator('[data-season="3"]').getAttribute('aria-pressed'),'true')
-    if(!editor){
-      await page.setViewportSize({width:390,height:844})
-      await fit([...intro,'.hamburger'])
+    for(const mobile of [false,true]){
+      if(mobile)await page.setViewportSize({width:390,height:844})
+      await fit(mobile?[...intro,'.hamburger']:intro)
+      await click(collection)
+      const album=view.locator('dialog#panel[open][data-section=album]')
+      await album.locator('.book-tile').first().waitFor()
+      await album.locator('#dismiss').click()
+      await album.waitFor({state:'hidden'})
+      await click('#theme[aria-checked=false]')
+      await view.locator('#splash[data-theme=night] #theme[aria-checked=true]').waitFor()
+      await click('#theme')
+      await view.locator('#splash[data-theme=day] #theme[aria-checked=false]').waitFor()
+      await openNav()
+      await click('[aria-controls=seasons]')
+      const choice=mobile?'[data-season="0"]':'[data-season="3"]'
+      await click(choice)
+      assert.equal(await splash.locator(choice).getAttribute('aria-pressed'),'true')
+      await openNav()
+      await click('[aria-controls=seasons]')
+      await click('#seasons #explore')
+      await splash.locator('#play').waitFor({state:'hidden'})
+      await fit(['#wind','#regrow','#leave'])
+      await click('#wind')
+      await click('#regrow')
+      await click('#leave')
+      await welcome.waitFor()
     }
     await openNav()
     await click('[data-guide=start]')
     await view.locator('#grove-info[open]').waitFor()
     await view.locator('#grove-close').click()
     await view.locator('#grove-info').waitFor({state:'hidden'})
-    await click('#explore')
-    await splash.locator('#play').waitFor({state:'hidden'})
-    await fit(['#wind','#regrow','#leave'])
-    await click('#wind')
-    await click('#regrow')
     // Sampling the bitmap catches a missing renderer even when the CSS sky is visible.
     assert.ok(await splash.locator('#garden').evaluate(canvas=>{
       const {width,height}=canvas
@@ -75,13 +89,32 @@ async function checkGrove(editor){
       }
       return false
     }),path+' empty grove canvas')
-    await click('#leave')
-    await splash.locator('#play:enabled').waitFor()
+    await page.setViewportSize({width:1440,height:900})
+    const action=(panel,name)=>panel.getByRole('button',{name,exact:true}).click()
+    const offer=view.locator('body[data-arrival=activation] #admission')
+    const draw=view.locator('body[data-arrival=draw] #draw')
     await click('#play')
+    await action(offer,'Back to menu')
+    await welcome.waitFor()
+    await sameFarm()
+    await click('#play')
+    await action(offer,'Try Genesis Draw')
+    await action(draw,'Draw Genesis')
+    for(const name of ['Houses','Characters','Farms']){
+      await action(draw,name+', Open pack')
+      await draw.getByRole('button',{name:new RegExp('^'+name+', pack ')}).first().press('Enter')
+      await action(draw,'Open pack')
+      await action(draw,'Reveal card')
+      if(name!=='Farms')await action(draw,'Next collection')
+    }
+    await sameFarm()
+    await action(draw,'Enter Game')
     await splash.waitFor({state:'hidden'})
-    await view.locator('#game').waitFor()
+    await view.locator('body[data-arrival=playing] #game:not([inert]) #dock [data-open=album]').waitFor()
+    await sameFarm()
+    await farm.dispose()
     assert.deepEqual(await splash.evaluate(()=>window.walletCalls),[],path+' contacted a wallet during practice')
-    console.log(path,'Grove layout, theme, seasons, guide and exploration verified')
+    console.log(path,'Collection, Grove, activation and three-pack entry on a single farm verified')
   }finally{await page.close()}
 }
 

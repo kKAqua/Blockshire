@@ -313,13 +313,14 @@ export async function readDesign(rows,env=globalThis){
   return {...design,sync,selection}
 }
 
-export function watchDesign(rows,onChange,env=globalThis){
-  let alive=true,seq=0,channel,timer,previous
+export function watchDesign(rows,onChange,env=globalThis,initial){
+  const signatureOf=d=>JSON.stringify([d.selection,d.project.scenes,d.project.flags,d.rows.map(r=>r.revision),d.project.assets])
+  let alive=true,seq=0,channel,timer,previous=initial&&signatureOf(initial)
   async function load(){
     const id=++seq
     const design=await readDesign(rows,env)
     if(!alive||id!==seq)return
-    const signature=JSON.stringify([design.selection,design.project.scenes,design.project.flags,design.rows.map(r=>r.revision),design.project.assets])
+    const signature=signatureOf(design)
     if(signature===previous)return
     previous=signature
     onChange(design)

@@ -227,7 +227,7 @@ async function mount(name, view) {
       frame.src = './encounters/?'+params
     } else {
       frame.src = name === 'play'
-        ? (candidate ? '../ver-004/play/editor.html?v=copse8'+lighting+plazaPreview+farmPreview+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
+        ? (candidate ? '../ver-004/play/editor.html?v=grove4'+lighting+plazaPreview+farmPreview+(url.searchParams.get('menu')==='1'?'&menu=1':url.searchParams.get('beer')==='1'?'&beer=1':'')+(preview?'&trail='+route:'')+(['1','house','farm'].includes(url.searchParams.get('draw'))?'&draw='+url.searchParams.get('draw'):'') : '../ver-003/play/editor.html')
         : (candidate ? '../toolbox/publish/?version=004' : '../toolbox/publish/')
     }
     await new Promise((resolve, reject) => {
@@ -277,7 +277,7 @@ function openView(name) {
     view.frame.contentWindow.dispatchEvent(new Event('resize'))
     if (name==='encounters')arrival()
     if(name==='design')designGate?.sync()
-    if (name==='design'||name==='play') view.frame.contentDocument.querySelector('#host iframe, #world iframe')?.contentWindow?.focus()
+    if (name==='design'||name==='play') view.frame.contentDocument.querySelector('#host iframe, #game:not([inert]) #world iframe')?.contentWindow?.focus()
     if (name === 'review') view.frame.contentDocument.getElementById('refresh')?.click()
   } else if (!view.loading) void mount(name, view)
 }
