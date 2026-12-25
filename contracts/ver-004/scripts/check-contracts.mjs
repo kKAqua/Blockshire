@@ -103,7 +103,8 @@ const margins = {
 for (const [name,[runtime,init]] of Object.entries(margins)) {
   const size = sizes.find(s => s.name === name)
   check(size && size.runtimeFree >= runtime && size.initFree >= init,
-    name + ' expansion margin below budget (runtime ' + runtime + ', init ' + init + ')')
+    name + ' expansion margin below budget (runtime ' + size?.runtimeFree + '/' + runtime +
+    ', init ' + size?.initFree + '/' + init + ')')
 }
 const reserve = row => Math.min(row.runtimeFree, row.initFree)
 console.table(sizes.sort((a, b) => reserve(a) - reserve(b)))

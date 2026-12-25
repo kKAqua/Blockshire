@@ -149,7 +149,11 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
     uint256 public nextCharacter = 13;
     error InvalidIdentity();
 
-    constructor(address game) ERC721("BlockShire Characters", "BSG") ReadableAsset(game) {}
+    // These short labels never change. Constant getters avoid duplicating the
+    // dynamic-string copy/storage paths in the embedded collection initcode.
+    constructor(address game) ERC721("", "") ReadableAsset(game) {}
+    function name() public pure override returns (string memory) { return "BlockShire Characters"; }
+    function symbol() public pure override returns (string memory) { return "BSG"; }
 
     address public wardrobe;
     event MetadataUpdate(uint256 _tokenId);
@@ -233,7 +237,8 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableAsset {
 /// Collection enumeration is append-only, so a paged wish never skips a
 /// property when an owner sends another property to the treasury.
 contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, ReadableAsset {
-    bool public immutable isFarm;
+    // Constructor-only flag shares a slot with the one-shot furnishing link.
+    bool public isFarm;
     address public furniture;
     event MetadataUpdate(uint256 _tokenId);
 
@@ -257,9 +262,17 @@ contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, Readabl
     error InvalidIdentity();
 
     constructor(address game, bool farm)
-        ERC721(farm ? "BlockShire Farms" : "BlockShire Houses", farm ? "BSF" : "BSH") ReadableAsset(game)
+        ERC721("", "") ReadableAsset(game)
     {
         isFarm = farm;
+    }
+
+    function name() public view override returns (string memory) {
+        return isFarm ? "BlockShire Farms" : "BlockShire Houses";
+    }
+
+    function symbol() public view override returns (string memory) {
+        return isFarm ? "BSF" : "BSH";
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
