@@ -26,6 +26,13 @@ function pickObject(x,y){
  }
 }
 function buildingAt(x,y){
+ if(!edit.active){
+   const smith=sites.find(s=>s.id==='smithyard')
+   if(smith){
+     const [u,v]=smithClerkPoint(smith)
+     if(Math.abs(x-u)<25&&y>v-71&&y<=v+3)return smith
+   }
+ }
  const s=pickObject(x,y)
  if(s&&!s.kind)return s
 }
@@ -191,7 +198,11 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  c.globalAlpha=1
  if(grid&&!printing&&!arranging)mapGrid(c)
  if(!printing&&!arranging)drawPath(c,way,p=>p,2)
+ const smith=!arranging&&sites.find(s=>s.id==='smithyard')
+ const clerk=smith&&smithClerkPoint(smith)
+ if(clerk&&clerk[1]<=y)paintSmithClerk(c,...clerk,reduced?0:time)
  if(!arranging)player(c,x,y,2,(u,v,h)=>covers.some(s=>onFeature(s,u,v))||hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
+ if(clerk&&clerk[1]>y)paintSmithClerk(c,...clerk,reduced?0:time)
  c.drawImage(textures.rail,2010,575)
  if(night)lampPass(c)
  c.save();c.translate(fountain.x-1156,fountain.y-680);pool.lights(c,time,night?1:0);c.restore()
@@ -204,6 +215,27 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
    }
  }
 }
+// Re-evaluate the apprentice when a lot, obstacle or rotation changes.
+// The goods table's interaction tile stays clear for the customer.
+const clerkPoints=new WeakMap()
+function smithClerkPoint(site){
+ const grid=navigationMask(null)
+ if(clerkPoints.has(grid))return clerkPoints.get(grid)
+ const entry=door(site)
+ const choices=[[49,27],[-49,29],[54,14],[-51,14],[37,42],[-37,42],[0,50],[55,-9],[-55,-9]]
+ const points=choices.map(([dx,dy])=>[entry[0]+dx,entry[1]+dy])
+   .filter(p=>walkable(...p)&&visibleStep(entry,p))
+ const visible=([x,y])=>{
+   for(const [u,v] of [[0,0],[0,-22],[0,-44],[-14,-54],[14,-54],[0,-68]]){
+     for(const lot of lots.values())if(propAt(lot,x+u,y+v)>-900)return false
+     if(scenery.some(s=>s.y>y&&onFeature(s,x+u,y+v)))return false
+   }
+   return true
+ }
+ const point=points.find(visible)||points[0]||entry
+ clerkPoints.set(grid,point)
+ return point
+}
 function roomPoint(v,[x,z]){return v.V([x,0,z])}
 function floorAt(v,x,y){
  const u=(x-v.ox)/v.s,b=2*(y-v.oy)/v.s,theta=(v.turn+.5)*Math.PI/2
@@ -213,22 +245,26 @@ function roomStops(v){
  const up=v.upper
  const stops=[{target:up?roomPlan.top:roomPlan.bottom,anchor:up?[136,10,-96]:[144,21,-65],kind:'stair',label:up?'下楼':'上楼'}]
  if(!up)stops.push({target:roomPlan.entry,anchor:[28,0,108],kind:'exit',label:'出门'})
- if(v.maid)stops.push({target:[-110,-5],anchor:[-142,34,-6],kind:'maid',label:'酒馆女仆'})
+ if(v.host){
+   const {pos:[x,z],target,name}=v.host
+   stops.push({target,anchor:[x,34,z],kind:v.maid?'maid':'merchant',label:name})
+ }
  return stops
 }
 function drawRoom(c,v,t,way,flight){
- if(v.maid&&v.pose!==maidPose(t)){
-   drawMaid(v.canvas.getContext('2d'),v,t,v.turn,reduced);v.pose=maidPose(t)
- }
+ paintHost(v,t,reduced)
  c.drawImage(v.canvas,0,0)
  drawPath(c,way,p=>roomPoint(v,p),v.s*.43)
  const q=flight?(flight.up?flight.progress:1-flight.progress):0
  const [x,y,z]=flight?v.V([139+4*Math.min(1,q*5),Math.floor(q*16)*4,-53-52*q]):roomPoint(v,hero.pos)
- player(c,x,y,v.s*.77,(a,b,h)=>v.depth[Math.floor(b)*v.w+Math.floor(a)]>z+h/(v.s*Math.sqrt(3))+3.5)
+ player(c,x,y,v.s*.77,(a,b,h)=>{
+   const depth=z+h/(v.s*Math.sqrt(3))
+   return v.depth[Math.floor(b)*v.w+Math.floor(a)]>depth+3.5||hostCovers(v,a,b,depth)
+ })
  if(flight)return
  for(const stop of roomStops(v)){
    const [a,b]=v.V(stop.anchor)
-   if(stop.kind==='maid')continue
+   if(stop.kind==='maid'||stop.kind==='merchant')continue
    chevron(c,a,b+Math.sin(t*3)*3,1.45)
  }
 }

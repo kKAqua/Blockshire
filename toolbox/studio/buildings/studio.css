@@ -173,3 +173,13 @@ body.arranging #bar{flex-shrink:0}
 
 #bar:has(#modelAngle:not([hidden])){flex-shrink:0}
 @media(max-width:760px){#bar:has(#modelAngle:not([hidden])){flex-wrap:wrap;justify-content:center}#bar:has(#modelAngle:not([hidden])) .spacer{display:none}}
+
+body.in-editor header{min-height:45px;padding:4px 12px;gap:8px;background:#101e27}
+body.in-editor header #home,body.in-editor header i,body.in-editor header .tag{display:none}
+body.in-editor header h1{font:600 14px system-ui;color:var(--gold)}
+body.in-editor header button{padding:5px 11px}
+body.in-editor #bar{min-height:44px;padding:5px 10px}
+body.in-editor footer{min-height:58px;padding:7px 12px}
+@media(max-width:810px){body.in-editor aside{top:45px}body.in-editor header{padding-inline:7px}body.in-editor header button{padding-inline:7px}}
+@media(max-width:500px){body.in-editor header h1{display:none}body.in-editor footer{padding-inline:6px}body:not(.in-editor) header:has(#gallery) h1{display:none}body:not(.in-editor) header{overflow-x:auto}}
+@media(max-height:540px){body.in-editor header{min-height:36px;padding-block:2px}body.in-editor aside{top:36px}body.in-editor #bar{min-height:38px;padding-block:3px}body.in-editor footer{min-height:40px;padding:4px 7px}}

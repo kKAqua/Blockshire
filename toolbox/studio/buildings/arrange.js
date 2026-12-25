@@ -44,7 +44,7 @@ function installPlan(doc){
 function checkPlan(){return sceneryIssue()||layoutIssue()}
 async function loadPublishedPlan(){
   try{
-    const response=await fetch(planFileName+'?v=published1')
+    const response=await fetch(planFileName+'?v=published2')
     if(!response.ok)throw Error()
     const doc=await response.json()
     if(doc.version!==2)invalidPlan()
@@ -164,6 +164,17 @@ function startPlan(shared=null){
   if(overhead()){
     cam.zoom=2.45;cam.anchor=[1110,810];reposition()
   }
+}
+function previewSavedLayout(){
+  if(!ui.ready||edit.drag)return false
+  finishAngle()
+  try{
+    const saved=localStorage.getItem(planKey)
+    if(saved&&samePlan(JSON.parse(saved),packPlan()))return true
+  }catch{}
+  if(!edit.active)startPlan()
+  notify('请先点右上角「保存布局」，再试玩当前布局。',4100)
+  return false
 }
 function finishPlan(keep){
   if(!edit.active||edit.drag)return
@@ -306,7 +317,10 @@ function bindPlan(){
   addEventListener('blur',()=>edit.space=false)
   display.addEventListener('contextmenu',e=>{if(edit.active){e.preventDefault();selectMode()}})
   el('arrange').disabled=false
-  el('arrange').onclick=()=>startPlan()
+  el('arrange').onclick=()=>{
+    if(inEditor)return startPlan()
+    location.assign(editorLayout(ui.published?new URL(shareURL()).hash:'#arrange'))
+  }
   el('cancelPlan').onclick=()=>finishPlan(false)
   el('storePlan').onclick=()=>finishPlan(true)
   el('rotateLeft').onclick=()=>turnLot(-1)
@@ -341,7 +355,7 @@ function bindPlan(){
   el('sharePlan').onclick=async()=>{
     const issue=checkPlan()
     if(issue)return notify(issue,4000)
-    const url=shareURL()
+    const url=inEditor?editorLayout(new URL(shareURL()).hash):shareURL()
     try{await navigator.clipboard.writeText(url);notify('已复制布局链接，打开链接即可查看')}
     catch{window.prompt('复制布局链接',url)}
   }

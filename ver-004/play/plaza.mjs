@@ -1,9 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=fd5ad32f5e31fe52'
-import {connectTrail} from './scout.mjs?v=fd5ad32f5e31fe52'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=fd5ad32f5e31fe52'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=fd5ad32f5e31fe52'
-import {readLook} from './wardrobe-wallet.mjs?v=fd5ad32f5e31fe52'
-import {applyLook,initialLook} from './wardrobe-art.mjs?v=fd5ad32f5e31fe52'
+import {mountWorld} from './world/index.mjs?v=60ac9e0e38178c94'
+import {connectTrail} from './scout.mjs?v=60ac9e0e38178c94'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=60ac9e0e38178c94'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=60ac9e0e38178c94'
+import {readLook} from './wardrobe-wallet.mjs?v=60ac9e0e38178c94'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=60ac9e0e38178c94'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -79,7 +79,7 @@ function loadSculptures(){
 }
 
 export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings,shopDemo,sendShop}){
-  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true
+  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true,venue=''
   const peers=new Map(),styles=new Map()
   let reads=0
   function displayPeer(id,hero,look){
@@ -258,7 +258,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     chat=entry=status=onlineButton=null
   }
   function connect(){
-    if(!active||!send||network)return
+    if(!active||!send||network||venue)return
     chat=add($('game'),'div',null,'plaza-chat')
     const rail=add(chat,'div')
     status=btn(rail,'Joining…',roster)
@@ -291,7 +291,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(latest)network.update({...latest,profile:profile()})
   }
   function receive(m){
-    if(!send||visit||!active)return
+    if(!send||visit||!active||venue&&m.cmd!==venue)return
     if(m.cmd==='pose'){
       if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||m.x<0||m.y<0||m.x>3300||m.y>1472)return
       latest={x:m.x,y:m.y,dir:m.dir,moving:!!m.moving}
@@ -300,9 +300,9 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     }
     if($('panel').open||$('review').open)return
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
-      const post=send
-      const current=()=>active&&!visit&&send===post
-      import('./boutiques.mjs?v=fd5ad32f5e31fe52').then(({showBoutique})=>{
+      const post=send,openedAt=venue
+      const current=()=>active&&!visit&&send===post&&venue===openedAt
+      import('./boutiques.mjs?v=60ac9e0e38178c94').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
           return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})
@@ -313,7 +313,15 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='discard')discard()
     if(m.cmd==='inspect'&&(m.id==='self'||peers.has(m.id)))inspect(m.id)
   }
+  function setVenue(id){
+    if(venue===id)return
+    venue=id
+    latest=null
+    if(venue)disconnect()
+    else connect()
+  }
   function leave(){
+    venue=''
     const end=visit?.leave
     disconnect()
     send=latest=null
@@ -324,5 +332,5 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     sky=value
     visit?.syncLight(value)
   }
-  return {syncLight,join(post){send=post;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
+  return {syncLight,setVenue,join(post,id=''){send=post;venue=id;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
 }

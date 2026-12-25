@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#181c22">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>BlockShire Editor · Ver. 003</title>
+<title>BlockShire Editor · Ver. 004</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
-<link rel="stylesheet" href="./workspace.css?v=economy1">
+<link rel="stylesheet" href="./workspace.css?v=street4">
 <script src="../toolbox/catalog.js?v=opbuy1"></script>
-<script src="../toolbox/bridge.js?v=e2b7d7ec7eef" data-tool="editor" data-bar="off"></script>
+<script src="../toolbox/bridge.js?v=863e1bc979d6" data-tool="editor" data-bar="off"></script>
 </head>
 <body>
 <header class="workspace">
@@ -43,14 +43,24 @@
   </div>
 </header>
 <main>
-  <section id="design" role="tabpanel" aria-labelledby="tab-design"></section>
+  <section id="design" role="tabpanel" aria-labelledby="tab-design">
+    <div id="scene-tools" hidden>
+      <label for="scene-list">场景</label>
+      <select id="scene-list" aria-label="选择 Ver. 004 场景"></select>
+      <button id="place-plaza" type="button" title="布置广场的建筑、景物和石板路">布置广场</button>
+      <button id="test-plaza" type="button" hidden title="先保存布局，再用游戏角色试玩这份本机布局">试玩本机布局</button>
+      <span id="scene-tag" role="status"></span>
+      <a id="building-records" href="../toolbox/studio/buildings/" target="_blank" rel="noopener">建筑档案 ↗</a>
+      <button id="layer-tools" type="button" title="打开原项目的图层、资产和连接图编辑器">旧版图层</button>
+    </div>
+  </section>
   <section id="encounters" role="tabpanel" aria-labelledby="tab-encounters" hidden></section>
   <section id="play" role="tabpanel" aria-labelledby="tab-play" hidden></section>
   <section id="review" role="tabpanel" aria-labelledby="tab-review" hidden></section>
   <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
   <noscript>请启用 JavaScript。</noscript>
 </main>
-<script type="module" src="./workspace.mjs?v=e2b7d7ec7eef"></script>
+<script type="module" src="./workspace.mjs?v=863e1bc979d6"></script>
 <dialog id="economy-preview" aria-label="SEED 经济试算">
   <button id="dismiss-economy" aria-label="关闭经济试算" autofocus>关闭 ×</button>
   <bs-economy mode="editor"></bs-economy>

@@ -1,7 +1,7 @@
-import {mealNames} from './tavern.mjs?v=fd5ad32f5e31fe52'
-import {presentOffer} from './admission.mjs?v=fd5ad32f5e31fe52'
-import {node,button,units} from './panels.mjs?v=fd5ad32f5e31fe52'
-import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=fd5ad32f5e31fe52'
+import {mealNames} from './tavern.mjs?v=60ac9e0e38178c94'
+import {presentOffer} from './admission.mjs?v=60ac9e0e38178c94'
+import {node,button,units} from './panels.mjs?v=60ac9e0e38178c94'
+import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=60ac9e0e38178c94'
 import {paymentPlan} from './session.mjs?v=buyback1'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',

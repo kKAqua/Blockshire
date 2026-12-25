@@ -1,7 +1,7 @@
-import {receipt,seedWei,treasuryBalance} from './practice.mjs?v=fd5ad32f5e31fe52'
+import {receipt,seedWei,treasuryBalance} from './practice.mjs?v=60ac9e0e38178c94'
 // The Editor has no signer and never reads wallet funds. Practice outcomes live
 // only as long as their training farm. The wallet build reads a single block.
-import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs?v=fd5ad32f5e31fe52'
+import {practiceInventory,deliverPracticePrize} from './discard-practice.mjs?v=60ac9e0e38178c94'
 const unit=10n**18n
 const month=30n*900n
 const choices=[1,5,10]

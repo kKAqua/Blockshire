@@ -1,9 +1,9 @@
 // OUTFIT-08 · High Collar Cloak. Single garment with a red facing.
 // A raised collar and black folds frame the head and moving shoulders.
-import {frontHands} from './body.mjs?v=fd5ad32f5e31fe52'
-import {steps} from './side.mjs?v=fd5ad32f5e31fe52'
-import {palm} from './wardrobe.mjs?v=fd5ad32f5e31fe52'
-import {malePalette} from './male.mjs?v=fd5ad32f5e31fe52'
+import {frontHands} from './body.mjs?v=60ac9e0e38178c94'
+import {steps} from './side.mjs?v=60ac9e0e38178c94'
+import {palm} from './wardrobe.mjs?v=60ac9e0e38178c94'
+import {malePalette} from './male.mjs?v=60ac9e0e38178c94'
 const fabric={
  K:malePalette.K,D:'#19141f',B:'#26202e',M:'#3d3445',H:'#63556b',
  A:'#580f29',S:'#aa1636',R:'#da2034',L:'#ff534a',

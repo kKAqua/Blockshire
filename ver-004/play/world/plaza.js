@@ -2,7 +2,7 @@
 // Do not load models on farms or read a Studio draft in the player.
 {
   const street=document.currentScript?.dataset?.street
-  globalThis.loadRiverMarket=async function(){
+  globalThis.loadRiverMarket=async function(draft){
     if(!street)return null
     try{
       await new Promise((resolve,reject)=>{
@@ -10,7 +10,7 @@
         script.onload=resolve;script.onerror=reject;script.src=street
         document.head.append(script)
       })
-      return await globalThis.createRiverStreet()
+      return await globalThis.createRiverStreet(draft)
     }catch(error){
       console.warn('Published plaza unavailable, using the classic market.',error)
       return null
@@ -28,13 +28,20 @@ globalThis.plazaPosition=function(x,y){
 }
 globalThis.createSquare=function({scene,BS,people,reduced,river,locals=[],merchants}){
   document.body.classList?.add('in-plaza')
-  if(river&&document.body.dataset)document.body.dataset.plaza='published'
+  if(river&&document.body.dataset)document.body.dataset.plaza=river.preview?'draft':'published'
   const pool=river?null:makeWishingPool(),bin=river?null:makePlazaBin(),peers=new Map(),bubbles=new Map()
   const booths=[['tailor',892],['furnisher',1310]].map(([id,x])=>({id,x}))
   const send=payload=>parent.postMessage({channel:'blockshire:world:3',type:'plaza',...payload},location.origin)
   const dist=(x,y)=>Math.hypot((x-1156)/238,(y-680)/132)
   const faces={left:'left',right:'right',down:'front',up:'back'}
   let last=-Infinity,figure='sprout',art,actors=[],size,me
+  let inside=''
+  function venue(id){
+    inside=id
+    for(const {el} of bubbles.values())el.remove()
+    bubbles.clear();peers.clear();actors=[];last=-Infinity
+    send({type:'venue',id})
+  }
   const look=who=>who.id==='self'?me:peers.get(who.id)
   function bubble(id,text){
     bubbles.get(id)?.el.remove()
@@ -53,6 +60,7 @@ globalThis.createSquare=function({scene,BS,people,reduced,river,locals=[],mercha
   function receive({data,origin,source}){
     if(source!==parent||origin!==location.origin||data?.channel!=='blockshire:world:3'||data.type!=='square')return
     const {cmd,id,pose}=data
+    if(inside&&cmd!=='statue')return
     if(cmd==='leave')return remove(id)
     if(cmd==='dress'){
       const peer=peers.get(id)
@@ -85,13 +93,15 @@ globalThis.createSquare=function({scene,BS,people,reduced,river,locals=[],mercha
   }
   addEventListener('message',receive)
   addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.repeat&&!document.getElementById('plaza-notices')?.open){e.preventDefault();send({cmd:'chat'})}
+    if(!inside&&e.key==='Enter'&&!e.repeat&&!document.getElementById('plaza-notices')?.open){e.preventDefault();send({cmd:'chat'})}
   })
   return {
+    venue,
     arrival(spawn){
       const entry=new URLSearchParams(BS.query).get('arrival')
       if(river){
-        const at=river.arrival(entry)
+        const destination=entry?.replace(/^(inside|upper)-/,'')
+        const at=river.arrival(destination==='tavern'?'inn':destination)
         if(at)return at
         if(spawn&&Number.isFinite(spawn.x)&&Number.isFinite(spawn.y)&&Math.hypot(spawn.x-756,spawn.y-668)>140)
           return river.nearest(...plazaPosition(spawn.x,spawn.y))
@@ -159,6 +169,7 @@ globalThis.createSquare=function({scene,BS,people,reduced,river,locals=[],mercha
       }
       actors.sort((a,b)=>a.y-b.y)
       const draw=(a,ctx=c)=>{
+        if(a.smith)return river.paintSmith(ctx,a.x,a.y,reduced?0:t,a.size)
         if(a.row!=null)return drawMerchants(ctx,t,reduced,[a],merchants)
         if(a===me)BS.follow(c,player,t,2*scale)
         cast(a.hero,a.x,a.y,a.face,size,a.walk,a.stride,true,a.dressed,...(ctx===c?[]:[ctx]))

@@ -51,9 +51,9 @@ function inBank(x,y,bank){
 const indoorSolids=new WeakMap()
 function roomSolids(room){
   if(indoorSolids.has(room))return indoorSolids.get(room)
-  const {stairX,stairZ,maid}=roomPlan
+  const {stairX,stairZ}=roomPlan
   const list=[[stairX+53,stairZ-17.5,13,28.5]]
-  if(room.maid)list.push([...maid,6,6])
+  if(room.host)list.push([...room.host.pos,6,6])
   for(const p of room.parts){
     if(p.hidden||p.type==='wall'||p.type==='rug'||p.type==='shelf'||p.type==='accent')continue
     list.push([p.x,p.z,p.w/2+3,p.d/2+3])

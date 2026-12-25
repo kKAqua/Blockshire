@@ -1,6 +1,6 @@
 // HAT-03 · Crescent. One gold pin, aligned at the visible temple on
 // each rig. The icon and the three poses share the same pixel pattern.
-import {stamp} from './features.mjs?v=fd5ad32f5e31fe52'
+import {stamp} from './features.mjs?v=60ac9e0e38178c94'
 const gold={K:'#32192d',S:'#aa502e',A:'#db783b',G:'#f4af49',Y:'#ffe391',H:'#fff9cb'}
 const moon=[
  [1,'KKKK'],

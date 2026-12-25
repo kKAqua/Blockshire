@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=fd5ad32f5e31fe52'
-import {OUTLINES} from '../room-outlines.mjs?v=fd5ad32f5e31fe52'
-import {inside} from '../interior.mjs?v=fd5ad32f5e31fe52'
-import {ROOM_PLANS} from '../room-plans.mjs?v=fd5ad32f5e31fe52'
-import {roomId} from '../vitality.mjs?v=fd5ad32f5e31fe52'
-import {spriteChange} from './look.mjs?v=fd5ad32f5e31fe52'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=60ac9e0e38178c94'
+import {OUTLINES} from '../room-outlines.mjs?v=60ac9e0e38178c94'
+import {inside} from '../interior.mjs?v=60ac9e0e38178c94'
+import {ROOM_PLANS} from '../room-plans.mjs?v=60ac9e0e38178c94'
+import {roomId} from '../vitality.mjs?v=60ac9e0e38178c94'
+import {spriteChange} from './look.mjs?v=60ac9e0e38178c94'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -12,6 +12,22 @@ const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
 const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
 const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const title=s=>s.kind==='market'?'Market':s.name
+const venueNames={tavern:'The Blue Lantern',forge:'Workshop',tailor:'Clothing Shop',furnisher:'Furniture Shop',fishery:'River Fishery'}
+
+// Drafts live only in this browser's authoring preview. The isolated renderer
+// validates coordinates, catalogue IDs, entry paths and footprints a second time.
+export function previewPlaza(){
+  try{
+    if(typeof location==='undefined'||!location.pathname?.endsWith('/editor.html'))return
+    if(new URLSearchParams(location.search).get('previewLayout')!=='1')return
+    const raw=localStorage.getItem('blockshire.studio.plaza.004.1')
+    if(!raw||raw.length>120000)return {}
+    const doc=JSON.parse(raw)
+    if(doc?.version===2&&doc.buildings?.length===10&&doc.scenery?.length<=180&&Array.isArray(doc.paving))
+      return {version:2,buildings:doc.buildings,scenery:doc.scenery,paving:doc.paving}
+    return {}
+  }catch{return {}}
+}
 export function resolveScene(project,gear,id) {
   let {region,house}=gear
   if(!valid(house,0,2)||!valid(region,0,2)||!valid(gear.hero,0,12))return null
@@ -102,7 +118,12 @@ export function bedroomScene(scene,data){
 }
 export function mountWorld(container,initial,interact) {
   let data={},frame,scene,pose,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
-  let editing=false,button,decorStamp
+  let editing=false,button,decorStamp,venue=''
+  function reportScene(){
+    const tavern=venue==='tavern'
+    interact('scene',{id:tavern?'tavern-0':scene.id,name:venueNames[venue]||title(scene),
+      kind:tavern?'tavern':scene.kind})
+  }
   // The in-scene reading panel sits above the shell's HUD until dismissal.
   let priorLayer
   function bulletin(visible){
@@ -146,7 +167,7 @@ export function mountWorld(container,initial,interact) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=fd5ad32f5e31fe52').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=60ac9e0e38178c94').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -194,27 +215,32 @@ export function mountWorld(container,initial,interact) {
   }
   function travel(id,gate){
     if(closed)return false
-    const dest=resolveScene(data.project,data,id)
+    // Map shortcuts and Editor entry points use the same two-storey rooms
+    // as street doors. Native legacy links retain their standalone renderer.
+    const shortcut=!gate&&(id==='workshop'?'forge':id==='tavern'||id==='tavern-0'?'tavern':'')
+    const square=shortcut&&resolveScene(data.project,data,'market')
+    const useRoom=square&&square.kind==='market'&&!square.settings?.background
+    const dest=useRoom?square:resolveScene(data.project,data,id)
     if(!dest||!data.cast?.length)return false
     if(data.visiting&&!['farm','ranch','room'].includes(dest.kind))return false
     bulletin(false)
     data.plaza?.leave()
     const prev=scene
     if(prev?.id!==dest.id||data.sleeping||data.visiting)pose=null
-    scene=dest;loaded=false;pendingLook=null;editing=false;button=null
+    scene=dest;loaded=false;pendingLook=null;editing=false;button=null;venue=''
     clearTimeout(timer)
     frame=document.createElement('iframe')
     frame.title=title(scene)
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=6bed2098bbe8c2f4',import.meta.url).href
+    frame.src=new URL('scene.html?v=35d7eefc03976dca',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
       pendingLook=null
-      const arrival=scene.kind==='market'&&['counter','fishery','bridge','stalls'].includes(gate)?gate:
+      const arrival=useRoom?'inside-'+shortcut:scene.kind==='market'&&['counter','fishery','bridge','stalls'].includes(gate)?gate:
         scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
         !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
         prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
@@ -228,7 +254,8 @@ export function mountWorld(container,initial,interact) {
           !view.interior.props.some(p=>p.base&&inside(p.base,pose.x,pose.y)))view.interior.pose=pose
       const board=view.interior?.sheet
       const assets=board?{...art,['estate/'+board+'.webp']:background(board)}:art
-      send({type:'boot',...lighting(),scene:view,arrival,fromRoom,flags,seen:[...seen],cast,art:assets,gear:{hero,house,region},state})
+      const plazaDraft=scene.kind==='market'&&!data.visiting?previewPlaza():undefined
+      send({type:'boot',...lighting(),scene:view,arrival,plazaDraft,fromRoom,flags,seen:[...seen],cast,art:assets,gear:{hero,house,region},state})
     },{once:true})
     frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
     timer=setTimeout(fail,35000)
@@ -239,11 +266,20 @@ export function mountWorld(container,initial,interact) {
     if(!frame||closed||event.source!==frame.contentWindow||event.origin!=='null'||event.data?.channel!==channel)return
     const m=event.data
     if(m.type==='error')return fail()
+    if(m.type==='venue'&&scene.kind==='market'&&!data.visiting){
+      if(typeof m.id!=='string'||(m.id&&!Object.hasOwn(venueNames,m.id))||venue===m.id)return
+      venue=m.id
+      if(loaded){
+        data.plaza?.setVenue?.(venue)
+        reportScene()
+      }
+      return
+    }
     if(m.type==='ready'&&!loaded){
       clearTimeout(timer)
       loaded=true;seen.add(scene.id)
       if(pendingLook){send(pendingLook);pendingLook=null}
-      interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      reportScene()
       // Keep layout controls with the shell HUD and the existing room alive.
       if(scene.kind==='room'&&!data.visiting&&!data.sleeping&&container.append){
         button=document.createElement('button')
@@ -257,7 +293,7 @@ export function mountWorld(container,initial,interact) {
         }
         container.append(button)
       }
-      if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}))
+      if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}),venue)
       focus()
       update({})
       return
@@ -284,7 +320,12 @@ export function mountWorld(container,initial,interact) {
       const intent=readInteraction(m)
       if(intent?.[0]==='paidRename'&&scene.kind!=='market')return
       if(intent?.[0]==='mailbox'&&scene.kind!=='farm')return
-      if(intent?.[0]==='npc'&&intent[1].npcId===2&&scene.kind!=='market')return
+      if(intent?.[0]==='npc'){
+        const npc=intent[1].npcId
+        if(npc===1&&venue!=='tavern'&&scene.kind!=='tavern')return
+        if(npc===2&&(scene.kind!=='market'||venue&&venue!=='forge'))return
+        if(npc===3&&venue)return
+      }
       if(intent)interact(...intent)
     }
   }
@@ -330,7 +371,7 @@ export function mountWorld(container,initial,interact) {
     if(!loaded)return
     const current=frame
     queueMicrotask(()=>{
-      if(!closed&&loaded&&frame===current)interact('scene',{id:scene.id,name:title(scene),kind:scene.kind})
+      if(!closed&&loaded&&frame===current)reportScene()
     })
   }
   return {update,travel,focus,adopt,arrange,destroy(){

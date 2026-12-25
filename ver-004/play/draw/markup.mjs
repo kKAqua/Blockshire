@@ -1,4 +1,4 @@
-import {pools} from './pools.mjs?v=fd5ad32f5e31fe52'
+import {pools} from './pools.mjs?v=60ac9e0e38178c94'
 // All menu icons share the same integer grid. Keep the established sprout
 // wordmark separate from the controls and the collectible seals.
 const paths={
