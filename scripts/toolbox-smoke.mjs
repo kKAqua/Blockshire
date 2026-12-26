@@ -5,6 +5,48 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',hea
 const context=await browser.newContext()
 const pages=[],errors=[]
 
+async function checkBoutiqueGrid(page,store,shop){
+  const original=page.viewportSize()
+  try{
+    for(const [width,height] of [[1156,790],[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      const report=await store.evaluate(async panel=>{
+        await document.fonts.ready
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        const grid=panel.querySelector('.bt-grid')
+        const cards=[...grid.querySelectorAll('.bt-card')]
+        const issues=[]
+        const rect=e=>e.getBoundingClientRect()
+        const fits=(r,b)=>r.width>0&&r.height>0&&r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1
+        let last=null
+        for(const card of cards){
+          const box=rect(card)
+          const parts=['img, canvas','span','small'].map(selector=>rect(card.querySelector(selector)))
+          if(!parts.every(r=>fits(r,box))||parts[0].bottom>parts[1].top+1||parts[1].bottom>parts[2].top+1)
+            issues.push([card.textContent,'overlapping content',box.height])
+          if(last&&box.left<last.right-1&&box.top<last.bottom-1)issues.push([card.textContent,'overlapping rows'])
+          last=box
+        }
+        if(!grid.clientHeight||grid.scrollHeight<=grid.clientHeight||grid.scrollWidth>grid.clientWidth+1)
+          issues.push(['scroll area',grid.clientWidth,grid.scrollWidth,grid.clientHeight,grid.scrollHeight])
+        return {issues,frame:innerWidth,rows:new Set(cards.map(c=>Math.round(rect(c).top))).size,cardHeight:rect(cards[0]).height}
+      })
+      console.log(shop,width,height,report)
+      assert.deepEqual(report.issues,[],shop+' at '+width+'×'+height)
+    }
+    const result=await store.evaluate(panel=>{
+      const list=()=>panel.querySelector('.bt-grid')
+      const last=list().lastElementChild
+      const title=last.querySelector('span').textContent
+      list().scrollTop=list().scrollHeight
+      last.click()
+      return list().scrollTop>0&&list().lastElementChild.getAttribute('aria-pressed')==='true'&&
+        panel.querySelector('.bt-details strong').textContent===title
+    })
+    assert(result,shop+' lost the last item when scrolling and selecting')
+  }finally{if(original)await page.setViewportSize(original)}
+}
+
 async function checkInteriors(){
   const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
   try{
@@ -467,6 +509,7 @@ try{
     await scene.locator('[data-room-stop="merchant"]').click()
     await store.locator('.bt-card').first().waitFor({timeout:20000})
     assert.equal(await store.locator('.bt-card').count(),spot==='tailor'?16:furnitureCount)
+    await checkBoutiqueGrid(editor,store,shop)
     if(spot==='furnisher'){
       const curtains=store.locator('.bt-card').filter({hasText:'Curtain wardrobe'})
       assert.match(await curtains.textContent(),/73 SEED/)
