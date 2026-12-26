@@ -1,8 +1,8 @@
-import {practiceBeer,updateBeer} from './beer.mjs?v=2a29bcac484d7862'
-import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=2a29bcac484d7862'
-import {drawCost,mealBonus} from './tavern.mjs?v=2a29bcac484d7862'
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=2a29bcac484d7862'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=2a29bcac484d7862'
+import {practiceBeer,updateBeer} from './beer.mjs?v=8e7c9b46398ede94'
+import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=8e7c9b46398ede94'
+import {drawCost,mealBonus} from './tavern.mjs?v=8e7c9b46398ede94'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=8e7c9b46398ede94'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=8e7c9b46398ede94'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.
@@ -20,8 +20,7 @@ export const rules = Object.freeze({
   buybackBps:Object.freeze([5000,3500,2000,500,0]),
   chickenCost: 45, clearFee: 2
 })
-// Only the Editor may supply a Dashboard snapshot. The lesson models wheat
-// and regional starter crops plus chickens. Never copy live usage.
+// Only the Editor may supply a Dashboard snapshot. Never copy live usage.
 // Region is the local climate index, independent of the selected token.
 export const wheatTicks=s=>[1800,2250,3375][s.climate]??rules.period
 export const chickenTicks=s=>s.climate===2?2250:rules.period
@@ -34,7 +33,7 @@ const defaults=()=>({
   cultivation:defaultLand(),
   operatingAt:0,starterCounts:[...defaultCounts],regionalRegrowth:{},regrowth:[1,10000],livestock:rules.livestock,buybackBps:rules.buybackBps,
   chickenCost:rules.chickenCost,officialChickenPrice:rules.chickenCost,clearFee:rules.clearFee,
-  lifespans:{3000:rules.cropLife,3002:rules.cropLife,3007:rules.cropLife,5000:rules.animalLife},feederPrice:rules.feederPrice,
+  lifespans:{...Object.fromEntries(cropNames.map((_,i)=>[3000+i,rules.cropLife])),5000:rules.animalLife},feederPrice:rules.feederPrice,
   care:{hunger:rules.hunger,stop:rules.stop,critical:rules.critical,death:rules.death,mealCapacity:rules.mealCapacity}
 })
 const amount=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max
@@ -60,7 +59,7 @@ function previewTerms(record){
     !Array.from(land.tiers).every(x=>Array.isArray(x)&&x.length===2&&amount(x[0],1,1000000)&&amount(x[1],1,land.life)))return
   if(!Array.isArray(regrowth)||regrowth.length!==2||!amount(regrowth[0],1,8)||!amount(regrowth[1],5000,20000))return
   const regionalRegrowth={},regionalLife={}
-  for(const crop of [2,7]){
+  for(let crop=1;crop<cropNames.length;crop++){
     const term=record.regrowth?.[crop],life=lifespans[3000+crop]
     if(Array.isArray(term)&&term.length===2&&amount(term[0],1,8)&&amount(term[1],5000,20000))regionalRegrowth[crop]=term.slice()
     regionalLife[3000+crop]=amount(life,1,31536000)?life:rules.cropLife
@@ -159,25 +158,54 @@ export function feedSchedule(pen,from,until=Number.MAX_SAFE_INTEGER){
   }
   return {meals,cursor,lastFed,next}
 }
+const cropNames=['Wheat','Carrot','Potato','Tomato','Corn','Pumpkin','Strawberry','Sugarcane',
+  'Banana','Pineapple','Coconut','Coffee','Blueberry','Cranberry','Frost Flower','Clover']
+const cropKey=name=>name.toLowerCase().replace(' ','')
+// Standalone tutorials have no release catalogue. Only their three original
+// regional starters are offered there. The game passes the full release plan.
 export const localCrops={
-  0:{key:'wheat',name:'Wheat',cost:5,units:4,water:1},
-  2:{key:'potato',name:'Potato',cost:12,units:5,water:2},
-  7:{key:'sugarcane',name:'Sugarcane',cost:7,units:5,water:1}
+  0:{cost:rules.seedCost,units:4,water:1,durations:[1800,2250,3375]},
+  2:{cost:12,units:5,water:2,durations:[4500,6750,3600]},
+  7:{cost:7,units:5,water:1,durations:[3375,2700,0]}
+}
+function practiceCrops(crops,water){
+  return cropNames.flatMap((name,crop)=>{
+    const rule=crops?.[crop],key=cropKey(name)
+    if(!crops)return localCrops[crop]?[{crop,key,name,...localCrops[crop]}]:[]
+    const climates=[rule?.plains,rule?.coast,rule?.highlands]
+    if(!amount(rule?.seedCost,5,65535)||!amount(rule.baseBlocks,1,324000)||
+      !amount(rule.units,1,255)||!amount(water?.[crop],1,3)||!amount(rule.buyback,1,65535)||
+      !climates.every(n=>amount(n,0,255)))return []
+    return [{crop,name,key,cost:rule.seedCost,units:rule.units,water:water[crop],
+      sale:rule.buyback*2,durations:climates.map(n=>Math.ceil(rule.baseBlocks*n/10))}]
+  })
 }
 export function planting(s,crop=starterCrops[s.climate??0]){
   const climate=s.climate??0,key=s.activeFarm??0
+  const spec=s.crops.find(c=>c.crop===crop)
+  check(spec,'Choose an available crop.')
   const free=starterLeft(s.starters[s.character],s.starterCounts,climate,key,crop)
-  const duration=crop===0?wheatTicks(s):crop===7?[3375,2700,0][climate]:[4500,6750,3600][climate]
-  return {...localCrops[crop],crop,farm:key,free,rescue:!!free&&recovery(s.starters[s.character]),duration,life:s.lifespans[3000+crop],
+  const duration=spec.durations[climate],life=s.lifespans[3000+crop]
+  const reason=!duration?'Other climate':life<=duration?'Check the maximum lifespan for this design.':''
+  return {...spec,farm:key,free,rescue:!!free&&recovery(s.starters[s.character]),duration,life,owned:s.seeds[crop],reason,
     regrowth:crop===0?s.regrowth:s.regionalRegrowth[crop]??[1,10000]}
 }
-export function createPractice(withPlaza=false,{character=0,starterCounts,usedCharacters=[],plan}={}){
+export function practiceSeedItems(s,rows=[]){
+  return s.crops.map(({crop,name})=>{
+    const id=3000+crop,row=rows.find(r=>r.collection==='Farm'&&Number(r.id)===id)
+    const {reason,cost,owned}=planting(s,crop)
+    return {id,name:row?.name||name+' Seeds',image:row?.image,cost,owned,enabled:!reason,reason}
+  })
+}
+export function createPractice(withPlaza=false,{character=0,starterCounts,usedCharacters=[],plan,crops,cropWater}={}){
   const market=createMarket(plan)
   const s={
-    beer:practiceBeer(plan?.beer),vitals:newVitals(plan?.vitality),carrot:0,corn:0,strawberry:0,milk:0,
+    beer:practiceBeer(plan?.beer),vitals:newVitals(plan?.vitality),milk:0,
+    crops:practiceCrops(crops,cropWater),seeds:cropNames.map(()=>0),
+    ...Object.fromEntries(cropNames.map(name=>[cropKey(name),0])),
     tick:0,_balance:0,get seed(){return this._balance/100},set seed(value){this._balance=Math.round(value*100)},claimed:false,tools:[0,0,0,0,0],market,repairEscrow:0,
     water:rules.wellCapacity,get well(){return 100*this.water/rules.wellCapacity},
-    can:0,bucket:0,wheat:0,sugarcane:0,potato:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
+    can:0,bucket:0,eggs:0,chickens:0,loose:[],serial:0,neighbor:null,
     unlisted:withPlaza?{4000:16,6000:9}:{},
     ...defaults(),operatingRevision:0,animalSales:null,drawReceipts:{seed:0,usdc:0},renameReceipts:0,
     usedCharacters:new Set(usedCharacters),characterNames:{},starters:{},character:null,
@@ -270,14 +298,14 @@ function grow(s,p){
     if(dry>=wither){p.dead=true;p.units=0;return}
     if(until===p.ready){
       p.mature=true
-      p.units=Math.round(localCrops[p.crop].units*(s.rain?1.2:1)*(p.damaged?0.75:1))
+      p.units=Math.round(p.baseUnits*(s.rain?1.2:1)*(p.damaged?0.75:1))
     }
   }
   if(s.tick>=p.expiresAt){p.dead=true;p.mature=false;p.units=0}
 }
 function sow(s,p,expiresAt,harvestsLeft,regrowTicks,duration,crop=p.crop){
   Object.assign(p,field(false),{crop,used:true,plantedAt:s.tick,expiresAt,lastWater:s.tick,
-    checkedAt:s.tick,duration,harvestsLeft,regrowTicks})
+    checkedAt:s.tick,duration,harvestsLeft,regrowTicks,baseUnits:s.crops.find(c=>c.crop===crop).units})
   grow(s,p)
 }
 function age(a,tick){
@@ -405,7 +433,7 @@ function expand(s,i,isPen){
   if(isPen&&s.rain)slot.level=slot.capacity
   return isPen?'Pen '+(i+1)+' opened. The hammer broke.':'Plot '+(i+1)+' opened.'
 }
-export const produceIds={wheat:4000,potato:4002,sugarcane:4007,eggs:6000,carrot:4001,corn:4004,strawberry:4006,milk:6001}
+export const produceIds={...Object.fromEntries(cropNames.map((name,i)=>[cropKey(name),4000+i])),eggs:6000,milk:6001}
 export function produceQuote(s,key,side){
   const id=produceIds[key]
   return quote(s.market,id,side,side==='sell'?s[key]:1)
@@ -431,7 +459,7 @@ function recordProduction(s,plot){
   // Farm token zero is valid. Zero in advance() means no production.
   marketDay(s.market,String(s.activeFarm??0),undefined,plot)
 }
-export function act(s,action,i=0,j=action==='deposit'?1:0){
+export function act(s,action,i=0,j=action==='plant'?starterCrops[s.climate??0]:action==='deposit'?1:0){
   check(Number.isInteger(i)&&Number.isInteger(j),'Select a valid spot.')
   if(s.canPlay===false&&!['cancelAnimal','disposeAnimal','invite'].includes(action))
     throw Error('Equip a character, a farm and its house to play.')
@@ -448,6 +476,15 @@ export function act(s,action,i=0,j=action==='deposit'?1:0){
 }
 function practiceAction(s,action,i,j){
   switch(action){
+    case 'buySeed':{
+      check(j===1,'Buy one seed at a time.')
+      check(s.character!=null,'Equip a character to buy seeds.')
+      const {name,crop,cost,reason}=planting(s,i-3000)
+      check(!reason,reason)
+      pay(s,cost)
+      s.seeds[crop]++
+      return name+' Seeds added to your bag · '+cost+' SEED paid.'
+    }
     case 'rain':
       s.rain=!s.rain
       advance(s,0)
@@ -503,9 +540,10 @@ function practiceAction(s,action,i,j){
     check(p&&!p.locked,'Unlock this plot first.')
     if(action==='plant'){
       check(!p.used,'This plot is occupied.')
-      const spec=planting(s)
+      const spec=planting(s,j)
       const {duration,crop,farm,free,regrowth:[limit,durationBps]}=spec
-      check(s.character!=null&&duration,'Equip a character to plant.')
+      check(s.character!=null,'Equip a character to plant.')
+      check(!spec.reason,spec.reason)
       const expiresAt=expiry(s,3000+crop,duration)
       if(free){
         const r=s.starters[s.character]
@@ -513,13 +551,14 @@ function practiceAction(s,action,i,j){
         r.used=spec.rescue
         r.remaining=free-1
         r.pending++
-      }else pay(s,spec.cost)
+      }else if(spec.owned)s.seeds[crop]--
+      else pay(s,spec.cost)
       sow(s,p,expiresAt,limit,Math.ceil(duration*durationBps/bps),duration,crop)
       p.starter=free?s.character:null
       return spec.name+' planted.'+(free?' '+(free-1)+' free plantings left.':'')
     }
     check(p.used,'Plant a crop first.')
-    const spec=localCrops[p.crop]
+    const spec=s.crops.find(c=>c.crop===p.crop)
     if(action==='harvest'){
       check(p.dead||p.mature,'The crop is still growing.')
       tool(s,4)

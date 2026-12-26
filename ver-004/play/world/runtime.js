@@ -4588,10 +4588,12 @@ function createEstate(canvas,hooks={}){
     const b=canvas.getBoundingClientRect()
     return {x:(clientX-b.left)*view.w/b.width+view.x,y:(clientY-b.top)*view.h/b.height+view.y}
   }
+  const onHero=({x,y})=>s.actor&&!s.heroHidden&&BS.heroAt(x,y,s.actor.x,s.actor.y,s.actorScale)
   function hover(e){
     if(editing()||!view||s.climbing||blocked())return
     cursor=e
-    const h=e?pick(proj(e)):null
+    const p=e&&proj(e)
+    const h=p&&onHero(p)?{kind:'hero'}:p?pick(p):null
     s.hover=h
     canvas.style.cursor=h?'pointer':''
     hooks.onHover?.(h,e)
@@ -4601,6 +4603,7 @@ function createEstate(canvas,hooks={}){
     canvas.focus({preventScroll:true})
     canvas.setPointerCapture(e.pointerId)
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,start:proj(e)}
+    drag.inspect=onHero(drag.start)
   })
   on(canvas,'pointermove',e=>{
     if(editing()||!view||s.climbing||blocked()||!e.isPrimary)return
@@ -4615,9 +4618,11 @@ function createEstate(canvas,hooks={}){
   })
   on(canvas,'pointerup',e=>{
     if(drag?.id!==e.pointerId)return
-    const {active,start}=drag
+    const {active,start,inspect}=drag
     drag=null;hooks.onStick?.(null)
-    if(!active&&!blocked())go(start,pick(start))
+    if(active||blocked()||editing())return
+    if(inspect){stop();hover(null);return BS.inspectSelf()}
+    go(start,pick(start))
   })
   on(canvas,'pointerleave',()=>hover(null))
   on(canvas,'pointercancel',()=>{stop();hooks.onStick?.(null)})
@@ -4921,6 +4926,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   // A building door changes the local scene only. The shop is dispatched
   // separately, after walking up to its ground-floor attendant.
   const rooms=river?.createInterior({scene,c,cast,hero:()=>state.hero,scale:()=>heroScale,
+    heroAt:BS.heroAt,inspectSelf:BS.inspectSelf,
     serve(id){
       if(!rooms.active||rooms.upper||rooms.id!==id)return
       if(id==='tailor'||id==='furnisher')return square.inspect(id)
@@ -4982,7 +4988,10 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       Object.assign(view,{x:0,y:0,w:W,h:H,z:w/W})
       return
     }
-    const base=max(w/1672,min(h/941,max(w/564,h/1190)))
+    // Use the farm's live viewport, including its portrait and ultrawide limits.
+    // A sprite pixel spans two street units and one farm unit, for every rig.
+    const farm=use('estate/geometry.mjs').frameFor(player,clamp(w/h,.3,4.5),false,0,1,null,0)
+    const base=h/(2*farm.h)
     // Fill the viewport without stretching the map. The camera follows on either cropped axis.
     const z=base*zoom
     view.w=w/z;view.h=h/z;view.z=z;view.followZ=z
@@ -5632,13 +5641,17 @@ async function createLantern(canvas,{hero,floor,change,chime,interact,night=fals
     return [view.x+(e.clientX-rect.left)*view.w/rect.width,view.y+(e.clientY-rect.top)*view.h/rect.height]
   }
   function hit([x,y]){
+    const self=BS.heroAt(x,y,actor.x,actor.y,pixel*heroScale)
+    if(self&&actor.y>=maid.y)return 'self'
     if(hasMaid()&&Math.abs(x-maid.x)<15*maid.scale&&y>maid.y-39*maid.scale&&y<maid.y+9*maid.scale)return 'maid'
+    if(self)return 'self'
     if(dist([x,y],arrows[floor])<14||inside(stairAreas[floor],x,y))return 'stairs'
     if(floor&&dist([x,y],world(330,141))<72*unit)return 'window'
     return null
   }
   function walkTo(pos){
     action=hit(pos)
+    if(action==='self'){action=null;return BS.inspectSelf()}
     if(action&&action===nearby())return use(action)
     const target=action==='stairs'?stairs[floor]:action==='window'?windowSpot:action==='maid'?approach():pos
     route=path(valid,xy(),target)
@@ -5648,7 +5661,7 @@ async function createLantern(canvas,{hero,floor,change,chime,interact,night=fals
     if(editing()||paused||!view||e.button!==0||pointer)return
     endTour();stop();guide=false;clearSpeech()
     canvas.focus({preventScroll:true})
-    if(e.pointerType==='mouse')return walkTo(point(e))
+    if(e.pointerType==='mouse'&&hit(point(e))!=='self')return walkTo(point(e))
     canvas.setPointerCapture(e.pointerId)
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,pos:point(e)}
   })
@@ -5805,7 +5818,28 @@ function press(e,held){
 window.addEventListener('keydown',e=>press(e,true))
 window.addEventListener('keyup',e=>press(e,false))
 window.addEventListener('blur',()=>keys.clear())
+let pressSelf
+function onHero(e){
+ const r=c.getBoundingClientRect()
+ return BS.heroAt((e.clientX-r.x)*w/r.width,(e.clientY-r.y)*h/r.height,a.x,a.y,BS.settings.heroScale)
+}
+c.addEventListener('pointermove',e=>{
+ if(e.pointerType==='mouse')c.style.cursor=onHero(e)?'pointer':''
+ if(pressSelf?.id===e.pointerId&&Math.hypot(e.clientX-pressSelf.x,e.clientY-pressSelf.y)>10)pressSelf=null
+})
+c.addEventListener('pointercancel',()=>{pressSelf=null})
+c.addEventListener('pointerup',e=>{
+ if(pressSelf?.id!==e.pointerId)return
+ pressSelf=null;BS.inspectSelf()
+})
 c.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.isPrimary)return
+ pressSelf=null
+ if(onHero(e)){
+   target=null;c.focus();c.setPointerCapture(e.pointerId)
+   pressSelf={id:e.pointerId,x:e.clientX,y:e.clientY}
+   return
+ }
  const r=c.getBoundingClientRect()
  target={x:(e.clientX-r.x)*w/r.width,y:(e.clientY-r.y)*h/r.height}
  c.focus()
@@ -5965,8 +5999,29 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     return key!=='npc-home'&&!item.hidden&&!item.deleted&&conditions(item.when)
   }
   let ready=false
+  // Genesis sprites share the same sole anchor. Ignore the extra transparent
+  // rows in older sheets, and leave room to tap the ground next to the feet.
+  function heroAt(x,y,ax,ay,pitch=1){
+    if(!ready||BS.arranging||!visible('hero')||!(pitch>0))return false
+    const rise=(ay-y)/pitch
+    return rise>=-2&&rise<=40&&Math.abs(x-ax)<=(rise<16?10:14)*pitch
+  }
+  function inspectSelf(){
+    if(!ready||BS.arranging)return
+    hint(null)
+    send({type:'plaza',cmd:'inspect',id:'self'})
+  }
+  // Transparent links (bed, wardrobe, gates) sit above the walk canvas.
+  // Only a pointer over the visible actor supersedes one of these links.
+  function overHero(e){
+    if(!e?.detail||!view?.actor||scene.kind==='market')return false
+    const {left,top,width,height}=canvas.getBoundingClientRect()
+    const x=view.x+(e.clientX-left)*view.w/width,y=view.y+(e.clientY-top)*view.h/height
+    const scale=clamp(settings.heroScale??1,.05,20)
+    return heroAt(x,y,view.actor.x,view.actor.y,(view.baseScale??1)*scale)
+  }
   const shown=new Set()
-  const drawLayers=makeLayers({cast,image,layers,scene,visible,links,conditions,fire})
+  const drawLayers=makeLayers({cast,image,layers,scene,visible,links,conditions,fire,inspectSelf,overHero})
   function roomLayers(patch){
     if(!scene.interior||viewing)return
     layers.splice(0,layers.length,...patch.layers)
@@ -6080,11 +6135,11 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
-    plazaDraft:scene.kind==='market'?plazaDraft:null,
+    heroAt,inspectSelf,plazaDraft:scene.kind==='market'?plazaDraft:null,
     fromRoom,query:'arrival='+arrival,environment,done,dress,roomLayers,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}
 }
-function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
+function makeLayers({cast,image,layers,scene,visible,links,conditions,fire,inspectSelf,overHero}){
   const parent=$('#placed')
   const nodes=new Map()
   const color=(x,fallback)=>/^#[a-f0-9]{3,8}$/i.test(x)?x:fallback
@@ -6132,7 +6187,12 @@ function makeLayers({cast,image,layers,scene,visible,links,conditions,fire}){
           el.onpointerenter=el.onpointermove=e=>{if(e.pointerType!=='touch')hint(n,e,caption())}
           el.onpointerleave=el.onpointercancel=()=>hint(null)
         }
-        el.onclick=()=>{hint(null);canvas.focus();fire(selected())}
+        el.onclick=e=>{
+          hint(null);canvas.focus()
+          if(scene.interior?.sleeping&&n.id==='game:rest-sprite')return inspectSelf()
+          if(n.type==='hot'&&overHero(e))return inspectSelf()
+          fire(selected())
+        }
         el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}
       }
       if(['float','pulse','pop','fade'].includes(n.anim))el.style.animation=n.anim+' '+(n.speed||1.2)+'s ease-in-out '+(['float','pulse'].includes(n.anim)?'infinite':'both')
@@ -6228,7 +6288,7 @@ function hint(hit,event,text){
   el.textContent=text
   el.style.transform='translate('+clamp(event.clientX+14,5,innerWidth-el.offsetWidth-6)+'px,'+clamp(event.clientY-el.offsetHeight-9,63,innerHeight-100)+'px)'
 }
-const farmLabels={well:'Well',cart:'Market',market:'Market',mailbox:'Mailbox & requests',sign:'Homestead',door:'Enter house',
+const farmLabels={hero:'Character',well:'Well',cart:'Buy seeds',market:'Market',mailbox:'Mailbox & requests',sign:'Homestead',door:'Enter house',
   ranch:'Ranch',farm:'Farm',scarecrow:'Bag',stump:'Bag',snowman:'Bag',lantern:'Homestead'}
 // The one parcel that can be opened next has a gold catch and a green
 // expansion cross. Future parcels use smaller, unlit iron catches.
@@ -6565,7 +6625,7 @@ async function estate(){
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })
   const layout=BS.scene.interior&&await installFurniture(house)
-  const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['door','stairs','landing','ranch','farm'].includes(hit?.kind)
+  const visitPass=hit=>!live.visiting||BS.scene.kind==='room'||['hero','door','stairs','landing','ranch','farm'].includes(hit?.kind)
   const stick=$('#stick'),near=$('#near'),talk=$('#talk')
   let lastPose=''
   const game=createEstate(canvas,{
@@ -6576,7 +6636,8 @@ async function estate(){
       if(hit.kind==='pen')return action('pen',{pen:hit.pen})
       if(hit.kind==='plot')return action('plot',{plot:hit.plot})
       if(hit.kind==='well')return action('well')
-      if(hit.kind==='cart'||hit.kind==='market')return BS.link('market')
+      if(hit.kind==='cart')return send({type:'seed-cart'})
+      if(hit.kind==='market')return BS.link('market')
       if(hit.kind==='mailbox')return action('mailbox')
       if(hit.kind==='sign'||hit.kind==='lantern')return action('profile')
       action('bag')
@@ -6632,7 +6693,7 @@ async function market(){
     if(id==='seeds')return action('npc',{npcId:3})
     if(id==='trade')return action('market')
     if(id==='camp')return action('camp')
-    if(id==='hero')return send({type:'plaza',cmd:'inspect',id:'self'})
+    if(id==='hero')return BS.inspectSelf()
     if(id==='fishery')return notice('River Fishery · Follow the stone bridge back to the market.')
     if(id==='river')return notice('River Landing · Cross the stone bridge to reach the fishery.')
     notice('Walk up to a merchant or tap their stall.')

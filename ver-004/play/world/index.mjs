@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=2a29bcac484d7862'
-import {OUTLINES} from '../room-outlines.mjs?v=2a29bcac484d7862'
-import {inside} from '../interior.mjs?v=2a29bcac484d7862'
-import {ROOM_PLANS} from '../room-plans.mjs?v=2a29bcac484d7862'
-import {roomId} from '../vitality.mjs?v=2a29bcac484d7862'
-import {spriteChange} from './look.mjs?v=2a29bcac484d7862'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=8e7c9b46398ede94'
+import {OUTLINES} from '../room-outlines.mjs?v=8e7c9b46398ede94'
+import {inside} from '../interior.mjs?v=8e7c9b46398ede94'
+import {ROOM_PLANS} from '../room-plans.mjs?v=8e7c9b46398ede94'
+import {roomId} from '../vitality.mjs?v=8e7c9b46398ede94'
+import {spriteChange} from './look.mjs?v=8e7c9b46398ede94'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -167,7 +167,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=2a29bcac484d7862').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=8e7c9b46398ede94').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -241,7 +241,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=314cdd0514c9ab32',import.meta.url).href
+    frame.src=new URL('scene.html?v=6d6c5a5f744d4b9d',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -318,7 +318,16 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(editing)return
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
+    // The avatar belongs to the player in every scene. Only this narrow
+    // request can leave a view-only tour. The frame never selects an account.
+    if(m.type==='plaza'&&m.cmd==='inspect'&&m.id==='self'){
+      if(data.visiting)return data.inspectSelf?.()
+      return data.plaza?.inspectSelf?.()
+    }
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
+    // Walking up to the cart opens a catalogue. No price, account, token
+    // or transaction parameters are accepted from the scene.
+    if(m.type==='seed-cart'&&scene.kind==='farm'&&!data.visiting)return interact('seeds',{})
     if(m.type==='link'){
       if(!data.visiting&&scene.kind==='room'&&!data.sleeping){
         if(contents(scene,data).some(p=>p.kind==='wardrobe'&&m.id===closetLink+p.index))return interact('wardrobe',{fromCloset:true})
