@@ -9,7 +9,7 @@ import {statusHud,liveStatus} from './vitality-ui.mjs?v=tabs-5eed6bd719'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
 import {formatEther} from '../ops/ethers.min.js'
-import {createHudClock,auditClock} from './rc7-hud-clock.mjs?v=01d8436c9a32'
+import {createHudClock,auditClock} from './rc7-hud-clock.mjs?v=dd04af226c3b'
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
@@ -17,7 +17,7 @@ import {createArrival} from './chain-arrival.mjs?v=south-17fc43f72'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=499a7b4c0871'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=476245585a3f'
 import {capability} from './rc7-batch.mjs?v=23f193411a56'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
@@ -212,6 +212,8 @@ function open(section,detail={}){
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
     send:plan=>valid()&&send(plan),perform,performMany}
+  if(section==='forecast'&&current?.state.playing&&!practiceOnly)
+    ctx.state={...current.state,live:hudClock.latest(current.state)}
   if(section==='plot'&&current?.state.playing&&current.state.journey.garden.plots[detail.plot]?.used)
     ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:{plot:detail.plot}})
   if(section==='pen'&&current?.state.playing&&current.state.ranch.pens[detail.pen]?.locked===false)
@@ -341,19 +343,26 @@ function showClock(s,frame=s.live||s,quality='live'){
     pic.src='./sprout.svg?v=3'
     return
   }
+  const cal=frame?.calendar
+  if(!cal||!seasons[Number(cal.season)]||cal.dayOfSeason==null||cal.year==null||
+      cal.dayBlock==null||cal.minuteOfDay==null||!weather[frame.weather]){
+    clock.textContent='Syncing…'
+    control.title='Waiting for the farm calendar'
+    control.disabled=true
+    return
+  }
   const src=weatherIcon(frame.weather,frame.calendar.night)
   if(pic.src!==src)pic.src=src
   const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
-  const mark=quality==='estimate'?'~':''
-  clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+mark+pad(Math.floor(minute/60))+':'+pad(minute%60)
+  clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
   node(clock,'span',' · '+weather[frame.weather],'subtime')
   const labels=clockLabels(frame)
   const line=node(clock,'span',null,'clock-progress')
-  node(line,'span',mark+labels.day,'day-ticks')
+  node(line,'span',labels.day,'day-ticks')
   const stale=quality==='stale'
   const height=node(line,'span',stale?'Syncing…':labels.chain,'base-height')
   if(stale)height.style.color='#ffcf82'
-  const hint=stale?'Last verified time · Reconnecting · ':mark?'Estimated time · Last verified block · ':''
+  const hint=stale?'Last verified time · Reconnecting · ':''
   control.title=hint+'Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 let routeGate,badge,lastScout=0,walkOnArrival=false
@@ -384,7 +393,7 @@ function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   routeGate??=connectFarm()
-  const options=farmOptions(s,design)
+  const options={...farmOptions(s,design),...farmSky(hudClock.latest(s))}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
@@ -693,6 +702,7 @@ async function syncWelcome(ticket){
   const ready=equippedFarm(s)
   if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
   design=walletDesign(s)
+  if(ready)void hudClock.prime(wallet)
   const options=ready?farmOptions(s,design):arrival.defaults(baseDesign)
   if(!await arrival.stage(options)||waitingWallet!==ticket)return false
   await wallet.identity()
@@ -736,7 +746,10 @@ async function enterWallet(){
       playLabel('Syncing farm…',true)
       wallet.state=await wallet.reload()
       if(!await syncWelcome(ticket))return
-    }else await wallet.identity()
+    }else{
+      if(wallet.state.playing)void hudClock.prime(wallet)
+      await wallet.identity()
+    }
     if(waitingWallet!==ticket)return
     waitingWallet=null
     session=wallet
@@ -844,13 +857,25 @@ function select(){
 }
 // The read-only clock is independent of transaction, approval and panel
 // locks. Those locks still apply to every gameplay update below.
-const hudClock=createHudClock({paint:showClock,confirmed:(c,s,frame)=>void tick(c,s,frame)})
+const hudClock=createHudClock({
+  getWallet:()=>selectedWallet,visible:()=>!document.hidden,
+  paint(s,frame,quality){
+    showClock(s,frame,quality)
+    // Only visuals follow the fast read. Actions still use audited state.
+    if(frame!==s&&frame!==s.live){
+      world?.update(farmSky(frame))
+      if(dialog?.section==='forecast')dialog.onClock?.(frame)
+    }
+  },
+  confirmed:(c,s,frame)=>void tick(c,s,frame)
+})
 function pulse(force=false){
   if(document.hidden)return
   const c=session
-  if(!c||!c.state.playing||packs){
+  if(!c)return
+  if(!c.state.playing||packs){
     hudClock.reset()
-    if(c)void tick(c,c.state)
+    void tick(c,c.state)
     return
   }
   return hudClock.pulse(c,force)
@@ -906,13 +931,12 @@ async function tick(c,s,head){
       s.live=frame
       showTrail()
       statusHud(s.vitals)
-      world?.update(farmSky(frame))
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
       (!panel.open||['pen','tasks','npc','journal'].includes(dialog?.section)||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
       await refresh()
-    }else if(frame)dialog?.onClock?.(frame)
+    }else if(frame&&dialog?.section!=='forecast')dialog?.onClock?.(frame)
   }catch{
     // A slow optional read must not stop the clock or mark a payment as failed.
     if(c===session&&c.state===s)badge?.set('')
