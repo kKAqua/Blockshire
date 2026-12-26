@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>BlockShire · Ver. 004 RC6 部署</title>
+<link rel="stylesheet" href="style.css?v=12e20836cb6b29a6-83dac9ff3cc3">
+</head>
+<body>
+<header><nav><span class="logo">BlockShire</span><span>测试网部署</span></nav></header>
+<main>
+<div class="kicker">Ver. 004 RC6　/　Base Sepolia · 84532</div>
+<h1>部署 Ver. 004 RC6</h1>
+<p class="intro">在一个页面完成合约部署、绑定和核验。可随时保存进度，使用原账户从下一项继续。</p>
+<p id="resumeOnly" hidden></p>
+<div class="overview">
+<div><b>25 项操作</b><span>支持原子批量时可合并为 16 次钱包请求</span></div>
+<div><b>9 个 NFT 集合</b><span>含服装、家具，自动核验许愿池绑定</span></div>
+<div><b>0.0039 测试 ETH + Gas</b><span>默认随机数预算，无需授权或支付 USDC</span></div>
+</div>
+<details class="settings"><summary>查看游戏初始参数和 USDC 地址</summary>
+<p>玩家激活初始价格为 1 USDC。预检会核对 Base Sepolia 代币地址、符号和 6 位小数。</p>
+<code id="usdc"></code>
+<p>第 20 项初始化 27 个商品池。初始发行 77,000 SEED，其中 73,000 SEED 配对商品库存。自动喂食槽初始价为每栏 80 SEED，整栏 3 个位置共享 48 餐。两家店的款式初始均下架。</p>
+</details>
+<div class="layout">
+<section>
+<h2>01　选择初始配置</h2>
+<div class="pair">
+<label>Genesis 方案<select id="preset" disabled><option value="dashboard">后台推荐 · 含房屋与农场天赋</option><option value="original">原始方案 · 无额外预设</option><option id="custom" disabled value="toolbox">工具箱草稿 · 已验证</option><option id="resume" disabled value="resume">已核对摘要的恢复方案</option></select></label>
+<label>时间倍率<select id="speed" disabled><option value="1" selected>1×　·　每天约 30 分钟</option></select></label>
+</div>
+<p class="note">初始倍率为 1×，部署后可在运营后台调整。家园管理员可以修改农牧规则。已播种的作物与使用中的牧栏保留原有品种参数。两个内置方案沿用 13 位创世角色。可从同一浏览器中载入工具箱后台已保存的方案。载入后请下载并核对配置，后续修改需重新载入。</p>
+<button id="draft" class="secondary" disabled>载入工具箱 Genesis 草稿</button>
+<details><summary>核对配置和构建指纹</summary>
+<h3>Genesis 摘要</h3><code id="digest"></code>
+<h3>字节码 SHA-256</h3><code id="build"></code>
+<h3>家具、许愿池与服装部署包 SHA-256</h3><code id="extensionHash"></code>
+<h3>基础 ABI SHA-256</h3><code id="abiHash"></code>
+<div class="actions"><button class="secondary" id="exportPlan" disabled>下载 Genesis 配置</button><button class="secondary" id="abi" disabled>下载基础 ABI</button><button class="secondary" id="extraAbi" disabled>下载扩展 ABI</button></div>
+</details>
+<h2>02　核对部署钱包</h2>
+<div class="pair"><label>钱包扩展<select id="wallet" disabled></select></label><label>部署者与初始管理员<output id="account">尚未连接</output></label></div>
+<div class="actions"><button id="connect" disabled>连接钱包并预检</button><button class="secondary" id="recheck" disabled>检查已有连接</button><button class="secondary" id="scan" disabled>检测扩展</button></div>
+<p class="note">请先在扩展中选好账户及网络。预检只读，页面不会索要私钥或助记词。请使用可直接创建合约的测试账户。</p>
+<label class="check"><input type="checkbox" id="atomic" disabled>批量部署、绑定和激活</label>
+<p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
+<details id="recovery"><summary>继续本版部署</summary>
+<p class="note">同一浏览器会自动查找进度。换设备请导入最新的 progress.json 或 deployment.json。仅支持本轮 RC6 进度。请勿用旧文件覆盖新进度。已提交的步骤如未显示，请先用原钱包连接，再在这里补录哈希核验。</p>
+<label id="recoverTx" hidden><span id="recoverCaption">原交易哈希</span><input id="recoverHash" type="text" maxlength="66" placeholder="从原钱包的交易记录中复制 0x…" autocomplete="off"></label>
+<input id="file" type="file" accept="application/json,.json" disabled>
+<button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
+</details>
+<h2>03　预留随机数费用</h2>
+<div class="pair"><label>总预算 · 测试 ETH<input id="budget" value="0.0039" inputmode="decimal" autocomplete="off" disabled></label><label>单次上限 · 测试 ETH<input id="cap" value="0.0001" inputmode="decimal" autocomplete="off" disabled></label></div>
+<p id="coverage" class="note"></p>
+<dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计（含 15% 预留）</dt><dd id="gas">—</dd></dl>
+<p class="note">只有第 21 项向本轮随机数合约转账。创世抽卡（含管理员重复抽取）、后续付费抽卡与宠物抽取共用此预算。Gas 和 L1 数据费另计。第 22 项在 Genesis 开放 USDC 激活。签名前请核对钱包显示的实际费用。</p>
+<div id="proof" hidden><a id="proofLink" target="_blank" rel="noopener noreferrer"></a><span id="proofText"></span></div>
+<div id="status" role="status">正在核验部署包…</div>
+<div id="safeOptions" hidden>
+<label class="check"><input id="earlyBind" type="checkbox" autocomplete="off">允许第 24 项达到 safe 后提前预演并继续绑定</label>
+<p class="note">可选，仅适用于测试网。交易数据已提交到 L1 后即可核验和预演，最终确认前仍可能发生链重组。默认等待最终确认。仅在逐笔模式下需要单独签署第 25 项，最终核验通过后才能导出完整记录。</p>
+</div>
+<button class="secondary" id="stopWait" hidden>暂停等待并保留进度</button>
+<p class="note">批量模式按上述顺序直接打开钱包，无需在网页重复确认。只有最后一组会转入测试 ETH 预算，另付网络费。可在钱包拒绝下一笔以停止。</p>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC6，并核对账户、网络、USDC 地址、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<button class="primary" id="start" disabled>开始核对</button>
+<div id="done" hidden>请保存完整的 RC6 部署记录，供玩家端核验。</div>
+</section>
+<aside>
+<div class="top"><h2>已提交的步骤</h2><strong id="count">0 / 25</strong></div>
+<progress id="progress" max="25" value="0"></progress>
+<div class="kicker" id="stage">第 1 阶段 · 基础合约</div>
+<ol id="steps"></ol>
+<button class="secondary" id="save" disabled>下载进度 · Ver. 004 RC6</button>
+<p class="note">下载文件名自动包含版本、文件类型与新加坡时间。轮次进度还会标明轮次编号和已提交步骤。仅可导入同版进度。</p>
+<div id="results" hidden>
+<button class="secondary" id="baseManifest">下载基础清单 · Ver. 004 RC6</button>
+<h3>已核验的集合和许愿池</h3><div id="addresses"></div>
+</div>
+<p class="note">批量模式有 11 次独立创建和 5 次合并请求。最后一次同时完成第 21–25 项，创建家具、许愿池和服装合约并绑定。网络最终确认可能需要数十分钟，可以暂停，稍后用原钱包点击「检查已有连接」。第 25 项上链后无需再签名。</p>
+<p class="note">签名时请保持页面开启并使用同一账户。完成后保存完整记录 deployment.json。基础清单和两份 ABI 可单独下载。</p>
+</aside>
+</div>
+</main>
+<dialog id="review" aria-labelledby="title">
+<div class="kicker" id="position"></div>
+<h2 id="title"></h2>
+<h3>部署账户</h3><code id="from"></code><h3>目标</h3><code id="to"></code>
+<h3>转账金额（另付 Gas）</h3><strong id="amount"></strong>
+<details><summary>交易数据</summary><code id="data"></code></details>
+<p id="tip" class="note"></p>
+<div class="actions"><button class="secondary" id="pause">停止并保存当前进度</button><button id="approve">前往钱包确认</button></div>
+</dialog>
+<script type="module" src="./page.mjs?v=12e20836cb6b29a6-83dac9ff3cc3"></script>
+</body></html>
