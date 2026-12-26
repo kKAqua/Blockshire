@@ -1,7 +1,7 @@
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
-import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=equip-f6314b3'
+import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
 import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=equip-f6314b3'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {statusHud,liveStatus} from './vitality-ui.mjs?v=3dbdbf28b02f0a67'
@@ -444,7 +444,10 @@ function render(){
   if(!session)return
   const {state:s,account}=session
   const look=activeOutfit(s)
-  if(baseDesign)design=look?applyLook(baseDesign,look.hero,look):baseDesign
+  if(baseDesign){
+    const verified=withGenesisCards(baseDesign,s.journey.wardrobe)
+    design=look?applyLook(verified,look.hero,look):verified
+  }
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
@@ -490,7 +493,7 @@ function render(){
       await arrival.fadePacks()
       if(current===session)setPacks(false)
     },
-    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:baseDesign.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
@@ -792,7 +795,6 @@ async function boot(){
   try{
     assets=await resources()
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
-    if(!editorMode)baseDesign=design=withGenesisCards(baseDesign)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')

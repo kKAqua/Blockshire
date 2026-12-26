@@ -29,10 +29,9 @@ function recipe(id,look){
   const base=genesis.get(id)
   if(!base)throw new RangeError('Unknown Genesis character')
   const t=normalize(base.components)
-  // Before the original set is claimed, Apparel.look returns empty item
-  // slots. Show the published character art until issuance, without adding
-  // anything to inventory. Once issued, empty slots are deliberate.
-  if(look==null||look.issued===false)return t
+  // Player equipment only comes from Apparel.look at the wallet snapshot.
+  // Empty and unissued slots are empty, even when the artwork has a default.
+  if(!look||look.issued===false)look={...look,outfit:0,headwear:0}
   // Never merge race, skin, gender or facial geometry from a look.
   t.outfit=fitted(look.outfit,outfits.length)
   t.hat=fitted(look.headwear,headwear.length)
@@ -89,15 +88,16 @@ function cardImage(id,t,color){
   })
 }
 
-// Draw and Album read row.image before the wallet has any selected character.
-// Compose the native outfit and hat in the same pass as the Studio portrait.
-// Keep the pack and Studio aliases in sync without changing the owned items.
-export function withGenesisCards(design){
+// Only held tokens with a matching on-chain identity supply equipment.
+export function withGenesisCards(design,wardrobe){
+  if(!wardrobe?.characters?.length)return design
   const art={...design.art}
   const rows=design.rows.map(row=>{
     const id=Number(row.id),base=genesis.get(id)
     if(row.collection!=='GenesisCharacters'||!base)return row
-    const t=recipe(id,null),image=cardImage(id,t,design.cast[id].color)
+    const token=wardrobe.characters.find(c=>String(c.id)===String(row.id)&&c.hero===id)
+    if(!token)return row
+    const t=recipe(id,token),image=cardImage(id,t,design.cast[id].color)
     art[base.image]=art['studio/'+base.key+'/image']=image
     return dressedRow(row,id,t,image)
   })
