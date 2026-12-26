@@ -10,13 +10,21 @@
 - [RC2 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc2/deploy/) · [RC2 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/ba151f6366aeee53e2bc4e6cd9329819fc225aa2/contracts/ver-004/)
 - [RC1 恢复页](https://kkaqua.github.io/Blockshire/ver-004/rc1/deploy/) · [RC1 合约和部署说明](https://github.com/kKAqua/Blockshire/tree/4d011712505e7917ef575433e889fe96c44230bb/contracts/ver-004/)
 
-新轮次的部署计划、ABI 和进度文件必须来自同一构建。根据构建摘要区分历史版本。不要导入旧版进度或重新发送已确认的交易。
+**全部 25 项在同一网页完成。** 请使用同一构建的部署计划、ABI 和进度文件。本版已完成的基础部署可在原页面接续第 23 项。不要导入历史版本进度或重复部署。
 
 ## 货币与商品池验收
 
 新轮次先核对 SEED 为零，绑定 MonetaryPolicy 后调用一次初始化。核对 27 个商品池的实物库存和配对资金 73,000 SEED，加上公共预算 2,000、战略储备 1,500 和运营资金 500，初始供应应为 77,000 SEED。钱包激活和首次装配不发币。按人物核对首次装配和免费播种标记，转手不重发，仍可使用尚未消耗的首次命名权。用未装配人物的已激活钱包验证付费抽卡。离线导入只使用已发布的构建摘要。
 
-分别部署家具集合与许愿池后，在管理员执行一次性绑定前先运行第一条命令。它在同一已最终确认的区块核对两笔创建交易、构造参数、运行时代码和三处空绑定，并从当前管理员地址只读模拟绑定。核对返回的四个地址。第一条命令的输出仅供复核，不能导入客户端。绑定交易最终确认后，再运行第二条命令检查三处实际关联并生成扩展清单。两条命令均不签名，不覆盖基础清单。
+## 家具、服装和许愿池核验
+
+第 23 项创建 `Furniture(Houses, Genesis)`。第 24 项创建 `WishingPool(Genesis, Furniture)`，许愿池在同一笔交易中创建独立的 `Apparel`。页面等待创建交易最终确认，核验构造参数、运行时代码及三处空绑定，用管理员地址只读模拟下一步。第 25 项由管理员确认一次 `Genesis.bindWishingPool(pool)`。交易最终确认后，页面复核 `Genesis.wishingPool()`、`GenesisCharacters.wardrobe()` 和 `Houses.furniture()` 分别指向本轮许愿池、服装和家具合约。
+
+请在开放抽取前完成核验。绑定前已铸造或发往合约钱包的初始套装可由持有人另行领取一次。旧部署无法原地升级。
+
+### 可选的命令行独立复核
+
+网页自动完成上述核验。维护者如需独立复核，使用已审查的基础 `manifest.json` 及其 SHA-256、可信 Base Sepolia RPC 和第 23 项家具交易哈希 `FURNITURE_TX` 和第 24 项许愿池交易哈希 `CREATE_TX`。第一条命令仅适用于绑定前，第二条仅适用于绑定最终确认后。两条命令均只读，禁止为复核重新创建合约或再次绑定。
 
 ```sh
 node scripts/verify-wishing-pool.mjs --before-bind --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" --furniture-tx "$FURNITURE_TX" "$MANIFEST"
@@ -24,9 +32,7 @@ node scripts/verify-wishing-pool.mjs --before-bind --rpc "$BASE_SEPOLIA_RPC" --b
 node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$BASE_SHA256" --tx "$CREATE_TX" --furniture-tx "$FURNITURE_TX" "$MANIFEST" > manifest-with-wish.json
 ```
 
-先用本轮 Houses 和 Genesis 地址依次作为构造参数部署 Furniture，再用 Genesis 和 Furniture 地址部署 WishingPool，后者创建独立的 Apparel。核验创建交易、运行码与本轮地址后，用 Genesis.bindWishingPool 一次绑定。检查 GenesisCharacters.wardrobe() 对应 WishingPool.wardrobe()，Houses.furniture() 对应 WishingPool.furniture()。在开放抽取前完成。本轮绑定前已铸造或发往合约钱包的初始套装可由持有人另行领取一次。旧部署无法原地升级。
-
-复核 `wishingPool.address` 和 `wishingPool.codeHash` 后，再用扩展清单固定玩家端摘要。未通过核验时禁用许愿及垃圾箱相关签名。
+绑定前的模拟结果仅供核对。绑定后生成的 `manifest-with-wish.json` 可与网页完整记录的 `wishingPool.address` 和 `wishingPool.codeHash` 交叉核对。未通过核验时禁用许愿及垃圾箱相关签名。
 
 ## 广场商店和室内布置验收
 
@@ -43,10 +49,10 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 
 本地链（31337）演练另行独立创建一枚 `MockUSDC` 并使用同一 `USDC` 角色，不创建 `MockUSDT`。以下交易数只适用于 Base Sepolia。初始倍率为 1×，900 游戏刻约 30 分钟。区块确认、随机数回调和 UTC 日预算使用各自的真实时间。
 
-1. 按[构建步骤](README.md#构建与测试)生成本地管理台和部署包。核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。静态发布仅使用本版 `deployments/admin/` 下的公开文件，新部署包的目标路径为 `gh-pages` 的 `ver-004/usdc-deploy/`。保留历史目录。
+1. 打开[部署页](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)，连接部署钱包。恢复已有进度时须使用原部署账户。页面会核验基础包与扩展包。维护者可按[构建步骤](README.md#构建与测试)生成本地管理台和部署包，核对[发布脚本](scripts/public-kit.mjs)导出的接口、字节码与发布摘要。新部署包发布到 `gh-pages` 的 `ver-004/usdc-deploy/`，保留历史目录。
 2. 在部署页核对测试网络、部署账户、USDC 地址与精度、Genesis 配置和摘要。该账户取得初始管理权限。请在钱包内完成确认，网页无需私钥或助记词。
 3. 预检随机数服务、账户余额和当前报价。计划预算为 0.0039 测试 ETH，单次上限为 0.0001 测试 ETH。按上限可覆盖 39 次请求。部署 Gas、L1 数据费和后续额外抽取需另计。L2 余额预检按剩余操作估算并加 15% 预留，预留不会增加实际转账或签名中的 Gas 上限。以本次预检和钱包显示为准。
-4. 核对 22 项操作及金额，包括 11 次直接创建。基础清单含 [39 个接口名称、32 个不同地址](README.md#合约结构)，已计入现有 Wrapper 和 USDC。普通钱包提交 22 笔交易，支持原子批量时可合并为 16 批。钱包提示次数可能不同。只有第 21 项向随机数适配器转入测试 ETH 预算。许愿池另行部署和绑定。
+4. 核对 25 项操作及金额。前 22 项含 11 次直接创建，基础清单含 [39 个接口名称、32 个不同地址](README.md#合约结构)，已计入现有 Wrapper 和 USDC。后 3 项含两次直接创建和一次绑定。仅第 21 项转入随机数预算。普通钱包提交 25 笔交易，启用全部原子批量可合并为 19 次请求。钱包提示次数可能不同。
 
 | 验收项 | 内容 | 普通请求 | 合并后请求 |
 | --- | --- | ---: | ---: |
@@ -59,7 +65,10 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 | 18 | 创建财政合约 | 1 | 1 |
 | 19–20 | 绑定货币合约并初始化 27 个商品池 | 2 | 1 |
 | 21–22 | 注入随机数预算，开放 Circle 测试 USDC 激活 | 2 | 1 |
-| 合计 | 22 项效果逐项验收 | 22 | 16 |
+| 23 | 创建并核验家具集合 | 1 | 1 |
+| 24 | 创建许愿池和服装集合，核验并模拟绑定 | 1 | 1 |
+| 25 | 绑定许愿池及两套集合，等待最终确认并复核 | 1 | 1 |
+| 合计 | 25 项逐项验收 | 25 | 19 |
 
 [BalanceFactory](src/FarmBalance.sol) 在创建 FarmBalance 时使用 OpenZeppelin 的 ERC-1167 最小代理。核验 `implementation()` 指向的固定逻辑、家园 `balanceRules()` 返回的实例地址，以及该实例 `home()` 指向的本轮家园。实例的独立状态在创建时完成初始化，逻辑不可升级。实例地址用于参数交易、解锁授权和存粮。创建过程已包含在上表。
 
@@ -67,9 +76,9 @@ node scripts/verify-wishing-pool.mjs --rpc "$BASE_SEPOLIA_RPC" --base-sha256 "$B
 
 ## 中断与验收
 
-保留进度文件。发生断线、拒签或超时后，先在钱包核对已经发出的交易。待处理交易应先查明结果，再用原账户、原网络和本版部署页核对进度。仅从已确认缺失的下一项继续。合并批次内各项共享一笔成功交易。未核实前不要重发或重复拨款。
+中断时保留最新的 `progress.json`。同一浏览器可读取本机进度，跨设备请在同一部署页导入最新记录，连接原钱包并切回 Base Sepolia。已完成本版基础 22 项且尚未发送扩展交易的，可用原 `manifest.json` 核验后继续第 23 项。已有扩展交易时，请使用包含这些交易的进度或完整记录。断线、拒签或超时后，先查明待处理交易的结果。等待最终确认时切勿重复发送、重新部署或重复拨款。合并批次内各项共享一笔成功交易。
 
-全部验收后下载 `manifest.json` 与 `abi.json`，按[导入手册](scripts/IMPORT.md)检查并归档。复核部署账户、地址、代码摘要、权限、配置、时间倍率、回购池与商店关系。核对激活报价仅开放目标 USDC，默认值为 1,000,000。再绑定 Ver. 004 玩家端，使用两个测试账户分别卖出和买入小麦、鸡蛋，核对在售量、库存、SEED 流向与每日已用额度。先在本地测试销毁的权限和数量边界。真实销毁需要管理员另行决定。
+25 项全部验收后下载完整记录 `deployment.json`、基础 `manifest.json`、`abi.json` 与扩展 ABI，按[导入手册](scripts/IMPORT.md)检查并归档。复核部署账户、地址、代码摘要、权限、配置、时间倍率、回购池与商店关系。核对激活报价仅开放目标 USDC，默认值为 1,000,000。再绑定 Ver. 004 玩家端，使用两个测试账户分别卖出和买入小麦、鸡蛋，核对在售量、库存、SEED 流向与每日已用额度。先在本地测试销毁的权限和数量边界。真实销毁需要管理员另行决定。
 
 在牧场验收时，先从 FarmBalance 读取自动喂食槽报价、11 个品种的照料时限与餐数上限。默认每栏 80 SEED，同栏共用 48 餐。检查手动喂食仍能独立运行。用新建牧栏核对解锁费进入回购池，同栏三个位置共享解锁状态。按栏存粮，核对 `feedStock` 的余粮、版本、资格掩码，以及 `feederState` 的单只计时。测试同时到期且缺粮时的轮转、错峰供餐、漏餐不补、收取后节粮、单只移出留粮和最后清栏退粮。验证自动进食后手动生产仍需原料和水。时间边界和死亡清理优先在本地模拟，不改动公共时钟。
 
@@ -79,8 +88,8 @@ The game has not been deployed on Base Sepolia (84532). The buyback treasury and
 
 The only activation currency on Base Sepolia is Circle test USDC at `0x036CbD53842c5426634e7929541eC2318f3dCF7e`. Verify the external `USDC` role using `IERC20Metadata` and check for six decimals. The default price is 1 USDC (1,000,000 base units). Players obtain it from the [Circle faucet](https://faucet.circle.com/). No stablecoin is deployed on Base Sepolia. USDT activation is disabled. Local rehearsals alone deploy a separate `MockUSDC` under the same role.
 
-The Base Sepolia plan covers 22 operations, 39 interface names at 32 distinct addresses including the existing Wrapper and USDC, and eleven direct creations. Five optional atomic groups can reduce 22 wallet transactions to 16 batches. Deploy and bind the Wishing Pool separately. At 1×, one game day lasts 30 minutes. Confirm wallet capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus gas, L1 data fees and any additional funding.
+The deployment page covers all 25 operations. The first 22 include eleven direct creations and a base manifest with 39 interface names at 32 distinct addresses, including the existing Wrapper and USDC. Steps 23–25 create Furniture and WishingPool, which creates Apparel, then bind all three. The page verifies the deployments and simulates binding before requesting approval. It checks all three links after finality. Five optional atomic groups can reduce 25 transactions to 19 wallet requests. At 1×, one game day lasts 30 minutes. Confirm wallet capabilities and prices during preflight. The planned randomness budget is 0.0039 test ETH with a 0.0001 cap per request, plus gas, L1 data fees and any additional funding.
 
 The factory uses OpenZeppelin ERC-1167 clones. Check that the home’s `balanceRules()` instance delegates to the fixed logic at `BalanceFactory.implementation()` and that the instance’s `home()` points back to this home. The clone has independent storage and is initialized once at creation. The implementation is fixed. This adds no wallet deployment step. Direct gameplay and admin actions to the instance.
 
-If interrupted, check pending transactions with the original account before resuming. After all 22 checks pass, save the public manifest and ABI. Verify receipts and deployed state on chain, then import the record, bind the client and test both sides of crop and animal product trades. Check irreversible burns locally first.
+If interrupted, check pending transactions with the original account and resume from the latest `progress.json`. Avoid duplicate transactions. A verified 22-step base manifest can resume at step 23 if no extension transactions have been sent. After all 25 checks pass, save `deployment.json` for cross-device verification, the original-format `manifest.json` and `abi.json` for offline import, and the extension ABI. Verify receipts and deployed state on chain, then import the base record, bind the client and test both sides of crop and animal product trades. Check irreversible burns locally first.

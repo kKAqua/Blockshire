@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { getCreateAddress } from 'ethers'
-import { catalog } from './rounds.mjs'
+import { artifactPath, catalog, json } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
 import { publicCreations, publicActions, atomicGroups, circleUSDC, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
-test('public Ver. 004 RC4 release matches the CLI with exactly eleven creation artifacts and no account',async t=>{
+test('public Ver. 004 RC4 matches the base CLI and pins all three extensions before wallet access',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -22,10 +22,11 @@ test('public Ver. 004 RC4 release matches the CLI with exactly eleven creation a
   run('scripts/public-kit.mjs',dest)
   const instructions=readFileSync(join(dest,'index.html'),'utf8')
   assert.match(instructions,/自动喂食槽初始价为每栏 80 SEED/)
-  assert.match(instructions,/另行创建家具集合和许愿池/)
+  assert.doesNotMatch(instructions,/另行创建|本页仅部署基础轮次/)
+  for(const label of ['家具','许愿池','服装','绑定','核验'])assert.ok(instructions.includes(label),label)
   assert.equal(readdirSync(dest).some(f=>f.startsWith('kit-')),false)
   const {default:release}=await import(pathToFileURL(join(dest,'release.mjs')))
-  const {decodeKit,checkPrior,actionLabels}=await import(pathToFileURL(join(dest,'release-check.mjs')))
+  const {decodeKit,checkPrior,actionLabels,extensionLabels}=await import(pathToFileURL(join(dest,'release-check.mjs')))
   const data=JSON.parse(readFileSync(join(base,'data.json')))
   const animals=data.rows.filter(r=>r.category==='Livestock')
   assert.equal(animals.length,11)
@@ -55,14 +56,20 @@ test('public Ver. 004 RC4 release matches the CLI with exactly eleven creation a
   const version=page('index.html').match(/page\.mjs\?v=([a-f0-9]{16}-[a-f0-9]{12})/)[1]
   assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
   assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
+  for(const p of ['extension.mjs','verify-extension.mjs']){
+    assert.ok((page('page.mjs')+page('extension.mjs')).includes('./'+p+'?v='+version))
+    assert.doesNotMatch(page(p),/from ['"](?:ethers|node:)/)
+    await import(pathToFileURL(join(dest,p)))
+  }
   assert.ok(page('index.html').includes('style.css?v='+version))
   assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC4<\/h1>/)
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1235]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
   assert.ok(page('page.mjs').includes('/Blockshire/ver-004/usdc-deploy/'))
   assert.ok(page('page.mjs').includes("['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account]"))
-  assert.match(page('index.html'),/<progress id="progress" max="22"/)
+  assert.match(page('index.html'),/<progress id="progress" max="25"/)
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/USDT|MockUSDC/)
   assert.equal(publicActions.length,22)
+  assert.deepEqual(Object.keys(extensionLabels),['Furniture','WishingPool','bindWishingPool'])
   assert.deepEqual(Object.keys(actionLabels).sort(),[...publicActions].sort(),'Each wallet request needs a display label')
   for(const action of publicActions)assert.ok(actionLabels[action].trim())
   assert.deepEqual(atomicGroups[3],['fund','open USDC'])
@@ -93,7 +100,34 @@ test('public Ver. 004 RC4 release matches the CLI with exactly eleven creation a
   assert.equal(kit.abiText,cli.abiText)
   assert.equal(Object.keys(kit.artifacts).length,39)
   assert.equal(kit.artifacts.USDC.bytecode.object,'0x')
-  assert.equal(readdirSync(join(dest,'contracts')).length,11)
+  assert.equal(readdirSync(join(dest,'contracts')).length,12)
+  const hash=text=>createHash('sha256').update(text).digest('hex')
+  assert.equal(hash(read('extensions')),release.extensionsSha256)
+  assert.deepEqual(Object.keys(kit.extensions),['Furniture','WishingPool','Apparel'])
+  for(const [name,a] of Object.entries(kit.extensions)){
+    const compiled=json(artifactPath(name+'.sol',name))
+    assert.deepEqual(a.abi,compiled.abi)
+    assert.equal(a.bytecode.object,compiled.bytecode.object)
+    assert.equal(a.deployedBytecode.object,compiled.deployedBytecode.object)
+    assert.deepEqual(a.deployedBytecode.immutableReferences,compiled.deployedBytecode.immutableReferences??{})
+  }
+  const readChanged=text=>name=>name==='extensions'?text:read(name)
+  await assert.rejects(decodeKit(release,data,readChanged(read('extensions')+' ')),/扩展合约摘要/)
+  await assert.rejects(decodeKit({...release,extensionsSha256:undefined},data,read),/扩展合约摘要/)
+  for(const change of [
+    x=>{x.tag='ver-004-rc3'},
+    x=>{x.buildSha256='0'.repeat(64)},
+    x=>{x.abiSha256='0'.repeat(64)},
+    x=>{delete x.artifacts.Apparel},
+    x=>{x.artifacts.Furniture=x.artifacts.Apparel},
+    x=>{x.artifacts.WishingPool.deployedBytecode.immutableReferences={}},
+    x=>{x.artifacts.Furniture.bytecode.object='0x'}
+  ]){
+    const altered=JSON.parse(read('extensions'))
+    change(altered)
+    const next=JSON.stringify(altered)
+    await assert.rejects(decodeKit({...release,extensionsSha256:hash(next)},data,readChanged(next)),/扩展合约/)
+  }
   const compiled=catalog(false)
   const store=compiled.OfficialStore.deployedBytecode.object
   checkStoreRuntime(store)

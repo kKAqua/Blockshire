@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { keccak256, sha256, toUtf8Bytes } from 'ethers'
 import { publicCreations, deploymentCode, checkReleaseInterface, circleUSDC, genesisInput, releaseTag } from './deploy-core.mjs'
-import { catalog, json } from './rounds.mjs'
+import { artifactPath, catalog, json } from './rounds.mjs'
 const destination = resolve(process.argv[2] || 'deployments/admin/deploy')
 const out = (p, data) => writeFileSync(join(destination,p), data)
 const text = p => readFileSync('scripts/'+p,'utf8')
@@ -15,7 +15,11 @@ mkdirSync(destination,{recursive:true})
 const seen = new Set()
 const sizes = []
 const compiled = catalog(false)
-for (const [name, artifact] of Object.entries(compiled)) {
+// These contracts have a separate fingerprint. Existing base checkpoints,
+// the ABI used by the release importer and all 22 base actions stay unchanged.
+const additional = Object.fromEntries(['Furniture','WishingPool','Apparel'].map(name=>
+  [name,json(artifactPath('src/'+name+'.sol',name))]))
+for (const [name, artifact] of Object.entries({...compiled,...additional})) {
   const metadata = typeof artifact.metadata === 'string' ? JSON.parse(artifact.metadata) : artifact.metadata
   assert.match(metadata.compiler.version,/^0\.8\.30\+/)
   assert(metadata.settings.viaIR && metadata.settings.evmVersion === 'cancun' &&
@@ -67,13 +71,27 @@ for (const [name,[source,contract]] of Object.entries(publicCreations)) {
   release.contracts[name] = {source,contract,sha256:digest(file)}
   out('contracts/'+contract+'.json',file)
 }
+const artifacts={}
+for(const [name,{metadata,abi,bytecode,deployedBytecode}] of Object.entries(additional)){
+  assert.deepEqual(metadata.settings.compilationTarget,{['src/'+name+'.sol']:name})
+  for(const code of [bytecode.object,deployedBytecode.object])assert.match(code,/^0x(?:[0-9a-f]{2})+$/)
+  const immutableReferences=deployedBytecode.immutableReferences ?? {}
+  assert.equal(Object.keys(immutableReferences).length,name==='WishingPool'?5:0,'Unexpected runtime layout '+name)
+  artifacts[name]={abi,bytecode:{object:bytecode.object},
+    deployedBytecode:{object:deployedBytecode.object,immutableReferences}}
+}
+const extensions=JSON.stringify({schema:1,tag:releaseTag,buildSha256:release.buildSha256,
+  abiSha256:release.abiSha256,artifacts})+'\n'
+release.extensionsSha256=digest(extensions).slice(2)
+out('contracts/extensions.json',extensions)
 out('release.mjs','export default '+JSON.stringify(release,null,2)+'\n')
 // UI-only fixes must also invalidate nested wallet imports. Keep the stable
 // contract digest in release.mjs and in all in-progress deployments.
 const client = {}
 for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])client[p]=text('public/'+p)
 for(const p of ['connect.mjs','wallet.mjs'])client[p]=modules('browser/'+p)
-const version=release.buildSha256.slice(0,16)+'-'+digest(JSON.stringify(client)).slice(2,14)
+for(const p of ['verify-extension.mjs','extension.mjs'])client[p]=modules('public/'+p)
+const version=release.buildSha256.slice(0,16)+'-'+digest(JSON.stringify([release.extensionsSha256,client])).slice(2,14)
 for(const [path,source] of Object.entries(client))
   out(path,source.replace(/(\.(?:mjs|css))(?=['"])/g,'$1?v='+version))
 console.log(JSON.stringify({destination,sourceFiles:seen.size,release,sizes:sizes.sort((a,b)=>b.runtime-a.runtime).slice(0,4),maxInit:sizes.sort((a,b)=>b.init-a.init)[0]},null,2))

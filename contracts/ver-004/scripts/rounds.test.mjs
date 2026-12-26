@@ -2,6 +2,7 @@ import {talentProfile,withTalents} from './talents.mjs'
 import {issuanceState,planNextSeries,readGeneration} from './generations.mjs'
 import { storePlan } from './store-plan.mjs'
 import { kitData } from './browser-kit.mjs'
+import { runExtensions, extraGas } from './public/extension.mjs'
 import {session,unpack,guardedWallet,actions,remainingGas,supportsAtomic,submitBatch,batchHash} from './browser/wallet.mjs'
 import {physicalRoles,checkRoleLayout,releaseTag,previousTags,checkReleaseInterface,disposalQuote,genesisInput,wrapper,circleUSDC,roundSpeed,checkSpeed,fundingPlan,fundIndex,verifyEffect,creationGasLimit,estimateCreation,atomicGroups,validateGroups} from './deploy-core.mjs'
 import { prepare, demoBudget, alignClearMaturity, advanceTicks } from './prepare.mjs'
@@ -716,7 +717,7 @@ test('prepare a playable local farm once, then fill one unit from a second walle
   assert.equal(verified.genesis.breeds[0].cost,45)
 })
 
-test('browser deployment, twenty-two transactions and Circle-only activation on an isolated Anvil chain', {timeout:120000}, async t => {
+test('browser deployment, twenty-five transactions and Circle-only activation on an isolated Anvil chain', {timeout:120000}, async t => {
   const {provider} = await setup(t,true)
   assert.match(await provider.send('web3_clientVersion',[]),/anvil/i)
   const admin = await provider.getSigner(0)
@@ -738,6 +739,10 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
   const artifacts = unpack(plan, abiText)
   const sent = []
   const wallet = {request:async ({method,params}) => {
+    // This isolated chain has no L1 finality. Only the rehearsal wallet maps
+    // the finalized tag to its mined tip. The public verifier always requests finality.
+    if(method==='eth_getBlockByNumber' && params[0]==='finalized')
+      return provider.send(method,['latest',params[1]])
     const result = await provider.send(method,params || [])
     if(method === 'eth_sendTransaction') {
       sent.push(params[0])
@@ -853,6 +858,40 @@ test('browser deployment, twenty-two transactions and Circle-only activation on 
   assert(sent.every(tx=>tx.chainId==='0x14a34'))
   await assert.rejects(app.deploy(artifacts,'0.001','0.0001'),/already started/)
   assert(m.receipts.every(r=>BigInt(r.gas)<=16_777_216n))
+  // Rehearse the same extension journal used by the page. Stop between the
+  // two creations, re-read the first one, then complete and verify without resending.
+  const extensionBuild=Object.fromEntries(['Furniture','WishingPool','Apparel'].map(name=>
+    [name,json('out/'+name+'.sol/'+name+'.json')]))
+  const progress=[]
+  const ctx={provider:app.provider,wallet,abi:JSON.parse(abiText),artifacts:extensionBuild,
+    digest:'a'.repeat(64),save:s=>progress.push(structuredClone(s)),review:async()=>true,
+    unchanged:()=>{},status:()=>{},waiting:pending=>assert.equal(pending,false,'Anvil must have mined the extra block')}
+  await assert.rejects(runExtensions({...ctx,review:async action=>action==='Furniture'},m,false),/已停止/)
+  assert.equal(sent.length,23)
+  const partial=await runExtensions(ctx,progress.at(-1),true)
+  assert.equal(partial.extension.receipts.length,1)
+  assert.equal(partial.wishingPool,undefined)
+  assert.equal(sent.length,23)
+  const complete=await runExtensions(ctx,partial,false)
+  const {extension}=complete
+  assert.equal(sent.length,25)
+  assert.deepEqual(complete.receipts,m.receipts)
+  assert.deepEqual(extension.receipts.map(r=>r.action),['Furniture','WishingPool','bindWishingPool'])
+  assert(extension.receipts.every(r=>r.block && r.blockHash && r.sender===admin.address && BigInt(r.gas)>0n))
+  assert(sent.slice(22).every(tx=>tx.chainId==='0x14a34' && BigInt(tx.value)===0n))
+  assert.equal(complete.wishingPool.address,extension.pool)
+  assert.equal(complete.wishingPool.codeHash,extension.codeHashes.WishingPool)
+  assert.equal(await at('Genesis').wishingPool(),extension.pool)
+  assert.equal(await at('GenesisCharacters').wardrobe(),extension.apparel)
+  assert.equal(await at('Houses').furniture(),extension.furniture)
+  assert.equal(await at('RoundPolicy').animalNFT(),extension.animalNFT)
+  const recovered=await runExtensions({...ctx,review:()=>assert.fail('Recovery must never sign')},progress.at(-1),true)
+  assert.deepEqual(recovered.extension.receipts,extension.receipts)
+  assert.deepEqual(recovered.wishingPool,complete.wishingPool)
+  assert.equal(sent.length,25)
+  const extraUsed=extension.receipts.reduce((total,r)=>total+BigInt(r.gas),0n)
+  assert.ok(extraGas(0)>=extraUsed,'Refresh the extension preflight estimate')
+  t.diagnostic('25 transactions, gas '+(m.receipts.reduce((total,r)=>total+BigInt(r.gas),0n)+extraUsed))
   // Even another six-decimal token with matching metadata must be rejected.
   const other='0x'+'77'.repeat(20)
   await installUSDC(provider,'RehearsalUSDC',other)
