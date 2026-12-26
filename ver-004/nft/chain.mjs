@@ -1,4 +1,4 @@
-import {Interface,keccak256,toQuantity,getAddress,sha256} from '../ops/ethers.min.js'
+import {Interface,keccak256,getAddress,sha256} from '../ops/ethers.min.js'
 const ABI = new Interface([
 'owner() view returns(address)','ownerOf(uint256) view returns(address)','nextCharacter() view returns(uint256)',
 'issued() view returns(uint256)','totalSupply() view returns(uint256)','tokenByIndex(uint256) view returns(uint256)',
@@ -135,18 +135,21 @@ export function planCall(catalog,r){
  requireOk(allowed.includes(r.c)&&r.writable===true&&!decode(r.uri).image&&catalog.artRoot+t.image===r.expected,'不可覆盖既有封面')
  return {to:catalog.addresses.Genesis,data:ABI.encodeFunctionData('setImageURI',[catalog.addresses[r.c],r.id,r.expected]),value:'0x0'}
 }
-export async function preflight(catalog,send,account,selected) {
+export async function preflight(catalog,send,account,selected,progress=()=>{}) {
+ let done=0
+ progress('核实目标合约与当前图片设置…')
  const block=await send('eth_blockNumber',[])
  requireOk(selected.length>0&&selected.length<=65,'请检查操作数量')
  requireOk(getAddress(account)===await assertChain(catalog,send,block),'需要 Genesis 所有者')
  const {q,batch}=reader(catalog,send,block),a=catalog.addresses
  const checks=await batch(selected.flatMap(r=>[q('Genesis','baseURI',a[r.c]),q('Genesis','imageURI',a[r.c],r.id),q(r.c,['Farm','Items'].includes(r.c)?'uri':'tokenURI',r.id)]),9)
- return parallel(selected,3,async(r,k)=>{
+ return parallel(selected,2,async(r,k)=>{
   const [base,art,uri]=checks.slice(k*3,k*3+3)
   requireOk(base===''&&art===''&&uri,'链上已变更，请重新读取')
   const call=planCall(catalog,{...r,uri})
   await verifyImage(identify(catalog,r.c,r.id,decode(uri)))
   requireOk(await send('eth_call',[{from:account,...call},block])==='0x','模拟失败')
+  progress('模拟通过 '+(++done)+' / '+selected.length+' 项，仅执行 eth_call。')
   return call
  })
 }
@@ -162,4 +165,20 @@ export async function verifyReceipt(catalog,send,selected,receipt){
  }
  const header=await send('eth_getBlockByNumber',[block,false])
  requireOk(header.hash===receipt.blockHash,'交易区块尚未稳定')
+}
+
+export function backedOffRead(send) {
+ let next=0
+ return async(method,params=[])=>{
+  requireOk(['eth_chainId','eth_call','eth_getBlockByNumber','eth_blockNumber','eth_getCode','eth_getTransactionReceipt'].includes(method),'仅限只读 RPC')
+  for(let attempt=0; ;attempt++){
+   const when=Math.max(next,Date.now());next=when+240
+   await new Promise(r=>setTimeout(r,Math.max(0,when-Date.now())))
+   try{return await send(method,params)}
+   catch(e){
+    if(attempt>=4||!(Number(e.code)===-32005||/limit|429|too many|busy|timeout|fetch|temporar/i.test(e.message)))throw e
+    next=Math.max(next,Date.now()+1500*2**attempt)
+   }
+  }
+ }
 }
