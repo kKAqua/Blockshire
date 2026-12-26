@@ -101,9 +101,53 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         _number(json, "Farm Revision", revision);
         _number(json, "Occupied Plots", planted);
         _number(json, "Harvests", harvests);
+        if (planted != 0) {
+            (Homestead.Bed memory row,) = home.inspect(ALICE, 0);
+            _number(json, "Plot 1 Crop ID", 4000 + uint256(row.crop));
+            _number(json, "Plot 1 Planted (tick)", row.plantedAt);
+            _number(json, "Plot 1 Hydrated (tick)", row.hydratedAt);
+            _number(json, "Plot 1 Watered", revision >= 2 ? 1 : 0);
+            _number(json, "Plot 1 Fertilized", revision >= 3 ? 1 : 0);
+            _number(json, "Plot 1 Harvests Left", row.harvestsLeft);
+        }
         require(_equal(_image(json), image), "season or crop changed cover");
         require(home.farmRevision(id) == revision && home.plantedOn(id) == planted);
         require(home.harvests(ALICE, id) == harvests);
+    }
+
+    function _adminLog(address token, string memory signature) private returns (InteractionVm.Log memory) {
+        InteractionVm.Log[] memory logs = logsVm.getRecordedLogs();
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter == token && logs[i].topics[0] == keccak256(bytes(signature))) return logs[i];
+        }
+        revert("missing URI event");
+    }
+
+    function testAdminEditsRefreshOnlyTheAffectedERC1155Type() public {
+        string memory seed = home.farmGoods().uri(3000);
+        string memory untouched = home.farmGoods().uri(3001);
+        logsVm.recordLogs();
+        home.farmRoster().setRegrowth(0, 3, 9000);
+        InteractionVm.Log memory update = _adminLog(address(home.farmGoods()), "URI(string,uint256)");
+        require(update.topics[1] == bytes32(uint256(3000)));
+        require(_equal(abi.decode(update.data, (string)), home.farmGoods().uri(3000)));
+        require(keccak256(bytes(seed)) != keccak256(bytes(home.farmGoods().uri(3000))));
+        require(_equal(untouched, home.farmGoods().uri(3001)));
+
+        string memory tool = home.items().uri(7006);
+        logsVm.recordLogs();
+        home.talentLogic().setDurability(7006, 500, home.talentLogic().itemRevision());
+        update = _adminLog(address(home.items()), "URI(string,uint256)");
+        require(update.topics[1] == bytes32(uint256(7006)));
+        require(_equal(abi.decode(update.data, (string)), home.items().uri(7006)));
+        require(keccak256(bytes(tool)) != keccak256(bytes(home.items().uri(7006))));
+
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        home.animalAppraisal().refresh(2, 0);
+        vm.expectRevert();
+        game.publishMetadata(address(home.items()), 7006);
+        vm.stopPrank();
     }
 
     function testSowWaterFertilizeAndHarvestRefreshJustThisFarm() public {

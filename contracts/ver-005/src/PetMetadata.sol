@@ -14,9 +14,7 @@ interface ICompanion {
 
 interface IPetDesign { function petDesignOf(uint256 id) external view returns (uint64); }
 interface IPetData {
-    struct Held { uint256 id; uint32 generation; uint64 design; }
-    function equipped(address player) external view returns (Held[] memory);
-    function petFarm(uint256 id) external view returns (uint256);
+    function assigned(address owner, uint256 id) external view returns (bool, uint256);
     function terrain(uint32,uint64,uint64,uint8) external view returns (uint16);
     function registry() external view returns (IPetDesign);
     function individual(uint256 id) external view returns (uint64, uint64, uint16, bool);
@@ -130,17 +128,8 @@ abstract contract PetMetadata {
         string memory value = string.concat("0.",tv < 10 ? "00" : tv < 100 ? "0" : "", uint256(tv).toString());
         uint64 design = IPetData(habitat).registry().petDesignOf(id);
         string memory stats = _species(habitat,species);
-        // Farm #0 is a valid assignment. Check the effective party to handle
-        // both a cap reduction and a later expansion without reviving slots.
-        IPetData.Held[] memory party = IPetData(habitat).equipped(ICompanion(token).ownerOf(id));
-        bool active;
-        for (uint256 i; i < party.length; ++i) {
-            if (party[i].id == id) {
-                active = true;
-                stats = string.concat(stats, _trait("Assigned Farm", IPetData(habitat).petFarm(id)));
-                break;
-            }
-        }
+        (bool active, uint256 farm) = IPetData(habitat).assigned(ICompanion(token).ownerOf(id), id);
+        if (active) stats = string.concat(stats, _trait("Assigned Farm", farm));
         stats = string.concat(stats, ",", _attribute("Equipped", active ? "Yes" : "No"));
         for (uint8 j=1; j<=3; j+=2) {
             uint16 bonus = IPetData(habitat).terrain(gen,design,type(uint64).max,j);

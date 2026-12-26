@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IMetadataNotification} from "./MetadataNotification.sol";
 import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 import {FarmScope} from "./FarmScope.sol";
 
@@ -33,6 +34,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     Homestead public home;
     TalentLogic private talents;
     FarmBalance private balance;
+    IMetadataNotification private notices;
     address public ranch; // constructor only
     uint256 public constant WELL_CAPACITY = FarmRules.REFILL_BLOCKS;
     uint256 public constant TROUGH_CAPACITY = FarmRules.TROUGH_CAPACITY;
@@ -140,6 +142,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
         currency = Seed(address(farm.currency()));
         talents = farm.talentLogic();
         balance = farm.balanceRules();
+        notices = IMetadataNotification(address(farm.animalAppraisal()));
         ranch = ranch_;
     }
     modifier playing() {
@@ -278,7 +281,8 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _unlock(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear) private playing nonReentrant {
-        Land storage land = _land(msg.sender);
+        uint256 key = home.farmKey(msg.sender);
+        Land storage land = sites[key];
         if (index != (pen ? land.pens : 1 + land.cleared)) revert InvalidExpansion();
         IRoundAccess(address(roundGame)).checkOpen(4);
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
@@ -291,7 +295,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
             _save(msg.sender, index, 0, 0, _tick());
         } else land.cleared = index;
         emit Expanded(msg.sender, pen, index, cost, wearCost);
-        home.animalAppraisal().refresh(2, home.farmKey(msg.sender));
+        notices.refresh(2, key);
     }
 
     function _work(address player, uint8 action, uint256 cost) private returns (uint256) {

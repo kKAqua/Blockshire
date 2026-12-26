@@ -10,6 +10,7 @@ import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
+import {Cropland} from "./Cropland.sol";
 import {Homestead, IWildlife, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
@@ -27,7 +28,7 @@ interface IGameplayModule {
 /// @notice Immutable settlement rules over the player's actual equipment and equipped pets.
 contract GameEngine is IGameEngine {
     using Strings for uint256;
-    AttributeRegistry public immutable attributes;
+    AttributeRegistry public attributes;
 
     function defaultSpawn(uint8 species) external pure returns (Bestiary.Spawn memory) {
         return Bestiary.defaults(species);
@@ -51,11 +52,11 @@ contract GameEngine is IGameEngine {
     error InvalidModule();
     error Unauthorized();
 
-    address public immutable factory = msg.sender;
+    address public factory = msg.sender;
     error UnknownType();
 
-    Inventory private immutable goods;
-    Inventory private immutable toolsInventory;
+    Inventory private goods;
+    Inventory private toolsInventory;
 
     constructor(AttributeRegistry registry) {
         attributes = registry;
@@ -76,6 +77,23 @@ contract GameEngine is IGameEngine {
 
     function _number(string memory key, uint256 value) private pure returns (string memory) {
         return string.concat(',{"trait_type":"', key, '","value":', value.toString(), "}");
+    }
+
+    function _plots(Cropland land, uint256 id, uint8 occupied) private view returns (string memory attrs) {
+        // Nine slots per token. Human-readable plot numbers start at one.
+        for (uint8 i; i < 9 && occupied > 0; ++i) {
+            (uint256 crop, uint64 start, uint64 hydrated, bool watered, bool fertilized, uint8 left) =
+                land.snapshot(id, i);
+            if (crop == 0) continue;
+            --occupied;
+            string memory prefix = string.concat("Plot ", Strings.toString(i + 1), " ");
+            attrs = string.concat(attrs, _number(string.concat(prefix, "Crop ID"), crop),
+                _number(string.concat(prefix, "Planted (tick)"), start),
+                _number(string.concat(prefix, "Hydrated (tick)"), hydrated),
+                _number(string.concat(prefix, "Watered"), watered ? 1 : 0),
+                _number(string.concat(prefix, "Fertilized"), fertilized ? 1 : 0),
+                _number(string.concat(prefix, "Harvests Left"), left));
+        }
     }
 
     /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
@@ -115,6 +133,10 @@ contract GameEngine is IGameEngine {
         FarmSupport support = _support();
         if (t.category == Traits.Category.Farm || t.category == Traits.Category.House || t.category == Traits.Category.Seed) {
             attrs = string.concat(attrs, support.estates().extraAttributes(_home(), id, t.category));
+        }
+        if (t.category == Traits.Category.Farm) {
+            Cropland ledger = _home().cropland();
+            attrs = string.concat(attrs, _plots(ledger, id, ledger.planted(id)));
         }
         attrs = string.concat(attrs, support.effectAttributes(t), resources);
         return support.estates().inlineJSON(_home(), id, category, art, attrs,
@@ -249,8 +271,8 @@ contract GameEngine is IGameEngine {
 /// @dev The round bootstrap deploys the fixed engine bytecode in a separate creation frame.
 /// It receives no permissions on the new engine or its registry.
 abstract contract EngineFactory {
-    SeedFactory public immutable seedFactory = new SeedFactory();
-    address public immutable roundFactory;
+    SeedFactory public seedFactory = new SeedFactory();
+    address public roundFactory;
 
     constructor(address factory_) {
         require(factory_.code.length != 0);

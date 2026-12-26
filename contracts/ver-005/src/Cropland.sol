@@ -75,6 +75,16 @@ contract Cropland {
         home.animalAppraisal().refresh(2, key);
     }
 
+    /// Persisted token data only. Unlike a player's growth projection this
+    /// view works for inactive, listed and transferred farms without focus.
+    function snapshot(uint256 key, uint8 plot) external view returns
+        (uint256 crop, uint64 plantedAt, uint64 hydratedAt, bool watered, bool fertilized, uint8 left)
+    {
+        Row storage row = beds[key][plot];
+        return (row.duration == 0 ? 0 : 4000 + uint256(row.crop), row.plantedAt,
+            row.hydratedAt, row.watered, row.fertilized, row.harvestsLeft);
+    }
+
     function expiration(uint256 key, uint8 plot) public view returns (uint256) {
         Row storage r = beds[key][plot];
         return uint256(r.plantedAt) + r.life;

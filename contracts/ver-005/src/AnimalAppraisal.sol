@@ -32,35 +32,42 @@ contract AnimalAppraisal {
 
     constructor(address farm) { home = IAppraisalHome(farm); }
 
-    /// A fixed dispatch table. No user-controlled NFT address, metadata
-    /// content, approvals or unbounded token enumeration enter this path.
+    // Resolve a getter on a fixed, round-owned module. Sharing the ABI check
+    // keeps the factory small without accepting any caller-supplied addresses.
+    function _read(address target, bytes4 selector) private view returns (address) {
+        (bool ok, bytes memory result) = target.staticcall(abi.encodeWithSelector(selector));
+        require(ok);
+        return abi.decode(result, (address));
+    }
+
+    /// Dispatch an indexer notice only from a module of this same round.
     function refresh(uint8 group, uint256 id) external {
-        IMetadataHome h = IMetadataHome(address(home));
+        address h = address(home);
+        address game = address(home.admission());
         address sender = msg.sender;
-        address token;
-        if (group <= 3 && id == type(uint256).max &&
-            sender == IMetadataRegistry(address(home.attributes())).talents()) {
-            if (group == 0) token = h.characters();
-            else if (group == 1) token = h.houses();
-            else if (group == 2) token = h.farms();
-            else token = address(home.wildlife());
-        } else if (group == 2) {
-            IMetadataRanch ranch = IMetadataRanch(address(home.wildlife()));
-            require(sender == h.cropland() || sender == address(home.balanceRules()) ||
-                    sender == ranch.workshop() || sender == ranch.habitat());
-            token = h.farms();
-        } else if (group == 3) {
-            token = address(home.wildlife());
-            require(sender == IMetadataRanch(token).habitat());
+        bool batch = group <= 3 && id == type(uint256).max &&
+            sender == _read(address(home.attributes()), IMetadataRegistry.talents.selector);
+        bytes4 selector;
+        if (group <= 1) {
+            require(batch);
+            selector = group == 0 ? IMetadataHome.characters.selector : IMetadataHome.houses.selector;
+        } else if (group <= 3) {
+            address ranch = _read(h, IAppraisalHome.wildlife.selector);
+            require(batch || (group == 2 && (sender == _read(h, IMetadataHome.cropland.selector) ||
+                sender == _read(h, IAppraisalHome.balanceRules.selector) ||
+                sender == _read(ranch, IMetadataRanch.workshop.selector))) ||
+                sender == _read(ranch, IMetadataRanch.habitat.selector));
+            selector = group == 2 ? IMetadataHome.farms.selector : IAppraisalHome.wildlife.selector;
         } else if (group == 4) {
-            require(sender == address(home.balanceRules()) || sender == h.farmRoster()
-                || sender == home.admission().policy());
-            token = h.farmGoods();
+            require(sender == _read(h, IAppraisalHome.balanceRules.selector) ||
+                sender == _read(h, IMetadataHome.farmRoster.selector) ||
+                sender == _read(game, IRoundAccess.policy.selector));
+            selector = IMetadataHome.farmGoods.selector;
         } else {
-            require(group == 5 && sender == h.talentLogic());
-            token = h.items();
+            require(group == 5 && sender == _read(h, IMetadataHome.talentLogic.selector));
+            selector = IMetadataHome.items.selector;
         }
-        IMetadataPublisher(address(home.admission())).publishMetadata(token, id);
+        IMetadataPublisher(game).publishMetadata(_read(h, selector), id);
     }
 
     // Run infrequent cross-climate validation on this world's read-only assessor.

@@ -28,18 +28,18 @@ try{
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
   const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/InteractionMetadata',
+    'assets/RanchInteractionMetadata',
     'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   try {
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const [file,contract] of Object.entries({
-      Genesis:'Genesis',EstateFactory:'EstateFactory',Wildlife:'Wildlife',RoundFactory:'RoundFactory',
-      Homestead:'Homestead',FarmBalance:'FarmBalance',FarmSupport:'FarmSupport',VaultFactory:'VaultFactory',
-      Workshop:'WorkshopFactory',GameEngine:'GameEngine',AnimalLife:'AnimalNFT',
-      RoundPolicy:'RoundPolicy',Ranch:'Ranch',TalentBook:'TalentBook',AnimalAppraisal:'AnimalAppraisal'
-    })) {
+    for (const contract of ['Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
+      'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
+      'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness']) {
+      const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
+        LaunchFactory:'Launch',BalanceFactory:'FarmBalance'})[contract]??contract
       try {
         const json=JSON.parse(readFileSync(join(contracts,'out',file+'.sol',contract+'.json'),'utf8'))
         console.log('bytecode',contract,'runtime',(json.deployedBytecode.object.length-2)/2,

@@ -388,13 +388,14 @@ contract Habitat is FarmScope {
         if (!home.canPlay(msg.sender) || expectedPrice != repairPrice) revert InvalidRepair();
         IRoundAccess(address(home.admission())).checkOpen(6);
         (, uint8 region) = token.workshop().farmOf(msg.sender);
-        if (expectedRegion != region || region == 0 || region > 3 || repairedFarm[home.farmKey(msg.sender)]) {
+        uint256 key = home.farmKey(msg.sender);
+        if (expectedRegion != region || region == 0 || region > 3 || repairedFarm[key]) {
             revert InvalidRepair();
         }
-        repairedFarm[home.farmKey(msg.sender)] = true;
+        repairedFarm[key] = true;
         home.currency().safeTransferFrom(msg.sender, home.shop(), expectedPrice * 1 ether);
         emit RouteRepaired(msg.sender, region, expectedPrice);
-        _notify(2, home.farmKey(msg.sender));
+        _notify(2, key);
     }
     AttributeRegistry public registry;
 
@@ -549,6 +550,14 @@ contract Habitat is FarmScope {
     function activeCount(address player) public view returns (uint256 n) {
         n = party[player].length;
         while (n != 0 && removedAt[n-1] > synced[player]) --n;
+    }
+
+    /// A zero farm key is valid. Read effective membership as well, so
+    /// lowering the equip limit immediately removes excess slots from JSON.
+    function assigned(address owner, uint256 id) external view returns (bool, uint256) {
+        uint256 n = activeCount(owner);
+        while (n != 0) if (party[owner][--n].id == id) return (true, petFarm[id]);
+        return (false, 0);
     }
 
     function equipped(address player) external view returns (Held[] memory list) {
@@ -758,11 +767,12 @@ contract Habitat is FarmScope {
         rate = home.talentLogic().encounterBps(player);
         if (p.count == 0 || rate == 0) revert Wildlife.Ineligible();
         // Leave conditions() and scoutPool() readable before purchase for discovery hints.
-        if (!repairedFarm[home.farmKey(player)]) revert RepairRequired();
+        uint256 route = home.farmKey(player);
+        if (!repairedFarm[route]) revert RepairRequired();
         reservedOdds[player] = petOdds | home.balanceRules().balanceRevision();
         reservedTuning[player] = petTuning;
         pendingWeights[player] = p.weights;
-        visitFarm[player] = home.farmKey(player);
+        visitFarm[player] = route;
         lockedCooldown[player] = scoutCooldown;
         return (farmId, region, p.count, rate, registry.activePetGeneration());
     }

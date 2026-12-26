@@ -59,8 +59,8 @@ contract FarmRoster {
     event FarmChanged(address indexed player, uint256 indexed key, bool equipped);
     event FarmNamed(uint256 indexed id, string name);
 
-    address public immutable paidFactory;
-    address public immutable vaultFactory;
+    address public paidFactory;
+    address public vaultFactory;
     bool public transient releasing;
     modifier available() {
         if (releasing) revert FarmInUse();

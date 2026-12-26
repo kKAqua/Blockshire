@@ -175,4 +175,37 @@ contract StudioMetadataTest is FarmScenario {
         game.setImageURI(address(home.farmGoods()), 5007, "ipfs://updated");
         _check(renderer.animalURI(mock, 123), "ipfs://updated");
     }
+
+    // Exercise every registered ERC-1155 design through its standard entry point,
+    // even for zero-supply IDs. Keep the expected URI independent of StudioArt.
+    function _cover(string memory group, uint256 id) private pure returns (string memory) {
+        return string.concat(root, group, "/", Strings.toString(id), ".png");
+    }
+
+    function testAllSeedAndProduceURIs() public view {
+        for (uint256 i; i < 16; i++) {
+            _check(home.farmGoods().uri(3000+i), _cover("Farm", 3000+i));
+            _check(home.farmGoods().uri(4000+i), _cover("Farm", 4000+i));
+        }
+    }
+
+    function testAllVoucherProductAndItemURIs() public view {
+        for (uint256 i; i < 11; i++) {
+            _check(home.farmGoods().uri(5000+i), _cover("Farm", 5000+i));
+            _check(home.farmGoods().uri(6000+i), _cover("Farm", 6000+i));
+        }
+        _check(home.farmGoods().uri(6100), _cover("Farm", 6100));
+        for (uint256 id = 7000; id <= 7006; id++) _check(home.items().uri(id), _cover("Items", id));
+    }
+
+    function testAllOutfitAndHeadwearURIs() public {
+        Apparel clothes = Apparel(vm.deployCode("Apparel.sol:Apparel", abi.encode(home.characters(), game)));
+        for (uint256 id = 1; id <= 11; id++) _check(clothes.uri(id), _cover("Apparel", id));
+        for (uint256 id = 101; id <= 105; id++) _check(clothes.uri(id), _cover("Apparel", id));
+    }
+
+    function testAllReleasedFurnitureURIs() public {
+        Furniture furniture = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(home.houses(), game)));
+        for (uint256 id = 1001; id <= 1064; id++) _check(furniture.uri(id), _cover("Furniture", id));
+    }
 }
