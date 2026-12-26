@@ -11,8 +11,8 @@ import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
 import {formatEther} from '../ops/ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
-import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,worldGear,worn} from './chain-welcome-farm.mjs?v=farm-entry-1'
-import {createArrival} from './chain-arrival.mjs?v=seeds-2de8cc1d'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
+import {createArrival} from './chain-arrival.mjs?v=leaves-f7e9a0fd'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
@@ -817,7 +817,7 @@ async function tick(){
       s.live=frame
       showTrail()
       showClock(s)
-      world?.update({night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather]})
+      world?.update(farmSky(frame))
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
