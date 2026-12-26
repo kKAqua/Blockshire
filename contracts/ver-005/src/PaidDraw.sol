@@ -507,26 +507,28 @@ contract PaidDrawFactory {
         IPlantedLand land = IPlantedLand(ledger);
         uint8 occupied = land.planted(id);
         // Nine slots per token. Human-readable plot numbers start at one.
-        for (uint8 i; i < 9 && occupied > 0; ++i) {
-            (uint256 crop, uint64 start, uint64 hydrated, bool watered, bool fertilized, uint8 left) =
-                land.snapshot(id, i);
-            if (crop == 0) continue;
-            --occupied;
-            string memory prefix = string.concat("Plot ", Strings.toString(i + 1), " ");
-            attrs = string.concat(attrs, _number(string.concat(prefix, "Crop ID"), crop),
-                _number(string.concat(prefix, "Planted (tick)"), start),
-                _number(string.concat(prefix, "Hydrated (tick)"), hydrated),
-                _number(string.concat(prefix, "Watered"), watered ? 1 : 0),
-                _number(string.concat(prefix, "Fertilized"), fertilized ? 1 : 0),
-                _number(string.concat(prefix, "Harvests Left"), left));
-        }
-        for (uint8 i; i < 3; ++i) {
-            (uint256 count, uint256 water, uint256 tick, uint256 meals) = IPenRecord(assessor).penRecord(id, i);
-            if (i >= count) break;
-            string memory prefix = string.concat("Pen ", Strings.toString(i + 1), " ");
-            attrs = string.concat(attrs, _number(string.concat(prefix, "Recorded water"), water),
-                _number(string.concat(prefix, "Water record (tick)"), tick),
-                _number(string.concat(prefix, "Settled meals"), meals));
+        unchecked {
+            for (uint8 i; i < 9 && occupied > 0; ++i) {
+                (uint256 crop, uint64 start, uint64 hydrated, bool watered, bool fertilized, uint8 left) =
+                    land.snapshot(id, i);
+                if (crop == 0) continue;
+                --occupied;
+                string memory prefix = string.concat("Plot ", Strings.toString(i + 1), " ");
+                attrs = string.concat(attrs, _number(string.concat(prefix, "Crop ID"), crop),
+                    _number(string.concat(prefix, "Planted (tick)"), start),
+                    _number(string.concat(prefix, "Hydrated (tick)"), hydrated),
+                    _number(string.concat(prefix, "Watered"), watered ? 1 : 0),
+                    _number(string.concat(prefix, "Fertilized"), fertilized ? 1 : 0),
+                    _number(string.concat(prefix, "Harvests Left"), left));
+            }
+            for (uint8 i; i < 3; ++i) {
+                (uint256 count, uint256 water, uint256 tick, uint256 meals) = IPenRecord(assessor).penRecord(id, i);
+                if (i >= count) break;
+                string memory prefix = string.concat("Pen ", Strings.toString(i + 1), " ");
+                attrs = string.concat(attrs, _number(string.concat(prefix, "Recorded water"), water),
+                    _number(string.concat(prefix, "Water record (tick)"), tick),
+                    _number(string.concat(prefix, "Settled meals"), meals));
+            }
         }
     }
 

@@ -283,8 +283,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _unlock(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear) private playing nonReentrant {
-        uint256 key = home.farmKey(msg.sender);
-        Land storage land = sites[key];
+        Land storage land = _land(msg.sender);
         if (index != (pen ? land.pens : 1 + land.cleared)) revert InvalidExpansion();
         IRoundAccess(address(roundGame)).checkOpen(4);
         (uint256 cost, uint256 wearCost) = expansionCost(pen, index);
@@ -297,7 +296,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
             _save(msg.sender, index, 0, 0, _tick());
         } else {
             land.cleared = index;
-            notices.refresh(2, key);
+            notices.refresh(2, uint160(msg.sender));
         }
         emit Expanded(msg.sender, pen, index, cost, wearCost);
     }
@@ -556,15 +555,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
-        uint256 key = home.farmKey(player);
-        Trough storage t = sites[key].troughs[pen];
+        Trough storage t = _land(player).troughs[pen];
         if (t.dieAfter == 0) (t.capacity, t.evaporation) = balance.troughRule();
         if (level > t.capacity) level = t.capacity;
         t.level = level;
         t.checkpoint = tick;
         t.dormant = false;
         emit TroughChanged(player, pen, level, rate);
-        notices.refresh(2, key);
+        notices.refresh(2, uint160(player));
     }
 
     function fillTrough(uint8 pen) external playing nonReentrant {

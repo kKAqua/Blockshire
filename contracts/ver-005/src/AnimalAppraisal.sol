@@ -20,6 +20,7 @@ interface IAppraisalStore {
 }
 interface IAppraisalReserve { function availableReserve() external view returns (uint256); }
 interface IAppraisalHome {
+    function farmKey(address player) external view returns (uint256);
     function attributes() external view returns (ILifeRegistry);
     function currency() external view returns (IAppraisalReserve);
     function admission() external view returns (IRoundAccess);
@@ -63,10 +64,21 @@ contract AnimalAppraisal {
             selector = group == 0 ? IMetadataHome.characters.selector : IMetadataHome.houses.selector;
         } else if (group <= 3) {
             address ranch = _read(h, IAppraisalHome.wildlife.selector);
-            require(batch || (group == 2 && (sender == _read(h, IMetadataHome.cropland.selector) ||
-                sender == _read(h, IAppraisalHome.balanceRules.selector) ||
-                sender == _read(ranch, IMetadataRanch.workshop.selector))) ||
-                sender == _read(ranch, IMetadataRanch.habitat.selector));
+            if (!batch && !(group == 2 && sender == _read(h, IMetadataHome.cropland.selector))
+                && sender != _read(ranch, IMetadataRanch.habitat.selector)) {
+                require(group == 2 && (sender == _read(h, IAppraisalHome.balanceRules.selector) ||
+                    sender == _read(ranch, IMetadataRanch.workshop.selector)));
+                // These two modules always act on the selected farm. Resolve
+                // it before the scoped gameplay call restores the prior slot.
+                bytes4 lookup = IAppraisalHome.farmKey.selector;
+                assembly ("memory-safe") {
+                    mstore(0, lookup)
+                    mstore(4, id)
+                    if iszero(staticcall(gas(), h, 0, 36, 0, 32)) { revert(0, 0) }
+                    if iszero(eq(returndatasize(), 32)) { revert(0, 0) }
+                    id := mload(0)
+                }
+            }
             selector = group == 2 ? IMetadataHome.farms.selector : IAppraisalHome.wildlife.selector;
         } else if (group == 4) {
             require(sender == _read(h, IAppraisalHome.balanceRules.selector) ||

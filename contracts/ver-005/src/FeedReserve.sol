@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {IMetadataHome} from "./MetadataNotification.sol";
+import {IMetadataHome, IMetadataNotification} from "./MetadataNotification.sol";
 import {FarmScope} from "./FarmScope.sol";
 
 import {ReentrancyGuard} from "./ActionGuard.sol";
@@ -141,11 +141,26 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
     }
 
     function _farmChanged(address player) private {
-        _notify(2, _feedHome().farmKey(player));
+        _notify(2, uint160(player));
     }
 
     function _notify(uint8 group, uint256 id) internal {
-        IMetadataHome(address(_feedHome())).animalAppraisal().refresh(group, id);
+        address farm = address(_feedHome());
+        bytes4 getter = IMetadataHome.animalAppraisal.selector;
+        bytes4 publish = IMetadataNotification.refresh.selector;
+        // The only recipient is this home's constructor-bound module.
+        // Share a single small ABI encoder across all farm rule updates.
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            mstore(p, getter)
+            if iszero(staticcall(gas(), farm, p, 4, p, 32)) { revert(0, 0) }
+            let target := mload(p)
+            if or(iszero(eq(returndatasize(), 32)), iszero(extcodesize(target))) { revert(0, 0) }
+            mstore(p, publish)
+            mstore(add(p, 4), and(group, 0xff))
+            mstore(add(p, 36), id)
+            if iszero(call(gas(), target, 0, p, 68, 0, 0)) { revert(0, 0) }
+        }
     }
 
     function _project(address player, uint8 slot, uint256 tick, bool forecast)
