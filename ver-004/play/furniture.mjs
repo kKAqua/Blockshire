@@ -1,4 +1,4 @@
-import {frames} from './furniture-sprites.mjs?v=d0e6912ec8e88427'
+import {frames} from './furniture-sprites.mjs?v=f0d88a0eb841e687'
 // Immutable art numbers. wallet token = 1000 + id. A draft price is never an on-chain quote.
 const items=[
   ['Hearth bed',96,'bed'],['Curtain wardrobe',72,'wardrobe'],

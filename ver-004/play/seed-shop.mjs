@@ -1,5 +1,5 @@
-import {renderSeedCart} from './seed-cart.mjs?v=d0e6912ec8e88427'
-import {checkRules,readCrop} from './balance.mjs?v=d0e6912ec8e88427'
+import {renderSeedCart} from './seed-cart.mjs?v=f0d88a0eb841e687'
+import {checkRules,readCrop} from './balance.mjs?v=f0d88a0eb841e687'
 const unit=10n**18n
 function check(ok,reason='Refresh the farm to check seed prices.'){
   if(!ok)throw Error(reason)

@@ -1,5 +1,5 @@
-import {outfits,headwear,paintItem} from './wardrobe-art.mjs?v=d0e6912ec8e88427'
-import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=d0e6912ec8e88427'
+import {outfits,headwear,paintItem} from './wardrobe-art.mjs?v=f0d88a0eb841e687'
+import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=f0d88a0eb841e687'
 
 const catalog=shopItems(outfits,headwear)
 function add(host,tag,text,cls){

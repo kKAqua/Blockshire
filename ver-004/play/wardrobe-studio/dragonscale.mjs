@@ -1,9 +1,9 @@
 // OUTFIT-06 · Dragonscale Armor. A single wearable with no race pixels.
 // The bronze, crimson and wine tones match Kael's original Drake Guard.
-import {frontHands} from './body.mjs?v=d0e6912ec8e88427'
-import {steps} from './side.mjs?v=d0e6912ec8e88427'
-import {palm,fringe} from './wardrobe.mjs?v=d0e6912ec8e88427'
-import {malePalette} from './male.mjs?v=d0e6912ec8e88427'
+import {frontHands} from './body.mjs?v=f0d88a0eb841e687'
+import {steps} from './side.mjs?v=f0d88a0eb841e687'
+import {palm,fringe} from './wardrobe.mjs?v=f0d88a0eb841e687'
+import {malePalette} from './male.mjs?v=f0d88a0eb841e687'
 
 const colors={
  K:malePalette.K,D:'#241325',N:'#472239',O:'#883148',V:'#682137',

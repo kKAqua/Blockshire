@@ -1,6 +1,6 @@
 // A title picture has no authority. It cannot create a session, select a
 // farm, unlock a plot or supply equipment to a running game.
-import {coat} from './pet-profile.mjs?v=d0e6912ec8e88427'
+import {coat} from './pet-profile.mjs?v=f0d88a0eb841e687'
 
 const within=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max
 

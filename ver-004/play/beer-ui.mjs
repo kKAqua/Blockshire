@@ -1,4 +1,4 @@
-import {beerId,beerBenefits,beerTime,drinkBlock} from './beer.mjs?v=d0e6912ec8e88427'
+import {beerId,beerBenefits,beerTime,drinkBlock} from './beer.mjs?v=f0d88a0eb841e687'
 
 function add(parent,tag,text,cls=''){
   const el=document.createElement(tag)

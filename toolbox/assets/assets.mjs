@@ -1,8 +1,8 @@
-import {goods,designKey,imageOf,starterHome} from '../studio/shop-catalog.mjs?v=7fd150a7a116'
-import {groups as coreGroups,node,icon,assetLink} from '../ui.mjs?v=7fd150a7a116'
-import {defaultBeer} from '../vitality-rules.mjs?v=7fd150a7a116'
-import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=7fd150a7a116'
-import {release,operatingView,displayTraits} from './operating.mjs?v=7fd150a7a116'
+import {goods,designKey,imageOf,starterHome} from '../studio/shop-catalog.mjs?v=031a0adec8be'
+import {groups as coreGroups,node,icon,assetLink} from '../ui.mjs?v=031a0adec8be'
+import {defaultBeer} from '../vitality-rules.mjs?v=031a0adec8be'
+import {ruleTraits,subscribeRules} from '../pet-rules.mjs?v=031a0adec8be'
+import {release,operatingView,displayTraits} from './operating.mjs?v=031a0adec8be'
 const groups={...coreGroups,Apparel:'服饰 Apparel',Furniture:'家具 Furniture'}
 const merchandise=new Map(goods.map(item=>[designKey(item),{
   ...item,key:designKey(item),image:imageOf(item),standard:'ERC-1155'
