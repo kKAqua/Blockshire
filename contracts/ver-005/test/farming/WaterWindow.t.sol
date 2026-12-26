@@ -55,7 +55,8 @@ contract WaterWindowTest is FarmScenario {
         home.water(0);
         vm.roll(start + 1);
         home.water(1);
-        uint256 revision = home.farmRevision(0);
+        uint256 key = home.farmKey(ALICE);
+        uint256 revision = home.farmRevision(key);
         vm.roll(start + 450);
         uint8[] memory plots = new uint8[](2);
         vm.expectRevert(Homestead.AlreadyTended.selector);
@@ -64,10 +65,10 @@ contract WaterWindowTest is FarmScenario {
         vm.expectRevert(Homestead.AlreadyTended.selector);
         home.waterPlots(plots); // plot 1 needs one more tick
         (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
-        assert(home.farmRevision(0) == revision && bed.hydratedAt == start);
+        assert(home.farmRevision(key) == revision && bed.hydratedAt == start);
         vm.roll(start + 451);
         home.waterPlots(plots);
-        assert(home.farmRevision(0) == revision + 2);
+        assert(home.farmRevision(key) == revision + 2);
         vm.stopPrank();
     }
 
@@ -88,6 +89,25 @@ contract WaterWindowTest is FarmScenario {
         vm.roll(start + 1620);
         (Homestead.Bed memory bed, bool mature) = home.inspect(ALICE, 1);
         assert(mature && !bed.droughtDamaged && bed.hydratedAt == start + 721);
+        vm.stopPrank();
+    }
+
+    function testEquippingGrowthBonusClosesAnOtherwiseDueWindow() public {
+        _founders();
+        uint256 start = _wheatCycle(1_800);
+        _sow(ALICE, 0, 0);
+        vm.startPrank(ALICE);
+        home.water(0);
+        vm.roll(start + 720);
+        home.water(0);
+        vm.roll(start + 1170);
+        // At normal speed both maturity and damage would hit at 1620.
+        // Character zero adds 5% for the remaining 450 growth ticks.
+        home.equip(AssetRegistry.Kind.Character, 0);
+        _blocked(0);
+        vm.roll(start + 1599);
+        (Homestead.Bed memory bed, bool mature) = home.inspect(ALICE, 0);
+        assert(mature && bed.matureAt == start + 1599 && !bed.droughtDamaged);
         vm.stopPrank();
     }
 

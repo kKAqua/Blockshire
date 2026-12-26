@@ -19,11 +19,13 @@ jobs:
           cache: false
       - name: Test crop windows in an isolated candidate
         run: |
-          src="$RUNNER_TEMP/ver-005"
+          src="$RUNNER_TEMP/contracts/ver-004"
           mkdir -p "$src"
           cp -R contracts/ver-004/{src,test,scripts,package*.json,foundry.toml} "$src/"
           cp -R contracts/ver-005/{src,test} "$src/"
-          cd "$src"
+          node --input-type=module -e "import {patchWaterTests} from './scripts/ver-005/patch-water-tests.mjs'; patchWaterTests(process.env.RUNNER_TEMP)"
+          mv "$src" "$RUNNER_TEMP/contracts/ver-005"
+          cd "$RUNNER_TEMP/contracts/ver-005"
           npm ci --ignore-scripts
           node scripts/vrf-deps.mjs
-          forge test --match-contract '^WaterWindowTest$' -vvv
+          forge test --match-path 'test/{assets/ConditionalTalents,economy/NpcBoard,farming/*,genesis/Generations,workshop/Workshop,workshop/ItemBalance,world/GameTime,world/ProductionWeather}.t.sol' -vv
