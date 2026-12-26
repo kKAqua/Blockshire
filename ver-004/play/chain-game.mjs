@@ -10,7 +10,8 @@ import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
 import {formatEther} from '../ops/ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
-import {createArrival} from './arrival.mjs?v=3dbdbf28b02f0a67'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,worldGear,worn} from './chain-welcome-farm.mjs?v=farm-entry-1'
+import {createArrival} from './chain-arrival.mjs?v=farm-entry-1'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
@@ -267,7 +268,8 @@ function disconnect(){
   pendingPool=false;lastMail=0
   packs=false
   revision++
-  const old=session
+  const old=session??waitingWallet?.wallet
+  waitingWallet=paintedState=cardBook=null
   if(baseDesign)design=baseDesign
   statusHud(null)
   sceneId=sceneKind=selectedWallet=session=null
@@ -286,9 +288,8 @@ function disconnect(){
   close()
   if(review.open)review.close()
   $('draw').replaceChildren()
-  arrival.home(design)
-  $('play').disabled=false
-  playText.textContent='Connect wallet'
+  arrival.home(design,lastFarm(),true)
+  playLabel('Connect wallet')
   $('user').textContent=''
   $('money').textContent=''
   $('toast').hidden=true
@@ -341,22 +342,11 @@ function showTrail(){
   badge??=trailBadge($('game'),visitTrail)
   badge.set(label,sceneKind==='farm'||r.camp.visit.stage?realms[r.camp.region]:'Go to farm')
 }
-function worldGear(s){
-  const [token,house,farm]=s.journey.draws.map(e=>Number(e.equipped))
-  const hero=activeOutfit(s)?.hero??s.journey.characterProfiles?.[token]?.race??token
-  const region=s.farmRoster?.types.find(t=>t.id===farm)?.region??farm
-  return [hero,house<3?house:0,region]
-}
 function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
-  const [hero,house,region]=worldGear(s)
-  const frame=s.live||s
   routeGate??=connectFarm()
-  const options={hero,house,region,decor:s.journey.interior?.decor??[],restAvailable:!!s.vitals,
-    sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
-    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
-    project:design.project,cast:design.cast,art:design.art}
+  const options=farmOptions(s,design)
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
@@ -436,18 +426,11 @@ function showStarter(choice){
   node(host,'div',choice.items).style.cssText='font-size:14px;line-height:1.35;color:#ffdf8d'
   node(host,'div',choice.notice).style.cssText='font-size:12px;line-height:1.35'
 }
-function activeOutfit(s){
-  const id=s.journey.draws?.[0]?.equipped
-  return s.journey.wardrobe?.characters.find(c=>String(c.id)===String(id))
-}
 function render(){
   if(!session)return
   const {state:s,account}=session
-  const look=activeOutfit(s)
-  if(baseDesign){
-    const verified=withGenesisCards(baseDesign,s.journey.wardrobe)
-    design=look?applyLook(verified,look.hero,look):verified
-  }
+  design=walletDesign(s)
+  farmMemory.save(s)
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
@@ -576,34 +559,114 @@ async function performMany(entries){
   }catch(e){if(c===session)toast(message(e))}
 }
 const perform=e=>performMany([e])
+// A connected wallet is deliberately kept out of the game session until the
+// player accepts the live scene. No background tick or dialog can enter it.
+let farmMemory,waitingWallet,paintedState,cardBook
+const play=$('play')
+const emblem=play.querySelector('svg')
+const enterIcon=document.createElementNS('http://www.w3.org/2000/svg','path')
+enterIcon.setAttribute('d','M14 4h6v16h-6M3 12h13m-5-5 5 5-5 5')
+enterIcon.setAttribute('stroke-linecap','round')
+const walletIcon=[...emblem.children]
+function playLabel(text,disabled=false){
+  const ready=text==='Enter'
+  if((emblem.firstElementChild===enterIcon)!==ready)emblem.replaceChildren(...(ready?[enterIcon]:walletIcon))
+  playText.textContent=text
+  play.disabled=disabled
+}
+function lastFarm(){
+  return rememberedFarm(baseDesign,farmMemory?.read(),applyLook)
+}
+function walletDesign(s){
+  if(paintedState===s)return design
+  // The picture under Connect is disposable. Build the player independently
+  // of it, solely from this account's verified snapshot.
+  // Keep the same renderer across balance/clock refreshes. The active
+  // sprite is updated separately so changing clothes preserves the camera.
+  const hero=equippedFarm(s)?worldGear(s)[0]:null
+  const characters=(s.journey.wardrobe?.characters??[]).filter(c=>Number(c.id)!==hero)
+  const key=JSON.stringify(characters.map(c=>[String(c.id),c.hero,c.issued,c.outfit,c.headwear,c.hair,c.dye,c.iris]),
+    (_,value)=>typeof value==='bigint'?String(value):value)
+  if(cardBook?.key!==key)cardBook={key,cards:withGenesisCards(baseDesign,{characters})}
+  const next=hero==null?cardBook.cards:applyLook(cardBook.cards,hero,worn(s))
+  paintedState=s
+  return next
+}
+function connectionError(entry,error){
+  disconnect()
+  const host=sheet('Connect wallet')
+  const busy=readFailure(error)==='temporary'
+  node(host,'p',busy?'Base Sepolia is slow to respond. No new transaction was sent. Wait a moment and reconnect.':message(error),'warn')
+  if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
+  button(host,'Back',close,'secondary')
+}
+async function syncWelcome(ticket){
+  const {wallet}=ticket,s=wallet.state
+  if(waitingWallet!==ticket)return false
+  playLabel('Syncing farm…',true)
+  const ready=equippedFarm(s)
+  if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
+  design=walletDesign(s)
+  const options=ready?farmOptions(s,design):arrival.defaults(baseDesign)
+  if(!await arrival.stage(options)||waitingWallet!==ticket)return false
+  await wallet.identity()
+  if(waitingWallet!==ticket)return false
+  farmMemory.save(s)
+  ticket.synced=Date.now()
+  return true
+}
 async function start(entry){
-  if(connecting||session||!assets)return
+  if(connecting||session||waitingWallet||!assets)return
   connecting=true
   close()
-  $('play').disabled=true
-  const report=value=>{playText.textContent=value}
+  const ticket={entry}
+  waitingWallet=ticket
+  const report=value=>{if(waitingWallet===ticket)playLabel(value,true)}
   report('Check your wallet…')
   try{
-    const connected=await connect(entry.provider,assets,report,()=>{
+    const wallet=await connect(entry.provider,assets,report,()=>{
+      if(waitingWallet!==ticket&&(!ticket.wallet||ticket.wallet!==session))return
+      farmMemory.clear()
       disconnect()
       toast('Wallet changed. Connect again to load your account.')
     })
-    session=connected
-    const j=connected.state.journey
-    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
-    packs=connected.state.playing&&(unopenedBundle(connected.account,j.draws,ownerPacks)||
-      !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
+    if(waitingWallet!==ticket){wallet.close();return}
+    ticket.wallet=wallet
+    if(await syncWelcome(ticket)&&waitingWallet===ticket)playLabel('Enter')
+  }catch(error){
+    if(waitingWallet===ticket)connectionError(entry,error)
+  }finally{connecting=false}
+}
+async function enterWallet(){
+  const ticket=waitingWallet
+  if(!ticket?.synced||connecting||play.disabled||session)return
+  const {wallet,entry}=ticket
+  connecting=true
+  play.disabled=true
+  try{
+    // A tab can be left on the title for hours. Recheck the session without
+    // requesting permission or a signature, and renew an old snapshot.
+    if(Date.now()-ticket.synced>45000){
+      playLabel('Syncing farm…',true)
+      wallet.state=await wallet.reload()
+      if(!await syncWelcome(ticket))return
+    }else await wallet.identity()
+    if(waitingWallet!==ticket)return
+    waitingWallet=null
+    session=wallet
     selectedWallet=entry.provider
+    const j=wallet.state.journey
+    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
+    packs=wallet.state.playing&&(unopenedBundle(wallet.account,j.draws,ownerPacks)||
+      !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
     lastClock=waiting=Date.now()
     render()
-    if(session.pending())await send()
+    if(wallet.pending())await send()
   }catch(error){
-    disconnect()
-    const host=sheet('Connect wallet')
-    const busy=readFailure(error)==='temporary'
-    node(host,'p',busy?'Base Sepolia is slow to respond. No new transaction was sent. Wait a moment and reconnect.':message(error),'warn')
-    if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
-    button(host,'Back',close,'secondary')
+    if(waitingWallet===ticket||session===wallet){
+      farmMemory.clear()
+      connectionError(entry,error)
+    }
   }finally{connecting=false}
 }
 const scan=practiceOnly?null:discover(window,list=>{entries=list})
@@ -675,6 +738,7 @@ async function enterPractice(mode='direct'){
 }
 function select(){
   if(connecting||session)return
+  if(waitingWallet)return enterWallet()
   scan()
   if(entries.length===1)return start(entries[0])
   const host=sheet('Connect wallet')
@@ -795,10 +859,12 @@ async function boot(){
   try{
     assets=await resources()
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
+    if(practiceOnly&&!editorMode)baseDesign=design=withGenesisCards(baseDesign)
+    if(!practiceOnly)farmMemory=createFarmMemory(assets.m)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
-    if(!direct)arrival.home(design)
+    if(!direct)arrival.home(design,practiceOnly?undefined:lastFarm())
     if(editorMode)watchDesign(assets.data.rows,next=>{
       baseDesign=design=next=startingDesign(next)
       menuArt()
