@@ -69,7 +69,7 @@ export function mountPracticeGate({doc,frame,active,region,balance,debit,notice,
   const update=()=>sync()
   if(subscribeRules)win.addEventListener('storage',update)
   const unsubscribe=subscribeRules?.(update)
-  return {sync,walk:connection.walk,destroy(){
+  return {sync,sceneReady(){connection.sceneReady();changed?.()},walk:connection.walk,destroy(){
     connection.destroy()
     win.removeEventListener('storage',update)
     unsubscribe?.()

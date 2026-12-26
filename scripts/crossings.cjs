@@ -5,6 +5,14 @@ async function shot(p,name){
  if(!name.startsWith('err'))return
  console.log('page details',await Promise.all(p.frames().map(async f=>[f.url().slice(-100),await f.locator('body').innerText({timeout:1500}).then(s=>s.slice(-240)).catch(()=>'?')])))
 }
+async function walkToCrossing(game,r){
+  if(r===1)return game.getByRole('button',{name:/Find the skiff/}).first().click()
+  await game.locator('[data-open="map"]').waitFor()
+  assert.equal(await game.getByRole('button',{name:/Repair the bridge/}).count(),0)
+  await game.locator('[data-open="map"]').click()
+  await game.getByRole('button',{name:'Camp',exact:true}).click()
+  await game.getByRole('button',{name:'Walk to the trail'}).click()
+}
 async function run(browser,r){
  const context=await browser.newContext(r===4?{viewport:{width:402,height:836},deviceScaleFactor:1,hasTouch:true,isMobile:true}:{viewport:{width:1120,height:742},deviceScaleFactor:1})
  const p=await context.newPage()
@@ -95,8 +103,7 @@ async function run(browser,r){
  const start=await until(v=>v.x)
  log('start',start)
  assert.equal(start.r,r)
- const guide=game.locator('button').filter({hasText:r===1?'Find the skiff':'Repair the bridge'}).first()
- await guide.click()
+ await walkToCrossing(game,r)
  const near=await until(v=>v.ready)
  log('at repair',near)
  await p.waitForTimeout(440)
@@ -198,8 +205,7 @@ async function publicPractice(browser,r){
      if(location.pathname.endsWith('/expedition/index.html'))Math.random=()=>0
    },r)
    await page.goto(home+'../ver-004/play/?trail='+r)
-   const guide=page.getByRole('button',{name:r===1?/Find the skiff/:/Repair the bridge/}).first()
-   await guide.click()
+   await walkToCrossing(page,r)
    const world=page.frameLocator('#world iframe')
    const act=world.locator('#talk')
    await act.filter({hasText:r===1?'Repair skiff':'Repair bridge'}).click()
@@ -224,7 +230,7 @@ async function publicPractice(browser,r){
    assert.equal(await page.locator('#money').textContent(),'900 SEED')
    assert.equal(await page.evaluate(r=>localStorage.getItem('blockshire:editor:crossings:1:'+r),r),'600')
    await page.reload()
-   await guide.waitFor()
+   await page.locator('#money').filter({hasText:'1,000 SEED'}).waitFor()
    assert.equal(await page.locator('#money').textContent(),'1,000 SEED')
    assert.deepEqual(errors,[])
    console.log('Standalone PASS',r)
