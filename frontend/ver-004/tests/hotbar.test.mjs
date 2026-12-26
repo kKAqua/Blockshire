@@ -28,6 +28,17 @@ test('nine stable slots start empty-handed, select tools and wrap both ways',()=
   assert.equal(bar.active,5)
 })
 
+test('partial watering wear is visible even on the first use',()=>{
+  const kit=rack(2n),can=kit.tools[0]
+  can.limit=100n
+  const life=()=>hotbarStock([],kit,[],()=>0).get(7002).life
+  assert.equal(life(),100)
+  can.wear=9500n
+  assert.equal(life(),99.05)
+  can.wear=999999n
+  assert.equal(life(),0.0001)
+})
+
 test('wallet sync never equips an item just received, lost or replaced',()=>{
   const bar=quickSlots(),kit=rack()
   const state={...kit,items:[2n,0n],journey:{garden:{stock:[1n,0n,88n,97n]}}}

@@ -24,7 +24,9 @@ export function hotbarStock(rows,rack,seeds,free,items=[]){
     }
     if(t.limit>0&&t.wear!=null){
       const {left,full}=toolGauge(t)
-      extra.life=Math.min(100,Math.ceil(Number(left*100n)/Number(full)))
+      // Vessel wear uses ten-thousandths. Preserve the fractional damage
+      // shown in the bag instead of rounding a used can back to 100%.
+      extra.life=Number(left*1000000n/full)/10000
     }
     add(t.id,t.held,names[t.id-7002],extra)
   }
