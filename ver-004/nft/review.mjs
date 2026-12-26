@@ -10,7 +10,7 @@ const walletRPC=(method,params=[])=>wallet.request({method,params})
 const text=(tag,s)=>{const node=document.createElement(tag);node.textContent=s;return node}
 function reset(){ready=null;el('send').disabled=true;set('send','确认写入')}
 function enable(){
- for(const k of ['read','assets','connect'])el(k).disabled=locked||!catalog
+ for(const k of ['read','assets','connect','limit'])el(k).disabled=locked||!catalog
  el('export').disabled=locked||!snapshot
  el('prepare').disabled=locked||!snapshot||!account||account.toLowerCase()!==snapshot.owner.toLowerCase()||(!snapshot.rows.some(r=>r.writable)&&!pendingBatch(account))
  el('send').disabled=locked||!ready
@@ -101,13 +101,16 @@ async function prepare(){
   set('prepare','预检缺图项');await refresh(true);plan('上次批量交易已确认，请核对各项 URI。');return
  }
  const supported=await capability(wallet,account)==='supported'
- const list=snapshot.rows.filter(r=>r.writable).slice(0,supported?65:1)
+ const limit=Number(el('limit').value)
+ requireOk([1,4,8,16,32].includes(limit),'请选择每批数量')
+ const remaining=snapshot.rows.filter(r=>r.writable)
+ const list=remaining.slice(0,supported?limit:1)
  requireOk(list.length,'没有需要写入的缺图项')
  plan('正在核对封面文件、合约和权限，并逐笔模拟 '+list.length+' 项写入…')
  const calls=await simulate(list)
  ready={account,list,calls}
  set('send','确认写入 '+calls.length+' 项')
- plan((supported?'钱包支持原子批处理。':'钱包需要逐笔确认，每次只处理一项。')+'共 '+calls.length+' 项，发送 0 ETH，仅支付测试网 Gas。目标 '+catalog.addresses.Genesis+'\n'+list.map(r=>r.c+' #'+r.id+' → '+r.expected).join('\n'))
+ plan('待补 '+remaining.length+' 项。本次'+(calls.length===1?'单笔写入':'原子批量写入')+' '+calls.length+' 项，发送 0 ETH，仅支付测试网 Gas。目标 '+catalog.addresses.Genesis+'\n'+list.map(r=>r.c+' #'+r.id+' → '+r.expected).join('\n'))
 }
 async function submit(){
  const current=ready;reset()
@@ -119,7 +122,14 @@ async function submit(){
  requireOk(JSON.stringify(calls)===JSON.stringify(again),'数据有变化，请重新确认')
  let receipt
  if(calls.length>1){
-  const result=await sendBatch(wallet,account,calls,{expectedCapability:'supported',onStatus:plan})
+  let result
+  try {
+   result=await sendBatch(wallet,account,calls,{expectedCapability:'supported',onStatus:plan})
+  }catch(e){
+   if(e.pending||[4001,5750].includes(e.code))throw e
+   if(e.code)throw Error('钱包拒收本批请求 ('+e.code+')。请调小每批数量后再次预检。')
+   throw e
+  }
   receipt=await walletRPC('eth_getTransactionReceipt',[result.receipts[0].transactionHash])
  }else{
   requireOk(account===current.account&&BigInt(await walletRPC('eth_chainId'))===84532n,'钱包或网络已变化')
@@ -132,10 +142,23 @@ async function submit(){
   requireOk(receipt,'交易待确认，请先查交易记录 '+hash)
  }
  await verifyReceipt(catalog,backedOffRead(walletRPC),list,receipt)
- plan('已回读确认区块的标准 URI，'+list.length+' 项图片地址与定稿一致。交易 '+receipt.transactionHash)
+ const confirmed=Number(BigInt(receipt.blockNumber))
+ const link=text('a','查看交易 '+receipt.transactionHash)
+ link.href='https://sepolia.basescan.org/tx/'+receipt.transactionHash
+ link.target='_blank';link.rel='noopener'
+ const proof=text('p','区块 '+confirmed+' 已回读 '+list.length+' 项，图片地址与定稿一致。')
+ proof.append(link);el('verified').prepend(proof)
+ plan('正在核对剩余项目…')
  await refresh(true)
+ requireOk(snapshot.block>=confirmed,'节点尚未追上确认区块，请稍后重新读链')
+ requireOk(list.every(r=>snapshot.rows.some(x=>x.c===r.c&&x.id===r.id&&x.json?.image===r.expected)),'当前区块与已确认的图片不一致，请先重新读链')
+ if(snapshot.rows.some(r=>r.writable)){
+  requireOk(account?.toLowerCase()===snapshot.owner.toLowerCase(),'请核对钱包和所有者')
+  await prepare()
+ }else plan('当前可补的缺图项为 0。请核对上方的异常和描述统计。')
 }
 const bind=(id,action,target='plan')=>el(id).onclick=()=>run(target,action)
+el('limit').onchange=()=>{reset();plan('已调整每批数量，请重新预检。');enable()}
 bind('connect',connect);bind('read',()=>refresh(!!account),'status')
 bind('prepare',prepare);bind('send',submit)
 bind('assets',async()=>{
