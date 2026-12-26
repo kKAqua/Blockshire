@@ -1,9 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=389faabf5da32fbe'
-import {connectTrail} from './scout.mjs?v=389faabf5da32fbe'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=389faabf5da32fbe'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=389faabf5da32fbe'
-import {readLook} from './wardrobe-wallet.mjs?v=389faabf5da32fbe'
-import {applyLook,initialLook} from './wardrobe-art.mjs?v=389faabf5da32fbe'
+import {mountWorld} from './world/index.mjs?v=3dbdbf28b02f0a67'
+import {connectTrail} from './scout.mjs?v=3dbdbf28b02f0a67'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=3dbdbf28b02f0a67'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=3dbdbf28b02f0a67'
+import {readLook} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=3dbdbf28b02f0a67'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -302,7 +302,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
       const post=send,openedAt=venue
       const current=()=>active&&!visit&&send===post&&venue===openedAt
-      import('./boutiques.mjs?v=389faabf5da32fbe').then(({showBoutique})=>{
+      import('./boutiques.mjs?v=3dbdbf28b02f0a67').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
           return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})

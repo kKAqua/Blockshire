@@ -7117,9 +7117,10 @@ function bindRiverMarket(map){
   anchor('home',sign,nearest(sign.x+24,sign.y+18),'left')
   objects.wish=pool;actions.set(pool,'wish')
   objects.discard=bin;actions.set(bin,'discard')
-  // These two exits and the stone bridge are part of the underlying banks.
   spots.river=[...nearest(1990,720),'right']
-  const north=nearest(1430,336),south=nearest(1120,1500)
+  // The arch is baked into the ground. Don't snap an obstructed draft exit
+  // to the wrong side of the timber door or to the forge.
+  const north=[1352,345],south=nearest(1120,1500)
   const entries={workshop:'forge',counter:'smith',stalls:'seeds',west:'home',east:'river'}
   const bench=prop('bench')
   const portals={north,south,bridge:[2260,704],riverfront:[2110,716],woodpath:[2990,738],
@@ -7129,8 +7130,16 @@ function bindRiverMarket(map){
     if(Array.isArray(target))return nearest(target[0],target[1])
   }
   function gate(x,y){
-    if(y<335&&x>1310&&x<1545)return north
+    if(y<=364&&x>1310&&x<1455)return north
     if(y>1420&&x>1000&&x<1210)return south
+  }
+  // Tapping the arch is generous. Walking or pressing E must be on the path.
+  function northLane(p){
+    return Math.abs(p.x-north[0])<=14&&p.y<=north[1]+10&&map.clear(p.x,p.y,...north)
+  }
+  function crossedNorth(p){return p.y<=north[1]-6&&northLane(p)}
+  function farmFacing(p){
+    return northLane(p)?'back':gate(p.x,p.y)===south?'front':'left'
   }
   function target(x,y,hosts){
     for(const [id,p] of hosts){
@@ -7146,7 +7155,7 @@ function bindRiverMarket(map){
     }
   }
   function closest(p){
-    if(gate(p.x,p.y))return 'home'
+    if(northLane(p)||gate(p.x,p.y)===south)return 'home'
     let distance=100,match=''
     for(const [id,[x,y]] of Object.entries(spots)){
       const d=Math.hypot(p.x-x,p.y-y)
@@ -7173,7 +7182,7 @@ function bindRiverMarket(map){
       Object.assign(p,{x:u,y:v,custom:true,hidden:!visible(id)})
     }
   }
-  return Object.assign(map,{objects,spots,arrival,target,closest,setHosts,gate,
+  return Object.assign(map,{objects,spots,arrival,target,closest,setHosts,gate,northLane,crossedNorth,farmFacing,
     nextTo:p=>Math.hypot((p.x-pool.x)/238,(p.y-pool.y)/132)<1.32,
     nearBin:p=>Math.hypot(p.x-bin.x,p.y-bin.y)<78,
     spawn:()=>nearest(pool.x+Math.round((Math.random()-.5)*252),pool.y+181+Math.round(Math.random()*28)),
@@ -7196,28 +7205,53 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   const actor=makeCanvas(1,1),ink=actor.getContext('2d')
   let site=null,v=null,pos,way=[],goal=null,face='back',moving=false,stride=0,flight=null
   let press=null,delta=null,pinch=0,zoom=1,fade=0,hover=null,arriving=true
-  let width,height,k,left,top
+  let width,height,k,left,top,focus,elapsed=0,manual=false,tapPoint
   const near=()=>markers.find(({target})=>norm(pos,target)<18&&visibleStep(pos,target,v))
   const screen=([x,y])=>[left+k*x,top+k*y]
   const local=e=>[(e.clientX-left)/k,(e.clientY-top)/k]
   const heading=([a,b],[x,y])=>Math.abs(x-a)>Math.abs(y-b)*1.25?x<a?'left':'right':y<b?'back':'front'
 
+  // Use the exact same projected foot point for the actor, camera and stairs.
+  function actorPoint(){
+    if(!flight)return roomPoint(v,pos)
+    const q=flight.up?flight.t:1-flight.t
+    const rise=business(site)?61:64
+    return v.V([139+4*Math.min(1,q*5),Math.floor(q*16)*rise/16,-53-52*q])
+  }
+  function follow(dt){
+    const [x,y]=actorPoint()
+    const gain=reduced||!focus?1:1-Math.exp(-14*dt)
+    if(!focus)focus=[x,y]
+    focus[0]+=(x-focus[0])*gain
+    focus[1]+=(y-focus[1])*gain
+  }
   function resize(){
     if(!v)return
     width=innerWidth;height=innerHeight
-    // Start at a full cutaway with space for the game HUD. A zoomed camera
-    // follows the player without clipping the outer doors or landing.
     const margin=Math.min(62,height*.085)
     const fit=Math.min(width*.97/v.w,(height-margin*2)/v.h)
+    // A tall screen needs more magnification to reach a playable character size.
+    const close=clamp(Math.min(height/178,Math.max(3,width/192))/(fit*v.s),1.62,3.1)
+    if(!manual){
+      const p=clamp((elapsed-.30)/1.04,0,1)
+      zoom=1+(close-1)*p*p*(3-2*p)
+    }
     k=fit*zoom
-    const [x,y]=roomPoint(v,pos)
-    const edge=(at,size,pixels)=>size*k<=pixels?(pixels-size*k)/2:clamp(pixels/2-at*k,pixels-size*k,0)
-    left=edge(x,v.w,width);top=edge(y-v.s*13,v.h,height)
+    // Pan together with the zoom, from a centred cutaway to the character.
+    // Leave some room ahead near the perimeter, with no dead zone at the door.
+    const amount=clamp((zoom-1)/(close-1),0,1)
+    const pan=fit*amount*(Math.max(close,zoom)-.34)
+    left=(width-v.w*k)/2-(focus[0]-v.w/2)*pan
+    top=(height-v.h*k)/2-(focus[1]-13*v.s-v.h/2)*pan
+  }
+  function setZoom(value){
+    manual=true
+    zoom=clamp(value,1,5)
   }
   function stop(){
     if(!site)return
     keys.clear();touches.clear()
-    way=[];goal=press=delta=hover=null;pinch=0;moving=false
+    way=[];goal=press=delta=hover=tapPoint=null;pinch=0;moving=false
     scene.style.cursor='default'
     hint.hidden=prompt.hidden=stick.hidden=true
   }
@@ -7252,8 +7286,13 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
           rect(9+dir*i*2-n,(up?4+i*2:11-i*2)-n,3+2*n,3+2*n,color)
       }
     }
-    const m={...stop,kind,label,button}
-    button.append(icon);button.onclick=()=>{if(v&&!flight)select(m)}
+    const tip=document.createElement('span')
+    tip.style.cssText='position:absolute;inset:0;pointer-events:none'
+    const arrow=document.createElement('span')
+    arrow.style.cssText='position:absolute;right:-5px;top:14px;border:5px solid transparent;border-left:7px solid #ffdf84;border-right:0'
+    tip.append(arrow)
+    const m={...stop,kind,label,button,tip}
+    button.append(icon,tip);button.onclick=()=>{if(v&&!flight)select(m)}
     document.body.append(button);markers.push(m)
   }
   function floor(upper,fromStair=false){
@@ -7263,6 +7302,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     face=upper?'left':fromStair?'front':'back'
     arriving=true;fade=reduced?0:.24;flight=null
     document.body.dataset.floor=upper?'upper':'ground'
+    focus=null;follow(0)
     for(const m of roomStops(v))marker(m)
     resize()
   }
@@ -7270,6 +7310,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     const target=sites.find(s=>s.id===id&&!s.small)
     if(!target||site)return false
     site=target;zoom=1;stride=0
+    elapsed=reduced?2:0;manual=false
     document.body.dataset.interior=id
     scene.focus({preventScroll:true})
     floor(upper)
@@ -7327,7 +7368,15 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   }
   function update(dt){
     if(!v)return
-    fade=Math.max(0,fade-dt)
+    // Model creation can make the first street frame several hundred ms long.
+    // Don't let that frame consume the opening shot.
+    const step=Math.min(dt,.06)
+    elapsed=Math.min(2,elapsed+step)
+    fade=Math.max(0,fade-step)
+    advance(dt)
+    if(v)follow(dt)
+  }
+  function advance(dt){
     if(flight){
       flight.t=Math.min(1,flight.t+dt*1.15);stride+=dt*380
       if(flight.t===1){
@@ -7394,6 +7443,34 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     ink.restore()
     c.drawImage(actor,u,b)
   }
+  // A zoomed-in visitor can still choose the stairs, the clerk or the door.
+  // Edge pointers use the same walk targets as their in-room counterparts.
+  function placeMarkers(opacity){
+    const inset=Math.min(108,height*.24),placed=[]
+    for(const m of markers){
+      const {button,tip}=m
+      button.hidden=!!flight||opacity>.5
+      if(button.hidden)continue
+      const [x,y]=screen(v.V(m.anchor))
+      const yy=y-(m.kind==='merchant'?15:m.kind==='exit'?-19:10)
+      const px=clamp(x,29,width-29)
+      let py=clamp(yy,29,height-29)
+      const edge=px!==x||py!==yy
+      if(edge){
+        py=clamp(py,inset,height-inset)
+        const step=py>height/2?-45:45
+        while(placed.some(([a,b])=>Math.abs(a-px)<42&&Math.abs(b-py)<42))py+=step
+        tip.style.transform='rotate('+Math.atan2(yy-py,x-px)+'rad)'
+      }
+      placed.push([px,py])
+      tip.hidden=!edge
+      button.style.background=edge?'#241b1dea':'none'
+      button.style.borderRadius=edge?'50%':'0'
+      button.style.transform='translate('+Math.round(px-19)+'px,'+Math.round(py-19)+'px)'
+      button.style.filter=hover===m||goal===m?'brightness(1.25)':''
+    }
+  }
+
   function draw(t){
     if(!v)return
     resize()
@@ -7410,25 +7487,14 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
       c.beginPath();c.ellipse(x,y,5*v.s,2.5*v.s,0,0,Math.PI*2)
       c.lineWidth=2/k;c.strokeStyle='#ffe6ac';c.stroke()
     }
-    const q=flight&&(flight.up?flight.t:1-flight.t)
-    const rise=business(site)?61:64
-    const at=flight?v.V([139+4*Math.min(1,q*5),Math.floor(q*16)*rise/16,-53-52*q]):roomPoint(v,pos)
+    const at=actorPoint()
     playerAt(at)
     const opacity=Math.max(fade/.24,flight?.up?clamp((flight.t-.88)/.12,0,1):0)
     if(opacity){
       c.setTransform(1,0,0,1,0,0);c.globalAlpha=opacity;c.fillStyle='#000';c.fillRect(0,0,scene.width,scene.height)
     }
     c.restore()
-    for(const m of markers){
-      const [x,y]=screen(v.V(m.anchor))
-      const yy=y-(m.kind==='merchant'?15:m.kind==='exit'?-19:10)
-      const button=m.button
-      button.hidden=!!flight||opacity>.5||x<0||x>width||yy<0||yy>height
-      if(!button.hidden){
-        button.style.transform='translate('+Math.round(x-19)+'px,'+Math.round(yy-19)+'px)'
-        button.style.filter=hover===m||goal===m?'brightness(1.25)':''
-      }
-    }
+    placeMarkers(opacity)
     const m=!flight&&!arriving&&!moving&&!way.length&&near()
     prompt.hidden=!m
     if(m){
@@ -7465,7 +7531,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     touches.set(e.pointerId,p)
     if(touches.size===2){
       pinch=norm(...touches.values());press=delta=null;stick.hidden=true
-    }else if(e.isPrimary)press=p
+    }else if(e.isPrimary){press=p;tapPoint=local(e)}
     hint.hidden=true
   })
   listen(scene,'pointermove',e=>{
@@ -7473,7 +7539,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     if(touches.has(e.pointerId))touches.set(e.pointerId,point)
     if(touches.size===2){
       const length=norm(...touches.values())
-      if(pinch)zoom=clamp(zoom*length/pinch,1,5)
+      if(pinch)setZoom(zoom*length/pinch)
       pinch=length;return
     }
     if(!press){if(e.pointerType==='mouse')focusHint(e);return}
@@ -7490,7 +7556,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     const tap=press&&!delta
     press=delta=null;stick.hidden=true
     if(!tap)return
-    const p=local(e),m=pick(p)
+    const p=tapPoint,m=pick(p)
     if(m)select(m)
     else walk(floorAt(v,...p))
   })
@@ -7498,7 +7564,7 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   listen(scene,'pointerleave',()=>{hover=null;hint.hidden=true})
   listen(scene,'wheel',e=>{
     if(e.ctrlKey)return
-    e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0016),1,5)
+    e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.0016))
   })
   addEventListener('keydown',e=>{
     if(!site||e.altKey||e.ctrlKey||e.metaKey)return
@@ -7509,7 +7575,10 @@ function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     if(code==='Escape'||code==='KeyG'){if(!e.repeat)exit();return}
     if(flight)return
     if(move)keys.add(code)
-    else if(code==='Digit0')zoom=1
+    else if(code==='Digit0'&&!e.repeat){
+      if(manual&&zoom===1){manual=false;elapsed=reduced?2:.30}
+      else setZoom(1)
+    }
     else if(code==='KeyE'&&!e.repeat){const m=near();if(m)select(m)}
   },true)
   addEventListener('keyup',e=>keys.delete(e.code))

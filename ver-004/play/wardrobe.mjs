@@ -1,6 +1,6 @@
 // Keep local choices apart from both the owned inventory and the hero used in
 // the world. Only one validated look is passed to the game's save callback.
-import {applyLook,initialLook,paintLook,paintItem,outfits,headwear,hairStyles,hairColors,eyeColors,raceNames} from './wardrobe-art.mjs?v=389faabf5da32fbe'
+import {applyLook,initialLook,paintLook,paintItem,outfits,headwear,hairStyles,hairColors,eyeColors,raceNames} from './wardrobe-art.mjs?v=3dbdbf28b02f0a67'
 
 const gear={outfit:{label:'Outfit',bind:'bindOutfit',items:outfits},
   headwear:{label:'Headwear',bind:'bindHeadwear',items:headwear}}

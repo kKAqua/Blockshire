@@ -5016,6 +5016,11 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   function start(x,y,id){
     stop()
     path=roads.route(player.x,player.y,x,y)
+    if(river&&id==='home'){
+      const [u,v]=path.at(-1)||[player.x,player.y]
+      if(hypot(u-x,v-y)>1){path=[];return}
+      if(!path.length)player.face=river.farmFacing(player)
+    }
     if(!path.length){if(id&&hypot(player.x-x,player.y-y)<80)open(id);return}
     pending=id;aim=path.at(-1);timer=0;note(65,.12,.022)
   }
@@ -5037,10 +5042,11 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(player.y>1390&&player.x>=1000&&player.x<=1208)id='home'
     return id
   }
+  const facingAt=id=>river&&id==='home'?river.farmFacing(player):spots[id][2]
   function interact(){
     const id=nearest()
     if(!id)return open('map')
-    stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=spots[id][2];open(id)
+    stop();if(id==='wish'||id==='discard')return square.inspect(id);player.face=facingAt(id);open(id)
   }
   talk.onclick=interact
   const bridgeHeight=river?.deck||function deckY(x){
@@ -5092,10 +5098,10 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
       pet.x+=move*px/len;pet.y+=move*py/len
     }
     if(!path.length&&pending){
-      timer+=dt;player.face=spots[pending][2]
-      if(timer>.13){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
+      timer+=dt;player.face=facingAt(pending)
+      if(timer>.13||(pending==='home'&&river?.northLane(player))){const n=pending;pending=null;note(72);note(76,.24,.03,.1);open(n)}
     }
-    if(player.walk&&!pending&&(river?player.y<319&&river.gate(player.x,player.y):player.y<293&&player.x>=1339&&player.x<=1529)){stop();open('home');return}
+    if(player.walk&&!pending&&(river?river.crossedNorth(player):player.y<293&&player.x>=1339&&player.x<=1529)){stop();if(river)player.face='back';open('home');return}
     if(rooms?.active)return
     const n=nearest()
     if(n!==near||(n&&!talk.textContent.includes(caption(n)))){

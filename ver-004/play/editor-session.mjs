@@ -1,22 +1,22 @@
-import {readInterior} from './interior.mjs?v=389faabf5da32fbe'
-import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=389faabf5da32fbe'
-import {readBeer} from './beer.mjs?v=389faabf5da32fbe'
-import {readVitals} from './vitality.mjs?v=389faabf5da32fbe'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=389faabf5da32fbe'
-import {readCounts,readPlanting} from './starter.mjs?v=389faabf5da32fbe'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=389faabf5da32fbe'
-import {aggregate} from './rpc-aggregate.mjs?v=389faabf5da32fbe'
-import {validPlan,verifyTargets} from './actions.mjs?v=389faabf5da32fbe'
+import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
+import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
+import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
+import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=3dbdbf28b02f0a67'
+import {readCounts,readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
+import {aggregate} from './rpc-aggregate.mjs?v=3dbdbf28b02f0a67'
+import {validPlan,verifyTargets} from './actions.mjs?v=3dbdbf28b02f0a67'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=389faabf5da32fbe'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=389faabf5da32fbe'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=389faabf5da32fbe'
-import {bindPaidDraw,hasMail} from './release.mjs?v=389faabf5da32fbe'
-import {readBoard} from './board.mjs?v=389faabf5da32fbe'
-import {readFarmRules,readGearRules} from './balance.mjs?v=389faabf5da32fbe'
-import {validSpeed} from './clock.mjs?v=389faabf5da32fbe'
-import {readRanch} from './ranch.mjs?v=389faabf5da32fbe'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=389faabf5da32fbe'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=3dbdbf28b02f0a67'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
+import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
+import {readBoard} from './board.mjs?v=3dbdbf28b02f0a67'
+import {readFarmRules,readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
+import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
+import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=3dbdbf28b02f0a67'
 
 const chain = '0x14a34'
 const pins = {
@@ -363,7 +363,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=389faabf5da32fbe')
+      const {bindWish}=await import('./plaza-wish.mjs?v=3dbdbf28b02f0a67')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

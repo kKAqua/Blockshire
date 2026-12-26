@@ -1,6 +1,6 @@
 // HAIR-11 · Short Curls. A loose part across the forehead, a short
 // roll at each cheek and a scalloped nape. All locks use one dye ramp.
-import {stamp} from './features.mjs?v=389faabf5da32fbe'
+import {stamp} from './features.mjs?v=3dbdbf28b02f0a67'
 
 const crown=[
  [12,'KKKKK..KKK'],
