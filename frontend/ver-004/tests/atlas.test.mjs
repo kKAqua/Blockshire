@@ -58,33 +58,37 @@ test('Studio names update each estate without granting travel or changing its lo
 
 test('each estate covers its cottage, fields and animal pen with one shared hit area',()=>{
   const {places}=atlasPlan({})
-  assert.equal(places.length,11)
+  assert.equal(places.length,14)
   for(const p of places)assert.equal(atlasHit(p.x,p.y,0),p.id)
   const samples={
-    plains:[[149,318],[252,346],[356,347]],
-    highlands:[[635,187],[753,158],[718,224],[781,225]],
-    coast:[[1223,525],[1310,578],[1383,560]],
-    tavern:[[215,632]],market:[[419,733]],forge:[[532,631],[592,665]],
-    stalls:[[262,830]],trade:[[584,766]],camp:[[604,881]],
-    bridge:[[729,711]],fishery:[[883,677],[943,649]]
+    plains:[[184,809],[281,842],[375,839]],
+    highlands:[[766,160],[875,145],[825,193],[918,193]],
+    coast:[[1273,426],[1341,474],[1428,460]],
+    tavern:[[405,394]],market:[[583,527]],forge:[[678,448],[729,385]],
+    stalls:[[639,634]],trade:[[628,579]],camp:[[745,627]],
+    bridge:[[849,545]],fishery:[[967,509],[1012,467]],
+    tailor:[[366,567]],furnisher:[[507,575]],smithyard:[[735,500]]
   }
   for(const [id,points] of Object.entries(samples)){
     for(const [x,y] of points)assert.equal(atlasHit(x,y,0),id,id+' at '+x+','+y)
   }
   // Roads, river, open sea and mountain peaks are scenery.
-  for(const [x,y] of [[280,477],[560,378],[1084,687],[990,392],[1483,448],
+  for(const [x,y] of [[239,328],[280,477],[560,378],[1084,687],[990,392],[1521,418],[476,766],[472,665],[628,436],[1094,552],[506,772],[558,685],[863,618],
     [746,48],[0,0],[-1,125],[1536,1024],[NaN,55]]){
     assert.equal(atlasHit(x,y),undefined,x+','+y)
   }
 })
 
-test('three routes connect the square to the northwest field, northern pass and east coast',()=>{
+test('three routes connect the square to the southwest field, northeast pass and east coast',()=>{
   const at=index(atlasPlan({sceneKind:'workshop'}).places)
   assert.equal(at.forge.current,true)
-  assert.ok(at.plains.x<at.market.x&&at.plains.y<at.tavern.y)
-  assert.ok(at.highlands.y<at.plains.y&&at.highlands.x>at.market.x&&at.highlands.x<at.fishery.x)
+  assert.ok(at.plains.x<at.market.x&&at.plains.y>at.stalls.y&&at.plains.y>at.camp.y)
+  assert.ok(at.highlands.y<at.forge.y&&at.highlands.x>at.market.x&&at.highlands.x<at.fishery.x)
   assert.ok(at.tavern.x<at.market.x&&at.tavern.y<at.market.y)
-  assert.ok(at.stalls.x<at.market.x&&at.stalls.y>at.market.y)
+  assert.ok(at.stalls.x>at.market.x&&at.stalls.y>at.trade.y)
+  assert.ok(at.tailor.x<at.furnisher.x&&at.furnisher.x<at.market.x)
+  assert.ok(at.furnisher.y>at.market.y&&at.tailor.y>at.market.y)
+  assert.ok(at.smithyard.y>at.forge.y&&at.smithyard.x<at.bridge.x)
   assert.ok(at.forge.x>at.market.x&&at.forge.y<at.trade.y&&at.trade.y<at.camp.y)
   assert.ok(at.bridge.x>Math.max(at.forge.x,at.trade.x,at.camp.x))
   assert.ok(at.bridge.x<at.fishery.x&&at.fishery.x<at.coast.x)
@@ -122,9 +126,20 @@ async function mount(t,farm){
   return {map,canvas,pins,calls,visibleActions,point,click}
 }
 
+test('the old northwest clearing is now forest, and the south gate leads to plains',async t=>{
+  const {pins,visibleActions,click,calls}=await mount(t,{equipped:0n,held:[0n]})
+  click(239,328)
+  assert.deepEqual(visibleActions(),[])
+  click(180,818,'touch')
+  assert.equal(pins.plains.dataset.show,'yes')
+  assert.equal(visibleActions().length,2)
+  visibleActions()[0].click()
+  assert.deepEqual(calls,[['travel','farm']])
+})
+
 test('locked estates can be previewed but never entered by keyboard, mouse or repeated taps',async t=>{
   const {pins,calls,visibleActions,click}=await mount(t,{equipped:0n,held:[0n]})
-  for(const [id,x,y] of [['coast',1220,524],['highlands',634,181]]){
+  for(const [id,x,y] of [['coast',1275,432],['highlands',764,169]]){
     const pin=pins[id]
     assert.equal(pin['aria-disabled'],'true')
     pin.focus()
@@ -143,7 +158,7 @@ test('a held but inactive farm opens Wardrobe → Farms with its farm ID even wi
   const target=['open','wardrobe',{wardrobeTab:'farms',farmId:1}]
   pins.coast.click()
   assert.deepEqual(calls,[target])
-  click(1383,560)
+  click(1421,460)
   assert.deepEqual(calls,[target,target])
 })
 
@@ -157,11 +172,11 @@ test('the equipped marker offers separate farm and ranch destinations after sele
   assert.deepEqual(calls,[])
   farm.click()
   assert.deepEqual(calls,[['travel','farm']])
-  click(1383,560,'touch')
+  click(1421,460,'touch')
   assert.equal(visibleActions().length,2)
   visibleActions()[1].click()
   assert.deepEqual(calls,[['travel','farm'],['travel','ranch']])
-  click(632,188,'touch')
+  click(763,168,'touch')
   assert.deepEqual(visibleActions(),[],'a locked preview must clear earlier travel choices')
 })
 
@@ -170,22 +185,23 @@ test('town landmarks preserve existing routes, directional focus and touch confi
   assert.equal(pins.tavern['aria-current'],'location')
   pins.bridge.onkeydown({key:'ArrowRight',preventDefault(){}})
   assert.equal(document.activeElement,pins.fishery)
-  for(const id of ['tavern','market','trade','camp','forge','stalls','bridge','fishery'])pins[id].click()
+  for(const id of ['tavern','market','trade','camp','forge','stalls','bridge','fishery','tailor','furnisher','smithyard'])pins[id].click()
   assert.deepEqual(calls,[['travel','tavern'],['travel','market'],['open','market'],['open','camp'],
-    ['travel','market','counter'],['travel','market','stalls'],['travel','market','bridge'],['travel','market','fishery']])
-  canvas.onpointermove(point(600,880))
+    ['travel','market','forge'],['travel','market','stalls'],['travel','market','bridge'],['travel','market','fishery'],
+    ['travel','market','tailor'],['travel','market','furnisher'],['travel','market','counter']])
+  canvas.onpointermove(point(741,630))
   assert.equal(pins.camp.dataset.show,'yes')
   map.onpointerleave({pointerType:'mouse'})
   assert.equal(pins.camp.dataset.show,'no')
-  click(600,880)
+  click(741,630)
   assert.deepEqual(calls.at(-1),['open','camp'])
-  click(883,677,'touch')
+  click(965,497,'touch')
   assert.equal(pins.fishery.dataset.show,'yes')
-  assert.equal(calls.length,9)
-  click(883,677,'touch')
+  assert.equal(calls.length,12)
+  click(965,497,'touch')
   assert.deepEqual(calls.at(-1),['travel','market','fishery'])
-  click(1483,448)
-  assert.equal(calls.length,10)
+  click(1522,400)
+  assert.equal(calls.length,13)
 })
 
 test('an open atlas follows the live season, keeping the ranch preview and highlighted route',async t=>{
