@@ -27,7 +27,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents',
+  const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata',
     'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
