@@ -20,6 +20,15 @@
 
 Blockshire is a pixel-art, fully on-chain farming game. Players own characters, houses and farms, grow crops, raise animals, tame monsters and trade with other players.
 
+## Acceptance criteria for the next deployment flow
+
+**The user signs once for the entire round.** This is a requirement for a future release. Ver. 004 RC4 retains its current workflow, addresses and checkpoints.
+
+- Before signing, show the network, round ID, contract and configuration digests, final administrator, spending cap and expiration. Limit authorization to the specified actions in this round. The executor cannot redirect control, make arbitrary calls or exceed the cap.
+- A deployment service creates, binds and verifies contracts in batches that respect dependencies and gas limits. Execution continues after the page closes. On resume, recover progress by round, reconcile submitted transactions and skip completed actions.
+- Check support for the entire plan before sending any transaction. If a single authorization is unavailable, explain why and stop. Never fall back automatically to per-transaction signatures. Distinguish pending inclusion, inclusion, finality and failure.
+- Before release, exercise a complete Base Sepolia deployment and count actual signing prompts. Test closing the page, restarting the executor, RPC timeouts and duplicate submissions. Verify no extra signatures, duplicate deployments or duplicate funding, and check final ownership and bindings against the plan.
+
 ## On-chain architecture
 
 Contracts are authoritative for rules and saves. Admission, inventory, ownership, randomness requests and results, equipment, production, taming and settlement are accessible through public ABIs. The client renders maps and animations, displays state and prepares wallet transactions. Indexers speed up queries. VRF, if selected, introduces a callback dependency. Scheduled events need explicit on-chain triggers because contracts do not initiate transactions.
