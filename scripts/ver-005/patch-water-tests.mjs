@@ -37,6 +37,12 @@ export function patchWaterTests(root) {
     ['_startWheat();','vm.roll(home.epochBlock() + 1800);\n        _startWheat();']
   ])
 
+  // The old high-bit round trip fell on a rainy day. Keep progress above
+  // uint32 and shift only the first manual watering of the second crop.
+  edit('farming/PlotStorage','testRegrowthKeepsFullProgressAndLockedTermsAcrossWordBoundaries',[
+    ['vm.roll(start + 324_000 + 400_000);','vm.roll(start + 324_000 + 400_900);'],
+    ['(400_000 + 64_800)','(400_900 + 64_800)']
+  ])
   // A third refill would outlast maturity. The rejected call must preserve
   // the previous timestamp, harvest time and the yield of the cared-for plot.
   edit('farming/CropCare','testFirstWaterCreditsOnceAndRepeatedWaterIsUseful',[
@@ -64,7 +70,12 @@ export function patchWaterTests(root) {
   ])
 
   // Keep the actual 125 tool uses and the real quest day boundaries. The
-  // short care intervals are private to these two accounting scenarios.
+  // short care intervals are private to these accounting scenarios.
+  edit('ranch/RanchBalance','testRefillChargesOnlyMissingWaterAndPreservesExistingVolume',[
+    ['_open();',`_open();
+        home.balanceRules().setCropCare(0, 1, 5000, 7500, 0, home.balanceRules().balanceRevision());`],
+    ['_advance(1);','_advance(8);']
+  ])
   edit('assets/ConditionalTalents','testReducedWearBreaksOnUse125AndPaidReplacementStartsFresh',[
     ['_play(10, 0);',`_play(10, 0);
         home.balanceRules().setCropCare(7, 40, 100, 7500, 1, home.balanceRules().balanceRevision());`],

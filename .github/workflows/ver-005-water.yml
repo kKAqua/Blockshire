@@ -17,15 +17,26 @@ jobs:
         with:
           version: v1.11.0
           cache: false
+      - name: Test player and Editor watering
+        run: |
+          mkdir -p "$RUNNER_TEMP/frontend/ver-004" "$RUNNER_TEMP/contracts/ver-004"
+          cp -R frontend/ver-004/{game,tests} "$RUNNER_TEMP/frontend/ver-004/"
+          cp -R frontend/ver-005/{game,tests} "$RUNNER_TEMP/frontend/ver-004/"
+          cp -R contracts/ver-004/scripts "$RUNNER_TEMP/contracts/ver-004/"
+          node --input-type=module -e "import {patchPracticeWater} from './scripts/ver-005/patch-practice-water.mjs'; patchPracticeWater(process.env.RUNNER_TEMP)"
+          cd "$RUNNER_TEMP/frontend/ver-004"
+          node --check game/training.mjs
+          node --test tests/{field,practice,practice-water}.test.mjs
       - name: Test crop windows in an isolated candidate
         run: |
           src="$RUNNER_TEMP/contracts/ver-004"
           mkdir -p "$src"
-          cp -R contracts/ver-004/{src,test,scripts,package*.json,foundry.toml} "$src/"
+          cp -R contracts/ver-004/{src,test,scripts,config,package*.json,foundry.toml} "$src/"
           cp -R contracts/ver-005/{src,test} "$src/"
           node --input-type=module -e "import {patchWaterTests} from './scripts/ver-005/patch-water-tests.mjs'; patchWaterTests(process.env.RUNNER_TEMP)"
           mv "$src" "$RUNNER_TEMP/contracts/ver-005"
           cd "$RUNNER_TEMP/contracts/ver-005"
           npm ci --ignore-scripts
           node scripts/vrf-deps.mjs
-          forge test --match-path 'test/{assets/ConditionalTalents,economy/NpcBoard,farming/*,genesis/Generations,workshop/Workshop,workshop/ItemBalance,world/GameTime,world/ProductionWeather}.t.sol' -vv
+          forge test --match-path 'test/{assets/ConditionalTalents,economy/NpcBoard,farming/*,genesis/Generations,ranch/RanchBalance,workshop/Workshop,workshop/ItemBalance,world/GameTime,world/ProductionWeather}.t.sol' -vv
+          node scripts/check-contracts.mjs
