@@ -5,6 +5,17 @@ async function shot(p,name){
  if(!name.startsWith('err'))return
  console.log('page details',await Promise.all(p.frames().map(async f=>[f.url().slice(-100),await f.locator('body').innerText({timeout:1500}).then(s=>s.slice(-240)).catch(()=>'?')])))
 }
+// Only the local paid-route scenarios need a starting balance. Transfer
+// practice reserves in this test context, without changing the public build.
+async function fundedPractice(page){
+  await page.route('http://127.0.0.1:8147/ver-004/play/practice.mjs*',async route=>{
+    const response=await route.fetch(),code=await response.text()
+    const anchor='if(character!=null)equipCharacter(s,character)'
+    assert.equal(code.split(anchor).length,2)
+    await route.fulfill({response,body:code.replace(anchor,
+      'if(withPlaza){s.market.strategy-=1000;s.seed=1000}\n  '+anchor)})
+  })
+}
 async function walkToCrossing(game,r){
   if(r===1)return game.getByRole('button',{name:/Find the skiff/}).first().click()
   await game.locator('[data-open="map"]').waitFor()
@@ -23,8 +34,9 @@ async function run(browser,r){
  p.on('console',m=>{if(['error','warning'].includes(m.type())||m.text().includes('gate'))log('console',m.text().slice(0,240))})
  p.on('response',res=>{if(res.status()>=400)log('HTTP',res.status(),res.url().slice(-160))})
  try{
+ if(r!==3)await fundedPractice(p)
  if(r===4){
-   await p.goto(home+'?view=play&trail=1')
+   await p.goto(home+'?view=play&version=004&trail=1')
    const game=p.frameLocator('#play iframe')
    await game.locator('button').filter({hasText:'Find the skiff'}).first().tap()
    const act=game.frameLocator('#world iframe').locator('#talk')
@@ -189,7 +201,7 @@ async function run(browser,r){
  }catch(e){log('FAIL',e.message.slice(0,680),p.frames().map(f=>f.url().slice(-80)));await shot(p,'err'+r);process.exitCode=1}
  finally{await context.close()}
 }
-async function publicPractice(browser,r){
+async function publicPractice(browser,r,funded=true){
  const ctx=await browser.newContext({viewport:r===1?{width:402,height:836}:{width:1120,height:742}})
  const page=await ctx.newPage(),errors=[]
  page.setDefaultTimeout(35000)
@@ -204,6 +216,7 @@ async function publicPractice(browser,r){
      Object.defineProperty(window,'ethereum',{get(){throw Error('Practice discovered a wallet')}})
      if(location.pathname.endsWith('/expedition/index.html'))Math.random=()=>0
    },r)
+   if(funded)await fundedPractice(page)
    await page.goto(home+'../ver-004/play/?trail='+r)
    await walkToCrossing(page,r)
    const world=page.frameLocator('#world iframe')
@@ -211,6 +224,16 @@ async function publicPractice(browser,r){
    await act.filter({hasText:r===1?'Repair skiff':'Repair bridge'}).click()
    const pay=page.locator('#pay-repair')
    assert.equal(await pay.textContent(),'Pay 100 SEED')
+   if(!funded){
+     assert.equal(await page.locator('#money').textContent(),'0 SEED')
+     assert(await pay.isDisabled())
+     await page.getByText('You need 100 more SEED.').waitFor()
+     await page.locator('#cancel-repair').click()
+     await act.filter({hasText:'Repair bridge'}).waitFor()
+     assert.deepEqual(errors,[])
+     console.log('Zero balance repair prompt PASS',r)
+     return
+   }
    await pay.click()
    await page.locator('#money').filter({hasText:'900 SEED'}).waitFor()
    if(r!==1)await page.getByRole('button',{name:/Scout ready/}).first().click()
@@ -240,6 +263,7 @@ async function publicPractice(browser,r){
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
  try{
+   await publicPractice(browser,0,false)
    await Promise.all([0,1,2,3].map(r=>run(browser,r)))
    await Promise.all([run(browser,4),...[0,1,2].map(r=>publicPractice(browser,r))])
  }finally{await browser.close()}
