@@ -304,7 +304,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       const current=()=>active&&!visit&&send===post&&venue===openedAt
       import('./boutiques.mjs').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
-          return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
+          return showBoutique(m.cmd,{sheet,back,profile,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})
       return
     }

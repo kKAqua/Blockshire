@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
+      version:'004',date:'2026-12-27',title:'The fitting room is open',
+      notes:[
+        'Visit the Clothing Shop. Tap the mirror, the red curtain or the tailor to try on outfits and headwear together.',
+        'Turn around, walk or compare with Original. Trying things on is free. Your equipped look stays the same when you leave.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-22',stage:'RC4 preview',title:'Your character’s name',
       notes:[
         'Equip an unnamed character and choose its first name for free in Account. Later changes cost SEED. Review the current price here before paying.',
