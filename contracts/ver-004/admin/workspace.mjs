@@ -14,6 +14,12 @@ export function decorate(rows,bs) {
     r.studioRev=a.revision
     // Display art only. Chain-derived traits, token identity and contract URIs stay intact.
     if(typeof a.image==='string'&&/^data:image\/(?:png|webp);base64,[a-z0-9+/]+=*$/i.test(a.image)) r.image=a.image
+    // Only the toolbox Dashboard lives under ver-004/ops/. Match its bundled
+    // placeholder and the exact sibling Editor file, never a supplied URL.
+    else if(/^Farms\/1\/[012]$/.test(keyFor(r))&&r.image==='./ops/art/qa-002/estate/200'+r.id+'.webp'){
+      const cover=new URL('../../editor/art/estate/farm-004-'+r.id+'.webp',import.meta.url).href
+      if(a.image===cover)r.image=cover
+    }
   }
 }
 export async function projection(data,plan,bs,digest) {

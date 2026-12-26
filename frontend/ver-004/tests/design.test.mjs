@@ -41,6 +41,22 @@ test('all published designs resolve to bundled artwork and a complete scene grap
   assert.equal(d.rows[0].components.race.name,'Human')
   assert.notEqual(d.rows[0].image,rows[0].image)
 })
+test('farm draw cards and Editor keys share current artwork until a Studio final replaces it',()=>{
+  const farms=rows.filter(r=>r.collection==='Farms')
+  assert.equal(farms.length,3)
+  const d=publishedDesign(farms)
+  for(const row of d.rows){
+    const key='Farms/1/'+row.id,path='estate/200'+row.id+'.webp'
+    assert.ok(row.image.endsWith('/editor/art/estate/farm-004-'+row.id+'.webp'))
+    assert.equal(row.image,d.art[path])
+    assert.equal(row.image,d.art['studio/'+key+'/image'])
+    assert.equal(published.catalog.find(a=>a.key===key).image,path)
+    const edited=composeDesign([row],null,[asset(key,{image})])
+    assert.equal(edited.rows[0].image,image)
+    assert.equal(edited.art[path],image)
+    assert.equal(edited.rows[0].metadata,farms.find(a=>a.id===row.id).metadata)
+  }
+})
 test('Studio character artwork and components update together while token facts are immutable',()=>{
   const actor=published.cast[0]
   const key='GenesisCharacters/1/0'

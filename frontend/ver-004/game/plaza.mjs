@@ -208,7 +208,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     // race. A farm visit must keep the guest's own clothes and sheet.
     if(!own&&person.look)displayPeer(id,person.hero,person.look)
     const inspected=own?design:applyLook(design,person.hero,person.look??(session?null:initialLook(person.hero)))
-    showProfile({host,design:inspected,profile:person,own,back,characterSettings:visit?undefined:characterSettings,ctx:{...session,editorMode,talents},
+    showProfile({host,design:inspected,profile:person,own,back,characterSettings:visit?undefined:characterSettings,ctx:{...session,editorMode,talents,season:sky?.season},
       visit(){
         if(own||visit||!send||!host.isConnected)return
         close()

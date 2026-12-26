@@ -293,6 +293,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     return {
       allowLastRemoval:true,renameCharacter,
+      farmStatus:key=>({repaired:!!source.paid(key),plots:s.lands.get(key)?.plots}),
       removeFarm:key=>open('releaseFarm',{key}),
       equipFarm:(id,home)=>edit(()=>farms.equip(id,home)),
       replaceFarm:(id,home,key=farms.active)=>open('releaseFarm',{key,id,home}),
@@ -1004,7 +1005,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           button(nav(),'Wishing Pool',openPool)
           if(farms.character==null)see(nav(),'Equip character','profile')
         }
-        renderFarmBag(host,{practice:true,state:{farmRoster},detail,rows:design.rows,...farmControls(host)})
+        renderFarmBag(host,{practice:true,art:design.art,state:{farmRoster,calendar:{season:treeSeason()}},detail,rows:design.rows,...farmControls(host)})
         const missing=farmRoster.types.filter(t=>farms.issued(2,t.id)<(propertyCaps[2][t.id]??8)&&(farmRoster.owned.find(o=>o.id===t.id)?.quantity||0)<farmRoster.perType)
         const homes=[0,1,2].filter(id=>farms.issued(1,id)<propertyCaps[1][id]&&farmRoster.houses.filter(o=>o.design===id).length<farmRoster.limit)
         if(missing.length||homes.length){
@@ -1316,7 +1317,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:openPool,
     profile:()=>({...sharedProfile({hero,house,region,plots:s.plots,pens:s.pens,repaired:!!paid(region)}),
-      pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse())})
+      season:treeSeason(),pets:farms.pets(),look:wardrobe.look(hero),decor:homes.decor(equippedHouse())})
   })
   // Direct room previews must not launch and immediately dispose a farm iframe.
   const startRoom=!attachWorld&&!startPlaza&&start?.startsWith('room-')?start:null

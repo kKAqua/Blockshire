@@ -188,18 +188,21 @@ test('town landmarks preserve existing routes, directional focus and touch confi
 })
 
 test('an open atlas follows the live season, keeping the ranch preview and highlighted route',async t=>{
+  await import('../game/world/farm-paint.mjs')
   const element=()=>({
     style:{setProperty(){}},dataset:{},children:[],isConnected:true,
     append(...nodes){this.children.push(...nodes)},setAttribute(){},
     getContext(){
       return new Proxy({
-        canvas:this,drawImage:source=>{this.last=source},
+        canvas:this,drawImage:source=>{this.first??=source;this.last=source},
+        createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),
+        createRadialGradient:()=>({addColorStop(){}}),
         getImageData:()=>({width:16,height:16,data:new Uint8ClampedArray(16*16*4)}),
         createLinearGradient:()=>({addColorStop(){}})
       },{get:(o,key)=>o[key]??(()=>{})})
     }
   })
-  for(const [key,value] of Object.entries({document:{createElement:element},Path2D:class{},
+  for(const [key,value] of Object.entries({document:{createElement:element},Path2D:class{rect(){}},
     Image:class{width=16;height=16;async decode(){}}})){
     const old=Object.getOwnPropertyDescriptor(globalThis,key)
     t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
@@ -213,7 +216,8 @@ test('an open atlas follows the live season, keeping the ranch preview and highl
   await settle()
   const spring=canvas.last
   assert.match(spring.last.src,/woodlands-/)
-  assert.match(thumb.last.last.src,/cabin-plains/)
+  assert.equal(thumb.last.width,832)
+  assert.match(thumb.last.first.last.src,/cabin-plains/)
   plains.onclick({detail:1})
   footer.children.at(-1).onpointerenter()
   coast.onpointerenter({pointerType:'mouse'})
@@ -231,6 +235,7 @@ test('an open atlas follows the live season, keeping the ranch preview and highl
   for(const [pin,id] of [[highlands,'highlands'],[coast,'coast']]){
     pin.onclick({detail:1})
     await settle()
-    assert.match(thumb.last.src,new RegExp('cabin-'+id))
+    assert.equal(thumb.last.width,832)
+    assert.match(thumb.last.first.src,new RegExp('cabin-'+id))
   }
 })

@@ -112,3 +112,32 @@ test('the packaged player uses the seasonal artwork for the ground, wind and ran
   const code=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
   for(const line of ["BS.foliage(s.customBG??art.bg,'farm'+r,BS.season(),BS.hasFacade?-1:id)","bg:leaves,weather","BS.foliage(s.customBG??art.ranch,'ranch'+r,BS.season())","season:()=>live.season??1"])assert.ok(code.includes(line))
 })
+
+test('native estate trees separate wood, leaves and scenery at the three exposed silhouettes',()=>{
+  const {splitTrees,assemble,crown}=makeFoliage()
+  const art=board(1536,1024,[59,151,77])
+  const wood=[99,728]
+  const i=4*(wood[1]*1536+wood[0])
+  art.data.set([84,51,54,255],i)
+  const original=art.data.slice()
+  const grove=splitTrees(art,'farm0')
+  const expected=[[180,627],[199,659],[474,903],[957,913],[1189,873]]
+  const keep=[[104,701],[114,707],[240,716],[301,926],[515,962],[410,860]]
+  const west=grove.trees.find(tree=>tree.id==='farm-west')
+  const j=4*((wood[1]-west.y-west.dy)*west.width+wood[0]-west.x-west.dx)
+  assert.equal(west.wood[j+3],255)
+  assert.equal(grove.base[i+3],0)
+  for(const season of [0,2,3,1]){
+    const leaves=crown(west,season)
+    assert.equal(leaves[j+3],0)
+    assemble(art,grove,season)
+    assert.deepEqual(at(art,...wood),[84,51,54,255])
+    for(const p of keep)assert.deepEqual(at(art,...p),[59,151,77,255])
+    if(season===1)assert.deepEqual(art.data,original)
+    else for(const p of expected)assert.notDeepEqual(at(art,...p),[59,151,77,255])
+  }
+  // The pen post occludes the western tree only in the ranch.
+  const pen=splitTrees(art,'ranch0')
+  assemble(art,pen,0)
+  for(const p of [[180,627],[199,659],[37,721],[151,639],[144,581]])assert.deepEqual(at(art,...p),[59,151,77,255])
+})

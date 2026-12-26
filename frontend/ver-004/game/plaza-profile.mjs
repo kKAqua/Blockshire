@@ -1,3 +1,4 @@
+import {createFarmPreviews,farmPicture} from './farm-preview.mjs'
 import {individual} from './pet-profile.mjs'
 import {readInterior} from './interior.mjs'
 import {readLook} from './wardrobe-wallet.mjs'
@@ -81,7 +82,7 @@ export async function readPlazaProfile({c,provider},wallet){
   requireView((await provider.getBlock(blockTag))?.hash===header.hash)
   return {wallet,hero,house,farm,...(decor?{decor}:{}),characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
     ...(c.Apparel?{look:readLook(appearance)}:{}),
-    repaired,blockTag,plots,livePens,weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
+    repaired,blockTag,plots,livePens,season:Number(calendar.season??1),weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
 }
 
 // Pet species in scene data are zero-based, Studio designs start at one,
@@ -145,10 +146,11 @@ async function petFrames(id){
     ctx.restore()
   }}
 }
-function artwork(host,{row,pet},design){
+function artwork(host,{row,pet,picture},design){
   const isHero=row.collection==='GenesisCharacters',isPet=row.collection==='Wildlife'
   const area=el(host,'div','pp-art'),stage=el(area,'div','pp-stage')
   const image=el(stage,'img','pp-picture')
+  if(picture)return picture(image)
   image.alt=row.name
   const portrait=isHero?design.cast[Number(row.id)]?.portrait:isPet&&design.art['studio/Wildlife/1/'+row.id+'/front']
   image.src=portrait||row.image
@@ -249,6 +251,10 @@ function details(host,{row,label,pet,character},ctx){
 
 export function showProfile({host,design,profile,own,visit,back,ctx,characterSettings}){
   const cards=equippedCards(design.rows,profile)
+  const farm=cards.find(card=>card.label==='Farm')
+  if(farm)farm.picture=farmPicture(createFarmPreviews(design.art),{
+    ...profile,season:Number(profile.season??ctx?.season??ctx?.state?.live?.calendar?.season??ctx?.state?.calendar?.season??1)
+  })
   const avatar=cards[0]
   host.replaceChildren()
   if(avatar?.label!=='Character')return el(host,'p','warn','This character is unavailable.')
@@ -264,11 +270,12 @@ export function showProfile({host,design,profile,own,visit,back,ctx,characterSet
   const viewer=el(root,'div','pp-view')
   el(root,'h4','','Equipped')
   const rack=el(root,'div','pp-rack')
-  const tiles=cards.map(({label,row,pet},i)=>{
+  const tiles=cards.map(({label,row,pet,picture},i)=>{
     const entry=button(rack,'pp-slot','',()=>select(i))
     const img=el(entry,'img')
-    img.src=row.image
     img.alt=''
+    if(picture)picture(img)
+    else img.src=row.image
     if(pet?.traits)img.style.filter=pet.traits.filter
     el(entry,'span','',label)
     el(entry,'strong','',row.name+(pet?' #'+pet.id:''))

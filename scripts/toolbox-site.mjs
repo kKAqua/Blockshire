@@ -88,6 +88,12 @@ const required=['toolbox/vitality-rules.mjs','toolbox/economy.mjs','toolbox/econ
 const statusPath=at('toolbox/sync.json')
 const source=existsSync(statusPath)?JSON.parse(read(statusPath)).source:null
 const changed=new Set(required)
+// A restored Pages checkout may have neither the sync marker nor these new
+// Ver. 004 covers. Once present, the normal diff handles their updates.
+for(const id of [0,1,2]){
+  const path='editor/art/estate/farm-004-'+id+'.webp'
+  if(!existsSync(at(path)))changed.add(path)
+}
 if(source){
   assert.match(source,/^[a-f0-9]{40}$/)
   const paths=git('diff','--name-only','--diff-filter=ACMRT',source,head,'--','tools/toolbox','tools/editor')

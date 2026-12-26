@@ -217,6 +217,27 @@ test('both Studio display names are searchable without changing the token name',
   assert.equal(row.name,before)
 })
 
+test('only the toolbox Dashboard substitutes the three matching local farm covers',()=>{
+  for(const id of [0,1,2]){
+    const image='./ops/art/qa-002/estate/200'+id+'.webp'
+    const cover=new URL('../../editor/art/estate/farm-004-'+id+'.webp',import.meta.url).href
+    const show=(studio,overrides={})=>{
+      const row={collection:'Farms',id,g:1,image,...overrides}
+      decorate([row],{get:()=>({image:studio,revision:1})})
+      return row.image
+    }
+    assert.equal(show(cover),cover)
+    assert.equal(show('https://example.org/editor/art/estate/farm-004-'+id+'.webp'),image)
+    assert.equal(show(cover+'?anything'),image)
+    assert.equal(show(cover,{g:2}),image)
+    assert.equal(show(cover,{collection:'Houses'}),image)
+    assert.equal(show(cover,{image:'custom.webp'}),'custom.webp')
+    const custom='data:image/webp;base64,AAAA'
+    assert.equal(show(custom),custom)
+    assert.equal(show(cover,{image:custom}),custom)
+  }
+})
+
 test('image override targets existing tokens or registered types, preserving BaseURI and art',()=>{
   const s=draftPreview(data)
   const pet=s.rows.find(r=>r.key==='3-1-3'),seed=s.rows.find(r=>r.key==='4-1-3000')
