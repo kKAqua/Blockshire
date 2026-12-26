@@ -37,7 +37,7 @@ export function createAccountWatch(){
       l.through=Math.max(l.through,l.full)
       for(const [hash,height] of l.dirty)if(height<=l.full)l.dirty.delete(hash)
       l.own.clear()
-      l.retry=0
+      l.failures=l.retry=0
     }else{
       // A partial patch must not skip incoming transfers or other tabs'
       // transactions, even when mined in exactly the same block.
@@ -57,25 +57,31 @@ export function createAccountWatch(){
     const l=link
     if(!l||l.owner!==c||l.account!==c.account||l.active)return null
     const request=()=>({scope:'account',blockNumber:block})
-    if(l.dirty.size||block-l.through>48)return request()
+    // There can be many heads per game tick. Catch up a slow login in
+    // bounded ranges. A 48-block gap alone must not start a reload loop.
+    if(l.dirty.size||block-l.through>480)return request()
+    if(l.failures>=4&&Date.now()>=(l.nextRecovery??0)){
+      l.nextRecovery=Date.now()+60000
+      return request()
+    }
     if(block<=l.through||block<l.retry)return null
     const targets=new Set(watched.map(k=>c.a?.[k]).filter(a=>address.test(a)).map(a=>a.toLowerCase()))
     if(!targets.size)return null
-    const first=l.through+1
+    const first=l.through+1,last=Math.min(block,l.through+48)
     l.active=true
     try{
-      const logs=await (c.logProvider??c.provider).send('eth_getLogs',[{address:[...targets],fromBlock:hex(first),toBlock:hex(block)}])
+      const logs=await (c.logProvider??c.provider).send('eth_getLogs',[{address:[...targets],fromBlock:hex(first),toBlock:hex(last)}])
       if(link!==l||l.account!==c.account||l.full>=block)return null
       if(!Array.isArray(logs))throw Error('Invalid log response')
       for(const log of logs){
         const height=Number(log?.blockNumber)
-        if(!Number.isSafeInteger(height)||height<first||height>block||!word.test(log.transactionHash)||
+        if(!Number.isSafeInteger(height)||height<first||height>last||!word.test(log.transactionHash)||
             !Array.isArray(log.topics)||!log.topics.every(t=>word.test(t)))throw Error('Invalid log entry')
         if(height<=l.full||log.removed||!targets.has(log.address?.toLowerCase()))continue
         const hash=log.transactionHash.toLowerCase()
         if(!l.own.has(hash)&&relevant(c,l.who,log))l.dirty.set(hash,height)
       }
-      l.through=Math.max(l.through,block)
+      l.through=Math.max(l.through,last)
       l.failures=l.retry=0
       return l.dirty.size?request():null
     }catch{
