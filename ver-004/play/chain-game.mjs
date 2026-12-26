@@ -1,5 +1,6 @@
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
+import {openSeedCart} from './seed-shop.mjs?v=seeds-2de8cc1d'
 import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
 import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
 import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=equip-f6314b3'
@@ -11,7 +12,7 @@ import {formatEther} from '../ops/ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,worldGear,worn} from './chain-welcome-farm.mjs?v=farm-entry-1'
-import {createArrival} from './chain-arrival.mjs?v=farm-entry-1'
+import {createArrival} from './chain-arrival.mjs?v=seeds-2de8cc1d'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
@@ -28,7 +29,7 @@ import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from '.
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=3dbdbf28b02f0a67'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=seeds-2de8cc1d'
 import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
 import {showWish} from './plaza-wish.mjs?v=3dbdbf28b02f0a67'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3dbdbf28b02f0a67'
@@ -133,8 +134,16 @@ function open(section,detail={}){
   if(arranging())return
   if(lesson)return lesson.open(section,detail)
   if(!design||!session&&!['album','help'].includes(section))return
-  if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
+  if(['well','plot','seeds'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='seeds'){
+    if(!current?.state.playing)return
+    const host=sheet('Seed Cart',section)
+    const page=dialog={section,detail}
+    const valid=()=>session===current&&dialog===page&&host.isConnected&&sceneKind==='farm'&&panel.open
+    return openSeedCart(host,{session:current,rows:design.rows,detail,
+      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag')})
+  }
   if(section==='decorate'){
     if(sceneKind!=='room'||!current?.state.playing)return
     const home=current.state.journey.interior
