@@ -1,7 +1,7 @@
 import { getAddress, ZeroAddress, sha256, toUtf8Bytes, parseEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { validatePlan } from '../ops/model.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { unpack, checkUSDCProgress } from './wallet.mjs?v=c00495a95b7447d0-aa3ff4959276'
+import { check, checkDeploymentTag, publicCreations, files, releaseTag, genesisInput, roundSpeed, fundingPlan, circleUSDC } from '../ops/deploy-core.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { validatePlan } from '../ops/model.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { unpack, checkUSDCProgress } from './wallet.mjs?v=c00495a95b7447d0-eb15736ace92'
 
 export const actionLabels = {
   EstateFactory:'部署农场资产与地块工厂',
@@ -26,6 +26,35 @@ export const actionLabels = {
   initializeMarket:'初始化 27 个商品池和 77,000 SEED',
   fund:'拨付随机数预算',
   'open USDC':'开放 USDC 激活（每次 1 USDC）'
+}
+export const extensionLabels = {
+  Furniture:'部署家具集合',
+  WishingPool:'部署许愿池并创建服装集合',
+  bindWishingPool:'绑定许愿池、服装和家具集合'
+}
+
+function decodeExtensions(release,text){
+  check(sha256(toUtf8Bytes(text)).slice(2)===release.extensionsSha256,'扩展合约摘要不符')
+  const {schema,tag,buildSha256,abiSha256,artifacts}=JSON.parse(text)
+  check(schema===1 && tag===releaseTag && buildSha256===release.buildSha256 &&
+    abiSha256===release.abiSha256,'扩展合约与基础版本不符')
+  const getters={Furniture:['game','houses'],WishingPool:['game','home','store','seed','wardrobe','furniture'],
+    Apparel:['game','characters']}
+  check(artifacts && Object.keys(artifacts).length===3,'扩展合约数量不符')
+  for(const [name,methods] of Object.entries(getters)){
+    const a=artifacts[name]
+    const ctor=a?.abi?.find(f=>f.type==='constructor')
+    check(ctor?.stateMutability==='nonpayable' && ctor.inputs.map(i=>i.type).join(',')==='address,address' &&
+      methods.every(method=>a.abi.some(f=>f.type==='function' && f.name===method && f.inputs.length===0 &&
+        f.outputs.length===1 && f.outputs[0].type==='address' && f.stateMutability==='view')),
+      '扩展合约接口不符 '+name)
+    const init=a.bytecode.object, runtime=a.deployedBytecode.object
+    check([init,runtime].every(code=>/^0x(?:[0-9a-f]{2})+$/.test(code)) &&
+      (init.length-2)/2+64<=49152 && (runtime.length-2)/2<=24576 &&
+      Object.keys(a.deployedBytecode.immutableReferences).length===(name==='WishingPool'?5:0),
+      '扩展合约代码不符 '+name)
+  }
+  return artifacts
 }
 
 // Resolve only the fixed public artifact names. Neither a user nor a downloaded
@@ -57,7 +86,9 @@ export async function decodeKit(release, data, readArtifact) {
   const plan={...base,schema:1,chainId:84532,profile:'sepolia',tag:releaseTag,speed:1,
     randomness:'chainlink-v2.5-native',buildSha256:release.buildSha256,abiSha256:release.abiSha256,
     abiPath:releaseTag+'/abi.json',bytecode}
-  return {plan,abiText,original:data.original,artifacts:unpack(plan,abiText)}
+  const artifacts=unpack(plan,abiText)
+  const extensions=decodeExtensions(release,await readArtifact('extensions'))
+  return {plan,abiText,original:data.original,artifacts,extensions}
 }
 export function checkedDigest(kit, genesis){
   validatePlan(genesis,kit.plan.genesis)

@@ -56,3 +56,19 @@ dialog::backdrop{background:#112a22a6}
 @media(max-width:825px){.layout{grid-template-columns:1fr}main{padding-top:20px}.pair{grid-template-columns:1fr}.logo{font-size:1.28rem}nav{gap:10px}nav a{font-size:.82rem}}
 
 #clearFile[hidden]{display:none}
+[hidden]{display:none!important}
+.overview{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;border-block:1px solid var(--line);padding:18px 0}
+.overview div+div{padding-left:18px;border-left:1px solid var(--line)}
+.overview b{display:block;color:var(--leaf);font-size:1.08rem}
+.overview span,.intro{color:var(--sub)}
+.overview span{font-size:.86rem}
+.settings{margin:14px 0 22px}
+.settings p{margin:10px 0;font-size:.92rem}
+#stage{margin-top:12px;letter-spacing:.03em}
+#steps li:nth-child(23){border-top:2px solid var(--line);margin-top:8px;padding-top:12px}
+#steps li{display:list-item;overflow-wrap:anywhere}
+#steps li::after{display:block;content:"";clear:both}
+#tip{overflow-wrap:anywhere}
+#addresses{display:grid;gap:5px;font:13px/1.7 ui-monospace,monospace}
+#results{margin-top:12px}
+@media(max-width:825px){.overview{grid-template-columns:1fr;gap:8px}.overview div+div{border:0;padding-left:0}.overview b{font-size:1rem}.overview span{font-size:.82rem}.settings code{display:block}section,aside{min-width:0}.layout{grid-template-columns:minmax(0,1fr)}}

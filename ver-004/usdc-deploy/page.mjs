@@ -1,13 +1,15 @@
 import { formatEther } from '../ops/ethers.min.js'
-import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { authorize, discover, timeout } from './connect.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { session, identity, supportsAtomic } from './wallet.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { actionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import release from './release.mjs?v=c00495a95b7447d0-aa3ff4959276'
-import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=c00495a95b7447d0-aa3ff4959276'
+import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../ops/deploy-core.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { authorize, discover, timeout } from './connect.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { session, identity, supportsAtomic } from './wallet.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { allReceipts, baseOnly, compatibleProgress, extraActions, extraGas, readExtension, runExtensions } from './extension.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { actionLabels, extensionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs?v=c00495a95b7447d0-eb15736ace92'
+import release from './release.mjs?v=c00495a95b7447d0-eb15736ace92'
+import { publishRound, sharedDraft } from '../ops/round-link.mjs?v=c00495a95b7447d0-eb15736ace92'
 
 const $ = id => document.getElementById(id)
-const descriptions = publicActions.map(action=>actionLabels[action])
+const actions=[...publicActions,...extraActions]
+const descriptions=actions.map(action=>actionLabels[action] || extensionLabels[action])
 const rows=descriptions.map(title=>{
   const row=document.createElement('li')
   row.textContent=title
@@ -24,11 +26,14 @@ function errorText(e) {
   return String(e.shortMessage || e.message || e).slice(0,220)
 }
 function show(m) {
-  const count=m?.receipts.filter(r=>r.block).length || 0
+  const receipts=allReceipts(m)
+  const count=receipts.filter(r=>r.block).length
   $('count').textContent=count+' / '+rows.length
   $('progress').value=count
+  $('stage').textContent=count===actions.length?'全部通过':count>=publicActions.length?
+    '第 2 阶段 · 广场合约与绑定':'第 1 阶段 · 基础合约'
   rows.forEach((row,i)=>{
-    const r=m?.receipts[i]
+    const r=receipts[i]
     const el=document.createElement(r?'a':'span')
     if(r) {
       el.href='https://sepolia.basescan.org/tx/'+r.hash
@@ -48,19 +53,22 @@ function download(name,value) {
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
 }
-function review(action,tx) {
-  const i=publicActions.indexOf(action)
+function review(action,tx,state) {
+  const i=actions.indexOf(action)
   check(i>=0,'未知交易')
   const calls=tx.calls || [tx]
   const end=calls.length>1?'–'+(i+calls.length):''
-  $('position').textContent='Base Sepolia　·　第 '+(i+1)+end+' / '+publicActions.length+' 项'
+  $('position').textContent='Base Sepolia　·　第 '+(i+1)+end+' / '+actions.length+' 项'
   $('title').textContent=descriptions.slice(i,i+calls.length).join('、')
   $('from').textContent=tx.from
   $('to').textContent=calls.map(c=>c.to || '创建新合约　·　'+action).join(' · ')
   $('amount').textContent=formatEther(calls.reduce((total,c)=>total+BigInt(c.value || 0),0n))+' 测试 ETH'
   $('data').textContent=tx.calls ? JSON.stringify(calls,null,2) : tx.data || '0x'
-  const steps=publicActions.slice(i,i+calls.length)
+  const steps=actions.slice(i,i+calls.length)
   const notes=[]
+  if(action==='Furniture')notes.push('创建本轮独立的家具集合，关联房屋合约。')
+  if(action==='WishingPool')notes.push('同时创建服装集合。已核验家具地址 '+state.furniture+'。')
+  if(action==='bindWishingPool')notes.push('绑定预演已通过。此操作仅能执行一次。许愿池 '+state.pool+'，服装 '+state.apparel+'，家具 '+state.furniture+'。')
   if(steps.includes('fund'))notes.push('将向本轮随机数合约转入预算，请核对收款地址和金额。')
   if(steps.includes('open USDC'))notes.push('在 Genesis 设置激活价 1 USDC，代币地址 '+circleUSDC+'（6 位小数）。此项无需支付或授权 USDC。')
   if(!tx.to && tx.gas)notes.push('已通过本次创建的 Gas 预检。请求上限为 '+BigInt(tx.gas).toLocaleString('zh-CN')+'，请核对钱包实际费用。')
@@ -80,7 +88,7 @@ async function main() {
   const local=['localhost','127.0.0.1'].includes(location.hostname)
   check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/usdc-deploy/')),'该页面只允许在项目发布位置运行')
   check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
-  check(descriptions.every(Boolean) && publicActions.length===Object.keys(actionLabels).length,'部署步骤不一致')
+  check(descriptions.every(Boolean) && publicActions.length===Object.keys(actionLabels).length && actions.length===$('progress').max,'部署步骤不一致')
   const readPublic=async path=>{
     const response=await fetch(new URL(path,import.meta.url),{cache:'no-store',mode:'same-origin',redirect:'error'})
     check(response.ok,'缺少公开文件 '+path)
@@ -94,12 +102,24 @@ async function main() {
   $('preset').value='dashboard'
   $('build').textContent=release.buildSha256
   $('abiHash').textContent=release.abiSha256
-  $('abi').disabled=$('exportPlan').disabled=false
+  $('extensionHash').textContent=release.extensionsSha256
+  $('extraAbi').disabled=$('abi').disabled=$('exportPlan').disabled=false
+  $('extraAbi').onclick=()=>download('extensions-abi.json',Object.fromEntries(
+    Object.entries(kit.extensions).map(([key,a])=>[key,a.abi])))
   $('abi').onclick=()=>download('abi.json',kit.abiText)
   const selectedPlan=account=>bindPlan(kit,account,$('preset').value,$('speed').value)
   const preview=()=>selectedPlan('0x0000000000000000000000000000000000000001')
   $('exportPlan').onclick=()=>download('genesis.json',preview().genesis)
-  let atomicSupported=false
+  let atomicSupported=false,paused=false
+  $('stopWait').onclick=()=>{paused=true; $('stopWait').disabled=true;status('正在暂停核验，已保存进度…')}
+  function extensions(m,readOnly) {
+    paused=false
+    return runExtensions({provider:app.provider,wallet,abi:data.abi,artifacts:kit.extensions,
+      digest:release.extensionsSha256,save:store,review,unchanged,status,
+      recoverHash:$('recoverHash').value.trim(),paused:()=>paused,
+      waiting:on=>{$('stopWait').hidden=!on;$('stopWait').disabled=false}
+    },m,readOnly)
+  }
   let providers=[],wallet,account,app,quote,record,imported,expected,key,active=false,busy=false,completed=false
   const money=()=>fees($('budget').value,$('cap').value)
   function controls(){
@@ -110,14 +130,17 @@ async function main() {
     $('clearFile').disabled=frozen
     for(const id of ['scan','file','preset','draft'])$(id).disabled=frozen
     for(const id of ['budget','cap'])$(id).disabled=frozen || !!record
-    $('atomic').disabled=frozen || !atomicSupported
+    $('atomic').disabled=frozen || !atomicSupported || record?.receipts.length===publicActions.length
+    $('recoverHash').disabled=frozen
+    $('recoverTx').hidden=!record?.extension?.pending
+    if(record?.extension?.pending && !busy)$('recovery').open=true
     $('save').disabled=!record
-    $('save').textContent=completed?'下载 manifest.json':'下载进度'
+    $('save').textContent=completed?'下载完整记录 deployment.json':'下载进度'
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
     if(!completed){
-      const n=record?.receipts.length||0
-      $('start').textContent=active&&n&&!busy?'从第 '+(n+1)+' 项继续':'开始核对'
+      const n=allReceipts(record).length
+      $('start').textContent=active&&n&&!busy?'从第 '+(n+1)+' 项继续':busy?'正在核对…':'开始核对'
     }
   }
   function invalidate(){
@@ -143,42 +166,57 @@ async function main() {
       check(!needsBudget || quote.word<=single,'单次上限低于随机数报价。')
       check(quote.balance>quote.indicativeGas+(needsBudget?total:0n),'测试 ETH 余额不足。')
       active=true
-      status('已核对 Base Sepolia USDC 地址和 6 位小数。'+(record?'已恢复原配置和倍率，核对交易后可从第 '+(record.receipts.length+1)+' 项继续。':'请核对部署者、费用和选择的方案。签名前请先确认没有其他设备正在部署本轮。'))
+      status('已核对 Base Sepolia USDC 地址和 6 位小数。'+(record?'已恢复原配置和倍率，核对交易后可从第 '+(allReceipts(record).length+1)+' 项继续。':'请核对部署者、费用和选择的方案。签名前请先确认没有其他设备正在部署本轮。'))
     } catch(e) { status(errorText(e),true) }
     finally { controls() }
   }
   const unchanged=()=>check(expected===localStorage.getItem(key),'本轮进度已在其他窗口更新，请刷新核对。')
   function store(m) {
+    unchanged()
     record=m
+    if(imported)imported=structuredClone(m)
     show(m)
     $('save').disabled=false
-    unchanged()
     const next=JSON.stringify(m)
     localStorage.setItem(key,next)
     expected=next
   }
   function finish(m) {
-    record=m
+    const receipts=allReceipts(m)
+    check(m.wishingPool && receipts.length===actions.length && receipts.every(r=>r.block && r.blockHash),
+      '所有合约完成绑定和核验后才可结束')
+    store(m)
     completed=true
     $('done').hidden=false
-    $('start').textContent='本轮已完成'
-    let shared=false
-    try {
-      store(m)
-      shared=publishRound(m)
-    } catch { /* Files can still be downloaded. */ }
-    status(new Set(m.receipts.map(r=>r.hash)).size+' 笔交易、'+publicActions.length+' 项验收完成，链上校验通过。'+
-      (shared?'同一浏览器的运营后台可读取本轮部署记录。':'请在运营后台手动导入本轮 manifest.json。')+
-      '请下载本轮 Ver. 004 RC4 的 manifest.json 和 abi.json，交给维护者校验并发布。发布前，正式游戏入口仅开放练习模式。')
+    $('start').textContent='全部合约已核验'
+    const base=baseOnly(m)
+    const shared=publishRound(base)
+    $('baseManifest').onclick=()=>download('manifest.json',base)
+    $('results').hidden=false
+    const a=m.addresses,e=m.extension
+    const collections={角色:a.GenesisCharacters,房屋:a.Houses,农场:a.Farms,宠物:a.Wildlife,
+      活体牲畜:e.animalNFT,农产品:a.Farm,道具:a.Items,服装:e.apparel,家具:e.furniture,许愿池:e.pool}
+    for(const [label,address] of Object.entries(collections)) {
+      const link=document.createElement('a')
+      link.textContent=label+' · '+address.slice(0,8)+'…'+address.slice(-6)
+      link.href='https://sepolia.basescan.org/address/'+address
+      link.title=address
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      $('addresses').append(link)
+    }
+    status(new Set(receipts.map(r=>r.hash)).size+' 笔交易、'+actions.length+' 项验收完成，已核验 9 个 NFT 集合及许愿池绑定。'+
+      (shared?'同一浏览器的运营后台可读取本轮记录。':'请在运营后台导入基础清单 manifest.json。')+
+      '请保存完整记录。玩家端发布和商品上架需另行操作。')
     controls()
   }
-  $('save').onclick=()=>record && download(completed?'manifest.json':'progress.json',record)
+  $('save').onclick=()=>record && download(completed?'deployment.json':'progress.json',record)
   $('accept').onchange=controls
   $('atomic').onchange=()=>{
     $('accept').checked=false
     $('mode').textContent=$('atomic').checked
       ? '整组提交配置、关联、发行、拨款与激活。每组失败时所有操作一并回退。'
-      : '逐笔提交。普通钱包完整部署共 '+publicActions.length+' 笔。'
+      : '逐笔提交。普通钱包完整部署共 '+actions.length+' 笔。'
     controls()
   }
   for(const id of ['budget','cap'])$(id).oninput=()=>{$('accept').checked=false;update()}
@@ -211,6 +249,7 @@ async function main() {
     const source={...kit,resume:m.genesis}
     const candidate=bindPlan(source,m.deployer,preset,m.speed)
     checkPrior(m,candidate,source)
+    readExtension(m,release.extensionsSha256)
     if(preset==='resume') {
       kit.resume=structuredClone(m.genesis)
       $('resume').disabled=false
@@ -238,7 +277,7 @@ async function main() {
       const m=JSON.parse(await file.text())
       restoreSettings(m)
       imported=m
-      status('已读取 '+m.receipts.length+' 条记录，尚未核实。请连接 '+m.deployer+' 进行链上核对。')
+      status('已读取 '+allReceipts(m).length+' 条记录，尚未核实。请连接 '+m.deployer+' 进行链上核对。')
     } catch(e) {status(errorText(e),true)}
     finally {busy=false;controls()}
   }
@@ -273,15 +312,13 @@ async function main() {
       key=['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account].join('/')
       expected=localStorage.getItem(key)
       const previous=expected ? JSON.parse(expected):null
-      if(imported && previous)check(imported.roundId===previous.roundId &&
-        (!previous.pendingBatch || imported.pendingBatch===previous.pendingBatch || imported.receipts.length>previous.receipts.length) &&
-        previous.receipts.every((r,i)=>r.hash===imported.receipts[i]?.hash),'本机与导入的交易冲突，已停止。')
+      if(imported && previous)check(compatibleProgress(previous,imported),'本机与导入的交易冲突，已停止。')
       const prior=imported || previous
       if(prior){
         check(prior.deployer===account,'恢复进度需要原部署者钱包')
         plan=restoreSettings(prior)
         record=prior
-        show(record)
+        show(null)
         $('budget').value=formatEther(BigInt(record.budgetWei))
         $('cap').value=formatEther(BigInt(record.maxFeeWei))
 
@@ -304,12 +341,19 @@ async function main() {
       }}
       app=session(reviewedWallet,plan,{get atomic(){return atomicSupported && $('atomic').checked},save:store,beforeSend:unchanged,onCheck:(action,i)=>status('正在核对第 '+(i+1)+' 项…')})
       if(record){
-        const live=await timeout(app.review(kit.artifacts,record),240000,'进度核验超时，请重新预检。')
-        if(live.receipts.length===publicActions.length)return finish(live)
-        store(live)
+        const live=await timeout(app.review(kit.artifacts,baseOnly(record)),240000,'进度核验超时，请重新预检。')
+        show(live)
+        if(live.receipts.length===publicActions.length) {
+          const verified=await extensions(record.extension?{...live,extension:record.extension}:live,true)
+          if(verified.wishingPool)return finish(verified)
+          $('recoverHash').value=''
+          $('atomic').checked=false
+          $('mode').textContent='基础轮次已通过核验。剩余创建和绑定逐笔确认。'
+        } else store(live)
       }
       status('核对 Base Sepolia、USDC 合约、随机数报价和余额…')
       quote=await timeout(app.quote(),30000,'预检超时，请重新检查。')
+      quote.indicativeGas+=quote.price*extraGas(record?.extension?.receipts.length||0)
       $('price').textContent=formatEther(quote.word)
       $('balance').textContent=formatEther(quote.balance)
       $('gas').textContent=formatEther(quote.indicativeGas)
@@ -331,8 +375,9 @@ async function main() {
         const probe=key+'/probe'
         localStorage.setItem(probe,'1')
         localStorage.removeItem(probe)
-        const m=record ? await app.resume(kit.artifacts) : await app.deploy(kit.artifacts,$('budget').value,$('cap').value)
-        finish(m)
+        const base=record?.receipts.length===publicActions.length ? record :
+          record ? await app.resume(kit.artifacts) : await app.deploy(kit.artifacts,$('budget').value,$('cap').value)
+        finish(await extensions(base,false))
       })
     } catch(e){
       const message=errorText(e)

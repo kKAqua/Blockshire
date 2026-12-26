@@ -61,5 +61,6 @@ export default {
       "contract": "MonetaryPolicy",
       "sha256": "0x873621aea5eba17e03a5f880b81de9a193803f431880b190586031ce57d9d965"
     }
-  }
+  },
+  "extensionsSha256": "f6bf5520d57fbeff2d5060fc20619b40d6b83df3aaa6043ee2318505b9016681"
 }

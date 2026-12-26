@@ -5,19 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>BlockShire · Ver. 004 RC4 部署</title>
-<link rel="stylesheet" href="style.css?v=c00495a95b7447d0-aa3ff4959276">
+<link rel="stylesheet" href="style.css?v=c00495a95b7447d0-eb15736ace92">
 </head>
 <body>
 <header><nav><a class="logo" href="../">BlockShire</a><a href="../">运营后台</a></nav></header>
 <main>
 <div class="kicker">Ver. 004 RC4　/　Base Sepolia · 84532</div>
 <h1>部署 Ver. 004 RC4</h1>
-<p>本页仅部署 Ver. 004 RC4 的 USDC 轮次。玩家激活初始价格为 1 USDC，仅接受下列 Base Sepolia 代币。预检会核对合约地址、代币符号和 6 位小数。</p>
+<p class="intro">在一个页面完成合约部署、绑定和核验。可随时保存进度，使用原账户从下一项继续。</p>
+<div class="overview">
+<div><b>25 项操作</b><span>支持原子批量时可合并为 19 次请求</span></div>
+<div><b>9 个 NFT 集合</b><span>含服装、家具，自动核验许愿池绑定</span></div>
+<div><b>0.0039 测试 ETH + Gas</b><span>默认随机数预算，无需授权或支付 USDC</span></div>
+</div>
+<details class="settings"><summary>查看游戏初始参数和 USDC 地址</summary>
+<p>玩家激活初始价格为 1 USDC。预检会核对 Base Sepolia 代币地址、符号和 6 位小数。</p>
 <code id="usdc"></code>
-<p>自动喂食槽初始价为每栏 80 SEED，解锁一次覆盖 3 个位置。整栏共享 48 餐，按每只动物的进食时间扣粮，同时到期且缺粮时轮流优先。每只从开始生产至收取前每 30 分钟一餐，空闲时每 30 小时一餐。玩家仍需手动启动生产和收取产物。手动喂食无需解锁。</p>
-<p>第 20 项完成 27 个实物商品池初始化，初始发行 77,000 SEED，其中 73,000 SEED 配对商品库存。</p>
-<p>基础轮次需要普通钱包确认 22 笔交易，支持原子批量的钱包可合并为 16 次请求。部署者只需 Base Sepolia 测试 ETH，无需支付或授权 USDC。</p>
-<p>本页仅部署基础轮次。开放抽取前，还须另行创建家具集合和许愿池（含服饰集合），完成绑定并核验。两家店的款式初始全部下架。</p>
+<p>第 20 项初始化 27 个商品池。初始发行 77,000 SEED，其中 73,000 SEED 配对商品库存。自动喂食槽初始价为每栏 80 SEED，整栏 3 个位置共享 48 餐。两家店的款式初始均下架。</p>
+</details>
 <div class="layout">
 <section>
 <h2>01　选择初始配置</h2>
@@ -30,8 +35,9 @@
 <details><summary>核对配置和构建指纹</summary>
 <h3>Genesis 摘要</h3><code id="digest"></code>
 <h3>字节码 SHA-256</h3><code id="build"></code>
-<h3>ABI SHA-256</h3><code id="abiHash"></code>
-<div class="actions"><button class="secondary" id="exportPlan" disabled>下载 Genesis 配置</button><button class="secondary" id="abi" disabled>下载 ABI</button></div>
+<h3>家具、许愿池与服装部署包 SHA-256</h3><code id="extensionHash"></code>
+<h3>基础 ABI SHA-256</h3><code id="abiHash"></code>
+<div class="actions"><button class="secondary" id="exportPlan" disabled>下载 Genesis 配置</button><button class="secondary" id="abi" disabled>下载基础 ABI</button><button class="secondary" id="extraAbi" disabled>下载扩展 ABI</button></div>
 </details>
 <h2>02　核对部署钱包</h2>
 <div class="pair"><label>钱包扩展<select id="wallet" disabled></select></label><label>部署者与初始管理员<output id="account">尚未连接</output></label></div>
@@ -40,7 +46,8 @@
 <label class="check"><input type="checkbox" id="atomic" disabled>合并关联操作和激活设置</label>
 <p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
 <details id="recovery"><summary>继续本版部署</summary>
-<p class="note">同一浏览器会查找本版 USDC 部署进度。也可先导入 progress.json 或 manifest.json，再连接原钱包。暂停后点击「检查已有连接」，核实链上交易后继续。旧轮次请使用原部署页恢复。若批次正在确认，请保留进度，勿重复部署。</p>
+<p class="note">同一浏览器会自动查找进度。换设备请导入最新的 progress.json 或 deployment.json。旧版 RC4 仅完成基础部署时可导入 manifest.json，从第 23 项继续。请勿用旧文件覆盖新进度。</p>
+<label id="recoverTx" hidden>未保存结果的原交易哈希<input id="recoverHash" type="text" maxlength="66" placeholder="从原钱包的交易记录中复制 0x…" autocomplete="off"></label>
 <input id="file" type="file" accept="application/json,.json" disabled>
 <button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
 </details>
@@ -50,27 +57,34 @@
 <dl><dt>测试 ETH 余额</dt><dd id="balance">—</dd><dt>单次随机数参考价</dt><dd id="price">—</dd><dt>剩余 L2 Gas 估计（含 15% 预留）</dt><dd id="gas">—</dd></dl>
 <p class="note">只有第 21 项向本轮随机数合约转账。创世抽卡（含管理员重复抽取）、后续付费抽卡与宠物抽取共用此预算。Gas 和 L1 数据费另计。第 22 项在 Genesis 开放 USDC 激活。签名前请核对钱包显示的实际费用。</p>
 <div id="status" role="status">正在核验部署包…</div>
+<button class="secondary" id="stopWait" hidden>暂停等待并保留进度</button>
 <label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC4，并核对账户、网络、USDC 地址、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
 <div id="done" hidden><a href="../">前往运营后台 →</a>　<a href="../play/">打开游戏（发布前仅练习）→</a></div>
 </section>
 <aside>
-<div class="top"><h2>验收进度</h2><strong id="count">0 / 22</strong></div>
-<progress id="progress" max="22" value="0"></progress>
+<div class="top"><h2>核验进度</h2><strong id="count">0 / 25</strong></div>
+<progress id="progress" max="25" value="0"></progress>
+<div class="kicker" id="stage">第 1 阶段 · 基础合约</div>
 <ol id="steps"></ol>
 <button class="secondary" id="save" disabled>下载进度</button>
-<p class="note">签名期间保持页面开启，不切换账户。进度保存在当前浏览器。验收完成后，在此下载 manifest.json，并在「核对配置和构建指纹」中下载 ABI。维护者校验并发布本轮 Ver. 004 RC4 后，正式游戏入口才会接入测试网。</p>
+<div id="results" hidden>
+<button class="secondary" id="baseManifest">下载基础清单 manifest.json</button>
+<h3>已核验的集合和许愿池</h3><div id="addresses"></div>
+</div>
+<p class="note">第 23–25 项创建家具、许愿池和服装合约，最后一次性绑定。绑定前会只读预演，绑定后会复核链上地址及代码。等待最终确认时可以暂停，稍后点击「检查已有连接」。</p>
+<p class="note">签名时请保持页面开启并使用同一账户。完成后保存完整记录 deployment.json。基础清单和两份 ABI 可单独下载。</p>
 </aside>
 </div>
 </main>
 <dialog id="review" aria-labelledby="title">
 <div class="kicker" id="position"></div>
 <h2 id="title"></h2>
-<h3>付款账户</h3><code id="from"></code><h3>目标</h3><code id="to"></code>
+<h3>部署账户</h3><code id="from"></code><h3>目标</h3><code id="to"></code>
 <h3>转账金额（另付 Gas）</h3><strong id="amount"></strong>
 <details><summary>交易数据</summary><code id="data"></code></details>
 <p id="tip" class="note"></p>
 <div class="actions"><button class="secondary" id="pause">停止并保存当前进度</button><button id="approve">前往钱包确认</button></div>
 </dialog>
-<script type="module" src="./page.mjs?v=c00495a95b7447d0-aa3ff4959276"></script>
+<script type="module" src="./page.mjs?v=c00495a95b7447d0-eb15736ace92"></script>
 </body></html>
