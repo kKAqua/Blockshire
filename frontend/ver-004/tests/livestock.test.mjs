@@ -286,7 +286,7 @@ test('animal listings show dead settlement before any wallet prompt',async t=>{
 })
 test('plant review includes maximum life and rejects reductions below base growth',async()=>{
   const ctx=fixture()
-  Object.assign(ctx,{section:'plot',detail:{site:'farm',plot:0}})
+  Object.assign(ctx,{section:'plot',heldItem:()=>3000,detail:{site:'farm',plot:0}})
   const spec={baseBlocks:1000,plains:10,coast:9,highlands:9,units:4,seedCost:5,buyback:4,water:1,
     intervalBps:2500,damageBps:5000,deathBps:7500,tags:1}
   Object.assign(ctx.state.journey.garden,{plots:[{}],unlockedPlots:1,stock:[1n]})

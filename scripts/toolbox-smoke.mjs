@@ -332,6 +332,27 @@ async function checkGrove(editor){
     await action(draw,'Enter Game')
     await splash.waitFor({state:'hidden'})
     await view.locator('body[data-arrival=playing] #game:not([inert]) #dock [data-open=album]').waitFor()
+    const slots=view.locator('#hotbar .quick-slot')
+    await slots.nth(8).waitFor({state:'visible'})
+    assert.equal(await slots.count(),9)
+    assert.equal(await view.locator('#hotbar [aria-pressed=true]').count(),0)
+    const sizes=editor?[1440]:[1440,860,768,390,320,1440]
+    for(const width of sizes){
+      if(!editor)await page.setViewportSize({width,height:900})
+      const ok=await view.locator('#dock').evaluate(async dock=>{
+        await document.fonts.ready
+        const rects=Array.from(dock.querySelectorAll('button'),el=>el.getBoundingClientRect()).filter(r=>r.width)
+        return rects.every((r,i)=>r.left>=-0.5&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5&&
+          !rects.slice(i+1).some(v=>v.left<r.right&&v.right>r.left&&v.top<r.bottom&&v.bottom>r.top))
+      })
+      assert(ok,path+' dock did not fit '+width)
+    }
+    await slots.first().click()
+    await view.locator('#hotbar .quick-slot:first-child[aria-pressed=true]').waitFor()
+    await view.frameLocator('iframe[src*="world/scene.html"]').locator('#world').press('Digit2')
+    await view.locator('#hotbar .quick-slot:nth-child(2)[aria-pressed=true]').waitFor()
+    await slots.nth(1).click()
+    assert.equal(await view.locator('#hotbar [aria-pressed=true]').count(),0)
     await sameFarm()
     await farm.dispose()
     await view.locator('#user').click()

@@ -169,6 +169,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     }
   }
   function environment(){
+    document.body.classList.toggle('has-hotbar',!!live.hand)
     settings.night=live.night
     settings.weather=live.weather==='thunder'?'rain':['fair','rain','snow'].includes(live.weather)?live.weather:scene.settings.weather
     drawLayers.rebuild()
@@ -182,11 +183,32 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     if(view)world(view)
     for(const l of links)if(l.trigger==='after'&&!l.disabled)setTimeout(()=>fire(l),clamp(l.delay??1500,100,120000))
   }
+  // Focus normally belongs to this sandbox. Forward only a slot selection.
+  // The plaza and its interiors keep their existing wheel zoom.
+  const canSelect=e=>ready&&live.hand&&!viewing&&!BS.arranging&&!e.defaultPrevented&&
+    !e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&!$('#plaza-notices')?.open&&
+    !e.target?.closest?.('input,textarea,select,[contenteditable=true],dialog')
+  if(scene.kind==='farm'){
+    let last=-Infinity,delta=0
+    canvas.addEventListener('wheel',e=>{
+      if(!canSelect(e)||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return
+      e.preventDefault()
+      const now=performance.now()
+      if(now-last<90)return
+      delta+=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1)
+      if(Math.abs(delta)<24)return
+      send({type:'slot',index:delta>0?'next':'prev'})
+      last=now
+      delta=0
+    },{passive:false})
+  }
   addEventListener('keydown',e=>{
     if(!ready||BS.arranging||e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#plaza-notices')?.open)return
     if(document.body.dataset?.interior&&['KeyE','Escape','KeyG'].includes(e.code))return
     if(viewing&&e.code==='Escape'){send({type:'end-visit'});return}
-    if(e.code==='KeyE'){
+    if(/^(Digit|Numpad)[1-9]$/.test(e.code)&&canSelect(e)){
+      send({type:'slot',index:Number(e.code.at(-1))-1})
+    }else if(e.code==='KeyE'){
       const near=links.find(l=>{
         const n=byId.get(l.source),p=view?.actor
         const portal=n?.type==='hot'&&l.trigger==='click'&&l.to==='market'
@@ -367,8 +389,10 @@ function walkCompanion(image){
     return {x,y}
   }
 }
+let hoveredPlot
 function hint(hit,event,text){
   const el=$('#hint')
+  hoveredPlot=hit?.kind==='plot'&&event?{hit,event}:null
   el.hidden=!hit||!event||!text
   if(el.hidden)return
   el.textContent=text
@@ -557,13 +581,21 @@ function label(hit){
   }
   if(hit.kind==='plot'){
     const p=live.plots[hit.plot],prefix='Plot '+(hit.plot+1)
-    if(p?.locked)return prefix+lockTip(live.plots,hit.plot,'hoe')
-    if(p?.dead)return prefix+(live.hasSickle?' · Clear plot':' · Withered · Sickle needed')
-    if(p?.mature)return prefix+(live.hasSickle?' · Harvest':' · Ripe · Sickle needed')
-    if(!p?.used)return prefix+' · Plant seeds'
+    const hand=live.hand,sickle=hand?hand==='sickle':live.hasSickle
+    if(p?.locked){
+      if(hand&&hand!=='hoe'&&hit.plot===live.plots.findIndex(p=>p?.locked))return prefix+' · Locked · Select hoe'
+      return prefix+lockTip(live.plots,hit.plot,'hoe')
+    }
+    if(p?.dead)return prefix+(sickle?' · Clear plot':' · Withered · Sickle needed')
+    if(p?.mature)return prefix+(sickle?' · Harvest':' · Ripe · Sickle needed')
+    if(!p?.used)return prefix+(hand&&hand!=='seed'?' · Choose seeds':' · Plant seeds')
     // watered means the one-time manual action was used, not that
     // the crop cannot be dry now. Only current rain ensures moisture.
-    return prefix+' · '+p.percent+'% grown'+(isRaining()?' · Rain-watered':'')
+    const growth=prefix+' · '+p.percent+'% grown'
+    if(hand==='fertilizer'&&!p.fertilized)return growth+' · Fertilize'
+    if(isRaining())return growth+' · Rain-watered'
+    if(hand==='emptyCan'||hand==='can'&&p.short)return growth+' · Refill at well'
+    return hand==='can'?growth+' · Water plot':growth
   }
   return farmLabels[hit.kind]||hit.destination||''
 }
@@ -759,6 +791,8 @@ async function estate(){
   if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
   if(layout&&!live.visiting&&!BS.scene.interior.sleeping)furnishingControls(game,layout)
   refresh=async()=>{
+    // A number key or wheel event can change the tool under a still cursor.
+    if(hoveredPlot)hint(hoveredPlot.hit,hoveredPlot.event,label(hoveredPlot.hit))
     game.state.beds=beds()
     game.state.pens=live.pens
     await BS.runtime.update()

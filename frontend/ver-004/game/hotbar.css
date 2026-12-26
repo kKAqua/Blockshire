@@ -1,0 +1,89 @@
+/* The nine inventory slots stay centered independently of the two menus. */
+#game #dock{
+  --cell:clamp(44px,4.25vw,58px);
+  bottom:max(11px,calc(env(safe-area-inset-bottom) + 6px));
+  width:calc(100% - 24px);max-width:1440px;
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  gap:clamp(8px,1vw,18px);pointer-events:none
+}
+#dock .dock-group{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+#dock .dock-group:last-child{justify-content:flex-start}
+#dock .dock-group .wood{font-size:clamp(13px,1.16vw,16px);padding:5px clamp(7px,.8vw,13px);pointer-events:auto}
+#dock .wood .book{width:21px;height:20px}
+#hotbar{
+  display:grid;grid-template-columns:repeat(9,var(--cell));gap:3px;padding:5px;
+  background:#422e28;border:2px solid #241e23;border-radius:6px;
+  box-shadow:inset 0 0 0 2px #bd8550,inset 0 3px 0 2px #ebba72,0 3px #281e20,0 5px 0 #17192055;
+  pointer-events:auto;touch-action:manipulation;user-select:none
+}
+#dock #hotbar .quick-slot{
+  position:relative;min-width:0;min-height:0;width:var(--cell);height:var(--cell);
+  padding:0;gap:0;border:1px solid #181c20;border-radius:3px;background:linear-gradient(#183831,#265045);
+  box-shadow:inset 0 0 0 2px #57715b,inset 0 4px 0 1px #0f2929;
+  font-size:clamp(11px,1vw,14px);line-height:1;color:#ffe8ae;
+  text-shadow:1px 1px 0 #112721,-1px 1px 0 #112721,1px -1px 0 #112721,-1px -1px 0 #112721;
+  transform:none;transition:none;isolation:isolate
+}
+#hotbar .quick-slot[data-item=""]{background:#182f2b}
+#hotbar .quick-slot .quick-icon{
+  width:75%;height:75%;object-fit:contain;image-rendering:pixelated;
+  display:grid;place-items:center;filter:drop-shadow(1px 2px 0 #142522ab);
+  pointer-events:none
+}
+#hotbar .quick-key{position:absolute;left:4px;top:3px;color:#f3dfaf;font-size:.88em}
+#hotbar .quick-qty,#hotbar .quick-water{position:absolute;bottom:4px;right:4px;color:#fff9d5}
+#hotbar .quick-water{bottom:7px;color:#bcf5ff}
+#hotbar .quick-water:before{
+  content:"";display:inline-block;width:7px;height:10px;background:#62ccff;margin-right:2px;
+  clip-path:polygon(40% 0,60% 0,60% 20%,80% 20%,80% 40%,100% 40%,100% 80%,80% 80%,80% 100%,20% 100%,20% 80%,0 80%,0 40%,20% 40%,20% 20%,40% 20%)
+}
+#hotbar .quick-water[data-empty=true]{color:#ffae79}
+#hotbar .quick-life{position:absolute;bottom:3px;left:5px;right:5px;height:3px;background:#172126;box-shadow:0 0 0 1px #151e21}
+#hotbar .quick-life i{display:block;height:100%;background:#a9df67}
+#dock #hotbar .quick-slot:is(:hover,:focus-visible){outline:2px solid #fff6c5;outline-offset:0;z-index:1}
+#dock #hotbar .quick-slot[aria-pressed=true]{
+  z-index:2;background:linear-gradient(#895331,#a16a39);
+  box-shadow:inset 0 0 0 2px #f2b243,0 0 0 3px #fff4ad,0 0 0 5px #743f21;
+  border-color:#ffe679
+}
+#hotbar .quick-slot[aria-pressed=true]:after{
+  content:"";position:absolute;top:-10px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:6px solid #fff5a9;filter:drop-shadow(0 -2px 0 #774222)
+}
+.quick-assign{display:grid;gap:6px;max-width:100%;margin-top:10px}
+.quick-picker{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;max-width:510px}
+#body .quick-picker button{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;padding:4px 1px;min-height:46px;font-size:12px}
+#body .quick-picker button[aria-pressed=true]{outline:2px solid #ffe08a}
+#body .quick-picker button img{width:min(100%,24px);height:24px;object-fit:contain;image-rendering:pixelated}
+#game .plaza-chat, #game #world #decorate-room{bottom:calc(90px + env(safe-area-inset-bottom))}
+@media(max-width:1210px){
+  #dock .dock-group .wood{padding-inline:7px;font-size:13px}
+  #dock .dock-group .wood :is(img,svg){display:none}
+}
+@media(min-width:860px) and (max-width:1040px){
+  #game #dock{--cell:42px;gap:8px;width:calc(100% - 12px)}
+  #dock .dock-group{gap:4px}
+  #dock .dock-group .wood{font-size:12px;padding-inline:5px}
+}
+@media(max-width:859px){
+  #game #dock,#game:has(.plaza-chat) #dock{
+    --cell:min(51px,calc((100vw - 42px) / 9));
+    display:flex;flex-flow:row wrap;gap:9px 4px;justify-content:center;
+    width:100%;max-width:none;bottom:calc(7px + env(safe-area-inset-bottom))
+  }
+  #dock .dock-group{gap:4px}
+  #dock .dock-group .wood{padding:4px clamp(3px,1.25vw,9px);min-height:33px;font-size:clamp(12px,3.25vw,14px)}
+  #hotbar{order:1;gap:2px;padding:4px;margin-inline:calc((100vw - 9 * var(--cell) - 30px) / 2)}
+  #game .plaza-chat,#game #world #decorate-room{bottom:calc(121px + env(safe-area-inset-bottom))}
+  body #toast:not([hidden]){bottom:calc(178px + env(safe-area-inset-bottom))}
+}
+@media(max-width:480px){
+  #hotbar .quick-key{top:2px;left:3px}
+  #hotbar .quick-life{height:2px;bottom:2px;left:4px;right:4px}
+  #hotbar .quick-water{bottom:5px;right:3px}
+  #hotbar .quick-water:before{width:5px;height:8px}
+  #hotbar .quick-qty{bottom:3px;right:3px}
+}
+@media(max-width:385px){
+  #dock .dock-group{gap:2px}
+  #dock .dock-group .wood{padding-inline:3px;font-size:11px}
+}

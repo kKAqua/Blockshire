@@ -10,6 +10,7 @@ const channel='blockshire:world:3'
 const simple=new Set(['well','market','camp','mailbox','paidRename','bag','tasks','profile','help'])
 const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
 const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
+const hands=new Set(['can','emptyCan','seed','hoe','sickle','fertilizer','other','none'])
 const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const title=s=>s.kind==='market'?'Market':s.name
 const venueNames={tavern:'The Blue Lantern',forge:'Workshop',tailor:'Clothing Shop',furnisher:'Furniture Shop',fishery:'River Fishery'}
@@ -186,15 +187,20 @@ export function mountWorld(container,initial,interact,onStageError) {
   }
   // Keep the original green trees before a calendar is available.
   const treeSeason=()=>valid(data.season,0,3)?data.season:1
+  const hand=()=>!data.visiting&&!data.sleeping&&hands.has(data.hand)?data.hand:undefined
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
+    const selected=hand()
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
       season:treeSeason(),
+      hand:selected,
       visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
-        percent:Number(p?.percent||0),watered:!!p?.watered
+        percent:Number(p?.percent||0),watered:!!p?.watered,
+        short:selected==='can'&&Number(data.canUses)<Number(p?.waterCost??1),
+        fertilized:!!p?.fertilized
       })),
       pens:(pens||[]).slice(0,3).map(p=>({
         locked:!!p?.locked,species:p?.species,count:Number(p?.count||0),
@@ -244,7 +250,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=orchard5',import.meta.url).href
+    frame.src=new URL('scene.html?v=hotbar1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -319,6 +325,12 @@ export function mountWorld(container,initial,interact,onStageError) {
       return
     }
     if(editing)return
+    // Local selection only. Neither a token nor a use action comes from the scene.
+    if(m.type==='slot'){
+      if(hand()&&priorLayer===undefined&&(valid(m.index,0,8)||m.index==='next'||m.index==='prev'))
+        data.onSlot?.(m.index)
+      return
+    }
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
     // The avatar belongs to the player in every scene. Only this narrow

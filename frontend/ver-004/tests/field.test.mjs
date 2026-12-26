@@ -24,7 +24,7 @@ function context(){
   state.rules={wear:{7002:1n,7006:1n}}
   state.gearRules={can:genesis.can,limits:{7006:100n},wateringBps:1000,fertilizerBps:1500}
   c.TalentLogic={fill:()=>[BigInt(genesis.can.costBps),3n],effectBps:id=>id===7002?1000n:1500n,durability:()=>100n}
-  const ctx={account,state,c,genesis,rows:[],section:'plot',detail:{site:'farm',plot:0}}
+  const ctx={account,state,c,genesis,rows:[],heldItem:()=>7002,section:'plot',detail:{site:'farm',plot:0}}
   return {ctx,bed,inventory}
 }
 const water=ctx=>planField(ctx,'water',{plot:0})
@@ -75,8 +75,9 @@ test('only the farm well can fill an empty can, with enough water',async()=>{
 test('fertilizer is selected from inventory and can only be applied once per crop',async()=>{
   const {ctx,bed}=context()
   const use=()=>planField(ctx,'fertilize',{plot:0})
-  await assert.rejects(use(),/bag/)
+  await assert.rejects(use(),/hotbar/)
   ctx.section='fertilizer'
+  ctx.heldItem=()=>7000
   assert.deepEqual((await use()).steps,[{target:'Homestead',method:'fertilize',args:[0]}])
   bed.fertilized=true
   await assert.rejects(use(),/fertilizer supply/)
@@ -232,6 +233,7 @@ function readyCrop(ui,{wear=2n,held=1n,claimed=true,weatherDead=false,dead=false
   const {ctx,bed}=ui,plot=ctx.state.journey.garden.plots[0]
   const tool={id:7006,held,wear,claimed,price:20n*10n**18n}
   const inventory={held,wear,units,reads:[]}
+  ctx.heldItem=()=>7006
   ctx.state.tools=[tool]
   ctx.rows=[{id:7006,collection:'Items',name:'Sickle',image:'/icons/7006.svg'}]
   Object.assign(bed,{dead,weatherDead})
@@ -373,7 +375,7 @@ test('a high demand plot retains its water cost when the seed catalog changes',a
   ctx.c.Workshop.usesLeft=async()=>2n
   await assert.rejects(plan.validate(),/Top up/)
   assert.match(await show(),/High demand .*3 water units per plot.*Only 2 water units left.*Top up/)
-  assert.equal(button().disabled,true)
+  assert.equal(button(),undefined)
   ctx.c.Workshop.usesLeft=async()=>3n
   assert.match(await show(200),/Can 3 \/ 3/)
   assert.equal(button().disabled,false)
@@ -402,6 +404,8 @@ test('buy and plant uses one live seed price and rejects new terms before confir
   demand=2
   await assert.rejects(tx.validate(),/rules changed/)
   g.stock=[1n]
+  await assert.rejects(plant(),/hotbar/)
+  ctx.heldItem=()=>3000
   await assert.rejects(plant(),/rules changed/)
   demand=1
   assert.deepEqual((await plant()).steps.map(s=>s.method),['plant'])
@@ -528,7 +532,92 @@ test('soil timeline tracks remaining moisture, flags past damage and hides dry d
   ctx.state.weather=1
   await show(65100)
   assert.equal(timeline().hidden,true)
-  const auto=host.all().find(n=>n.textContent==='Rain · Watered')
-  assert.equal(auto.disabled,true)
-  assert.equal(auto.onclick(),undefined)
+  assert.ok(!host.all().some(n=>n.tag==='button'&&/Water plot|Rain · Watered/.test(n.textContent)))
+})
+
+for(const id of [null,7003,3000]){
+  test('plot stays inspectable, with no watering interaction, when holding '+id,async t=>{
+    const {ctx,show,water:control}=plotUI(t)
+    ctx.heldItem=()=>id
+    const text=await show(20500)
+    assert.match(text,/growth ticks.*Low soil moisture/)
+    assert.doesNotMatch(text,/Water plot|Water now|Water in|Water due|water units|Base wear|first watering/i)
+    assert.equal(control(),undefined)
+    await assert.rejects(water(ctx),/hotbar/)
+  })
+}
+
+test('a selected can is required on click and again before wallet execution',async t=>{
+  const {ctx,show,water:control}=plotUI(t)
+  let selection=7002
+  ctx.heldItem=()=>selection
+  let sent
+  ctx.send=plan=>{sent=plan}
+  assert.match(await show(),/Water plot/)
+  const b=control()
+  await b.onclick({currentTarget:b})
+  assert.deepEqual(sent.steps,[{target:'Homestead',method:'water',args:[0]}])
+  await sent.validate()
+  selection=7004
+  await assert.rejects(sent.validate(),/hotbar/)
+  sent=null
+  await b.onclick({currentTarget:b})
+  assert.equal(sent,null)
+})
+
+test('a selected empty can shows a refill instruction but no action, rain prevents manual watering',async t=>{
+  const {ctx,show,water:control}=plotUI(t)
+  ctx.heldItem=()=>7002
+  ctx.c.Workshop.usesLeft=async()=>0n
+  assert.match(await show(),/empty.*well/i)
+  assert.equal(control(),undefined)
+  ctx.c.Workshop.usesLeft=async()=>3n
+  assert.match(await show(160),/Water plot/)
+  ctx.state.weather=1
+  assert.match(await show(170),/Rain keeps the soil moist/)
+  assert.equal(control(),undefined)
+})
+
+test('a selected fertilizer applies only to the inspected plot',async t=>{
+  const {ctx,show,host}=plotUI(t)
+  let hand=7000,plan
+  ctx.heldItem=()=>hand
+  ctx.send=p=>{plan=p}
+  assert.doesNotMatch(await show(),/Water plot/)
+  const b=host.all().find(n=>n.textContent==='Fertilize')
+  await b.onclick({currentTarget:b})
+  assert.deepEqual(plan.steps,[{target:'Homestead',method:'fertilize',args:[0]}])
+  hand=7002
+  await assert.rejects(plan.validate(),/hotbar/)
+})
+
+test('harvesting requires the selected sickle even when one is in the bag',async t=>{
+  const ui=plotUI(t)
+  readyCrop(ui)
+  ui.ctx.heldItem=()=>7002
+  assert.match(await ui.show(100),/Select the sickle/)
+  assert.ok(!ui.host.all().some(n=>n.textContent==='Harvest'))
+  await assert.rejects(harvest(ui.ctx),/sickle in the hotbar/)
+  ui.ctx.heldItem=()=>7006
+  await (await harvest(ui.ctx)).validate()
+})
+
+test('a selected seed targets that crop exclusively',async t=>{
+  const {ctx,show,host,garden}=plotUI(t)
+  garden.plots[0].used=false
+  garden.stock=[5n,1n]
+  ctx.state.rules.crops.push({...ctx.state.rules.crops[0]})
+  ctx.heldItem=()=>3001
+  const text=await show()
+  assert.match(text,/Item #3001.*Plant from bag/)
+  assert.doesNotMatch(text,/Item #3000|Buy & plant/)
+  assert.equal(host.all().find(n=>n.tag==='select').value,'1')
+})
+
+test('a missing hotbar cannot authorize a watering request',async t=>{
+  const {ctx,show,water:control}=plotUI(t)
+  delete ctx.heldItem
+  await show()
+  assert.equal(control(),undefined)
+  await assert.rejects(water(ctx),/hotbar/)
 })

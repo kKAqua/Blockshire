@@ -30,7 +30,7 @@ export function inventory(rows){
   return {entries,add}
 }
 
-export function renderInventory(host,{entries,detail={},onBack,inspect}){
+export function renderInventory(host,{entries,detail={},onBack,inspect,assignSlot}){
   const initial=detail.bagTab
   const tabs=panelTabs(host,categories,{initial,label:'Bag categories',onChange:key=>{
     detail.bagTab=key
@@ -91,6 +91,7 @@ export function renderInventory(host,{entries,detail={},onBack,inspect}){
       }
       if(item.render)item.render(view,item)
       else inspect?.(view,item)
+      assignSlot?.(view,item)
       if(scroll)scroll.scrollTop=0
       back.focus?.({preventScroll:true})
     }
@@ -117,7 +118,7 @@ export function inspectStock(view,item,{open,state,travel}){
   if(!state.playing)return
   if(group==='seeds')go('Choose a plot',()=>open('journal',{journalTab:'fields'}))
   else if(group==='animals')go('Go to ranch',()=>travel('ranch'))
-  else if(id===7000)go('Use fertilizer',()=>open('fertilizer'))
+  else if(id===7000)make(view,'small','muted','Hold fertilizer in the hotbar, then select a growing crop.')
   else if(id===7001)go('Go to ranch',()=>travel('ranch'))
   else if([4001,4004,4006,6001].includes(id)&&state.vitals)
     go('Food & rest',()=>open('vitals',{statusTab:'food'}))
