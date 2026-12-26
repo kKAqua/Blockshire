@@ -3,7 +3,7 @@ import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b
 import {openSeedCart} from './seed-shop.mjs?v=seeds-2de8cc1d'
 import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
 import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
-import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=equip-f6314b3'
+import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {statusHud,liveStatus} from './vitality-ui.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
@@ -16,16 +16,16 @@ import {createArrival} from './chain-arrival.mjs?v=trees-e10e7558'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
-import {resources,connect,practiceOnly,editorMode} from './chain-session.mjs?v=equip-f6314b3'
-import {capability} from './batch.mjs?v=3dbdbf28b02f0a67'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=9d0e2cdd2398'
+import {capability} from './rc7-batch.mjs?v=807778e5a3cc'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3dbdbf28b02f0a67'
-import {renderDraw,unopenedBundle} from './draw/chain-index.mjs?v=equip-f6314b3'
+import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=b34ab2760b8d'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3dbdbf28b02f0a67'
 import {scoutChanged} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {node,button,units,heading,renderPanel} from './chain-panels.mjs?v=trees-e10e7558'
-import {checkout,message,renderAdmission} from './chain-checkout.mjs?v=equip-f6314b3'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3dbdbf28b02f0a67'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=0f85a2673a9a'
+import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=982b41f8e254'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
@@ -248,11 +248,11 @@ function setPacks(value){
 
 function redrawChoice(current){
   const plan=redrawKit(current.state)
-  if(!plan||current.mode!=='supported')return null
+  if(!plan||!current.c.Genesis.interface.hasFunction('requestAdminBundle()'))return null
   return {...plan,run:async()=>{
     if(session!==current||submitting||review.open||dialog?.section!=='profile')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
-    const ok=await send({...plan,starter:'redraw',preference:'supported',
+    const ok=await send({...plan,starter:'redraw',preference:current.mode,
       validate:()=>verifyRedraw(current.c,current.account,current.provider,plan)})
     if(ok&&session===current)setPacks(true)
   }}
@@ -470,7 +470,12 @@ function render(){
   if(!s.active){
     dispose?.()
     dispose=null
-    renderAdmission($('admission'),session,send,refresh)
+    const pending=session
+    renderAdmission($('admission'),session,async plan=>{
+      const ok=await send(plan)
+      if(ok&&pending===session)pending.firstArrival=true
+      return ok
+    },refresh)
     button($('admission').querySelector('.offer-controls'),'Back to menu',()=>{
       if(!submitting&&!review.open)disconnect()
     },'offer-alternative')
@@ -482,13 +487,24 @@ function render(){
     bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
     onEnter:async()=>{
       if(submitting||$('draw').inert||!current.state.playing)return
+      if(current.firstArrival){
+        if(refreshing)return
+        const prior=current.state
+        await refresh()
+        if(session!==current||submitting||current.state===prior)return
+        if(!starterDelivered(current.state)){
+          toast('Starter items are not verified yet. Check your bag and refresh. No new payment is needed.')
+          return
+        }
+        current.firstArrival=false
+      }
       await arrival.fadePacks()
       if(current===session)setPacks(false)
     },
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
-    onExit:s.playing?()=>setPacks(false):undefined
+    onExit:s.playing&&!current.firstArrival?()=>setPacks(false):undefined
   })
   showTrail()
 }
@@ -665,7 +681,7 @@ async function enterWallet(){
     session=wallet
     selectedWallet=entry.provider
     const j=wallet.state.journey
-    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
+    const ownerPacks=j.adminSupply&&(repeatTrio(j.draws)||j.draws.every(e=>e.bundled))
     packs=wallet.state.playing&&(unopenedBundle(wallet.account,j.draws,ownerPacks)||
       !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
     lastClock=waiting=Date.now()
