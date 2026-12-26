@@ -6,6 +6,7 @@ import {EconomyFixture} from "../economy/Economy.t.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Inventory} from "../../src/GenesisAssets.sol";
 import {Genesis} from "../../src/Genesis.sol";
+import {AnimalAppraisal} from "../../src/AnimalAppraisal.sol";
 import {Homestead} from "../../src/Homestead.sol";
 import {Furniture} from "../../src/Furniture.sol";
 import {Apparel} from "../../src/Apparel.sol";
@@ -142,9 +143,10 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         require(_equal(abi.decode(update.data, (string)), home.items().uri(7006)));
         require(keccak256(bytes(tool)) != keccak256(bytes(home.items().uri(7006))));
 
+        AnimalAppraisal notifier = home.animalAppraisal();
         vm.startPrank(ALICE);
         vm.expectRevert();
-        home.animalAppraisal().refresh(2, 0);
+        notifier.refresh(2, 0);
         vm.expectRevert();
         game.publishMetadata(address(home.items()), 7006);
         vm.stopPrank();

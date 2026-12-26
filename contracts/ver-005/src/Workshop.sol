@@ -265,12 +265,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     /// @notice Legacy calls protect the SEED quote. New clients also lock tool wear.
+    // Both legacy selectors share one expansion path. The selector, never
+    // user-provided calldata, identifies the side of this two-method API.
     function unlockPlot(uint8 index, uint256 expectedCost) external {
-        _unlock(false, index, expectedCost, 0);
+        _unlock(msg.sig == this.unlockPen.selector, index, expectedCost, 0);
     }
 
     function unlockPen(uint8 index, uint256 expectedCost) external {
-        _unlock(true, index, expectedCost, 0);
+        _unlock(msg.sig == this.unlockPen.selector, index, expectedCost, 0);
     }
 
     function unlockChecked(bool pen, uint8 index, uint256 expectedCost, uint256 expectedWear)

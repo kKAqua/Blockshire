@@ -10,7 +10,6 @@ import {FarmRules} from "./FarmRules.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
-import {Cropland} from "./Cropland.sol";
 import {Homestead, IWildlife, IInventoryFactory, ITalentLogicFactory} from "./Homestead.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
@@ -79,23 +78,6 @@ contract GameEngine is IGameEngine {
         return string.concat(',{"trait_type":"', key, '","value":', value.toString(), "}");
     }
 
-    function _plots(Cropland land, uint256 id, uint8 occupied) private view returns (string memory attrs) {
-        // Nine slots per token. Human-readable plot numbers start at one.
-        for (uint8 i; i < 9 && occupied > 0; ++i) {
-            (uint256 crop, uint64 start, uint64 hydrated, bool watered, bool fertilized, uint8 left) =
-                land.snapshot(id, i);
-            if (crop == 0) continue;
-            --occupied;
-            string memory prefix = string.concat("Plot ", Strings.toString(i + 1), " ");
-            attrs = string.concat(attrs, _number(string.concat(prefix, "Crop ID"), crop),
-                _number(string.concat(prefix, "Planted (tick)"), start),
-                _number(string.concat(prefix, "Hydrated (tick)"), hydrated),
-                _number(string.concat(prefix, "Watered"), watered ? 1 : 0),
-                _number(string.concat(prefix, "Fertilized"), fertilized ? 1 : 0),
-                _number(string.concat(prefix, "Harvests Left"), left));
-        }
-    }
-
     /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
     function renderURI(Traits.Data calldata t, uint256 id, string calldata art, address collection)
         external
@@ -135,8 +117,7 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, support.estates().extraAttributes(_home(), id, t.category));
         }
         if (t.category == Traits.Category.Farm) {
-            Cropland ledger = _home().cropland();
-            attrs = string.concat(attrs, _plots(ledger, id, ledger.planted(id)));
+            attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(_home().cropland()), id));
         }
         attrs = string.concat(attrs, support.effectAttributes(t), resources);
         return support.estates().inlineJSON(_home(), id, category, art, attrs,

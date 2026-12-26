@@ -35,9 +35,16 @@ contract AnimalAppraisal {
     // Resolve a getter on a fixed, round-owned module. Sharing the ABI check
     // keeps the factory small without accepting any caller-supplied addresses.
     function _read(address target, bytes4 selector) private view returns (address) {
-        (bool ok, bytes memory result) = target.staticcall(abi.encodeWithSelector(selector));
-        require(ok);
-        return abi.decode(result, (address));
+        // Getters have no arguments and return exactly one ABI word.
+        // Restrict IO to scratch memory and reject absent or malformed data.
+        address result;
+        assembly ("memory-safe") {
+            mstore(0, selector)
+            if iszero(staticcall(gas(), target, 0, 4, 0, 32)) { revert(0, 0) }
+            if or(iszero(eq(returndatasize(), 32)), shr(160, mload(0))) { revert(0, 0) }
+            result := mload(0)
+        }
+        return result;
     }
 
     /// Dispatch an indexer notice only from a module of this same round.

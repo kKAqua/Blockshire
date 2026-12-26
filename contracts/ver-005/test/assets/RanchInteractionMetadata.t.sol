@@ -20,7 +20,11 @@ contract RanchInteractionMetadataTest is TimeFixture, InteractionChecks {
         home.buy(3000, 1);
         home.plant(0, 0);
         seed.approve(address(wild.habitat()), 100 ether);
+        logsVm.recordLogs();
         wild.habitat().repair(1, 100);
+        uint256 farm = home.farmKey(ALICE);
+        _updated(address(home.farms()), farm);
+        _label(_decode(home.farms().tokenURI(farm)), "Route", "Repaired");
         source.answer(address(wild), wild.scout(), 0);
         source.answer(address(wild), wild.feed(), 0);
         uint256 pet = wild.claimPet();
@@ -61,6 +65,34 @@ contract RanchInteractionMetadataTest is TimeFixture, InteractionChecks {
         _number(json, "Last meal (tick)", fed);
         _number(json, "Care stage", 0);
         require(_equal(_image(json), _image(_decode(items.uri(5000)))), "wrong breed cover");
+    }
+
+    function testFarmExpansionAndFeederFollowTheFarmToken() public {
+        _configureRound(10);
+        _open();
+        uint256 farm = home.farmKey(ALICE);
+        string memory initial = _decode(home.farms().tokenURI(farm));
+        _number(initial, "Unlocked Plots", 1);
+        _number(initial, "Unlocked Pens", 0);
+
+        logsVm.recordLogs();
+        _expandFarm(2, 1);
+        _updated(address(home.farms()), farm);
+        string memory expanded = _decode(home.farms().tokenURI(farm));
+        _number(expanded, "Unlocked Plots", 2);
+        _number(expanded, "Unlocked Pens", 1);
+        _number(expanded, "Automatic Feeders", 0);
+
+        vm.startPrank(ALICE);
+        uint32 price = home.balanceRules().feederPrice();
+        seed.approve(address(home.balanceRules()), uint256(price) * 1 ether);
+        logsVm.recordLogs();
+        home.balanceRules().unlockFeeder(0, price);
+        _updated(address(home.farms()), farm);
+        vm.stopPrank();
+        string memory fed = _decode(home.farms().tokenURI(farm));
+        _number(fed, "Automatic Feeders", 1);
+        require(_equal(_image(initial), _image(fed)));
     }
 
     function testLiveAnimalMealCollectWithdrawAndRestable() public {

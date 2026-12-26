@@ -37,9 +37,9 @@ try{
     // Always show bytecode headroom, including on a failed integration test.
     for (const contract of ['Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
-      'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness']) {
+      'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
-        LaunchFactory:'Launch',BalanceFactory:'FarmBalance'})[contract]??contract
+        LaunchFactory:'Launch',BalanceFactory:'FarmBalance',PaidDrawFactory:'PaidDraw'})[contract]??contract
       try {
         const json=JSON.parse(readFileSync(join(contracts,'out',file+'.sol',contract+'.json'),'utf8'))
         console.log('bytecode',contract,'runtime',(json.deployedBytecode.object.length-2)/2,
