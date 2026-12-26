@@ -1,0 +1,29 @@
+name: Ver. 005 watering
+on:
+  push:
+    branches: ['work/ver-005/watering']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  water:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - name: Test crop windows in an isolated candidate
+        run: |
+          src="$RUNNER_TEMP/ver-005"
+          mkdir -p "$src"
+          cp -R contracts/ver-004/{src,test,scripts,package*.json,foundry.toml} "$src/"
+          cp -R contracts/ver-005/{src,test} "$src/"
+          cd "$src"
+          npm ci --ignore-scripts
+          node scripts/vrf-deps.mjs
+          forge test --match-contract '^WaterWindowTest$' -vvv
