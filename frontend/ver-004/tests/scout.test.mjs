@@ -1,7 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {trailNotice,trailBadge,atCrossing,connectTrail} from '../game/scout.mjs'
 import {practiceRoutes} from '../game/practice-trail.mjs'
+const crossing=readFileSync(new URL('../game/crossing.js',import.meta.url),'utf8')
+test('adopting a preloaded farm restores the crossing without replaying a repair or a walk',()=>{
+  const origin='https://game.example',visits=[],events=[]
+  for(const region of [0,2]){
+    let receive,sceneMessage,paid=false
+    const win={location:{origin},addEventListener(_,fn){receive=fn},removeEventListener(){receive=null},
+      postMessage(data){receive?.({source:child,origin:'null',data})}}
+    const child={focus(){},postMessage(data){sceneMessage({source:win,origin,data})},
+      forestTrail:{path:()=>317}}
+    const frame={contentWindow:child}
+    runInNewContext(crossing,{window:child,parent:win,location:{origin},performance,Event,
+      addEventListener(_,fn){sceneMessage=fn},dispatchEvent(e){events.push(e.type)}})
+    const bridge=child.Crossing,state={region,actor:{x:652,y:317},art:{}}
+    // The welcome frame already sent its one-time init before the user pressed Enter.
+    bridge.paint({},state,{x:0,w:400},0,false)
+    const gate=connectTrail({win,frame:()=>frame,region:()=>region,active:()=>true,
+      fixed:()=>paid,interact:t=>visits.push(t)})
+    assert.equal(bridge.near(state),undefined)
+    gate.sceneReady()
+    assert.equal(bridge.near(state).destination,'Repair bridge')
+    assert.equal(bridge.pick(state,{x:710,y:320}).destination,'Repair bridge')
+    assert.deepEqual(events,[])
+    assert.deepEqual(visits,[])
+    bridge.use(state,bridge.near(state))
+    assert.deepEqual(visits.splice(0),['repair'])
+    paid=true
+    gate.sync(true)
+    assert.equal(bridge.fixed,true)
+    assert.equal(bridge.near(state),undefined)
+    assert.deepEqual(events.splice(0),['crossing-change'])
+    state.actor.x=1162
+    assert.equal(bridge.near(state).destination,'Scout')
+    frame.contentWindow={postMessage(){},focus(){}}
+    bridge.use(state,bridge.near(state))
+    assert.deepEqual(visits,[])
+    gate.destroy()
+  }
+})
+test('a replacement farm queues at most one requested walk until its scene is ready',()=>{
+  const sent=[],win={addEventListener(){},removeEventListener(){}}
+  const frame={contentWindow:{postMessage(){},focus(){}}}
+  const gate=connectTrail({win,frame:()=>frame,region:()=>0,active:()=>true,fixed:()=>true,
+    interact:()=>assert.fail('opening a view requires input')})
+  gate.sceneReady()
+  frame.contentWindow={postMessage:m=>sent.push([m.type,m.fixed]),focus(){}}
+  gate.sync(true)
+  gate.walk()
+  assert.deepEqual(sent,[])
+  gate.sceneReady()
+  gate.sceneReady()
+  assert.deepEqual(sent,[['sync',true],['walk',true],['sync',true]])
+  gate.destroy()
+})
 test('the three crossings only accept their own nearby action, without an automatic Scout',()=>{
   const channel='bs:crossing:1'
   for(const region of [0,1,2]){
@@ -35,7 +90,11 @@ test('only the current renderer can request a view and practice starts with no p
 test('a full party does not prevent scouting',()=>{
   const camp={repaired:true,slots:5,visit:{stage:0},eligible:1,mask:8,chance:2000n,pause:false,until:300}
   assert.equal(trailNotice({...camp,repaired:false,region:1},4,300n),'Find the skiff')
-  assert.equal(trailNotice({...camp,repaired:false,region:2},4,300n),'Repair the bridge')
+  for(const region of [0,2]){
+    const broken={...camp,repaired:false,region}
+    assert.equal(trailNotice(broken,4,300n),'')
+    assert.equal(trailNotice({...broken,visit:{stage:4}},4,300n),'Claim pet')
+  }
   assert.equal(trailNotice(camp,4,300n),'Scout ready')
   assert.equal(trailNotice(camp,5,300n),'Scout ready')
   assert.equal(trailNotice(camp,4,299n),'Follow trail')

@@ -24,24 +24,31 @@ export function connectTrail({win=window,frame,active,region,fixed,interact}){
     frame()?.contentWindow?.focus()
     walking=!send('walk')
   }
+  // The welcome screen can finish painting before this listener exists.
+  // Reuse the mounted frame only after the world reports a ready farm.
+  function sceneReady(){
+    current=frame()?.contentWindow
+    sync()
+    if(walking&&active())walk()
+  }
   function receive(e){
     const m=e.data,r=region()
     if(!e.source||e.source!==frame()?.contentWindow||m?.channel!==channel||m.region!==r||
       !Number.isInteger(r)||r<0||r>2||(e.origin!=='null'&&e.origin!==win.location.origin))return
-    if(m.type==='init'){
-      current=e.source;sync()
-      if(walking&&active())walk()
-      return
-    }
+    if(m.type==='init')return sceneReady()
     if(current===e.source&&active()&&atCrossing(m,r,!!fixed()))interact(m.type,r)
   }
   win.addEventListener('message',receive)
-  return {walk,sync,destroy(){current=null;win.removeEventListener('message',receive)}}
+  return {walk,sync,sceneReady,destroy(){current=null;win.removeEventListener('message',receive)}}
 }
 
 export function scoutReady(camp,held,tick){
   return !!camp&&camp.visit.stage===0&&camp.eligible>0&&camp.mask>0&&
     !camp.pause&&Number(camp.chance)>0&&Number(tick)>=camp.until
+}
+export function trailLabel(region,repaired,ready){
+  if(!repaired)return region===1?'Find the skiff':''
+  return ready?'Scout ready':'Follow trail'
 }
 export function trailNotice(camp,held,tick){
   if(!camp)return ''
@@ -49,8 +56,7 @@ export function trailNotice(camp,held,tick){
   if(v.stage===1||v.stage===3)return v.cached?'Reveal result':v.stage===1?'Scouting…':'Offering food…'
   if(v.stage===2)return Number(tick)<v.deadline?'Visitor waiting':'Visit ended'
   if(v.stage===4)return 'Claim pet'
-  if(!camp.repaired)return camp.region===1?'Find the skiff':'Repair the bridge'
-  return scoutReady(camp,held,tick)?'Scout ready':'Follow trail'
+  return trailLabel(camp.region,camp.repaired,scoutReady(camp,held,tick))
 }
 export function trailBadge(host,route){
   const button=document.createElement('button')

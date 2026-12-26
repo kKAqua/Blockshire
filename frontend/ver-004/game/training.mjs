@@ -51,7 +51,7 @@ export function practiceRack(s){
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
 import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=multifarm1'
-import {realms,trailBadge} from './scout.mjs'
+import {realms,trailBadge,trailLabel} from './scout.mjs'
 
 export function startPractice({interior,attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const homes=localHomes()
@@ -178,12 +178,13 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   }
   function showTrial(){
     if(ended||!farms.playable||!editorVisible||site!=='farm')return badge?.set('')
-    const ready=eligible(region).eligible>0
+    const label=trailLabel(region,paid(region),eligible(region).eligible>0)
+    if(!label)return badge?.set('')
     if(!badge){
       badge=trailBadge($('game'),()=>{if(!panel.open)gate.walk()})
       $('game').lastElementChild.title='Walk to the next stop. Interact there to continue.'
     }
-    badge.set(paid(region)?ready?'Scout ready':'Follow trail':region===1?'Find the skiff':'Repair the bridge',realms[region])
+    badge.set(label,realms[region])
   }
   gate=mountPracticeGate({routes,
     doc:document,frame:()=>$('world').querySelector('iframe'),region:()=>region,
@@ -305,7 +306,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(action==='scene'){
       sceneId=d.id
       site=d.kind
-      if(site==='farm')gate.sync()
+      if(site==='farm')gate.sceneReady()
       showTrial()
       $('world').setAttribute('aria-label',d.name)
       if(pendingPool){
@@ -1301,7 +1302,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       open(section,section==='npc'&&detail?.dish?{npcId:1}:detail,message)
     }
   })
-  if(farms.playable&&!startPlaza&&!attachWorld)toast('Practice · Walk east or tap the trail guide.')
+  if(farms.playable&&!startPlaza&&!attachWorld)toast(region===1?'Practice · Walk east to the pier.':'Practice · Walk east and tap the stone bridge.')
   return {open,focus:()=>world.focus(),visible(value){
     editorVisible=value;pin();showTrial()
     if(value){

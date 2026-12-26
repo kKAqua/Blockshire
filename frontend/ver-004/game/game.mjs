@@ -404,7 +404,7 @@ function renderWorld(s){
         open('wish')
       }
       if(sceneKind==='farm'){
-        routeGate.sync()
+        routeGate.sceneReady()
         if(walkOnArrival)routeGate.walk()
       }
       walkOnArrival=false
