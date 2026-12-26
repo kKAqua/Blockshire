@@ -1,3 +1,4 @@
+import {mountHotbar,walletStock} from './hotbar.mjs?v=slots-13d5d2e5f298'
 import {createAccountWatch} from './account-changes.mjs?v=fa38c7c83ceb'
 import {createVisibleFarm} from './visible-farm.mjs?v=ea2d2af3fed6'
 import {readPlot} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
@@ -18,7 +19,7 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=cf7ef5
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=south-17fc43f72'
+import {createArrival} from './chain-arrival.mjs?v=slots-13d5d2e5f298'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
@@ -29,7 +30,7 @@ import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=tabs-5eed6bd719'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=south-17fc43f72'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=slots-13d5d2e5f298'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -56,7 +57,7 @@ if(editorMode)window.addEventListener('message',e=>{
     if(arrival.phase()!=='leaving')lesson?.visible(editorVisible)
   }
 })
-let baseDesign
+let baseDesign,hotbar
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
 let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,maintenance,waiting=0,selectedWallet
 function toast(text){
@@ -211,6 +212,7 @@ function open(section,detail={}){
   const page=dialog={section,detail}
   const valid=()=>current===session&&dialog===page&&host.isConnected
   const ctx={...current,...farmActions(current,valid),
+    heldItem:()=>hotbar?.heldItem()??null,assignSlot:hotbar?.assign,
     goToPool:()=>{if(valid()){pendingPool=true;travel('market')}},
     readMail:()=>{if(valid()){current.state.mail=false;world?.update({mail:false})}},
     walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
@@ -314,6 +316,8 @@ function disconnect(){
   waitingWallet=paintedState=cardBook=null
   if(baseDesign)design=baseDesign
   statusHud(null)
+  hotbar?.destroy()
+  hotbar=null
   sceneId=sceneKind=selectedWallet=session=null
   badge?.remove()
   routeGate?.destroy()
@@ -400,7 +404,7 @@ function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   routeGate??=connectFarm()
-  const options={...farmOptions(s,design),...farmSky(hudClock.latest(s))}
+  const options={...farmOptions(s,design),...farmSky(hudClock.latest(s)),...hotbar.projection(),onSlot:hotbar.onSlot}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
@@ -494,6 +498,14 @@ function render(){
   const starter=starterChoice(session)
   showStarter(inGame?starter:null)
   $('dock').hidden=!inGame
+  if(inGame){
+    hotbar??=mountHotbar($('hotbar'),{
+      enabled:()=>!!session?.state.playing&&!packs&&!submitting&&!panel.open&&!review.open&&
+        !arranging()&&!$('game').inert&&!session.pending(),
+      changed:hand=>world?.update(hand),focus:()=>world?.focus()
+    })
+    hotbar.update(walletStock(design.rows,s))
+  }else hotbar?.update(null)
   statusHud(inGame?s.vitals:null)
   if(inGame&&!practiceOnly)hudClock.pulse(session,true)
   else {hudClock.reset();showClock(s)}
@@ -818,7 +830,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=69ed1f31ae2a')
+    const {startPractice}=await import('./training.mjs?v=slots-13d5d2e5f298')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

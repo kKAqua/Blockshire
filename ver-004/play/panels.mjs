@@ -1,4 +1,4 @@
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=tabs-5eed6bd719'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=slots-13d5d2e5f298'
 import {panelTabs} from './panel-tabs.mjs?v=tabs-5eed6bd719'
 import {claimHomePlan} from './interior.mjs?v=975a01ec41daf4e2'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=975a01ec41daf4e2'
@@ -11,7 +11,7 @@ import {renderRanch} from './ranch.mjs?v=tabs-5eed6bd719'
 import {renderAtlas,renderFarmBag} from './atlas.mjs?v=south-17fc43f72'
 import {renderAlbum} from './album.mjs?v=975a01ec41daf4e2'
 import {renderForecast} from './forecast.mjs?v=975a01ec41daf4e2'
-import {renderField,renderFertilizer} from './field.mjs?v=tabs-5eed6bd719'
+import {renderField,renderFertilizer} from './field.mjs?v=slots-13d5d2e5f298'
 import {renderErrands,toolReadout,purpose} from './errands.mjs?v=tabs-5eed6bd719'
 import {characterStarter,renderCharacterName} from './admission.mjs?v=975a01ec41daf4e2'
 import {equipOp} from './draw/pools.mjs?v=tabs-5eed6bd719'
@@ -64,6 +64,7 @@ function bag(host,ctx){
     ctx.onClock?.(()=>{if(view.isConnected)update(s.vitals)})
   }})
   return renderInventory(host,{entries,detail,onBack:ctx.onBack,
+    assignSlot:s.playing&&ctx.assignSlot?(view,item)=>ctx.assignSlot(view,item,ctx.close):undefined,
     inspect:(view,item)=>inspectStock(view,item,ctx)})
 }
 
@@ -140,10 +141,11 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
       [3000,'Start your farm','Select an open plot. Starter planting covers wheat on the plains, sugarcane on the coast or potatoes in the highlands. The first qualifying sowing chooses one crop and farm. Sell produce at the market for SEED. Check the Crops guide for watering and harvesting.']
     ]],
     ['Crops',[
+      [7002,'Select an item','Tap a slot, use 1–9 or scroll on the farm. Select the same slot again for empty hands. In Bag, open a tool or seed to choose its slot. A star marks free plantings.'],
       [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
-      [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Return to the plot to water. The first manual watering can boost growth.'],
+      [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Select the can in your hotbar, then tap the crop or walk up and press E. The first manual watering can boost growth.'],
       [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Fertilizer in your bag speeds up growth without changing care intervals.'],
-      [7006,'Harvest or clear','Bring a sickle to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'+
+      [7006,'Harvest or clear','Select a sickle in the hotbar to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'+
         (lifecycle?' Harvest before the lifespan limit set at planting. Even a ripe, well-watered crop can expire.':'')],
       [7004,'Open more land','You start with one plot. Select the next locked plot to check its SEED and hoe cost. Expand in order up to nine plots.']
     ]],

@@ -1,6 +1,7 @@
+import {mountHotbar,hotbarStock} from './hotbar.mjs?v=slots-13d5d2e5f298'
 import {panelTabs} from './panel-tabs.mjs?v=tabs-5eed6bd719'
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=tabs-5eed6bd719'
-import {fieldPages,seedTray} from './field.mjs?v=tabs-5eed6bd719'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=slots-13d5d2e5f298'
+import {fieldPages,seedTray} from './field.mjs?v=slots-13d5d2e5f298'
 import {renderBrew,renderDrink} from './beer-ui.mjs?v=975a01ec41daf4e2'
 import {brewWheat,drinkBeer} from './beer.mjs?v=975a01ec41daf4e2'
 import {beerMarket} from './beer-market.mjs?v=975a01ec41daf4e2'
@@ -28,9 +29,9 @@ import {previewRules as petPreview} from './pet-profile.mjs?v=975a01ec41daf4e2'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=975a01ec41daf4e2'
 import {showWish,wishRewards} from './plaza-wish.mjs?v=008d5ce981d7'
-import {mountWorld} from './world/index.mjs?v=south-17fc43f72'
+import {mountWorld} from './world/index.mjs?v=slots-13d5d2e5f298'
 import {renderJournal,activity} from './journal.mjs?v=tabs-5eed6bd719'
-import {node,button,renderPanel,heading} from './panels.mjs?v=south-17fc43f72'
+import {node,button,renderPanel,heading} from './panels.mjs?v=slots-13d5d2e5f298'
 import {renderToolRack,toolReadout,purpose} from './errands.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=975a01ec41daf4e2'
 
@@ -75,11 +76,11 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   const done=new Set()
   const goals=[
     ['claim','Collect five tools','Visit the striped counter outside the Workshop in the Market.',7004,'market'],
-    ['plant','Plant a crop','Use starter planting on your first open plot.',3000,'farm'],
-    ['water','Water by hand','Fill the can at the well. Return to the plot for the first watering boost.',7002,'farm'],
-    ['harvest','Harvest a crop','Keep the soil wet and use the sickle when ripe.',7006,'farm'],
+    ['plant','Plant a crop','Use a free starter planting or select seeds in your hotbar and visit an open plot.',3000,'farm'],
+    ['water','Water by hand','Fill the watering can at the well. Select it in your hotbar, then visit the crop.',7002,'farm'],
+    ['harvest','Harvest a crop','Keep the soil wet. Select the sickle in your hotbar when the crop is ripe.',7006,'farm'],
     ['sell','Sell your harvest','Visit the produce stall in the Market to earn SEED.',4000,'market'],
-    ['unlockPlot','Expand the farm','Select plot 2 to check the price and hoe durability.',7004,'farm'],
+    ['unlockPlot','Expand the farm','Select the hoe in your hotbar and visit plot 2 to check the price and durability.',7004,'farm'],
     ['unlockPen','Build a pen','Spend 120 SEED and one hammer at the ranch.',7005,'ranch'],
     ['feed','Feed a chicken','Use a chicken voucher at the ranch, fill the trough and feed one wheat.',5000,'ranch'],
     ['collect','Collect an egg','Return at the time shown in the pen.',6000,'ranch']
@@ -145,10 +146,22 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   const petLimit=()=>routes.equipLimit?.()??3
   let followLimit=editorMode?petPreview()[16]:1
   const equippedHouse=()=>farms.roster().bindings.find(b=>b.key===farms.active)?.house
+  const hotbar=mountHotbar($('hotbar'),{
+    enabled:()=>!ended&&farms.playable&&!visiting&&editorVisible&&!panel.open&&!$('review').open&&
+      !arranging()&&!$('game').inert,
+    changed:hand=>world?.update(hand),focus:()=>world?.focus()
+  })
+  const heldItem=hotbar.heldItem
+  function updateSlots(){
+    hotbar.update(farms.playable?hotbarStock(design.rows,practiceRack(s),s.seeds,
+      i=>s.crops.some(c=>c.crop===i)?planting(s,i).free:0):null)
+  }
   const snapshot=()=>({
+    ...hotbar.projection(),onSlot:hotbar.onSlot,
     decor:homes.decor(equippedHouse()),
     restAvailable:farms.playable,sleeping:projected(s.vitals).sleeping&&s.vitals.house===equippedHouse(),
-    plots:s.plots,pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
+    plots:s.plots.map(p=>p.used?{...p,waterCost:s.crops.find(c=>c.crop===p.crop)?.water}:p),
+    pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
     season:treeSeason(),dayBlock:timing(),lightStep:2000,mail:releases.unread(),hasSickle:s.tools[4]>0,
     followers:farms.pets().slice(0,followLimit).map(species=>({species,image:petRow(species)?.image}))
   })
@@ -223,6 +236,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   const oldSync=sync.textContent
   const drawHud=()=>{
     statusHud(farms.playable?projected(s.vitals):null)
+    updateSlots()
     const minute=(360+Math.floor(timing()*1440/900))%1440
     const two=n=>String(n).padStart(2,'0')
     const label=clock.querySelector('span'),pic=clock.querySelector('img')
@@ -341,6 +355,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   function stop(){
     stopDecorating()
     statusHud(null)
+    hotbar.destroy()
     ended=true
     stopPreview()
     stopFarms?.()
@@ -429,6 +444,9 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           }
           return open(section,detail,act(lesson,action,i,j))
         }
+        // A button from a previous selection must never spend a different item.
+        const toolId={water:7002,unlockPlot:7004,harvest:7006}[action]
+        if(toolId&&heldItem()!==toolId)return open(section,detail)
         let result
         if(action==='skip'){advance(s,i);showTrial();result='Advanced '+i+' ticks.'}
         else {settleDay(s);result=act(s,action,i,j);if(action!=='harvest'||result.startsWith('Harvested'))done.add(action)}
@@ -1126,6 +1144,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           }
         }})
       return renderInventory(host,{entries,detail,onBack:back,
+        assignSlot:farms.playable?(view,item)=>hotbar.assign(view,item,close):undefined,
         inspect:(view,item)=>inspectStock(view,item,{open,state:{playing:farms.playable,vitals:s.vitals},travel})
       })
     }
@@ -1270,7 +1289,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       node(level,'small',s.well>=100?'Full':'Full in ~'+time(rules.wellCapacity-s.water))
       bar(s.well,true,pane)
       const grid=node(pane,'div',null,'grid')
-      for(const i of [0,1]){
+      for(const i of (heldItem()===7003?[1,0]:[0,1])){
         const n=i?s.bucket:s.can,cap=i?rules.bucketSize:rules.canSize
         const box=node(grid,'div',null,'tile well-tool'),top=node(box,'div',null,'row')
         icon(top,7002+i)
@@ -1306,50 +1325,65 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
             store(nav())
           }
           if((!field||held>=wear)&&s.seed<cost)line('You need '+Number((cost-s.seed).toFixed(2))+' more SEED.','study-note')
-          doIt(host,'Unlock '+section+' · '+cost+' SEED',field?'unlockPlot':'unlockPen',i,0,held<wear||s.seed<cost)
+          if(field&&held>=wear&&heldItem()!==7004)line('Select the hoe in your hotbar to unlock this plot.','study-note')
+          else if(!field||heldItem()===7004)doIt(host,'Unlock '+section+' · '+cost+' SEED',field?'unlockPlot':'unlockPen',i,0,held<wear||s.seed<cost)
         }
       }else if(field){
         const {pane,info,clock}=fieldPages(host,p,true,detail)
         const spec=p.used?planting(s,p.crop):null
         if(!p.used){
-          const choices=s.crops.map(({crop})=>planting(s,crop)).filter(c=>!c.reason)
-          if(!choices.length)return node(pane,'p','No compatible crops are available.')
-          const select=node(pane,'select')
-          select.setAttribute('aria-label','Choose a crop')
+          const held=heldItem(),seed=held>=3000&&held<3000+s.seeds.length
+          const choices=s.crops.filter(({crop})=>!seed||3000+crop===held).map(({crop})=>planting(s,crop)).filter(c=>!c.reason)
+          if(!choices.length)return node(pane,'p',seed?'These seeds cannot grow on this farm.':'No compatible crops are available.')
           const note=c=>c.free?c.free+' free':c.owned?c.owned+' in bag':c.cost+' SEED'
-          for(const c of choices)node(select,'option',c.name+' · '+note(c)).value=String(c.crop)
-          const first=choices.find(c=>c.free)||choices.find(c=>c.owned)||choices.find(c=>c.crop===starterCrops[s.climate])||choices[0]
-          select.value=String(first.crop)
-          const choose=seedTray(pane,select,choices.map(c=>c.crop),s.seeds,design.rows)
+          const select=seed?null:node(pane,'select')
+          let choose
+          if(select){
+            select.setAttribute('aria-label','Choose a crop')
+            for(const c of choices)node(select,'option',c.name+' · '+note(c)).value=String(c.crop)
+            const first=choices.find(c=>c.free)||choices.find(c=>c.owned)||choices.find(c=>c.crop===starterCrops[s.climate])||choices[0]
+            select.value=String(first.crop)
+            choose=seedTray(pane,select,choices.map(c=>c.crop),s.seeds,design.rows)
+          }
           const choice=node(pane,'div',null,'field-page'),facts=node(info,'div',null,'field-facts')
-          select.onchange=()=>{
-            const c=choices.find(item=>item.crop===Number(select.value))
+          const preview=()=>{
+            const c=select?choices.find(item=>item.crop===Number(select.value)):choices[0]
             choice.replaceChildren()
             facts.replaceChildren()
             if(!c)return
-            choose(c.crop)
+            choose?.(c.crop)
             entry(3000+c.crop,c.name+' · '+note(c),time(c.duration)+' base growth · Yield ×'+c.units+' · Water ×'+c.water,choice)
             node(facts,'h3',c.name)
             node(facts,'small','Growth '+(s.effects?.speed??10000)/100+'% · Up to '+c.regrowth[0]+' harvests · Lifespan '+time(c.life))
             const care=careTime(c)
             node(facts,'small','Water every '+time(care.reminder)+'. Without water or rain, yield falls after '+time(care.damage)+' and the crop dies after '+time(care.wither)+'.')
             if(c.free)node(choice,'small',c.rescue?'One recovery planting before '+new Date(s.starters[s.character].expiresAt*1000).toLocaleString():'First use binds the allocation to this character and farm.','study-note')
+            if(!c.free&&c.owned&&!seed)return node(choice,'small','Select these seeds in your hotbar to plant them.','study-note')
             const short=!c.free&&!c.owned&&s.seed<c.cost
             if(short)node(choice,'small','Not enough SEED','warn')
-            doIt(choice,c.free?'Plant for free':c.owned?'Plant from bag':'Buy & plant · '+c.cost+' SEED','plant',i,c.crop,short)
+            button(choice,c.free?'Plant for free':c.owned?'Plant from bag':'Buy & plant · '+c.cost+' SEED',()=>{
+              if(!host.isConnected||ended)return
+              // Never turn a starter or seed action into a purchase after a refresh.
+              const now=planting(s,c.crop)
+              if(heldItem()!==held||now.free!==c.free||now.owned!==c.owned||now.cost!==c.cost)return open(section,detail)
+              run('plant',i,c.crop)
+            }).disabled=short
           }
-          select.onchange()
+          if(select)select.onchange=preview
+          preview()
         }else{
           node(info,'h3',spec.name)
           if(p.dead||p.mature){
             entry(7006,p.dead?'Withered '+spec.key:p.units+' '+spec.key+' ready','Sickle · '+s.tools[4]+' durability left. This uses one point.',pane)
             if(p.dead)node(info,'small','Clear the withered crop to release this plot. You will receive no produce.')
-            if(s.tools[4])doIt(pane,p.dead?'Clear plot':'Harvest '+spec.key,'harvest',i)
-            else store(pane)
+            if(!s.tools[4])store(pane)
+            else if(heldItem()===7006)doIt(pane,p.dead?'Clear plot':'Harvest '+spec.key,'harvest',i)
+            else node(pane,'small','Select the sickle in your hotbar.','study-note')
           }else{
             entry(4000+p.crop,spec.name+' · '+p.percent+'% grown',Math.floor(p.progress/10000)+' / '+p.duration+' ticks · Ready in '+time(p.ready-s.tick),pane)
             bar(p.percent,false,pane)
-            if(s.rain)node(pane,'small','Rain is watering this crop. Your can keeps its water and durability.','rain-note')
+            const can=heldItem()===7002&&s.tools[0]>0
+            if(s.rain)node(pane,'small',can?'Rain is watering this crop. Your can keeps its water and durability.':'Rain keeps this crop moist.','rain-note')
             else{
               const dry=s.tick-p.lastWater,care=careTime(p),until=care.reminder-dry
               const days=node(info,'div',null,'soil-timeline')
@@ -1359,13 +1393,14 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
                 node(cell,'strong',label==='Yield loss'&&p.damaged?'−25%':threshold<=dry?'Now':time(threshold-dry))
               }
               const safe=(p.damaged?care.wither:care.damage)-dry>p.ready-s.tick
-              const hint=safe?'Moist until harvest.':until<=0?'Water now.':'Water in '+time(until)+'.'
+              const hint=safe?'Moist until harvest.':until<=0?(can&&s.can>=spec.water?'Water now.':'Moisture low.'):'Moist for '+time(until)+'.'
               node(pane,'strong',(p.damaged?'Yield reduced. ':'')+hint,p.damaged||until<=0&&!safe?'warn':'')
-              const bonus=p.boosted?'':' · +'+Math.min(10000,(s.effects?.firstWater??1000)+mealBonus(s.meal,2))/100+'% first watering'
-              node(pane,'small','Uses '+spec.water+' water · 1 durability'+bonus)
-              if(!s.tools[0]){node(pane,'small','Claim a watering can at the Workshop.','study-note');store(pane)}
-              else if(s.can<spec.water)node(pane,'small','Fill your can at the farm well first.','study-note')
-              else doIt(pane,'Water plot · '+s.can+' / '+rules.canSize+' in can','water',i,0,p.boosted&&p.lastWater===s.tick)
+              if(can){
+                const bonus=p.boosted?'':' · +'+Math.min(10000,(s.effects?.firstWater??1000)+mealBonus(s.meal,2))/100+'% first watering'
+                node(pane,'small','Uses '+spec.water+' water · 1 durability'+bonus)
+                if(s.can<spec.water)node(pane,'small','Fill your can at the farm well first.','study-note')
+                else doIt(pane,'Water plot · '+s.can+' / '+rules.canSize+' in can','water',i,0,p.boosted&&p.lastWater===s.tick)
+              }
             }
           }
           if(!p.dead){
