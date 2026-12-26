@@ -3,6 +3,7 @@ import {feedPercent} from '../tavern.mjs'
 // Keep the same movement grid, animation phases and camera as the approved farm scene.
 import {study,decodeMotion,drawPose,timing} from '../../../toolbox/pet-motion.mjs?v=pets2'
 import {practiceVisit} from './preset.mjs'
+import {encounterMap} from './forest.mjs?v=leaves1'
 const $=id=>document.getElementById(id)
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
@@ -180,6 +181,7 @@ addEventListener('message',async e=>{
     ;[map,sheet,atlas]=await Promise.all([img(landscape),img(hero.sheet),
       liveVisit.found?decodeMotion(study(id)):null])
     if(leaving)return
+    map=encounterMap(map,region,e.data.season)
     loaded=true
     enter()
     world.focus({preventScroll:true})

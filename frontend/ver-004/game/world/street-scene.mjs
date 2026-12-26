@@ -1,3 +1,24 @@
+// The street keeps its original ground and each prop's original silhouette.
+// Only swap display canvases, once per season, before the first outdoor draw.
+// In particular, do not recolor the completed street or change its hit masks.
+export function streetCanopies(surface,layers,readable,world){
+  const plants=[]
+  for(const {s,lot} of layers){
+    const kind=s.kind==='oak'||s.kind==='tree'?'tree':s.kind==='shrub'||s.kind==='berry'?'bush':null
+    if(kind)plants.push({lot,kind,source:lot.canvas})
+  }
+  let season=1,ground=surface
+  return function seasonalSurface(){
+    const next=world?.season?.()??1
+    if(next===season)return ground
+    const tint=(source,kind)=>next===1?source:world.foliage(source,kind,next)
+    if(readable)ground=tint(surface,'plaza')
+    for(const {lot,source,kind} of plants)lot.canvas=tint(source,kind)
+    season=next
+    return ground
+  }
+}
+
 export async function renderRiverStreet(draft){
   // Validate the complete Editor snapshot before deriving paths, doorways,
   // lights and meshes. A damaged draft cannot partially override the street.
@@ -18,9 +39,22 @@ export async function renderRiverStreet(draft){
   }
   if(!preview)install(plan)
 
-  // The frame has an opaque origin. Only read pixels from the inline prop atlas
-  // and the generated model buffers. Ground and rail are display-only images.
+  // The frame has an opaque origin. Request readable woodland anonymously.
+  // A mirror without CORS still gets the original ground and seasonal props
+  // from the inline atlas. The bridge rail never needs pixel access.
+  let readable=false
   await Promise.all(Object.entries({ground:'ground.webp',rail:'rail.png',scenery:atlasURI}).map(async ([key,url])=>{
+    if(key==='ground'){
+      const ground=new Image()
+      ground.crossOrigin='anonymous'
+      ground.src=url
+      try{
+        await ground.decode()
+        textures.ground=ground
+        readable=true
+        return
+      }catch{ /* retry as display-only below */ }
+    }
     const img=new Image()
     img.src=url
     await img.decode()
@@ -89,6 +123,8 @@ export async function renderRiverStreet(draft){
     const {canvas,w,h,ox,oy}=featureArt(s)
     return {s,lot:{canvas,w,h,left:s.x-ox,top:s.y-oy}}
   })
+  const seasonalSurface=streetCanopies(surface,layers,readable,globalThis.BS)
+  seasonalSurface()
   const targets=layers.filter(({s})=>!s.kind||singletons.includes(s.kind)).reverse()
   function pick(x,y){
     for(const {s,lot} of targets){
@@ -197,7 +233,7 @@ export async function renderRiverStreet(draft){
     pool.lights(c,time,night)
     c.restore()
   }
-  return {surface,bounds,sites,scenery,door,street,can:walkable,clear,preview,
+  return {surface,seasonalSurface,bounds,sites,scenery,door,street,can:walkable,clear,preview,
     smithPoint:smithClerkPoint,paintSmith:paintSmithClerk,
     route:(x,y,u,v)=>route([x,y],[u,v]),nearest,pick,paint,lights}
 }

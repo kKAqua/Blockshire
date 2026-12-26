@@ -220,6 +220,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     return map
   }
   return {studio:true,active:true,visiting:viewing,cast,art:image,raster,loadout:gear,settings,scene,link:go,world,visible,needed,hasFacade,facade,
+    season:()=>live.season??1,foliage:makeFoliage().foliage,
     heroAt,inspectSelf,plazaDraft:scene.kind==='market'?plazaDraft:null,
     fromRoom,query:'arrival='+arrival,environment,done,dress,roomLayers,follow:followCompanion(image),
     storage:{getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)}}

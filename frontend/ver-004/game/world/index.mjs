@@ -184,10 +184,13 @@ export function mountWorld(container,initial,interact,onStageError) {
     return {dayBlock:valid(data.dayBlock,0,899)?data.dayBlock:data.night?675:225,
       lightStep:data.lightStep===400?400:2000}
   }
+  // Keep the original green trees before a calendar is available.
+  const treeSeason=()=>valid(data.season,0,3)?data.season:1
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
+      season:treeSeason(),
       visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
@@ -356,8 +359,8 @@ export function mountWorld(container,initial,interact,onStageError) {
     data={...data,...patch}
     for(const key of ['hero','house','region'])if(typeof data[key]==='bigint')data[key]=Number(data[key])
     const sky=lighting()
-    if(data.plaza&&(!old.plaza||old.dayBlock!==data.dayBlock||old.night!==data.night)){
-      data.plaza.syncLight?.({...sky,night:!!data.night})
+    if(data.plaza&&(old.plaza!==data.plaza||old.dayBlock!==data.dayBlock||old.night!==data.night||old.season!==data.season)){
+      data.plaza.syncLight?.({...sky,night:!!data.night,...('season' in data?{season:treeSeason()}:{})})
     }
     const equipped=['hero','house','region'].some(key=>old[key]!==data[key])
     const changed=['project','art','cast'].some(key=>old[key]!==data[key])

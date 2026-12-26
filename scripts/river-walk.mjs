@@ -111,7 +111,7 @@ export function withRiverWalk(source){
     forgeEmbers(c,t,reduced,quarter)
     drawMerchants(c,t,reduced,local,merchants,restore)`,`    if(river){
       c.imageSmoothingEnabled=false
-      c.drawImage(bg,...river.bounds)
+      c.drawImage(bg===original?river.seasonalSurface():bg,...river.bounds)
     }else{
       c.drawImage(bg,west,north);c.imageSmoothingEnabled=false
       if(studio)applyHosts()

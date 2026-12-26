@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {buildRiverStreet} from '../../../scripts/river-street.mjs'
 import {bindRiverMarket} from '../game/world/river-market.mjs'
+import {streetCanopies} from '../game/world/street-scene.mjs'
 
 const read=file=>readFileSync(new URL('../../../tools/toolbox/studio/buildings/'+file,import.meta.url))
 const plan=JSON.parse(read('BlockShire-Plaza-Layout.json'))
@@ -15,9 +16,43 @@ test('release contains the published layout, ground and atlas in the sandbox wit
   assert(bundle.includes(JSON.stringify(plan)))
   assert(!bundle.includes('localStorage'))
   assert(bundle.includes(read('scenery.webp').toString('base64')))
+  assert(bundle.includes(streetCanopies.toString()))
   for(const file of ['ground.webp','rail.png'])assert.deepEqual(files['world/'+file],read(file))
   assert.match(files['world/scene.html'],/data-street="river-street\.js\?v=[a-f0-9]{16}"/)
   assert.match(files['world/index.mjs'],/scene\.html\?v=[a-f0-9]{16}/)
+})
+
+test('market seasons change the forest, oak, tree and shrubs once without painting the street furniture or changing placement',()=>{
+  let season=1
+  const calls=[],world={season:()=>season,foliage(source,kind,season){
+    calls.push([source,kind,season])
+    return source+'-'+season
+  }}
+  const layers=[...plan.scenery,...plan.buildings].map(s=>({s,lot:{canvas:s.kind||s.id,left:s.x,top:s.y}}))
+  const original=structuredClone(layers)
+  const display=streetCanopies('ground',layers,true,world)
+  assert.equal(display(),'ground')
+  assert.equal(calls.length,0)
+  const plants={tree:'tree',oak:'tree',shrub:'bush',berry:'bush'}
+  for(season of [0,2,3]){
+    calls.length=0
+    for(let frame=0;frame<30;frame++)assert.equal(display(),'ground-'+season)
+    const expected=[['ground','plaza',season]]
+    for(const {s,lot} of layers){
+      const kind=plants[s.kind]
+      if(kind)expected.push([s.kind,kind,season])
+      assert.equal(lot.canvas,kind?s.kind+'-'+season:s.kind||s.id)
+    }
+    assert.deepEqual(calls,expected)
+  }
+  season=1
+  assert.equal(display(),'ground')
+  assert.deepEqual(layers,original)
+  season=3
+  calls.length=0
+  const fallback=streetCanopies('display-only',layers,false,world)
+  assert.equal(fallback(),'display-only')
+  assert.ok(calls.length>0&&calls.every(([source])=>source!=='display-only'))
 })
 
 test('services, keyboard and deep links follow the actual site transforms across both banks',()=>{

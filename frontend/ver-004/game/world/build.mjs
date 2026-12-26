@@ -1,4 +1,5 @@
 import {withRiverWalk} from '../../../../scripts/river-walk.mjs'
+import {makeFoliage} from './foliage.mjs'
 import {withDaylight} from './daylight-build.mjs'
 import {installHomeFrame,installHomeVoid,roomMotion} from './room-camera.mjs'
 import {extendPlaza} from '../../../../tools/editor/plaza/patch.mjs'
@@ -59,6 +60,11 @@ function source(name){
   }
   if(name==='estate/scene.mjs'){
     s=installHomeVoid(s)
+    // Feed the very same painted board to the ground, wind and foreground.
+    s=patched(s,'ctx.drawImage(s.customBG??art.bg,0,0,768,512)',`const leaves=BS.foliage(s.customBG??art.bg,'farm'+r,BS.season())
+  ctx.drawImage(leaves,0,0,768,512)`)
+    s=patched(s,'view:v,bg:art.bg,weather','view:v,bg:leaves,weather')
+    s=patched(s,'ctx.drawImage(s.art.bg,0,0,768,512)',"ctx.drawImage(BS.foliage(s.art.bg,'farm'+s.region,BS.season()),0,0,768,512)")
     s=patched(s,'const item=s.stageItems?.[i]', 'const item=i<room.fixedLights?s.stageItems?.[i]:undefined')
     s=patched(s,'if(scale===1)return drawProp(ctx,type,x,y,r,t)',"if(type==='mailbox')drawLetter(ctx,x,y,scale)\n    if(scale===1)return drawProp(ctx,type,x,y,r,t)")
     s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')
@@ -87,6 +93,7 @@ function source(name){
     s=patched(s,'const art=path?await imageFor(path):null','const art=BS.hasFacade?await BS.facade(path,imageFor):path?await imageFor(path):null')
   }
   if(name==='estate/ranch-scene.mjs'){
+    s=patched(s,'bg=s.customBG??art.ranch',"bg=BS.foliage(s.customBG??art.ranch,'ranch'+r,BS.season())")
     s=patched(s,'function inhabitant(c,s,pen,t){','function inhabitant(c,s,pen,t,bias){')
     s=patched(s,'phase=i*4.7+s.region*1.9','phase=i*4.7+s.region*1.9+bias*.8')
     s=patched(s,'+lane*span,y=', '+lane*span*.62+bias*35,y=')
@@ -205,7 +212,7 @@ const original=extendPlaza(extendFarm([
   'const factories={'+[...modules.values()].join(',\n')+'}',
   'const instances=new Map()',
   'function use(id){if(!instances.has(id))instances.set(id,factories[id]());return instances.get(id)}',
-  roomMotion.toString(),
+  roomMotion.toString(),makeFoliage.toString(),
   readFileSync(join(dir,'player.js'),'utf8'),
   '})()'
 ].join('\n')))

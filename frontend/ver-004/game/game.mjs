@@ -11,7 +11,7 @@ import * as talents from '../talents.mjs'
 import {formatEther} from '../ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs'
 import {title} from './title.mjs?v=grove4'
-import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,worldGear,worn} from './welcome-farm.mjs'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs'
 import {createArrival} from './arrival.mjs?v=home5'
 import {discover} from './connect.mjs'
 import {readFailure} from './wallet-reads.mjs?v=1'
@@ -724,7 +724,7 @@ async function enterPractice(mode='direct'){
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
-      lesson=startPractice({interior:direct?interior:null,previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,
+      lesson=startPractice({interior:direct?interior:null,previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,seasons,startSeason,
         attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
         editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
         back:fn=>{dialog={onBack:fn}},leave:welcome})
@@ -817,7 +817,7 @@ async function tick(){
       s.live=frame
       showTrail()
       showClock(s)
-      world?.update({night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather]})
+      world?.update(farmSky(frame))
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
@@ -847,6 +847,15 @@ title({practiceOnly,editorMode})
 // A route link selects terrain only in practice. It never changes wallet equipment.
 const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
 const previewLocation=new URLSearchParams(location.search)
+function previewSeason(){
+  if(!practiceOnly)return -1
+  let name=previewLocation.get('season')
+  if(!name&&editorMode&&parent!==window){
+    try{if(parent.location.origin===location.origin)name=new URLSearchParams(parent.location.search).get('season')}catch{}
+  }
+  return seasons.findIndex(s=>s.toLowerCase()===name?.toLowerCase())
+}
+const startSeason=previewSeason()
 const interior=practiceOnly&&/^(0-0|1-[0-2]|2-[0-4])$/.test(previewLocation.get('interior'))?previewLocation.get('interior'):null
 const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
 const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
@@ -872,7 +881,7 @@ async function boot(){
     if(!practiceOnly)farmMemory=createFarmMemory(assets.m)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
-    const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||startSeason>=0||previewLocation.has('farms')||previewLocation.get('character')==='none')
     if(!direct)arrival.home(design,practiceOnly?undefined:lastFarm())
     if(editorMode)watchDesign(assets.data.rows,next=>{
       baseDesign=design=next=startingDesign(next)

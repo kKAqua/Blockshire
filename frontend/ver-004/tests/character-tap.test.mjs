@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {makeFoliage} from '../game/world/foliage.mjs'
 
 const runtime=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
 function section(start,end){
@@ -17,7 +18,7 @@ function mount(kind,visiting=false,scene={}){
     getBoundingClientRect:()=>({left:12,top:8,width:960,height:480})}
   const s={actor:{x:288,y:177},actorScale:kind==='room'?1.5:1}
   const view={x:140,y:42,w:320,h:160,actor:s.actor,baseScale:s.actorScale}
-  const env={canvas,s,view,URLSearchParams,innerWidth:960,innerHeight:480,
+  const env={makeFoliage,canvas,s,view,URLSearchParams,innerWidth:960,innerHeight:480,
     document:{body:{classList:{add(){}}},createElement:()=>({style:{},append(){},setAttribute(){}})},
     $:id=>id==='#placed'?{replaceChildren:(...els)=>{layers.elements=els}}:{},
     addEventListener(){},send:m=>messages.push(m),followCompanion(){},hint(){},allowed:()=>'',reduced:true,

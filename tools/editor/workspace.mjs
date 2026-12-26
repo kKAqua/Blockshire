@@ -159,9 +159,9 @@ function lift(){
   clearTimeout(curtain)
   curtain=setTimeout(()=>{veil.hidden=true},delay)
 }
-async function enter(origin,region,hero,house,meal){
+async function enter(origin,region,hero,house,meal,season){
   if(active!==origin||!veil.hidden||![0,1,2].includes(region)||!Number.isInteger(hero)||hero<0||hero>12||!paid(region)||!eligible(region).eligible)return
-  const next={origin,region,hero,house,meal,scouted:true,tripId:crypto.randomUUID()}
+  const next={origin,region,hero,house,meal,season,scouted:true,tripId:crypto.randomUUID()}
   veil.hidden=false
   void veil.offsetWidth
   veil.classList.add('dark')
@@ -328,7 +328,9 @@ async function mount(name, view) {
       }
       frame.src = (candidate?'./app-004.html':'./app.html')+'?'+query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'estate4'})
+      const params = new URLSearchParams({v:'leaves1'})
+      const season=url.searchParams.get('season')
+      if(candidate&&/^(spring|summer|autumn|winter)$/i.test(season))params.set('season',season)
       const asset = url.searchParams.get('asset')
       if (/^Wildlife\/1\/([1-9]|1[0-5])$/.test(asset)) params.set('asset', asset)
       frame.src = './encounters/?'+params
@@ -410,11 +412,11 @@ addEventListener('message', event=>{
   if(event.origin!==location.origin)return
   const m=event.data
   if(candidate&&design.frame&&event.source===design.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
-    if(m.scouted)enter('design',m.region,m.hero,m.house,m.meal)
+    if(m.scouted)enter('design',m.region,m.hero,m.house,m.meal,m.season)
     return
   }
   if(candidate&&play.frame&&event.source===play.frame.contentWindow&&m?.type==='blockshire:encounter:open'){
-    if(m.scouted)enter('play',m.region,m.hero,m.house,m.meal)
+    if(m.scouted)enter('play',m.region,m.hero,m.house,m.meal,m.season)
     return
   }
   if(event.source!==views.get('encounters').frame?.contentWindow)return

@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {Script} from 'node:vm'
 import {bindRiverMarket} from '../frontend/ver-004/game/world/river-market.mjs'
 import {createRiverInterior} from '../frontend/ver-004/game/world/river-interior.mjs'
-import {renderRiverStreet} from '../frontend/ver-004/game/world/street-scene.mjs'
+import {renderRiverStreet,streetCanopies} from '../frontend/ver-004/game/world/street-scene.mjs'
 
 const studio=new URL('../tools/toolbox/studio/buildings/',import.meta.url)
 const game=new URL('../frontend/ver-004/game/world/',import.meta.url)
@@ -18,7 +18,7 @@ export function buildRiverStreet(write){
   const modules=['core','shops','stalls','smithyard','heritage','inn','workshops','rooms','path',
     'plaza','plan','placement','scenery-atlas','paving','scenery']
   // The atlas needs pixel reads in a sandbox with no same-origin access.
-  // Keep the large write-only ground and rail as separate, cached images.
+  // Keep the large woodland and bridge rail as separate, cached images.
   const uri='data:image/webp;base64,'+read('scenery.webp').toString('base64')
   let renderer=renderRiverStreet.toString()
   for(const name of ['ground.webp','rail.png']){
@@ -30,7 +30,7 @@ export function buildRiverStreet(write){
     "globalThis.createRiverStreet=async function(draft){'use strict'",
     'const plan='+JSON.stringify(plan)+',atlasURI='+JSON.stringify(uri),
     ...modules.map(name=>read(name+'.js').toString()),
-    renderer,bindRiverMarket.toString(),createRiverInterior.toString(),
+    streetCanopies.toString(),renderer,bindRiverMarket.toString(),createRiverInterior.toString(),
     'const market=bindRiverMarket(await renderRiverStreet(draft))',
     'market.createInterior=createRiverInterior',
     'return market',
