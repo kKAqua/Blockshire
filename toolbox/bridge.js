@@ -20,6 +20,12 @@
   // ERC-721 for every house and farm, including subsequent copies of a design.
   function currentProperty(a) {
     if(legacy||!['Houses','Farms'].includes(a?.collection))return a
+    // Only remap the original card, including old drafts that still reference
+    // its absolute URL. Uploaded artwork and metadata.image stay untouched.
+    if(/^Farms\/1\/[012]$/.test(a.key)){
+      const original='../editor/art/estate/200'+a.id+'.webp'
+      if(a.image===original||a.image===url(original))a={...a,image:url('../editor/art/estate/farm-004-'+a.id+'.webp')}
+    }
     const attributes=a.metadata.attributes.map(t=>t.trait_type==='Standard'?{...t,value:'ERC-721'}:t)
     return {...a,standard:'ERC-721',metadata:{...a.metadata,attributes}}
   }

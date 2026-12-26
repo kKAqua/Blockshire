@@ -1,6 +1,7 @@
-import {individual} from './pet-profile.mjs?v=a0150906b67faab4'
-import {readInterior} from './interior.mjs?v=a0150906b67faab4'
-import {readLook} from './wardrobe-wallet.mjs?v=a0150906b67faab4'
+import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=d0e6912ec8e88427'
+import {individual} from './pet-profile.mjs?v=d0e6912ec8e88427'
+import {readInterior} from './interior.mjs?v=d0e6912ec8e88427'
+import {readLook} from './wardrobe-wallet.mjs?v=d0e6912ec8e88427'
 
 const breeds=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const valid=(id,end)=>Number.isInteger(id)&&id>=0&&id<end
@@ -81,7 +82,7 @@ export async function readPlazaProfile({c,provider},wallet){
   requireView((await provider.getBlock(blockTag))?.hash===header.hash)
   return {wallet,hero,house,farm,...(decor?{decor}:{}),characterId,characterProfile,name,pets:petDetails.map(p=>p.species-1),petDetails,
     ...(c.Apparel?{look:readLook(appearance)}:{}),
-    repaired,blockTag,plots,livePens,weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
+    repaired,blockTag,plots,livePens,season:Number(calendar.season??1),weather:['fair','rain','thunder','snow'][Number(sky)],night:calendar.night}
 }
 
 // Pet species in scene data are zero-based, Studio designs start at one,
@@ -135,7 +136,7 @@ async function actorFrames(design,id){
   }}
 }
 async function petFrames(id){
-  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=a0150906b67faab4')
+  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=d0e6912ec8e88427')
   const atlas=await decodeMotion(study(id))
   return {width:cell,height:cell,flies:flying(id),draw(ctx,face,action,ms){
     ctx.save()
@@ -145,10 +146,11 @@ async function petFrames(id){
     ctx.restore()
   }}
 }
-function artwork(host,{row,pet},design){
+function artwork(host,{row,pet,picture},design){
   const isHero=row.collection==='GenesisCharacters',isPet=row.collection==='Wildlife'
   const area=el(host,'div','pp-art'),stage=el(area,'div','pp-stage')
   const image=el(stage,'img','pp-picture')
+  if(picture)return picture(image)
   image.alt=row.name
   const portrait=isHero?design.cast[Number(row.id)]?.portrait:isPet&&design.art['studio/Wildlife/1/'+row.id+'/front']
   image.src=portrait||row.image
@@ -239,7 +241,7 @@ function details(host,{row,label,pet,character},ctx){
   }
   list(row.visualTraits||[])
   let failed=false
-  import('./album.mjs?v=a0150906b67faab4').then(({albumCard,albumTraits})=>
+  import('./album.mjs?v=d0e6912ec8e88427').then(({albumCard,albumTraits})=>
     albumTraits({...albumCard(row),character},()=>{failed=true},ctx)).then(traits=>{
       if(!dl.isConnected)return
       list(traits)
@@ -249,6 +251,10 @@ function details(host,{row,label,pet,character},ctx){
 
 export function showProfile({host,design,profile,own,visit,back,ctx,characterSettings}){
   const cards=equippedCards(design.rows,profile)
+  const farm=cards.find(card=>card.label==='Farm')
+  if(farm)farm.picture=farmPicture(createFarmPreviews(design.art),{
+    ...profile,season:Number(profile.season??ctx?.season??ctx?.state?.live?.calendar?.season??ctx?.state?.calendar?.season??1)
+  })
   const avatar=cards[0]
   host.replaceChildren()
   if(avatar?.label!=='Character')return el(host,'p','warn','This character is unavailable.')
@@ -264,11 +270,12 @@ export function showProfile({host,design,profile,own,visit,back,ctx,characterSet
   const viewer=el(root,'div','pp-view')
   el(root,'h4','','Equipped')
   const rack=el(root,'div','pp-rack')
-  const tiles=cards.map(({label,row,pet},i)=>{
+  const tiles=cards.map(({label,row,pet,picture},i)=>{
     const entry=button(rack,'pp-slot','',()=>select(i))
     const img=el(entry,'img')
-    img.src=row.image
     img.alt=''
+    if(picture)picture(img)
+    else img.src=row.image
     if(pet?.traits)img.style.filter=pet.traits.filter
     el(entry,'span','',label)
     el(entry,'strong','',row.name+(pet?' #'+pet.id:''))

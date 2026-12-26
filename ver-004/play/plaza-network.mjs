@@ -230,7 +230,7 @@ export function createPlazaNetwork({
     if(publicPractice === true) {
       try {
         if(!globalThis.RTCPeerConnection) throw Error('WebRTC unavailable')
-        const {publicRoom} = await import('./plaza-public.mjs?v=a0150906b67faab4')
+        const {publicRoom} = await import('./plaza-public.mjs?v=d0e6912ec8e88427')
         await import('./vendor/peerjs-1.5.5.min.js')
         if(stopped) return
         channel = publicRoom(window.peerjs.Peer,{

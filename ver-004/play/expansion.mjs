@@ -1,6 +1,6 @@
-import {condition,readVitals} from './vitality.mjs?v=a0150906b67faab4'
-import {toolGauge} from './balance.mjs?v=a0150906b67faab4'
-import {vendors} from './tool-actions.mjs?v=a0150906b67faab4'
+import {condition,readVitals} from './vitality.mjs?v=d0e6912ec8e88427'
+import {toolGauge} from './balance.mjs?v=d0e6912ec8e88427'
+import {vendors} from './tool-actions.mjs?v=d0e6912ec8e88427'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{

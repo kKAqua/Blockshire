@@ -1,6 +1,6 @@
 // Source atlas (12,38) and player rig (16,40) have the same foot contact.
 // Hands, feet and head are shared between sets. The apron is a single overlay.
-import {poses} from './idle-data.mjs?v=a0150906b67faab4'
+import {poses} from './idle-data.mjs?v=d0e6912ec8e88427'
 const size=32*42
 const at=(x,y)=>(y+2)*32+x+4
 const unpack=rows=>rows.flatMap(([x,y,s])=>s.match(/.{6}/g).map((v,i)=>[x+i,y,'#'+v,parseInt(v.slice(0,2),16)]))

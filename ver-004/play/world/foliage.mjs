@@ -1,3 +1,5 @@
+import {treeAtlas} from './tree-atlas.mjs?v=d0e6912ec8e88427'
+
 // Keep the original bitmap for summer, for every subsequent season and
 // for non-leaf materials. build.mjs also embeds this factory in the sandbox.
 export function makeFoliage(){
@@ -20,45 +22,103 @@ export function makeFoliage(){
   const gold=palette('39212b 652e20 974019 c55d18 e98619 ffb627 ffd34b ffeb87 fff2ba')
   const snow=palette('44638a 6185ac 84a6c8 aac8e4 cbe1f4 e4f2ff f4faff fffdf9 ffffff')
 
-  // Outlines use the art's own reference coordinates. Gaps leave entire
-  // evergreen stands, berry bushes, grass and scenery in the original art.
-  const northEast=[605,0,768,0,768,40,744,62,721,65,701,60,664,65,639,54,619,32,615,17]
-  const southWest=[0,402,18,398,41,401,59,414,68,428,85,423,108,431,118,454,107,462,
-    90,475,72,478,68,494,98,496,110,480,121,473,147,472,168,487,179,512,0,512]
-  const southEast=[507,512,507,491,481,474,472,457,479,437,492,420,510,416,520,403,
-    539,397,558,401,580,411,591,429,610,431,622,445,631,467,607,483,579,494,566,512]
-  const west=[0,262,24,265,49,270,71,284,92,293,105,308,104,334,87,348,86,360,62,366,
-    52,354,35,360,10,355,0,362]
-  const farm0=[
-    [0,0,266,0,253,22,237,32,205,30,193,37,169,36,143,28,155,59,143,83,120,92,
-      101,95,81,106,60,102,31,110,0,97],
-    [312,0,398,0,382,23,359,32,340,25],
-    [436,0,580,0,572,22,543,31,508,25,474,33,444,20],
-    northEast,west,southWest,southEast,
-    [148,477,156,458,174,447,187,430,208,425,235,432,254,444,271,462,262,478,244,494,205,497,171,487],
-    [0,97,29,101,46,118,60,122,65,144,54,157,36,164,18,158,0,165]
-  ]
-  // The hall's mossy roof and the treehouse's climbing vines extend into
-  // the upper-left canopy. Use the same footprints for their map insets.
-  const hall0=[
-    [0,0,157,0,148,18,141,35,123,45,103,54,89,75,68,95,49,103,24,99,0,96],
-    [187,0,258,0,249,14,226,15,199,21,182,13],
-    ...farm0.slice(1)
-  ]
-  const tree0=[
-    [0,0,146,0,121,9,71,23,52,41,23,50,0,46],
-    [193,0,254,0,235,17,211,18],
-    [0,46,24,53,37,72,32,91,0,95],
-    ...farm0.slice(1,-1)
-  ]
-  const ranch0=[
-    [0,0,161,0,148,21,103,28,92,38,65,36,44,45,17,41,0,53],
-    [187,0,393,0,383,22,347,33,311,30,284,23,257,26,233,31,215,15],
-    [438,0,580,0,544,29,506,31,471,28,449,21],
-    northEast,west,southWest,southEast,
-    [0,161,18,162,31,175,42,192,53,209,46,219,22,227,0,231],
-    [148,477,156,458,174,447,187,430,208,425,235,432,254,444,271,462,262,478,244,494,205,497,171,487]
-  ]
+  // Each tree is registered at its root, with two local, transparent
+  // textures. The native atlas records visible pixels only: fences, grass
+  // through a fork and roof ornaments stay in the scenery below.
+  const {parts,layouts}=treeAtlas()
+  const scans=new Map()
+  function scan(id){
+    if(scans.has(id))return scans.get(id)
+    const [,,,,w,h,code]=parts[id],bytes=atob(code)
+    const map=new Uint8Array(w*h)
+    for(let i=0,n=0;i<bytes.length;){
+      let k=0,shift=0,b
+      do{
+        b=bytes.charCodeAt(i++)
+        k|=(b&127)<<shift
+        shift+=7
+      }while(b&128)
+      const end=n+(k>>>2)+1
+      if(k&3)map.fill(k&3,n,end)
+      n=end
+    }
+    scans.set(id,map)
+    return map
+  }
+
+  function splitTrees(image,kind){
+    const {width:w,height:h,data}=image
+    const sx=w/1536,sy=h/1024
+    const base=data.slice()
+    const trees=layouts[kind].map(id=>{
+      const [rx,ry,dx,dy,tw,th]=parts[id],mask=scan(id)
+      const x=Math.round(rx*sx),y=Math.round(ry*sy)
+      const left=Math.round((rx+dx)*sx),top=Math.round((ry+dy)*sy)
+      const width=Math.round((rx+dx+tw)*sx)-left,height=Math.round((ry+dy+th)*sy)-top
+      const wood=new Uint8ClampedArray(width*height*4),leaves=new Uint8ClampedArray(wood.length)
+      for(let row=0;row<height;row++){
+        const line=Math.floor((row+top)/sy-ry-dy+.5)*tw
+        for(let col=0;col<width;col++){
+          const layer=mask[line+Math.floor((col+left)/sx-rx-dx+.5)]
+          if(!layer)continue
+          const i=((row+top)*w+left+col)*4,j=(row*width+col)*4
+          if(!data[i+3])continue
+          // Custom artwork may have replaced a tree with sky or masonry.
+          if(layer===2&&(!leafColor(data[i],data[i+1],data[i+2])))continue
+          const part=layer===1?wood:leaves
+          for(let k=0;k<4;k++){part[j+k]=data[i+k];base[i+k]=0}
+        }
+      }
+      return {id,x,y,dx:left-x,dy:top-y,width,height,wood,leaves}
+    })
+    return {base,trees}
+  }
+
+  function leafColor(r,g,b){
+    return g>=14&&((g>r+4&&b<g+35&&b<160)||(g>98&&r<g+28&&b<g-16))
+  }
+  function colorLeaf(d,i,step,ramp,winter,low,range){
+    const g=d[i+1]
+    let light=clamp((g+.085*d[i]-low)/range)
+    if(winter){
+      const edge=i>=step&&d[i-step+3]?clamp((g-d[i-step+1]-12)/73):0
+      const cap=light+.14*edge
+      if(cap<.43)return
+      light=clamp(.16+(cap-.4)*1.42)
+    }
+    const k=Math.round(light*255)*3
+    d[i]=ramp[k];d[i+1]=ramp[k+1];d[i+2]=ramp[k+2]
+  }
+
+  // Every variant starts from summer. Only winter retains shaded greens.
+  function crown(tree,season){
+    if(season===1||![0,2,3].includes(season))return tree.leaves
+    const winter=season===3,ramp=winter?snow:season===0?cherry:gold
+    const pixels=tree.leaves.slice()
+    for(let i=pixels.length-4;i>=0;i-=4){
+      if(pixels[i+3])colorLeaf(pixels,i,24*tree.width,ramp,winter,47,179)
+    }
+    return pixels
+  }
+  function assemble(image,grove,season){
+    const {width:w,height:h,data}=image
+    data.set(grove.base)
+    for(const tree of grove.trees){
+      const left=tree.x+tree.dx,top=tree.y+tree.dy
+      const leaves=crown(tree,season)
+      for(let row=0;row<tree.height;row++){
+        if(top+row<0||top+row>=h)continue
+        for(let col=0;col<tree.width;col++){
+          if(left+col<0||left+col>=w)continue
+          const j=(row*tree.width+col)*4,part=leaves[j+3]?leaves:tree.wood
+          if(!part[j+3])continue
+          const i=((top+row)*w+left+col)*4
+          for(let k=0;k<4;k++)data[i+k]=part[j+k]
+        }
+      }
+    }
+    return image
+  }
 
   // River Market. Keep smaller bank trees and islands of mature green
   // canopies between the deciduous groves, including behind the atelier.
@@ -161,9 +221,9 @@ export function makeFoliage(){
     [858,570,874,547,895,555,911,576,888,589,868,584]
   ]
 
-  const scenes={hall0:[768,512,hall0],tree0:[768,512,tree0],farm0:[768,512,farm0],ranch0:[768,512,ranch0],plaza:[1071,576,plaza],atlas:[1152,768,atlas]}
+  const scenes={plaza:[1071,576,plaza],atlas:[1152,768,atlas]}
   const active=(kind,season)=>[0,2,3].includes(season)&&
-    (kind==='tree'||kind==='firefly'||Object.hasOwn(scenes,kind))
+    (kind==='tree'||kind==='firefly'||Object.hasOwn(layouts,kind)||Object.hasOwn(scenes,kind))
 
   // Rasterize reference outlines at source resolution, sampling pixel centres.
   // Hard edges avoid green fringes around the pink and gold pixel clusters.
@@ -230,6 +290,7 @@ export function makeFoliage(){
   }
   function recolor(image,kind,season){
     if(!active(kind,season))return image
+    if(layouts[kind])return assemble(image,splitTrees(image,kind),season)
     const {data:d,width:w,height:h}=image
     const winter=season===3
     const ramp=season===0?cherry:winter?snow:gold
@@ -258,21 +319,13 @@ export function makeFoliage(){
         if(!mask[offset+Math.floor(x/stride)])continue
         const n=y*w+x
         const i=4*n,r=d[i],g=d[i+1],b=d[i+2]
-        if(!d[i+3]||g<14||!((g>r+4&&b<g+35&&b<160)||(g>98&&r<g+28&&b<g-16)))continue
-        let light=clamp((g+.085*r-low)/range)
-        if(winter){
-          const edge=n>=step?clamp((g-d[i-4*step+1]-12)/73):0
-          const cap=light+.14*edge
-          if(cap<.43)continue
-          light=clamp(.16+(cap-.4)*1.42)
-        }
-        const k=Math.round(light*255)*3
-        d[i]=ramp[k];d[i+1]=ramp[k+1];d[i+2]=ramp[k+2]
+        if(d[i+3]&&leafColor(r,g,b))colorLeaf(d,i,4*step,ramp,winter,low,range)
       }
     }
     return image
   }
   function foliage(source,kind,season,house){
+    if(kind==='farm0'&&house===0)kind='cabin0'
     if(kind==='farm0'&&house===1)kind='hall0'
     if(kind==='farm0'&&house===2)kind='tree0'
     if(!source||!active(kind,season))return source
@@ -282,22 +335,26 @@ export function makeFoliage(){
     const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height
     if(!w||!h)return source
     const canvas=document.createElement('canvas')
+    let grove=entry?.kind===kind?entry.grove:null
     canvas.width=w;canvas.height=h
     const c=canvas.getContext('2d')
     if(!c)return source
     c.drawImage(source,0,0)
     try{
       const pixels=c.getImageData(0,0,w,h)
-      c.putImageData(recolor(pixels,kind,season),0,0)
+      if(layouts[kind]){
+        grove??=splitTrees(pixels,kind)
+        c.putImageData(assemble(pixels,grove,season),0,0)
+      }else c.putImageData(recolor(pixels,kind,season),0,0)
     }catch(e){
       if(e.name!=='SecurityError')throw e
       // Static mirrors without anonymous CORS still display the original art.
       cache.set(source,{blocked:true})
       return source
     }
-    cache.set(source,{season,kind,canvas})
+    cache.set(source,{season,kind,canvas,grove})
     return canvas
   }
-  return {foliage,recolor}
+  return {foliage,recolor,splitTrees,crown,assemble}
 }
 export const {foliage,recolor}=makeFoliage()

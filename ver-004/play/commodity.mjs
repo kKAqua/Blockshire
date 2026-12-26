@@ -1,9 +1,9 @@
 // Only discover the round market through the verified SEED contract. A new
 // session cannot use the earlier fixed-price store for pooled commodities.
-import {beerAbi,readBeer} from './beer.mjs?v=a0150906b67faab4'
-import {vitalityAbi,readVitals,foodIds} from './vitality.mjs?v=a0150906b67faab4'
-import {mealNames} from './tavern.mjs?v=a0150906b67faab4'
-import {deliveryIds,deliveryThreshold} from './monetary.mjs?v=a0150906b67faab4'
+import {beerAbi,readBeer} from './beer.mjs?v=d0e6912ec8e88427'
+import {vitalityAbi,readVitals,foodIds} from './vitality.mjs?v=d0e6912ec8e88427'
+import {mealNames} from './tavern.mjs?v=d0e6912ec8e88427'
+import {deliveryIds,deliveryThreshold} from './monetary.mjs?v=d0e6912ec8e88427'
 const villageAbi=[...vitalityAbi,...beerAbi,
   'function demandRules() view returns(uint16,uint16,uint64)',
   'function policy() view returns(address)',

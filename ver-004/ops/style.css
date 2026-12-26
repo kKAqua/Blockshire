@@ -436,6 +436,9 @@ table .flex {
   object-fit: contain;
   padding: 3px;
 }
+.thumb[src*="/editor/art/estate/farm-004-"] {
+  object-fit: contain;
+}
 label {
   display: grid;
   gap: 6px;

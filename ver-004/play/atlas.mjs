@@ -1,10 +1,10 @@
-import {foliage} from './world/foliage.mjs?v=a0150906b67faab4'
+import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=d0e6912ec8e88427'
+import {foliage} from './world/foliage.mjs?v=d0e6912ec8e88427'
 
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.
 const W=1536,H=1024
 export const world=new URL('./woodlands-873a94940.webp',import.meta.url).href
-const artRoot=new URL('../../editor/art/',import.meta.url)
 const houses=['cabin','hall','tree']
 // Farm IDs follow the inventory, not the order of the trails on the map.
 const regions=['plains','coast','highlands']
@@ -217,24 +217,29 @@ async function load(src){
   }catch{return null}
 }
 
-// The inset uses the actual equipped estate, including the player's nine plots.
-function inset(c,img,plots){
-  const {width:w,height:h}=c.canvas
-  c.drawImage(img,0,0,w,h)
-  if(!plots)return
-  const tile=(x,y,r,fill)=>{
-    c.fillStyle=fill
-    c.beginPath()
-    c.moveTo(x-r,y);c.lineTo(x,y-r/2);c.lineTo(x+r,y);c.lineTo(x,y+r/2);c.fill()
+// Houses and repairs belong to individual farm tokens. A second farm of the
+// same type must never borrow the active farm's bridge or plantings.
+function farmFrames(ctx,homes){
+  const {state,c}=ctx,previews=createFarmPreviews(ctx.art),repairs=new Map()
+  const season=Number(state?.live?.calendar?.season??state?.calendar?.season??1)
+  async function farm({farm,key,season:when=season}){
+    const house=slot(homes?.assigned.get(key)?.design)??slot(state?.journey?.draws?.[1]?.equipped)??0
+    const selected=key==null||key===state?.farmRoster?.active
+    const options={farm,key,house,season:when}
+    if(ctx.farmStatus&&key!=null)return previews.farm({...options,...ctx.farmStatus(key)})
+    if(selected){
+      options.plots=state?.journey?.garden?.plots
+      options.repaired=state?.ranch?.camp?.repaired
+    }
+    if(options.repaired==null&&key!=null&&c?.Habitat?.repairedFarm){
+      try{
+        if(!repairs.has(key))repairs.set(key,c.Habitat.repairedFarm(BigInt(key),{blockTag:state.blockTag}))
+        options.repaired=await repairs.get(key)
+      }catch{return null}
+    }
+    return previews.farm(options)
   }
-  for(let n=0;n<9;n++){
-    const i=n%3,j=Math.floor(n/3),x=w*.60+(i-j)*w*.05,y=h*.50+(i+j-2)*w*.025,p=plots[n]
-    tile(x,y,w*.051,'#d99956')
-    tile(x,y,w*.044,'#703723')
-    if(!p?.used||p.dead)continue
-    tile(x,y-3,w*.037,'#95d945')
-    if(p.mature)tile(x,y-8,w*.026,'#ffd75a')
-  }
+  return {farm,estateArt:previews.estateArt}
 }
 
 const closed=p=>p.access==='locked'||p.access==='unbound'
@@ -332,35 +337,25 @@ export function renderAtlas(host,ctx){
   action.type=ranch.type='button'
   let original,img,active,armed
   let season=Number(ctx.state?.live?.calendar?.season??ctx.state?.calendar?.season??1)
-  const previews=new Map(),seals=[]
-  function estateArt(path){
-    if(!previews.has(path)){
-      const fallback=new URL(path,artRoot).href,src=ctx.art?.[path]
-      const custom=typeof src==='string'&&(src.startsWith(artRoot.href)||/^data:image\/(png|webp|jpeg);base64,/.test(src))
-      previews.set(path,custom&&src!==fallback?load(src).then(a=>a||load(fallback)):load(fallback))
-    }
-    return previews.get(path)
-  }
+  const previews=farmFrames(ctx,homes),seals=[]
+  let request=0
   const target=p=>p.equipped?.length>1&&p===armed?Number(copy.value):
     p.equipped?.includes(ctx.state.farmRoster?.active)?ctx.state.farmRoster.active:p.equipped?.[0]
   function preview(p,kind=ctx.sceneKind==='ranch'&&p.current?'ranch':'farm'){
+    const at=++request
     const g=thumb.getContext?.('2d')
     if(!g||!img||!p.edge)return
     const xs=p.edge.filter((_,i)=>!(i%2))
     const w=Math.max(230,Math.max(...xs)-Math.min(...xs)+60),h=w*2/3
     g.drawImage(img,p.x-w/2,p.y-h/2,w,h,0,0,thumb.width,thumb.height)
     if(p.access!=='equipped')return
-    const i=kind==='ranch'?1:0
-    const house=homes?.assigned.get(target(p))
-    const path=house?layersFor(p.region,slot(house.design)??0)[i]:p.layers[i]
-    if(!path)return
+    if(!p.layers.length)return
     thumb.dataset.kind=kind
-    estateArt(path).then(a=>{
-      if(a&&thumb.isConnected&&(active||here)===p&&thumb.dataset.kind===kind&&house===homes?.assigned.get(target(p))){
-        const selected=!p.equipped||target(p)===ctx.state.farmRoster?.active
-        const scene=p.region===0?foliage(a,kind+'0',season,house?slot(house.design):0):a
-        inset(g,scene,i===0&&selected?ctx.state?.journey?.garden?.plots:undefined)
-      }
+    const frame=kind==='ranch'?previews.estateArt(p.layers[1]).then(a=>a&&p.region===0?foliage(a,'ranch0',season):a):
+      previews.farm({farm:p.region,key:target(p),season})
+    frame.then(a=>{
+      if(!a||!thumb.isConnected||at!==request||(active||here)!==p)return
+      g.drawImage(a,0,0,thumb.width,thumb.height)
     })
   }
   function visit(p,kind){
@@ -463,17 +458,19 @@ export function renderAtlas(host,ctx){
       if(p.y<275)pin.dataset.north='yes'
       if(p.x<330)pin.dataset.side='left'
       if(p.x>W-330)pin.dataset.side='right'
-      const seal=add(pin,p.region===0?'canvas':'span','atlas-seal')
+      const seal=add(pin,'canvas','atlas-seal')
       seal.setAttribute('aria-hidden','true')
-      if(p.region===0&&c&&typeof Image!=='undefined'){
-        seal.width=240;seal.height=160;seal.style.objectFit='cover'
-        estateArt(p.layers[0]).then(a=>{
-          if(!a||!seal.isConnected)return
-          const paint=()=>inset(seal.getContext('2d'),foliage(a,'farm0',season))
-          seals.push(paint)
-          paint()
-        })
-      }else if(p.layers[0])seal.style.backgroundImage='url("'+new URL(p.layers[0],artRoot).href+'")'
+      if(p.layers.length&&c&&typeof Image!=='undefined'){
+        seal.width=240;seal.height=160;seal.style.objectFit='contain'
+        const paint=()=>{
+          const when=season
+          previews.farm({farm:p.region,key:target(p),season}).then(a=>{
+            if(a&&seal.isConnected&&when===season)seal.getContext('2d').drawImage(a,0,0,seal.width,seal.height)
+          })
+        }
+        seals.push(paint)
+        paint()
+      }
     }
     if(p.current)pin.setAttribute('aria-current','location')
     if(closed(p)){
@@ -549,6 +546,7 @@ export function renderFarmBag(host,ctx){
   const roster=ctx.state?.farmRoster
   if(!roster)return
   const homes=housePlan(roster,ctx.rows)
+  const previews=farmFrames(ctx,homes)
   const farms=rosterFarms(roster,ctx.rows,homes).filter(f=>f.quantity)
   if(!farms.length)return
   const total=roster.equipped.length,limit=roster.limit??3,perType=roster.perType??1
@@ -607,7 +605,9 @@ export function renderFarmBag(host,ctx){
     if(farm.image){
       const img=add(heading,'img','')
       img.alt=''
-      img.src=farm.image
+      const key=farm.ready.includes(roster.active)?roster.active:farm.ready[0]
+      if(key!=null&&farm.region!=null)farmPicture(previews,{farm:farm.region,key})(img)
+      else img.src=farm.image
     }
     const info=add(heading,'div','')
     add(info,'strong','',label)

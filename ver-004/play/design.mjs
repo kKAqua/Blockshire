@@ -1,7 +1,7 @@
 // Read-only bridge. Editor layouts and Studio artwork cannot supply game actions,
 // collection IDs, loadouts, prices, conditions for rewards or transaction data.
-import published from './design/published.mjs?v=a0150906b67faab4'
-import wildlife from './design/wildlife.mjs?v=a0150906b67faab4'
+import published from './design/published.mjs?v=d0e6912ec8e88427'
+import wildlife from './design/wildlife.mjs?v=d0e6912ec8e88427'
 
 const DB='blockshire:qa002:toolbox:v1'
 const PROJECT='BlockShire.Editor.1'
@@ -68,6 +68,10 @@ function install(art,cast,base,a){
   const path=files.get(base.image)
   if(path){
     if(raster(a?.image))art[path]=a.image
+    // Keep the Editor's native keys, but show the current crossing and pier
+    // on unmodified Genesis cards. Never rewrite the shared catalog or token URI.
+    else if(/^Farms\/1\/[012]$/.test(base.key)&&base.image==='estate/200'+base.id+'.webp')
+      art[path]=absolute('estate/farm-004-'+base.id+'.webp')
     art[studio(base,'image')]=art[path]
     if(a&&base.key==='Items/1/7000')art['items/tools/fertilizer.png']=art[path]
   }else if(base.collection==='Items'&&[7004,7005,7006].includes(base.id)){
