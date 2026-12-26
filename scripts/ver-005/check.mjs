@@ -30,8 +30,23 @@ try{
   const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata',
     'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
-  run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
-  run(process.execPath,['scripts/check-contracts.mjs'],contracts)
+  try {
+    run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
+  } finally {
+    // Always show bytecode headroom, including on a failed integration test.
+    for (const [file,contract] of Object.entries({
+      Genesis:'Genesis',EstateFactory:'EstateFactory',Wildlife:'Wildlife',RoundFactory:'RoundFactory',
+      Homestead:'Homestead',FarmBalance:'FarmBalance',FarmSupport:'FarmSupport',VaultFactory:'VaultFactory',
+      Workshop:'WorkshopFactory',GameEngine:'GameEngine',AnimalLife:'AnimalNFT'
+    })) {
+      try {
+        const json=JSON.parse(readFileSync(join(contracts,'out',file+'.sol',contract+'.json'),'utf8'))
+        console.log('bytecode',contract,'runtime',(json.deployedBytecode.object.length-2)/2,
+          'creation without args',(json.bytecode.object.length-2)/2)
+      } catch(error) { if(error.code!=='ENOENT') throw error }
+    }
+    run(process.execPath,['scripts/check-contracts.mjs'],contracts)
+  }
 }finally{
   rmSync(root,{recursive:true,force:true})
 }

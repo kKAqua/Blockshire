@@ -45,8 +45,7 @@ contract Furniture is ShopCollection {
     }
 
     function _valid(uint256 item) internal pure override returns (bool) {
-        // Only the finalized Studio catalog may be issued in this release.
-        return item > 1000 && item <= 1064;
+        return item > 1000 && item <= 1255;
     }
 
     function issued(uint256 house) public view returns (bool) {
@@ -192,10 +191,25 @@ contract Furniture is ShopCollection {
         if (count != 0) _deliver(from, to, props);
     }
 
+    /// The default art stays immutable. Only the bound pieces travel with the house.
+    function extraTraits(uint256 id) external view returns (string memory) {
+        (uint256 version, uint32[] memory props) = layout(id);
+        uint256 attached;
+        for (uint256 i; i < props.length; ++i) attached += props[i] >> 31;
+        return string.concat(
+            ',{"trait_type":"Interior Revision","value":', Strings.toString(version),
+            '},{"trait_type":"Furniture Count","value":', Strings.toString(props.length),
+            '},{"trait_type":"Bound Furniture","value":', Strings.toString(attached),
+            '},{"trait_type":"Bed","value":"', interiors[id].bed ? "Yes" : "No", '"}');
+    }
+
     function uri(uint256 item) public pure override returns (string memory) {
         if (!_valid(item)) revert InvalidPlacement();
+        // Keep the original path for the reserved, not-yet-finalized designs.
+        string memory art = item <= 1064 ? StudioArt.cover("Furniture", item)
+            : string.concat("https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/", Strings.toString(item), ".png");
         bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture #', Strings.toString(item),
-            '","image":"', StudioArt.cover("Furniture", item),
+            '","image":"', art,
             '","description":"Place in a house and choose whether it travels with the house.",',
             '"attributes":[{"trait_type":"Collection","value":"Furniture"},{"trait_type":"Design","value":',
             Strings.toString(item - 1000), '}]}');

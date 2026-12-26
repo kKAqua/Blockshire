@@ -186,6 +186,7 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableNFT {
 
     function invalidateListing(address player, uint256 id) external onlyIssuer {
         ++outflow[player][id];
+        emit MetadataUpdate(id);
     }
 
     function mint(address player, uint256 tokenId) external onlyIssuer {

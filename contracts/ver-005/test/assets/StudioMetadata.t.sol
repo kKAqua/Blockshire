@@ -163,8 +163,9 @@ contract StudioMetadataTest is FarmScenario {
         Furniture furniture = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(home.houses(), game)));
         _check(clothes.uri(105), string.concat(root, "Apparel/105.png"));
         _check(furniture.uri(1064), string.concat(root, "Furniture/1064.png"));
+        _check(furniture.uri(1255), "https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/1255.png");
         vm.expectRevert(Furniture.InvalidPlacement.selector);
-        furniture.uri(1065);
+        furniture.uri(1256);
     }
 
     function testAnimalInheritsBreedArt() public {
