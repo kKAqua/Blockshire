@@ -31,7 +31,7 @@ import {repeatOperation} from './repeat.mjs?v=975a01ec41daf4e2'
 
 import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=975a01ec41daf4e2'
-import {showWish} from './plaza-wish.mjs?v=tabs-5eed6bd719'
+import {showWish} from './plaza-wish.mjs?v=008d5ce981d7'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=tabs-5eed6bd719'
 
 const $=id=>document.getElementById(id)
@@ -724,7 +724,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=south-17fc43f72')
+    const {startPractice}=await import('./editor-training.mjs?v=dbf72d710cf5')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=975a01ec41daf4e2')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

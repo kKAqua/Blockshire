@@ -17,7 +17,7 @@ import {createArrival} from './chain-arrival.mjs?v=south-17fc43f72'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=476245585a3f'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=d0c153f1d241'
 import {capability} from './rc7-batch.mjs?v=23f193411a56'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
@@ -32,7 +32,7 @@ import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
 import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
-import {showWish} from './plaza-wish.mjs?v=tabs-5eed6bd719'
+import {showWish} from './plaza-wish.mjs?v=008d5ce981d7'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=tabs-5eed6bd719'
 
 const $=id=>document.getElementById(id)
@@ -809,7 +809,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=south-17fc43f72')
+    const {startPractice}=await import('./training.mjs?v=69ed1f31ae2a')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
