@@ -25,7 +25,8 @@ export function downloadName(file,m,now=Date.now()){
     '未知的下载类型')
   const parts=['BlockShire',releaseTag,'BaseSepolia',file.slice(0,-5)]
   if(isHexString(m?.roundId,32)){
-    parts.push('R'+m.roundId.slice(2,10).toLowerCase())
+    const offset=/^0x0{24}/i.test(m.roundId)?26:2
+    parts.push('R'+m.roundId.slice(offset,offset+8).toLowerCase())
     if(file==='manifest.json')parts.push('base-22')
     if(file==='progress.json' || file==='deployment.json')
       parts.push('step-'+String(allReceipts(m).length).padStart(2,'0')+'-of-25')

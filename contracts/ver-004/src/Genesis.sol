@@ -343,15 +343,18 @@ contract Genesis is Admission, Metadata {
         emit Resolved(id, tokenId);
         if (attributes.controller() == address(0)) return;
         // Keep enough gas to lock every remaining result even on reverse callbacks.
-        uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
-        if (gasleft() > reserve + 140_000) {
-            uint256 stipend = gasleft() - reserve - 8000;
-            // A complete redraw may switch the active farm after minting.
-            uint256 cap = replacing[draw.player] != 0 ? 1_850_000 : 850_000;
-            if (stipend > cap) stipend = cap;
-            try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
-                return;
-            } catch {}
+        // queued - assigned is at most CAPACITY, so the reserve never overflows.
+        unchecked {
+            uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
+            if (gasleft() > reserve + 140_000) {
+                uint256 stipend = gasleft() - reserve - 8000;
+                // A complete redraw may switch the active farm after minting.
+                uint256 cap = replacing[draw.player] != 0 ? 1_850_000 : 850_000;
+                if (stipend > cap) stipend = cap;
+                try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
+                    return;
+                } catch {}
+            }
         }
         emit DeliveryDeferred(id, draw.player);
     }
@@ -389,11 +392,14 @@ contract Genesis is Admission, Metadata {
             uint256 first = replacing[player];
             if (first != 0) {
                 // The three reservations are consecutive and cannot be overwritten.
-                if (draws[first].state != State.Minted || draws[first + 1].state != State.Minted ||
-                    draws[first + 2].state != State.Minted) return;
-                delete replacing[player];
-                try homestead.equipTrio(player, draws[first].tokenId, draws[first + 1].tokenId,
-                    draws[first + 2].tokenId) {} catch { emit StarterSkipped(id, player); }
+                // All three checked increments of requestCount already succeeded.
+                unchecked {
+                    if (draws[first].state != State.Minted || draws[first + 1].state != State.Minted ||
+                        draws[first + 2].state != State.Minted) return;
+                    delete replacing[player];
+                    try homestead.equipTrio(player, draws[first].tokenId, draws[first + 1].tokenId,
+                        draws[first + 2].tokenId) {} catch { emit StarterSkipped(id, player); }
+                }
                 return;
             }
             uint256 left = gasleft();

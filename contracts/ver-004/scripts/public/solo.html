@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://sepolia.base.org; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>BlockShire · Ver. 004 RC7 一次签名部署</title>
+<link rel="stylesheet" href="./solo.css">
+</head>
+<body>
+<header><strong><svg viewBox="0 0 16 16" width="37" height="37" aria-hidden="true"><path fill="#14563d" d="M1 7h2V5h2V3h2V1h2v2h2v2h2v2h2v2h-2v6H3V9H1z"/><path fill="#a6d176" d="M5 8h2V6h2v2h2v5H5z"/><path fill="#14563d" d="M7 10h2v4H7z"/><path fill="#cd8328" d="M12 2h3v2h-3z"/></svg>BlockShire</strong><span>Base Sepolia · 84532</span></header>
+<main>
+<div class="title"><small>VER. 004　/　RC7</small><h1>一次签名部署</h1><p>管理员确认一次，浏览器自动部署全部合约、完成绑定、交回权限并核验。</p></div>
+<div class="grid">
+<section>
+<div id="setup">
+<h2>部署设置</h2>
+<label>管理员钱包<select id="wallet"><option>请使用已安装 MetaMask 的 Chrome</option></select></label>
+<label>创世配置<select id="preset"><option value="dashboard">Dashboard 定稿 · 1×</option><option value="original">原始配置 · 1×</option></select></label>
+<div class="pair"><label>随机数总预算<input inputmode="decimal" id="budget" value="0.0039"></label><label>单次费用上限<input inputmode="decimal" id="limit" value="0.0001"></label></div>
+<p>使用 Base Sepolia 现有的测试 USDC。新建独立轮次，原部署不变。</p>
+<button id="connect" disabled>连接钱包并预检</button>
+</div>
+<div id="summary" hidden>
+<h2>本轮部署</h2>
+<dl><dt>随机数预算</dt><dd id="funds"></dd><dt>临时 Gas 预算</dt><dd id="gas"></dd><dt>转入总计</dt><dd id="total"></dd></dl>
+<p>单位为测试 ETH，另付首笔交易 Gas。临时账户仅在本浏览器中使用，权限限于执行本轮固定步骤。完成后自动退回可用 Gas 余额，可能留有零头。</p>
+<div class="addr">管理员<code id="admin"></code>部署合约<code id="session"></code>临时 Gas 账户<code id="payer"></code></div>
+<a id="root" target="_blank" rel="noopener noreferrer" hidden>查看启动交易 ↗</a>
+</div>
+<div role="status" id="status">使用 Chrome 普通窗口。开始后请保持页面打开，完成前勿清除网站数据。</div>
+<button id="start" hidden>确认一次并开始部署</button>
+<button id="retry" hidden>继续自动核验</button>
+<button id="download" hidden disabled>下载完整部署记录</button>
+<p id="notice"></p>
+</section>
+<section class="timeline">
+<div class="between"><h2>自动执行</h2><b id="fraction">0 / 25</b></div>
+<progress value="0" max="25"></progress>
+<ol></ol>
+<div id="check">待核验合约、资金与权限</div>
+</section>
+</div>
+</main>
+<script type="module" src="./solo-page.mjs"></script>
+</body></html>

@@ -5,7 +5,7 @@ import {drawAbi} from './draw.mjs'
 import {rosterAbi} from './farm-roster.mjs'
 import {readOnboarding, prepareStart, onboardingView} from './onboarding.mjs?v=usdc1'
 import { BrowserProvider, Contract, formatEther, getAddress, keccak256, ZeroAddress } from 'ethers'
-import { network, verifyLive, chains, check, physicalRoles, circleUSDC, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
+import { network, verifyLive, validGenesisReceipt, chains, check, physicalRoles, circleUSDC, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 import { icon } from './icons.mjs'
 
 // No user-provided ABIs, RPC endpoints, arbitrary calls or unrestricted approvals.
@@ -25,12 +25,12 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 1 && m.tag === 'ver-004-rc6' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.speed === 1 && m.tag === 'ver-004-rc7' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
     && m.addresses.USDC && (m.profile === 'local' || m.addresses.USDC === circleUSDC)
     && m.addresses.EstateFactory && m.addresses.FarmSupport && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.length === publicActions.length + (m.profile === 'local' ? 1 : 0)
     && (m.profile === 'local' ? ['Wrapper',...publicActions] : publicActions).every((action,i)=>m.receipts[i]?.action===action && m.receipts[i]?.hash),
-    'Choose a completed Ver. 004 RC6 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 004 RC7 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress),
@@ -127,7 +127,7 @@ async function openPlayer(wallet, data, manifest) {
     await verifyLive(provider, manifest.profile, manifest, data.abi)
     const creation = manifest.receipts.find(r => r.action === 'Genesis')
     const receipt = await provider.getTransactionReceipt(creation.hash)
-    check(receipt?.status === 1 && receipt.contractAddress === a.Genesis, 'The Genesis deployment receipt does not match.')
+    check(validGenesisReceipt(manifest, receipt), 'The Genesis deployment receipt does not match.')
     const c = Object.fromEntries(Object.keys(data.abi).map(n => [n,new Contract(a[n], data.abi[n], provider)]))
     // Resolve child contracts from verified parents. Onboarding reads these
     // at the same block as the primary ERC-721 selections.
@@ -233,7 +233,7 @@ function mount(data) {
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 004 RC6'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 004 RC7'
     $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+s.speed+'× speed  ·  '+money(s.balance)+' SEED'
       : 'Grow crops, help your neighbors and earn SEED.'
     $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'

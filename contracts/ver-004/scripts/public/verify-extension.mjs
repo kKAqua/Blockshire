@@ -12,7 +12,7 @@ const primary = ['Genesis','GenesisCharacters','Houses','Homestead','Seed','Offi
 // Only the five constructor-bound addresses can differ from the compiled pool.
 // The four public values are also verified through getters. The remaining value
 // is the private vault. Check every occurrence, including duplicate references.
-function poolHash(artifact,code,a) {
+export function poolHash(artifact,code,a) {
   const {object,immutableReferences}=artifact.deployedBytecode
   const refs=Object.values(immutableReferences??{})
   const expected=new Set([a.Genesis,a.Homestead,a.Seed,a.OfficialStore,a.ItemVault].map(x=>zeroPadValue(x,32)))
@@ -65,7 +65,7 @@ async function anchor(provider,m,blockTag) {
   }
 }
 
-async function checkLinks(provider,m,abi,blockTag,expected) {
+export async function checkLinks(provider,m,abi,blockTag,expected) {
   const a=m.addresses, at={blockTag}
   const game=new Contract(a.Genesis,abi.Genesis,provider)
   const characters=new Contract(a.GenesisCharacters,abi.GenesisCharacters,provider)

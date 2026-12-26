@@ -10,7 +10,7 @@ import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
 import {validPlan,verifyTargets} from './actions.mjs?v=buyback1'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../deploy-core.mjs'
+import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActions} from '../deploy-core.mjs'
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../onboarding.mjs'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs'
 import {bindPaidDraw,hasMail} from './release.mjs?v=multifarm1'
@@ -51,7 +51,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc6' && m.receipts.length===publicActions.length &&
+  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc7' && m.receipts.length===publicActions.length &&
     m.addresses?.BalanceFactory && m.addresses.USDC===circleUSDC,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
@@ -157,8 +157,7 @@ async function verify(provider, m, c, abi, report) {
   check(cap===240000n*10n**18n&&supply>0n&&supply<=cap,'The published SEED supply could not be confirmed.')
   const creation=m.receipts.find(r=>r.action==='Genesis')
   const receipt=await provider.getTransactionReceipt(creation.hash)
-  check(receipt?.status===1 && receipt.contractAddress===m.addresses.Genesis && receipt.blockHash===creation.blockHash,
-    'The game deployment could not be verified.')
+  check(validGenesisReceipt(m,receipt),'The game deployment could not be verified.')
 }
 
 export async function loadState(c,a,account,provider,rows,selection) {
@@ -241,7 +240,7 @@ export async function loadState(c,a,account,provider,rows,selection) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
-const txKey=who=>'bs:84532:004-rc6:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc7:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -253,7 +252,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc6','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc7','Wallet play is unavailable in practice.')
   const {data}=assets, m={...assets.m}, a={...m.addresses}
   let session
   const req=(method,params=[])=>wallet.request({method,params})

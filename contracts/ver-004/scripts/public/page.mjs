@@ -90,7 +90,7 @@ function review(action,tx,state) {
 async function main() {
   check(window.top===window.self && window.isSecureContext,'请在独立的 HTTPS 页面打开部署工具')
   const local=['localhost','127.0.0.1'].includes(location.hostname)
-  check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/rc6/usdc-deploy/')),'该页面只允许在项目发布位置运行')
+  check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/rc7/usdc-deploy/')),'该页面只允许在项目发布位置运行')
   check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
   check(descriptions.every(Boolean) && publicActions.length===Object.keys(actionLabels).length && actions.length===$('progress').max,'部署步骤不一致')
   const readPublic=async path=>{
@@ -198,7 +198,7 @@ async function main() {
     if(!$('recoverTx').hidden && $('recoverHash').value.trim())active=false
     if((record?.extension?.pending||record?.sending)&&!busy)$('recovery').open=true
     $('save').disabled=!record
-    $('save').textContent=completed?'下载完整记录 · Ver. 004 RC6':'下载进度 · Ver. 004 RC6'
+    $('save').textContent=completed?'下载完整记录 · Ver. 004 RC7':'下载进度 · Ver. 004 RC7'
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
     if(!completed){

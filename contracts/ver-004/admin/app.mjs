@@ -296,7 +296,7 @@ function render() {
   document.title = pages[page][1] + ' · BlockShire Admin'
   app.innerHTML =
     '<header class="mast"><div class="mast-inner"><a class="brand" href="../toolbox/" title="返回工具箱"><img alt="" src="'+
-    esc(data.logo)+'"><span>BlockShire<small>VER. 004 RC6</small></span></a>'+
+    esc(data.logo)+'"><span>BlockShire<small>VER. 004 RC7</small></span></a>'+
     '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
     '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
     (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
@@ -622,7 +622,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 004 RC6</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 004 RC7</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -3714,7 +3714,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 004 RC6 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换沙盒数据，保留部署草稿。',
+    '选择与此运营台版本匹配的 Ver. 004 RC7 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换沙盒数据，保留部署草稿。',
     true,
   )
   if (!choices.length) {
@@ -4129,7 +4129,7 @@ document.addEventListener('click', (e) => {
       case 'saveWorkspacePlan': {
         const hash=digest(), stale=outstanding(window.BS,s.rows)
         const revisions=s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/')
-        return editor('保存 Ver. 004 RC6 部署草稿', notice('用当前初始配置更新本浏览器的部署草稿和工具箱属性。不会保存临时沙盒操作，也不会发起交易。')+
+        return editor('保存 Ver. 004 RC7 部署草稿', notice('用当前初始配置更新本浏览器的部署草稿和工具箱属性。不会保存临时沙盒操作，也不会发起交易。')+
           (stale.length?notice('本次将确认 '+stale.length+' 款新定稿的引用版本。'+stale.map(r=>esc(r.zh)+' v'+r.studioRev).join('、'),true):'')+
           '<p class="mono">'+esc(hash)+'</p>',async()=>{
             if(revisions!==s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/'))throw Error('Studio 定稿已更新，请重新核对。')
@@ -4149,7 +4149,7 @@ document.addEventListener('click', (e) => {
         const stored=window.BS?.read?.('admin',releaseTag)
         if(stored&&(stored.schema!==1||digest(stored.plan)!==stored.digest))throw Error('版本草稿校验失败')
         const saved = stored?.plan ?? await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 004 RC6 工具箱草稿（摘要 '+digest(saved)+'）',versionOf(window.BS))
+        return resetPlan(saved,'Ver. 004 RC7 工具箱草稿（摘要 '+digest(saved)+'）',versionOf(window.BS))
       }
       case 'importPlan':
         return importPlan()

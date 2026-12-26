@@ -94,7 +94,7 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   }}
   const load=async(tool,legacy='false')=>{
     const window={BS_CATALOG:[]},document={addEventListener(){},currentScript:{
-      src:'https://example.org/toolbox/bridge.js',dataset:{round:'ver-004-rc6',tool,bar:'off',legacy}}}
+      src:'https://example.org/toolbox/bridge.js',dataset:{round:'ver-004-rc7',tool,bar:'off',legacy}}}
     runInNewContext(read('../../../tools/toolbox/bridge.js'),{document,window,URL,location:{href:'https://example.org/'},
       indexedDB,structuredClone,addEventListener(){},console})
     await window.BS.ready
@@ -313,7 +313,7 @@ test('operating snapshot is explicit, versioned independently, and does not copy
   assert.deepEqual(next.totals,sandbox.totals)
   assert.deepEqual(next.plan.crops,sandbox.plan.crops)
   const writes=[]
-  const bs={writable:true,version:(topic,key)=>{assert.equal(topic,'operating');assert.equal(key,'ver-004-rc6');return 4},
+  const bs={writable:true,version:(topic,key)=>{assert.equal(topic,'operating');assert.equal(key,'ver-004-rc7');return 4},
     savePlan:()=>assert.fail('must not write Genesis'),saveOperating:async(value,version)=>writes.push({value,version})}
   await assert.rejects(publishOperating(bs,live,record,3),/重新预览/)
   await assert.rejects(publishOperating({...bs,writable:false},live,record,4),/不可写/)

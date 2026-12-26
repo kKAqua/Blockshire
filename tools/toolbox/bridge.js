@@ -6,7 +6,7 @@
   const script = document.currentScript
   const root = new URL('.', script.src)
   const tool = script.dataset.tool || 'home'
-  const release='ver-004-rc6'
+  const release='ver-004-rc7'
   const legacy=script.dataset.legacy==='true'
   const dbName = 'blockshire:qa002:toolbox:v1'
   const url = path => new URL(path,root).href
@@ -106,7 +106,7 @@
   const getRow = (topic,key) => rows.get(rowKey(topic,key))
   const current = key => houseView(getRow('final', key)?.value.at(-1) ?? assets.get(key))
   const history = key => [...(getRow('final',key)?.value || [])].reverse().concat(assets.has(key)?[assets.get(key)]:[]).map(houseView)
-  // Keep legacy deployments isolated. Only current consumers see the RC6 projection.
+  // Keep legacy deployments isolated. Only current consumers see the RC7 projection.
   // An operating preview is separate from both a signed round and a Genesis draft.
   const breedPrices=[45,165,105,95,55,125,145,185,155,200,240]
   const farmKeys=[...Array.from({length:16},(_,i)=>3000+i),...breedPrices.map((_,i)=>5000+i)]

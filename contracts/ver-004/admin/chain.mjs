@@ -5,7 +5,7 @@ import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=usdc1'
 import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs'
 import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, getCreateAddress, zeroPadValue, id as topicHash } from 'ethers'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from '../scripts/deploy-core.mjs?v=usdc1'
+import { verifyLive, validGenesisReceipt, network, check, physicalRoles, circleUSDC } from '../scripts/deploy-core.mjs?v=usdc1'
 import {
   initial, animalTermsArgs, animalStages, units, decimal,
   holders,custody,withdrawalMethods,custodyUnits,
@@ -628,7 +628,7 @@ export async function snapshot(data, m, p, c, account) {
   const header = await p.getBlock(blockTag)
   const creation = m.receipts.find((x) => x.action === 'Genesis')
   const receipt = await p.getTransactionReceipt(creation.hash)
-  check(receipt?.contractAddress === a.Genesis && receipt.status === 1, '部署收据与轮次不符')
+  check(validGenesisReceipt(m, receipt), '部署收据与轮次不符')
   const watched = [
     ...groups, 'Homestead', 'Genesis', 'GenesisPlan', 'MintController', 'AttributeRegistry', 'TalentBook',
     'FarmBalance', 'Habitat', 'TalentLogic', 'OfficialStore', 'NpcBoard', 'RoundPolicy', 'Marketplace',
@@ -756,12 +756,12 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-004-rc6' && m.speed === 1 &&
+      m.schema === 1 && m.tag === 'ver-004-rc7' && m.speed === 1 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard && m.addresses.USDC &&
       (m.chainId===31337||addr(m.addresses.USDC)===circleUSDC) &&
       m.addresses.RoundPolicy,
-    '仅支持 Ver. 004 RC6 部署清单',
+    '仅支持 Ver. 004 RC7 部署清单',
   )
   account = addr(account)
   m = {...m, addresses:Object.freeze({...m.addresses}), codeHashes:Object.freeze({...m.codeHashes})}

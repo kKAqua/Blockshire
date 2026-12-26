@@ -181,7 +181,7 @@ test('a timeout during submission with no ID requires manual review, including a
   methods.wallet_sendCalls=fault(-32000)
   await assert.rejects(send(),{pending:true,id:null})
   assert.equal(store.get(previous),JSON.stringify({id}))
-  assert.ok(store.has('blockshire:ver-004-rc6:84532:batch:v1:'+account))
+  assert.ok(store.has('blockshire:ver-004-rc7:84532:batch:v1:'+account))
   const fresh=await import('../game/batch.mjs?reloaded')
   assert.deepEqual(fresh.pendingBatch(account),{id:null})
   await assert.rejects(fresh.sendBatch(wallet,account,calls),{pending:true,id:null})

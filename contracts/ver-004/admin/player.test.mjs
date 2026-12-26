@@ -9,7 +9,7 @@ addresses.USDC='0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const abi = Object.fromEntries(nameList.map(name=>[name,[]]))
 
 test('player manifest rejects unknown chains, incomplete wiring and duplicate addresses',()=>{
-  const m = {schema:1,profile:'sepolia',chainId:84532,speed:1,tag:'ver-004-rc6',addresses,codeHashes:{},
+  const m = {schema:1,profile:'sepolia',chainId:84532,speed:1,tag:'ver-004-rc7',addresses,codeHashes:{},
     receipts:publicActions.map((action,i)=>({action,hash:'0x'+(i+1).toString(16)}))}
   validateManifest(m,abi)
   const local={...addresses,USDC:'0x'+'7'.repeat(40)}

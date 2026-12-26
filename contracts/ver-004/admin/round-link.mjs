@@ -2,14 +2,14 @@
 // network, verifyLive, the Genesis receipt and the caller's own ABI.
 import { atomicGroups, circleUSDC, files, physicalRoles, publicActions } from '../scripts/deploy-core.mjs?v=usdc1'
 
-export const roundKey = 'blockshire:ver-004-rc6:usdc:completed:v1'
+export const roundKey = 'blockshire:ver-004-rc7:usdc:completed:v1'
 const workspace = 'blockshire:qa002:toolbox:v1'
 const contracts = [...Object.keys(files), 'Wrapper']
 const hash = x => typeof x === 'string' && /^0x[0-9a-fA-F]{64}$/.test(x)
 const address = x => typeof x === 'string' && /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0+$/.test(x)
 const wei = x => typeof x === 'string' && /^[1-9][0-9]{0,77}$/.test(x)
 function expect(ok) {
-  if (!ok) throw Error('Select a completed Ver. 004 RC6 deployment manifest.')
+  if (!ok) throw Error('Select a completed Ver. 004 RC7 deployment manifest.')
 }
 
 // Retain only contract configuration integers. Never copy arbitrary JSON,
@@ -37,11 +37,11 @@ function project(value, shape) {
 }
 
 export function publicRound(m) {
-  if (typeof m?.tag === 'string' && /^ver-(?:003-rc[1-5]|004-rc[1-5])$/.test(m.tag))
-    throw Error('此记录属于 Ver. ' + m.tag.slice(4,7) + ' ' + m.tag.slice(-3).toUpperCase() + '，无法导入 Ver. 004 RC6。请保留原进度，勿重发已提交的交易。')
+  if (typeof m?.tag === 'string' && /^ver-(?:003-rc[1-5]|004-rc[1-6])$/.test(m.tag))
+    throw Error('此记录属于 Ver. ' + m.tag.slice(4,7) + ' ' + m.tag.slice(-3).toUpperCase() + '，无法导入 Ver. 004 RC7。请保留原进度，勿重发已提交的交易。')
   const local = m?.profile === 'local'
   expect(m?.schema === 1 && (local || m.profile === 'sepolia') && m.chainId === (local ? 31337 : 84532))
-  expect(m.tag === 'ver-004-rc6')
+  expect(m.tag === 'ver-004-rc7')
   if (m.addresses?.MockUSDC || m.addresses?.MockUSDT)
     throw Error('旧版模拟币清单无法用于当前 USDC 轮次。请保留原记录，勿重发已提交的交易。')
   expect(m.speed === 1 && hash(m.roundId) && hash(m.genesisDigest) && wei(m.maxFeeWei))
@@ -227,7 +227,7 @@ async function records(ids) {
   } finally { db.close() }
 }
 
-const draftKey = 'blockshire:ver-004-rc6:draft:v1'
+const draftKey = 'blockshire:ver-004-rc7:draft:v1'
 
 // Persist only the reviewed deployment configuration. No wallet, receipts or session state.
 export function saveDraft(plan, digest) {
@@ -243,14 +243,14 @@ export async function sharedDraft(digest) {
   if (local != null) {
     const saved = JSON.parse(local)
     if (saved?.schema !== 1 || digest(saved.plan) !== saved.digest)
-      throw Error('Ver. 004 RC6 草稿与摘要不一致，请到运营后台核对并重新保存。')
+      throw Error('Ver. 004 RC7 草稿与摘要不一致，请到运营后台核对并重新保存。')
     return saved.plan
   }
   // Only art is shared with older workspaces. Deployment plans use a versioned record.
-  const [record] = await records(['admin:ver-004-rc6']).catch(() => [])
+  const [record] = await records(['admin:ver-004-rc7']).catch(() => [])
   const saved = record?.value
-  if (record?.topic !== 'admin' || record.key !== 'ver-004-rc6' || saved?.schema !== 1 || digest(saved.plan) !== saved.digest)
-    throw Error('本机没有可用的 Ver. 004 RC6 工具箱草稿。可导入 Ver. 004 RC6 的 genesis.json。')
+  if (record?.topic !== 'admin' || record.key !== 'ver-004-rc7' || saved?.schema !== 1 || digest(saved.plan) !== saved.digest)
+    throw Error('本机没有可用的 Ver. 004 RC7 工具箱草稿。可导入 Ver. 004 RC7 的 genesis.json。')
   return saved.plan
 }
 

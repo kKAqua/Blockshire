@@ -13,7 +13,7 @@ const sepoliaUSDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const hex = (n,digits=64) => '0x' + n.toString(16).padStart(digits,'0')
 function fixture(local=false) {
   return {
-    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:1,tag:'ver-004-rc6',roundId:hex(300),
+    schema:1,profile:local?'local':'sepolia',chainId:local?31337:84532,speed:1,tag:'ver-004-rc7',roundId:hex(300),
     maxFeeWei:'250000000', genesis:structuredClone(config),genesisDigest:hex(301),
     addresses:Object.fromEntries(names.map((n,i)=>[n,!local && n==='USDC' ? sepoliaUSDC : hex(i+1,40)])),
     codeHashes:Object.fromEntries(names.map((n,i)=>[n,hex(200+i)])),
@@ -53,7 +53,7 @@ test('reject a partial or mismatched round and preserve the last valid candidate
     assert.deepEqual(storedRound(env),fixture())
   }
 })
-test('RC6 requires the selected chain USDC layout and preserves older browser records',()=>{
+test('RC7 requires the selected chain USDC layout and preserves older browser records',()=>{
   const env=mockEnv()
   for (const local of [false,true]) {
     const m=fixture(local)
@@ -75,7 +75,7 @@ test('RC6 requires the selected chain USDC layout and preserves older browser re
     assert.throws(()=>publicRound(old),/USDC/)
     assert.equal(publishRound(old,env),false)
     assert.equal(env.saved.get(roundKey),saved)
-    const legacyKey='blockshire:ver-004-rc6:completed:v1'
+    const legacyKey='blockshire:ver-004-rc7:completed:v1'
     env.saved.set(legacyKey,saved)
     assert.equal(publishRound(m,env),true)
     assert.equal(env.saved.get(legacyKey),saved)
@@ -213,7 +213,7 @@ test('reject older deployments, obsolete fixed timers and incompatible speeds', 
   }
 })
 
-test('older checkpoints, complete manifests and browser data cannot replace Ver. 004 RC6 records',()=>{
+test('older checkpoints, complete manifests and browser data cannot replace Ver. 004 RC7 records',()=>{
   for (const [tag,priorKey] of [
     ['ver-004-rc1','blockshire:ver-004-rc1:completed:v1'],
     ['ver-004-rc2','blockshire:ver-004-rc2:completed:v1'],
@@ -267,7 +267,7 @@ test('receipt reuse is limited to complete atomic groups in a single block', () 
 
 test('only read a versioned Ver. 004 operating draft from the shared studio database',async t=>{
   const seen=[]
-  let record={id:'admin:ver-004-rc6',key:'ver-004-rc6',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
+  let record={id:'admin:ver-004-rc7',key:'ver-004-rc7',topic:'admin',value:{schema:1,plan:config,digest:'valid'}}
   const old=Object.getOwnPropertyDescriptor(globalThis,'indexedDB')
   const indexedDB={open(name){
     assert.equal(name,'blockshire:qa002:toolbox:v1')
@@ -302,7 +302,7 @@ test('only read a versioned Ver. 004 operating draft from the shared studio data
   await assert.rejects(sharedDraft(()=> 'valid'))
   record={...record,id:'admin',key:''}
   await assert.rejects(sharedDraft(()=> 'valid'))
-  assert.deepEqual(seen,Array(11).fill('admin:ver-004-rc6'))
+  assert.deepEqual(seen,Array(11).fill('admin:ver-004-rc7'))
 })
 
 test('Ver. 004 saves a separate deployment draft, rejects changed values and leaves active records alone',async t=>{
@@ -320,7 +320,7 @@ test('Ver. 004 saves a separate deployment draft, rejects changed values and lea
   storage.set('blockshire:ver-003-rc4:draft:v1','rc4 draft')
   storage.set('blockshire:ver-003-rc5:draft:v1','rc5 draft')
   storage.set('blockshire:ver-003-rc2:completed:v1','rc2 deployment')
-  assert.equal(roundKey,'blockshire:ver-004-rc6:usdc:completed:v1')
+  assert.equal(roundKey,'blockshire:ver-004-rc7:usdc:completed:v1')
   const localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
   Object.defineProperty(globalThis,'localStorage',{value:localStorage,configurable:true})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'localStorage',old);else delete globalThis.localStorage})
@@ -341,7 +341,7 @@ test('Ver. 004 saves a separate deployment draft, rejects changed values and lea
   assert.equal(storage.get('blockshire:ver-004-rc3:draft:v1'),'v4 rc3 draft')
   assert.equal(storage.get('blockshire:ver-004-rc4:draft:v1'),'v4 rc4 draft')
   assert.equal(storage.get('blockshire:ver-004-rc5:draft:v1'),'v4 rc5 draft')
-  assert.ok(storage.has('blockshire:ver-004-rc6:draft:v1'))
+  assert.ok(storage.has('blockshire:ver-004-rc7:draft:v1'))
   assert.equal(storage.get('blockshire:qa002:toolbox:v1'),'art')
   await assert.rejects(sharedDraft(()=> 'tampered'))
 })

@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
-import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {LaunchOwnership} from "../LaunchOwnership.sol";
 import {ReentrancyGuard} from "../ActionGuard.sol";
 import {VRFV2PlusWrapperConsumerBase} from "chainlink/vrf/VRFV2PlusWrapperConsumerBase.sol";
 import {VRFV2PlusClient} from "chainlink/vrf/libraries/VRFV2PlusClient.sol";
@@ -16,7 +16,7 @@ interface IRoundConsumer {
 
 /// @notice One native-funded VRF v2.5 relay per test round. No operator can supply a result.
 /// @dev A local ID is unique within its consumer only. A retry never buys another word.
-contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandomSource, Ownable2Step, ReentrancyGuard {
+contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandomSource, LaunchOwnership, ReentrancyGuard {
     enum State {
         Unknown,
         Pending,

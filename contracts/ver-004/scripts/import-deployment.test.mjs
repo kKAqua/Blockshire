@@ -3,17 +3,21 @@ import assert from 'node:assert/strict'
 import {mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {getAddress,keccak256} from 'ethers'
+import {getAddress,getCreateAddress,Interface,keccak256,zeroPadValue} from 'ethers'
 import {kitData} from './browser-kit.mjs'
-import {atomicGroups,balanceProxyRuntime,circleUSDC,publicActions,releaseTag,wrapper} from './deploy-core.mjs'
+import {atomicGroups,balanceProxyRuntime,circleUSDC,publicActions,releaseTag,validGenesisReceipt,wrapper} from './deploy-core.mjs'
 import {directory, json} from './rounds.mjs'
 import {checkDownload as publishedCheck} from './import-deployment.mjs'
 import {offlineImporter} from './offline-import.mjs'
+import {predict} from './solo-addresses.mjs'
+import {publicRound} from '../admin/round-link.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
+const extensionsSha256='9bb915b36e41854773006649bb6aed8525d10f13f7934e26ed7a09f773617d6f'
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'12e20836cb6b29a6102dca2ffc8f2fe736ebbb59fca956aadd6c74970a0fa57d',
-  abiSha256:'c86d6ec57a47a1b46fa0a8845774cc4a35a935daad1a2123b5ce428011865b41',
+  extensionsSha256,
+  buildSha256:'86b23dc66629b6cc8e6f3c46c23d3c0a1063e87866d0a6a26709940b5c8999cd',
+  abiSha256:'3cdbdc9d74d2d790b3a8a94f21282ea786b20ddebf49e85e2200d7fe6ba0b23b',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })
@@ -49,7 +53,7 @@ function sample(genesis=dashboard,atomic=false) {
   return {...meta,created:'2026-12-19T00:00:00.000Z',roundId:hash(50),addresses,receipts,
     budgetWei:'10000000000000000',maxFeeWei:'100000000000000',codeHashes}
 }
-test('the published RC6 importer refuses a mismatched bundle before any writes',()=>{
+test('the published RC7 importer refuses a mismatched bundle before any writes',()=>{
   const m=sample()
   assert.equal(publishedCheck(m,Buffer.from(abiText)).preset,'dashboard')
   m.buildSha256='bd45df39975f34de3dfbed5bd5aac8ca0b3dbd7c78f58518e4cc4ed4f6cf11dc'
@@ -111,6 +115,96 @@ test('candidate accepts both reviewed presets, full receipts and atomic wallet b
     assert.equal(new Set(m.receipts.map(r=>r.hash)).size,atomic?16:22)
   }
 })
+
+const session=getCreateAddress({from:deployer,nonce:27})
+const payer=address(275)
+function sessionSample() {
+  const m=sample()
+  m.roundId=zeroPadValue(session,32)
+  for(const [name,location] of Object.entries(predict(session))){
+    if(Object.hasOwn(m.addresses,name)) m.addresses[name]=location
+  }
+  m.codeHashes.FarmBalance=keccak256(balanceProxyRuntime(m.addresses.BalanceFactory))
+  for(const row of m.receipts) row.sender=payer
+  return m
+}
+test('the offline session manifest pins deterministic addresses and a single payer for all 22 transactions',()=>{
+  const m=sessionSample()
+  assert.deepEqual(checkDownload(m,Buffer.from(abiText)).manifest,m)
+  for(const change of [
+    m=>m.roundId=hash(50),
+    m=>m.addresses.Genesis=address(501),m=>m.addresses.Houses=address(502),
+    m=>m.addresses.NpcBoard=address(503),m=>m.addresses.OfficialStore=address(504),
+    m=>m.receipts[7].sender=deployer,m=>m.receipts[21].sender=address(505),
+    m=>m.receipts.forEach(r=>r.sender=deployer),m=>m.receipts.forEach(r=>r.sender=session),
+    m=>Object.assign(m.receipts[7],m.receipts[6],{action:'finalizeGenesis',gas:'0'}),
+  ]){
+    const bad=structuredClone(m)
+    change(bad)
+    assert.throws(()=>checkDownload(bad),undefined,String(change))
+  }
+})
+test('the complete session download checks all 25 steps and publishes only the base schema',()=>{
+  const base=sessionSample()
+  const {Furniture:furniture,WishingPool:pool,Apparel:apparel}=predict(session)
+  const receipts=['Furniture','WishingPool','bindWishingPool'].map((action,i)=>({
+    action,hash:hash(1023+i),block:1023+i,blockHash:hash(1523+i),gas:'41000',sender:payer
+  }))
+  // Pool runtime with this fixture's five addresses embedded.
+  const codeHashes={
+    WishingPool:'0x6376a51530fd37eb97b15d0dc0e00ba56f94f70bf467616ba755e1f07197aa9c',
+    Furniture:keccak256(json('out/Furniture.sol/Furniture.json').deployedBytecode.object),
+    Apparel:keccak256(json('out/Apparel.sol/Apparel.json').deployedBytecode.object)
+  }
+  const m={...base,wishingPool:{address:pool,codeHash:codeHashes.WishingPool},extension:{
+    digest:extensionsSha256,receipts,furniture,pool,apparel,blockTag:1025,blockHash:hash(1525),
+    animalNFT:getCreateAddress({from:base.addresses.RoundPolicy,nonce:1}),codeHashes}}
+  const result=publishedCheck(m)
+  assert.equal(result.transactions,25)
+  assert.deepEqual(result.manifest,base)
+  for(const change of [
+    m=>delete m.wishingPool,m=>delete m.extension,m=>m.extension.pending='secret',
+    m=>m.extension.receipts.pop(),m=>m.extension.receipts[1].sender=deployer,
+    m=>m.extension.receipts[0].hash=m.receipts[0].hash,m=>m.extension.receipts[1].block=12,
+    m=>m.extension.receipts[1].action='Furniture',m=>m.extension.receipts[2].gas='0',
+    m=>m.extension.digest='0'.repeat(64),m=>m.extension.apparel=address(290),
+    m=>m.extension.codeHashes.Furniture=hash(42),m=>m.extension.blockHash=hash(128),
+    m=>m.extension.codeHashes.WishingPool=m.wishingPool.codeHash=hash(99),
+  ]){
+    const bad=structuredClone(m)
+    change(bad)
+    assert.throws(()=>checkDownload(bad),undefined,String(change))
+  }
+})
+test('Genesis receipts distinguish direct creation from the session Step event, also in the public projection',()=>{
+  const direct=sample(dashboard,true),m=sessionSample()
+  const row=m.receipts[5]
+  const mined={hash:row.hash,blockHash:row.blockHash,blockNumber:row.block,status:1}
+  const created={...mined,to:null,contractAddress:direct.addresses.Genesis,from:deployer,logs:[]}
+  const iface=new Interface(['event Step(uint8 indexed index,address indexed target)'])
+  const log=(index=5,target=m.addresses.Genesis)=>({
+    address:session,...iface.encodeEventLog(iface.getEvent('Step'),[index,target])
+  })
+  const executed={...mined,to:session,from:payer,contractAddress:null,logs:[log()]}
+  for(const project of [input=>input,publicRound]) {
+    assert.ok(validGenesisReceipt(project(direct),created))
+    assert.ok(!validGenesisReceipt(project(direct),{...created,contractAddress:session}))
+    assert.ok(!validGenesisReceipt(project(direct),{...created,status:0}))
+    assert.ok(!validGenesisReceipt(project(direct),executed))
+    assert.ok(validGenesisReceipt(project(m),executed))
+    assert.ok(!validGenesisReceipt(project({...m,roundId:hash(50)}),executed))
+    for(const patch of [
+      {status:0},{hash:hash(555)},{blockHash:hash(556)},{blockNumber:1001},
+      {to:deployer},{to:null,contractAddress:m.addresses.Genesis},{contractAddress:m.addresses.Genesis},
+      {logs:[]},{logs:[log(4)]},{logs:[log(5,m.addresses.Homestead)]},{logs:[log(),log()]},
+      {logs:[{...log(),address:payer}]},{logs:[{...log(),removed:true}]},{logs:[{...log(),data:hash(1)}]},
+      {logs:[{...log(),transactionHash:hash(733)}]},{logs:[{...log(),blockNumber:123}]},
+    ]) assert.ok(!validGenesisReceipt(project(m),{...executed,...patch}),JSON.stringify(patch))
+  }
+  assert.ok(!validGenesisReceipt(m,{...executed,from:deployer}))
+  m.receipts[21].sender=address(555)
+  assert.ok(!validGenesisReceipt(m,executed))
+})
 test('custom toolbox plan needs explicit independent match and a valid configuration',()=>{
   const custom=structuredClone(dashboard)
   custom.crops[0].seedCost++
@@ -125,7 +219,7 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
   const good=sample(dashboard,true)
   assert.throws(()=>checkDownload(good,abiText+' '),/ABI differs/)
   for(const change of [
-    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc4',m=>m.tag='ver-004-rc5',m=>m.tag='ver-004-rc7',m=>m.chainId=31337,m=>m.speed=10,m=>m.schema=2,
+    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc4',m=>m.tag='ver-004-rc5',m=>m.tag='ver-004-rc6',m=>m.chainId=31337,m=>m.speed=10,m=>m.schema=2,
     m=>m.receipts.pop(),m=>m.receipts.at(-1).action='open MockUSDT',m=>m.codeHashes.USDC=hash(0),
     m=>m.addresses.USDC=address(123),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
     m=>m.receipts[7].gas='100',m=>m.receipts[7].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,

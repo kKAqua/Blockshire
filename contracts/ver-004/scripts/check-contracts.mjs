@@ -64,7 +64,9 @@ for (const [output, { path, name, concrete }] of targets) {
   const inputs = constructorTypes(artifact.abi)
   const signature = params => params.map(p => p.format('sighash')).join(',')
   check(signature(inputs) === signature(constructorTypes(meta.output.abi)), 'Constructor ABI mismatch in ' + output)
-  const args = inputs.reduce((n, p) => n + encodedSize(p), 0)
+  // The one dynamic constructor has exactly 25 hashes plus an offset and length.
+  if(name==='DeploymentSession')check(signature(inputs)==='address,address,bytes32[],uint256','Unknown session constructor')
+  const args = name==='DeploymentSession'?32*(4+1+25):inputs.reduce((n, p) => n + encodedSize(p), 0)
   const init = creation + args
   check(runtime <= runtimeLimit && init <= initLimit, name + ' too large: runtime ' + runtime + ', init ' + init)
   sizes.push({ name, runtime, runtimeFree: runtimeLimit - runtime, creation, args, init, initFree: initLimit - init })
