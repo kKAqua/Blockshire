@@ -45,6 +45,17 @@ function source(name){
     s=patched(s,'  function previewAt', '  function setPosition')
     s=patched(s,'dispose,previewAt,','dispose,setPosition,')
     s=patched(s,'hooks.onTick?.(dt,s)','hooks.onTick?.(dt,s,nearby())')
+    // Pick in the controller's own world coordinates, using the same pitch
+    // as its renderer. A drag starting on the avatar is still a joystick.
+    s=patched(s,'  function hover(e){',`  const onHero=({x,y})=>s.actor&&!s.heroHidden&&BS.heroAt(x,y,s.actor.x,s.actor.y,s.actorScale)
+  function hover(e){`)
+    s=patched(s,'const h=e?pick(proj(e)):null',`const p=e&&proj(e)
+    const h=p&&onHero(p)?{kind:'hero'}:p?pick(p):null`)
+    s=patched(s,'start:proj(e)}','start:proj(e)}\n    drag.inspect=onHero(drag.start)')
+    s=patched(s,'const {active,start}=drag','const {active,start,inspect}=drag')
+    s=patched(s,'if(!active&&!blocked())go(start,pick(start))',`if(active||blocked()||editing())return
+    if(inspect){stop();hover(null);return BS.inspectSelf()}
+    go(start,pick(start))`)
   }
   if(name==='estate/scene.mjs'){
     s=installHomeVoid(s)
@@ -131,11 +142,39 @@ function source(name){
     s=patched(s,'if(showHero)cast(state.hero', 'if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero')
   }
   if(name==='lantern.mjs'){
+    s=patched(s,"    if(hasMaid()&&Math.abs(x-maid.x)",`    const self=BS.heroAt(x,y,actor.x,actor.y,pixel*heroScale)
+    if(self&&actor.y>=maid.y)return 'self'
+    if(hasMaid()&&Math.abs(x-maid.x)`)
+    s=patched(s,'    if(dist([x,y],arrows[floor])',"    if(self)return 'self'\n    if(dist([x,y],arrows[floor])")
+    s=patched(s,'    action=hit(pos)',"    action=hit(pos)\n    if(action==='self'){action=null;return BS.inspectSelf()}")
+    s=patched(s,"if(e.pointerType==='mouse')return walkTo(point(e))","if(e.pointerType==='mouse'&&hit(point(e))!=='self')return walkTo(point(e))")
     s=patched(s,/      if\(!requests\.hidden\)\{clearSpeech\(\);return interact\(\)\}[\s\S]*?      return render\(0\)/,'      clearSpeech();return interact()')
     s=patched(s,"near==='maid'?'Talk'", "near==='maid'?'Tavern Maid'")
   }
   if(name==='custom.mjs'){
     s=patched(s,'BS.ready()','')
+    s=patched(s,"c.addEventListener('pointerdown',e=>{",`let pressSelf
+function onHero(e){
+ const r=c.getBoundingClientRect()
+ return BS.heroAt((e.clientX-r.x)*w/r.width,(e.clientY-r.y)*h/r.height,a.x,a.y,BS.settings.heroScale)
+}
+c.addEventListener('pointermove',e=>{
+ if(e.pointerType==='mouse')c.style.cursor=onHero(e)?'pointer':''
+ if(pressSelf?.id===e.pointerId&&Math.hypot(e.clientX-pressSelf.x,e.clientY-pressSelf.y)>10)pressSelf=null
+})
+c.addEventListener('pointercancel',()=>{pressSelf=null})
+c.addEventListener('pointerup',e=>{
+ if(pressSelf?.id!==e.pointerId)return
+ pressSelf=null;BS.inspectSelf()
+})
+c.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.isPrimary)return
+ pressSelf=null
+ if(onHero(e)){
+   target=null;c.focus();c.setPointerCapture(e.pointerId)
+   pressSelf={id:e.pointerId,x:e.clientX,y:e.clientY}
+   return
+ }`)
     s=patched(s,'if(BS.visible(\'hero\'))drawGenesis', "if(BS.visible('hero'))BS.follow(ctx,a,now/1000,BS.settings.heroScale||1)\n if(BS.visible('hero'))drawGenesis")
   }
   return s

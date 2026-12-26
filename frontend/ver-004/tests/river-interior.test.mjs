@@ -9,7 +9,7 @@ const source=['core','shops','stalls','smithyard','heritage','inn','workshops','
   .join('\n')
 
 function mount(reduced=false){
-  const buttons=new Set(),fields={},served=[],exits=[],camera={}
+  const buttons=new Set(),fields={},served=[],exits=[],camera={},actor={},inspections=[]
   const paint={createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),
     save(){},restore(){},putImageData(){},
     setTransform(k,b,c,d,x,y){if(k!==1||x||y)Object.assign(camera,{k,x,y})},
@@ -17,7 +17,7 @@ function mount(reduced=false){
     drawImage(){},beginPath(){},rect(){},fill(){},ellipse(){},stroke(){}}
   function node(){
     const events={}
-    return {style:{},dataset:{},classList:{remove(){},toggle(){}},getContext:()=>paint,focus(){},setAttribute(){},
+    return {style:{},firstElementChild:{style:{}},dataset:{},classList:{remove(){},toggle(){}},getContext:()=>paint,focus(){},setAttribute(){},
       setPointerCapture(){},append(item){if(this===document.body)buttons.add(item)},remove(){buttons.delete(this)},
       addEventListener:(type,fn)=>events[type]=fn,
       emit:(type,data)=>events[type]({preventDefault(){},stopImmediatePropagation(){},...data})}
@@ -32,15 +32,44 @@ function mount(reduced=false){
     renderSite=(s,m,t)=>real(s,m,t,{w:420,h:290,fit:true})
     ;(${createRiverInterior.toString()})`,env)
   const scene={...node(),width:1280,height:800}
-  const inside=create({scene,c:paint,hero:()=>2,scale:()=>1,cast:id=>assert.equal(id,2),
+  const inside=create({scene,c:paint,hero:()=>2,scale:()=>1,
+    cast(id,x,y,face,size){assert.equal(id,2);Object.assign(actor,{x,y,size})},
+    heroAt(u,b,x,y,pitch){
+      return Math.abs(u-x)<12*pitch&&b<=y&&b>=y-40*pitch
+    },
+    inspectSelf:()=>inspections.push(inside.upper),
     serve:id=>served.push(id),leave:id=>exits.push(id)})
   const el=kind=>[...buttons].find(b=>b.dataset.roomStop===kind)
   const advance=(n=280)=>{
     for(let i=0;i<n;i++)inside.update(1/30)
     inside.draw(3)
   }
-  return {inside,served,exits,el,advance,scene,env,buttons,camera,body:document.body}
+  return {inside,served,exits,el,advance,scene,env,buttons,camera,actor,inspections,body:document.body}
 }
+
+test('both shop floors pick the character at the rendered zoom without stealing drags or serving the shop',()=>{
+  const {inside,scene,advance,el,served,camera,actor,inspections}=mount(true)
+  inside.enter('tailor')
+  function tap(drag=false){
+    const e={button:0,isPrimary:true,pointerId:5,pointerType:'touch',
+      clientX:camera.x+actor.x*camera.k,clientY:camera.y+(actor.y-actor.size*.65)*camera.k}
+    scene.emit('pointerdown',e)
+    if(drag)scene.emit('pointermove',{...e,clientX:e.clientX+20})
+    scene.emit('pointerup',e)
+  }
+  advance()
+  tap(true)
+  assert.deepEqual(inspections,[])
+  tap()
+  assert.deepEqual(inspections,[false])
+  el('stair').onclick()
+  advance()
+  scene.emit('wheel',{deltaY:-180})
+  advance(1)
+  tap()
+  assert.deepEqual(inspections,[false,true])
+  assert.deepEqual(served,[])
+})
 
 test('all five buildings require an explicit conversation and have a two-way stair and front exit',()=>{
   const {inside,served,exits,el,advance,buttons,body}=mount()

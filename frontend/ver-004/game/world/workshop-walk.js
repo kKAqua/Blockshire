@@ -28,6 +28,7 @@ globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,lea
     return [view.x+e.clientX/view.z,view.y+e.clientY/view.z]
   }
   const threshold=([x,y])=>x>=502&&x<=650&&y>=622&&y<=722
+  const onHero=([x,y])=>BS.heroAt(x,y,actor.x,actor.y,2)
   function walk(pos){
     exiting=threshold(pos)
     const [x,y]=exiting?exit:pos
@@ -39,6 +40,7 @@ globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,lea
     if(e.button!==0||!e.isPrimary||leaving)return
     stop();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId)
     press={id:e.pointerId,pos:point(e),x:e.clientX,y:e.clientY}
+    press.inspect=onHero(press.pos)
   })
   canvas.addEventListener('pointermove',e=>{
     if(press&&press.id===e.pointerId){
@@ -49,8 +51,9 @@ globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,lea
       const f=Math.min(1,28/(len||1))
       stick.firstElementChild.style.transform='translate('+x*f+'px,'+y*f+'px)'
     }else if(e.pointerType==='mouse'){
-      if(!threshold(point(e)))return unhover()
-      canvas.style.cursor='pointer';hint.hidden=false;hint.textContent=label
+      const pos=point(e),self=onHero(pos)
+      if(!self&&!threshold(pos))return unhover()
+      canvas.style.cursor='pointer';hint.hidden=false;hint.textContent=self?'Character':label
       const x=clamp(e.clientX+12,6,innerWidth-hint.offsetWidth-6)
       hint.style.transform='translate('+x+'px,'+Math.max(6,e.clientY-hint.offsetHeight-10)+'px)'
     }
@@ -58,9 +61,9 @@ globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,lea
   canvas.addEventListener('pointerleave',unhover)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
     if(!press||press.id!==e.pointerId)return
-    const {pos}=press,tap=stick.hidden&&type==='pointerup'
+    const {pos,inspect}=press,tap=stick.hidden&&type==='pointerup'
     press=null;stick.hidden=true
-    if(tap)walk(pos)
+    if(tap)inspect?BS.inspectSelf():walk(pos)
   })
   addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return

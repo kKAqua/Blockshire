@@ -50,6 +50,48 @@ function mockFrames(t){
   return {container,send}
 }
 
+test('self inspection follows the player across scenes, commerce stays at the farm cart',t=>{
+  const {container,send}=mockFrames(t)
+  const events=[],others=[]
+  const scenes=[{id:'farm-0-0',kind:'farm'},{id:'ranch-0',kind:'ranch'},{id:'room-0-0',kind:'room'},
+    {id:'market',kind:'market'},{id:'tavern-0',kind:'tavern'},{id:'custom',kind:'custom'}]
+  const plaza={inspectSelf:()=>events.push('self'),join(){},setVenue(){},leave(){},destroy(){},
+    receive:m=>others.push(m.id),syncLight(){}}
+  const world=mountWorld(container,{project:{scenes},cast:[{}],hero:0,region:0,house:0,plaza},
+    (kind,d)=>{if(kind!=='scene')events.push([kind,d])})
+  const inspect=id=>send({type:'plaza',cmd:'inspect',id})
+  inspect('self')
+  assert.deepEqual(events,[])
+  for(const {kind,id} of scenes){
+    world.travel(id,'stairs')
+    send({type:'ready'})
+    if(kind==='market')send({type:'venue',id:'tailor'})
+    inspect('self')
+    inspect('peer')
+    send({type:'seed-cart',price:0,id:3099})
+    assert.deepEqual(events.splice(0),kind==='farm'?['self',['seeds',{}]]:['self'])
+  }
+  assert.deepEqual(others,['peer'])
+  container.closest=()=>true
+  inspect('self')
+  assert.deepEqual(events,[])
+  world.destroy()
+})
+
+test('a guest can only open their own read-only profile, never the host shop or player selectors',t=>{
+  const {container,send}=mockFrames(t)
+  const events=[]
+  const world=mountWorld(container,{project:{scenes:[{id:'farm-0-0',kind:'farm'}]},cast:[{}],
+    hero:0,region:0,house:0,visiting:true,inspectSelf:()=>events.push('guest')},
+    kind=>events.push(kind))
+  send({type:'ready'})
+  send({type:'seed-cart'})
+  send({type:'plaza',cmd:'inspect',id:'other'})
+  send({type:'plaza',cmd:'inspect',id:'self'})
+  world.destroy()
+  assert.deepEqual(events,['scene','guest'])
+})
+
 test('the bulletin hides the plaza HUD only while the board is open',t=>{
   const {container,send}=mockFrames(t)
   const scenes=[{id:'market',kind:'market'},{id:'farm-0-0',kind:'farm'}]

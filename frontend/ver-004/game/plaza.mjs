@@ -35,7 +35,7 @@ export function visitOptions(owner,guest,design){
 
 // A visit is its own view-only renderer. No inventory, signer, menu handlers,
 // payment gates or mutable game state are handed to it.
-function tour(owner,guest,design,sky,finish){
+function tour(owner,guest,design,sky,finish,inspectSelf){
   const cover=add(document.body,'section',null,'plaza-tour')
   const viewport=add(cover,'div',null,'pt-scene')
   const nav=add(cover,'nav')
@@ -55,7 +55,7 @@ function tour(owner,guest,design,sky,finish){
   $('game').inert=true
   for(const [label,where] of [['Farm','farm'],['House','room'],['Ranch','ranch']])btn(nav,label,()=>world.travel(where))
   btn(nav,'Back to plaza',leave,'')
-  world=mountWorld(viewport,{...visitOptions(owner,guest,design),...sky,exitVisit:leave},action=>{
+  world=mountWorld(viewport,{...visitOptions(owner,guest,design),...sky,exitVisit:leave,inspectSelf},action=>{
     if(action==='scene')gate.sync()
   })
   return {leave,syncLight:patch=>world.update(patch)}
@@ -185,6 +185,12 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     add(host,'small','Your choice is saved here. Export it to include this statue in a game release.')
   }
 
+  // Inspecting yourself needs the current equipped snapshot, even when
+  // there is no plaza connection. Tours have no character-management actions.
+  function inspectSelf(){
+    if(!active||$('panel').open||$('review').open)return
+    return inspect('self')
+  }
   async function inspect(id){
     const own=id==='self'
     let person=own?profile():peers.get(id)?.profile
@@ -196,13 +202,13 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       try{person=await readPlazaProfile(session,person.wallet)}
       catch{host.textContent='Unable to verify this homestead on chain.';return}
     }
-    if(!host.isConnected||!send)return
+    if(!host.isConnected||!active||(!own&&(!send||visit)))return
     const design=getDesign()
     // Render the inspected NFT in isolation even if both players share a
     // race. A farm visit must keep the guest's own clothes and sheet.
     if(!own&&person.look)displayPeer(id,person.hero,person.look)
     const inspected=own?design:applyLook(design,person.hero,person.look??(session?null:initialLook(person.hero)))
-    showProfile({host,design:inspected,profile:person,own,back,characterSettings,ctx:{...session,editorMode,talents},
+    showProfile({host,design:inspected,profile:person,own,back,characterSettings:visit?undefined:characterSettings,ctx:{...session,editorMode,talents},
       visit(){
         if(own||visit||!send||!host.isConnected)return
         close()
@@ -212,7 +218,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
         visit=tour(current,profile(),design,sky,()=>{
           visit=null
           if(active&&send){connect();worldFocus()}
-        })
+        },inspectSelf)
       }
     })
   }
@@ -311,7 +317,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='chat')entry?.focus()
     if(m.cmd==='wish')wish()
     if(m.cmd==='discard')discard()
-    if(m.cmd==='inspect'&&(m.id==='self'||peers.has(m.id)))inspect(m.id)
+    if(m.cmd==='inspect'&&peers.has(m.id))inspect(m.id)
   }
   function setVenue(id){
     if(venue===id)return
@@ -332,5 +338,5 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     sky=value
     visit?.syncLight(value)
   }
-  return {syncLight,setVenue,join(post,id=''){send=post;venue=id;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
+  return {inspectSelf,syncLight,setVenue,join(post,id=''){send=post;venue=id;apply();release();connect()},leave,receive,statues,destroy(){active=false;leave()}}
 }

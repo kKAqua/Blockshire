@@ -10,13 +10,45 @@ const dimensions=walk.slice(walk.indexOf('const W='),walk.indexOf('const residen
 const camera=walk.slice(walk.indexOf('function resize(){'),walk.indexOf('document.addEventListener("visibilitychange"'))
 const project=walk.slice(walk.indexOf('function project(e)'),walk.indexOf('function unhover()'))
 const rim=runInNewContext(runtime.match(/const rim=\[[\s\S]*?\n  \]/)[0]+'\nrim')
-function mount(innerWidth,innerHeight,zoom=1,heroScale=1){
+const frameFor=runInNewContext(dimensions+'\n'+runtime.match(/function frameFor\(actor,[\s\S]*?\n}/)[0]+'\nframeFor',{window:{}})
+function mount(innerWidth,innerHeight,zoom=1,heroScale=1,rooms=null){
   return runInNewContext(dimensions+'\n'+camera+'\n'+project+'\n({view,player,resize,camera,project})',{
     innerWidth,innerHeight,zoom,heroScale,player:{},view:{x:0,y:0},scene:{},
-    devicePixelRatio:2,rooms:null,editing:()=>false,reduced:false
+    use(id){assert.equal(id,'estate/geometry.mjs');return {frameFor}},
+    devicePixelRatio:2,rooms,editing:()=>false,reduced:false
   })
 }
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' should equal '+b)
+
+test('street and farm keep the same sprite pitch before and after a shop visit',()=>{
+  for(const [w,h] of [[320,740],[390,844],[844,390],[1510,1100],[1920,1080],[2560,1080]]){
+    for(const zoom of [1,1.65]){
+      let interiors=0
+      const rooms={active:false,resize(){interiors++}}
+      const {player,view,resize,project}=mount(w,h,zoom,1,rooms)
+      Object.assign(player,{x:1156,y:862})
+      const farm=frameFor(player,w/h,false,0,1,null,0)
+      resize()
+      const initial=view.z
+      // The default and legacy sheets have different transparent margins.
+      // Compare their projected heights, including optional user zoom.
+      for(const cell of [42,58]){
+        const height=h*cell/farm.h*zoom
+        close(cell*2*view.z,height)
+        const [,y]=project({clientX:w/2,clientY:h/2-height})
+        close(y,player.y-36-2*cell)
+      }
+      rooms.active=true
+      resize()
+      assert.equal(interiors,1)
+      rooms.active=false
+      player.x+=350
+      resize()
+      close(view.z,initial)
+      close(view.x+view.w/2,player.x)
+    }
+  }
+})
 
 test('the player stays centered at every street edge on portrait, wide and tall screens',()=>{
   for(const [w,h] of [[320,740],[390,844],[844,390],[1156,700],[2560,1080],[375,1200]]){

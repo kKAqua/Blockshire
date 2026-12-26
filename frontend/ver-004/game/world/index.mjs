@@ -318,7 +318,16 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(editing)return
     if(!data.visiting&&scene.kind==='market'&&m.type==='bulletin')return bulletin(m.visible===true)
     if(data.visiting&&m.type==='end-visit')return data.exitVisit?.()
+    // The avatar belongs to the player in every scene. Only this narrow
+    // request can leave a view-only tour. The frame never selects an account.
+    if(m.type==='plaza'&&m.cmd==='inspect'&&m.id==='self'){
+      if(data.visiting)return data.inspectSelf?.()
+      return data.plaza?.inspectSelf?.()
+    }
     if(!data.visiting&&scene.kind==='market'&&m.type==='plaza')return data.plaza?.receive(m)
+    // Walking up to the cart opens a catalogue. No price, account, token
+    // or transaction parameters are accepted from the scene.
+    if(m.type==='seed-cart'&&scene.kind==='farm'&&!data.visiting)return interact('seeds',{})
     if(m.type==='link'){
       if(!data.visiting&&scene.kind==='room'&&!data.sleeping){
         if(contents(scene,data).some(p=>p.kind==='wardrobe'&&m.id===closetLink+p.index))return interact('wardrobe',{fromCloset:true})

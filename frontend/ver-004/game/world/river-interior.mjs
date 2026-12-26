@@ -1,6 +1,6 @@
 // Packaged in the same closure as the Building Studio model and path modules.
 // Only the room is local. The caller owns the player sheet and every shop action.
-export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
+export function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,leave}){
   const $=id=>document.getElementById(id)
   const prompt=$('near'),talk=$('talk'),hint=$('hint'),stick=$('stick')
   const keys=new Set(),touches=new Map(),markers=[]
@@ -9,10 +9,12 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   const actor=makeCanvas(1,1),ink=actor.getContext('2d')
   let site=null,v=null,pos,way=[],goal=null,face='back',moving=false,stride=0,flight=null
   let press=null,delta=null,pinch=0,zoom=1,fade=0,hover=null,arriving=true
-  let width,height,k,left,top,focus,elapsed=0,manual=false,tapPoint
+  let width,height,k,left,top,focus,elapsed=0,manual=false,tapPoint,tapTarget
   const near=()=>markers.find(({target})=>norm(pos,target)<18&&visibleStep(pos,target,v))
   const screen=([x,y])=>[left+k*x,top+k*y]
   const local=e=>[(e.clientX-left)/k,(e.clientY-top)/k]
+  const actorPitch=()=>v.s*.77*clamp(scale(),.5,2)
+  const self={kind:'self',label:'Character'}
   const heading=([a,b],[x,y])=>Math.abs(x-a)>Math.abs(y-b)*1.25?x<a?'left':'right':y<b?'back':'front'
 
   // Use the exact same projected foot point for the actor, camera and stairs.
@@ -55,7 +57,7 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   function stop(){
     if(!site)return
     keys.clear();touches.clear()
-    way=[];goal=press=delta=hover=tapPoint=null;pinch=0;moving=false
+    way=[];goal=press=delta=hover=tapPoint=tapTarget=null;pinch=0;moving=false
     scene.style.cursor='default'
     hint.hidden=prompt.hidden=stick.hidden=true
   }
@@ -161,6 +163,11 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     walk(m.target,m)
   }
   function pick(point){
+    // The merchant can be in front of the visitor or behind them. Use
+    // the same staff mask and depth as the composited room sprite.
+    const [x,y,z]=actorPoint(),[u,b]=point
+    if(heroAt?.(u,b,x,y,actorPitch())&&
+        !(v.host&&hostCovers(v,u,b,z+(y-b)/(v.s*Math.sqrt(3))+3.5)))return self
     if(v.host&&hostHit(v,point))return markers.find(m=>m.kind==='merchant')
     for(const m of markers){
       if(m.kind==='merchant')continue
@@ -220,7 +227,7 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
   // Composite the equipped character once. Cut a translucent silhouette
   // against the model depth buffer without reading opaque-origin sprites.
   function playerAt([x,y,z]){
-    const size=40*v.s*.77*clamp(scale(),.5,2)
+    const size=40*actorPitch()
     const u=Math.floor(x-size*.62),b=Math.floor(y-size*1.1)
     const w=Math.ceil(size*1.24),h=Math.ceil(size*1.25)
     if(actor.width!==w||actor.height!==h){actor.width=w;actor.height=h}
@@ -335,7 +342,7 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     touches.set(e.pointerId,p)
     if(touches.size===2){
       pinch=norm(...touches.values());press=delta=null;stick.hidden=true
-    }else if(e.isPrimary){press=p;tapPoint=local(e)}
+    }else if(e.isPrimary){press=p;tapPoint=local(e);tapTarget=pick(tapPoint)}
     hint.hidden=true
   })
   listen(scene,'pointermove',e=>{
@@ -360,8 +367,9 @@ export function createRiverInterior({scene,c,cast,hero,scale,serve,leave}){
     const tap=press&&!delta
     press=delta=null;stick.hidden=true
     if(!tap)return
-    const p=tapPoint,m=pick(p)
-    if(m)select(m)
+    const p=tapPoint,m=tapTarget
+    if(m===self){stop();inspectSelf()}
+    else if(m)select(m)
     else walk(floorAt(v,...p))
   })
   listen(scene,'pointercancel',stop)

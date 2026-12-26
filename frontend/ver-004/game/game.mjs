@@ -1,5 +1,6 @@
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs'
+import {openSeedCart} from './seed-shop.mjs'
 import {renderWardrobe} from './wardrobe.mjs'
 import {applyLook,withGenesisCards} from './wardrobe-art.mjs'
 import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs'
@@ -133,8 +134,16 @@ function open(section,detail={}){
   if(arranging())return
   if(lesson)return lesson.open(section,detail)
   if(!design||!session&&!['album','help'].includes(section))return
-  if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
+  if(['well','plot','seeds'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='seeds'){
+    if(!current?.state.playing)return
+    const host=sheet('Seed Cart',section)
+    const page=dialog={section,detail}
+    const valid=()=>session===current&&dialog===page&&host.isConnected&&sceneKind==='farm'&&panel.open
+    return openSeedCart(host,{session:current,rows:design.rows,detail,
+      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag')})
+  }
   if(section==='decorate'){
     if(sceneKind!=='room'||!current?.state.playing)return
     const home=current.state.journey.interior

@@ -4,7 +4,10 @@ import {beerMarket} from './beer-market.mjs'
 import {statusHud,statusPanel} from './vitality-ui.mjs'
 import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs'
 import {hoeBudget} from './expansion.mjs?v=003rc5'
-import {toolPrice,toolLife,seedWei} from './practice.mjs?v=multifarm1'
+import {toolPrice,toolLife,seedWei,practiceSeedItems} from './practice.mjs?v=multifarm1'
+import {renderSeedCart} from './seed-cart.mjs'
+import {starterCrops} from './starter.mjs'
+import {cropWater} from '../economy-data.mjs'
 // Disposable practice farms. No account, provider, signer or real inventory.
 import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=multifarm1'
 import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs'
@@ -93,7 +96,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     starterCounts=bridge?.read?.('operating','ver-004-rc4')?.starterCounts
     planPreview=bridge?.read?.('economy')
   }catch{}
-  const s=createPractice(true,{character:null,starterCounts,plan:planPreview})
+  const s=createPractice(true,{character:null,starterCounts,plan:planPreview,crops:plan?.crops,cropWater})
+  const otherProduce=()=>s.crops.filter(({crop,key})=>s[key]&&!foodKeys.includes(key)&&!starterCrops.includes(crop))
   const beerTrial=editorMode&&query.get('beer')==='1'
   const menuTrial=editorMode&&!beerTrial&&query.get('menu')==='1'
   let showBrew=beerTrial||menuTrial
@@ -360,7 +364,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       return open('bag',{},'Equip a character, a farm and a house to resume.')
     if(section==='release'&&farms.playable&&site!=='market')return
     if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
-    if(['plot','well'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
+    if(['plot','well','seeds'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
     if(section==='npc'&&site!==[null,'tavern','market','market'][detail.npcId])return open('map')
     if(section==='decorate'){
       const key=equippedHouse(),room=Number(sceneId.split('-').at(-1))
@@ -371,7 +375,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           homes.save(key,words);repaint();toast('Room saved for this session.');return true
         }})
     }
-    const title=section==='npc'?npc[detail.npcId]:names[section]||heading(section,detail)
+    const title=section==='npc'?npc[detail.npcId]:section==='seeds'?'Seed Cart':names[section]||heading(section,detail)
     const host=sheet(title,section)
     currentPanel={section,detail,host}
     back(null)
@@ -381,8 +385,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       const row=design.rows.find(r=>Number(r.id)===id&&r.collection===(id>=7000?'Items':'Farm'))
       if(row){const img=node(box,'img');img.src=row.image;img.alt=''}
     }
-    const entry=(id,name,desc)=>{
-      const row=node(host,'div',null,'study-strip')
+    const entry=(id,name,desc,parent=host)=>{
+      const row=node(parent,'div',null,'study-strip')
       icon(row,id)
       const info=node(row,'div')
       node(info,'h3',name)
@@ -439,6 +443,17 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       if(s.canPlay)doIt(row,s.rain?'Stop rain':'Start rain','rain')
     }
     if(notice)node(host,'div',notice,'study-result').setAttribute('role','status')
+    if(section==='seeds'){
+      return renderSeedCart(host,{balance:Math.floor(s.seed),items:practiceSeedItems(s,design.rows),
+        selectedId:detail.selectedId,openBag:()=>open('bag'),
+        buy:(id,qty)=>{
+          if(!host.isConnected||ended||site!=='farm')return
+          settleDay(s)
+          act(s,'buySeed',id,qty)
+          repaint()
+          open('seeds',{selectedId:id})
+        }})
+    }
     if(activeMeal(s.meal)&&['profile','plot','pen','well','camp'].includes(section))line(effectText(s.meal),'study-note')
     const beerRevision=s.beer.revision
     if(section==='vitals'){
@@ -566,7 +581,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       return
     }
     const produce=(farm,key)=>{
-      const id=produceIds[key],name=({wheat:'Wheat',sugarcane:'Sugarcane',potato:'Potato',eggs:'Eggs',milk:'Milk',carrot:'Carrot',corn:'Corn',strawberry:'Strawberry'})[key]
+      const id=produceIds[key],name=s.crops.find(c=>c.key===key)?.name||({eggs:'Eggs',milk:'Milk',carrot:'Carrot',corn:'Corn',strawberry:'Strawberry'})[key]
       const pool=farm.market.pools[id]
       entry(id,name,farm[key]+' in bag · '+pool.stock+' in stock · '+pool.reserve+' SEED reserve')
       if(editorMode){
@@ -955,6 +970,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       const shop=section==='npc'
       if(shop&&!s.claimed)doIt(host,'Claim all five tools · Free','claim')
       if(!shop){
+        for(const {crop,name} of s.crops){
+          if(s.seeds[crop])entry(3000+crop,name+' Seeds × '+s.seeds[crop],'Plant on a compatible farm.')
+        }
+        for(const {crop,name,key} of otherProduce())entry(4000+crop,name+' × '+s[key],'Sell at the produce stall.')
         if(farms.playable)see(nav(),'Food & rest','vitals')
         currentPanel.drink=renderDrink(host,{rows:design.rows,beer:s.beer,vitals:farms.playable?projected(s.vitals):null,
           drink:()=>order(()=>drinkBeer(s,beerRevision),'bag'),sell:()=>open('market')})
@@ -1093,6 +1112,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       line('Practice shop · '+s.seed+' SEED · Produce you sell goes straight back on sale.','study-note')
       if(!eggs)line('Chickens eat one wheat per feeding. Save some before selling.')
       for(const key of eggs?['eggs']:['wheat','sugarcane','potato'])produce(s,key)
+      if(!eggs)for(const {key} of otherProduce())produce(s,key)
       if(eggs){
         see(nav(),'Sell animals','npc',buyback)
         line('Tavern kitchen · '+kitchenText(s.market),'study-note')
@@ -1160,12 +1180,27 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           doIt(host,'Unlock '+section+' · '+cost+' SEED',field?'unlockPlot':'unlockPen',i,0,held<wear||s.seed<cost)
         }
       }else if(field){
-        const spec=planting(s,p.used?p.crop:undefined)
+        const spec=p.used?planting(s,p.crop):null
         if(!p.used){
-          line('Growth '+(s.effects?.speed??10000)/100+'% · '+spec.regrowth[0]+' harvest(s) per planting')
-          entry(3000+spec.crop,spec.name+' · '+(spec.free?spec.free+' free':spec.cost+' SEED'),time(spec.duration)+' base growing time · '+spec.units+' in clear weather · Maximum lifespan '+time(spec.life))
-          if(spec.free)line(spec.rescue?'One recovery planting before '+new Date(s.starters[s.character].expiresAt*1000).toLocaleString():'First use binds the allocation to this character and farm.','study-note')
-          doIt(host,spec.free?'Plant for free':'Buy & plant · '+spec.cost+' SEED','plant',i,0,!spec.free&&s.seed<spec.cost)
+          const choices=s.crops.map(({crop})=>planting(s,crop)).filter(c=>!c.reason)
+          if(!choices.length)return line('No compatible crops are available.')
+          const label=node(host,'label','Choose a crop ')
+          const select=node(label,'select')
+          const note=c=>c.free?c.free+' free':c.owned?c.owned+' in bag':c.cost+' SEED'
+          for(const c of choices)node(select,'option',c.name+' · '+note(c)).value=String(c.crop)
+          const first=choices.find(c=>c.free)||choices.find(c=>c.owned)||choices.find(c=>c.crop===starterCrops[s.climate])||choices[0]
+          select.value=String(first.crop)
+          const choice=node(host,'div',null,'stack')
+          select.onchange=()=>{
+            const c=choices.find(item=>item.crop===Number(select.value))
+            choice.replaceChildren()
+            if(!c)return
+            node(choice,'p','Growth '+(s.effects?.speed??10000)/100+'% · '+c.regrowth[0]+' harvest(s) per planting','muted')
+            entry(3000+c.crop,c.name+' · '+note(c),time(c.duration)+' base growing time · '+c.units+' in clear weather · Maximum lifespan '+time(c.life),choice)
+            if(c.free)node(choice,'p',c.rescue?'One recovery planting before '+new Date(s.starters[s.character].expiresAt*1000).toLocaleString():'First use binds the allocation to this character and farm.','study-note')
+            doIt(choice,c.free?'Plant for free':c.owned?'Plant from bag':'Buy & plant · '+c.cost+' SEED','plant',i,c.crop,!c.free&&!c.owned&&s.seed<c.cost)
+          }
+          select.onchange()
         }else if(p.dead||p.mature){
           entry(7006,p.dead?'Withered '+spec.key:p.units+' '+spec.key+' ready','Sickle · '+s.tools[4]+' durability left. This uses one point.')
           if(s.tools[4])doIt(host,p.dead?'Clear plot':'Harvest '+spec.key,'harvest',i)
@@ -1288,14 +1323,14 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(region!==farms.region)applyFarm()
     else repaint()
     const {section,detail,host}=currentPanel||{}
-    if(panel.open&&host?.isConnected&&['bag','map','camp','profile'].includes(section))open(section,detail)
+    if(panel.open&&host?.isConnected&&['bag','map','camp','profile','seeds','plot'].includes(section))open(section,detail)
   })
   const stopPreview=watchPracticeRules(s,bridge,()=>{
     repaint()
     const {section,detail,host}=currentPanel||{}
     if(panel.open&&host?.isConnected&&['paidRename','confirmRename'].includes(section))return open('paidRename',{},'Review the latest name and fee.')
     if(panel.open&&host?.isConnected&&section==='album'&&detail?.collection==='Farm'&&detail.id==='6100')return open(section,detail)
-    if(panel.open&&host?.isConnected&&['vitals','profile','npc','plot','pen','market','animalOrder','animalReview','bag'].includes(section)){
+    if(panel.open&&host?.isConnected&&['vitals','profile','npc','plot','seeds','pen','market','animalOrder','animalReview','bag'].includes(section)){
       const message=s.operatingAt?'Dashboard settings updated. Review the new terms.':'Practice defaults restored.'
       // Replace an open confirmation so an old amount cannot be accepted.
       open(section,section==='npc'&&detail?.dish?{npcId:1}:detail,message)

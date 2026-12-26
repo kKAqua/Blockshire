@@ -18,17 +18,30 @@ const catalog=[
     ({id:7002+i,name,price:rules.toolCost[i],tool:i}))
 ].map(row=>({...row,collection:row.tool==null?'Farm':'Items'}))
 
-const available=(s,row)=>row.tool!=null?practiceTools(s,row.tool).length:
+// A bought seed is a loose Farm item until it is planted. A prize that can
+// be planted or sold in this lesson goes to the same inventory as a purchase.
+function items(s){
+  const list=catalog.slice()
+  for(const {crop,key,name,cost,sale} of s.crops||[]){
+    list.push({collection:'Farm',id:3000+crop,name:name+' Seeds',price:cost,seed:crop})
+    if(!sale)continue
+    const id=4000+crop,index=list.findIndex(row=>row.id===id)
+    if(index<0)list.push({collection:'Farm',id,key,name,price:sale})
+    else if(!list[index].key)list[index]={...list[index],key}
+  }
+  return list
+}
+const available=(s,row)=>row.seed!=null?s.seeds[row.seed]:row.tool!=null?practiceTools(s,row.tool).length:
   row.key?s[row.key]:s.practicePrizes?.get(row.id)??0
 const unlisted=(s,row)=>s.unlisted?.[row.id]??row.initial??0
 const itemPrice=(s,row)=>row.tool==null?row.price:toolPrice(s,row.tool)
 
 // Dedicated commodity stock is never available as a prize.
 export function practiceInventory(s){
-  return catalog.map(row=>({...row,price:itemPrice(s,row),count:unlisted(s,row)})).filter(row=>row.count>0&&row.price>0)
+  return items(s).map(row=>({...row,price:itemPrice(s,row),count:unlisted(s,row)})).filter(row=>row.count>0&&row.price>0)
 }
 export function practiceDiscards(s,design){
-  return catalog.flatMap(row=>{
+  return items(s).flatMap(row=>{
     const count=available(s,row)
     if(!count)return []
     const {collection,id}=row
@@ -39,12 +52,12 @@ export function practiceDiscards(s,design){
 
 export function discardPractice(s,selected){
   if(!Array.isArray(selected)||!selected.length)throw Error('Choose items from your bag.')
-  const seen=new Set(),moves=[]
+  const seen=new Set(),moves=[],rows=items(s)
   let count=0n,value=0n
   // Re-read the entire selection before the first inventory write. Design rows,
   // images and prices supplied by a caller never determine what moves.
   for(const pick of selected){
-    const row=catalog.find(r=>r.collection===pick?.collection&&r.id===pick.id&&BigInt(r.id)===pick.tokenId)
+    const row=rows.find(r=>r.collection===pick?.collection&&r.id===pick.id&&BigInt(r.id)===pick.tokenId)
     if(!row||seen.has(row.id))throw Error('Invalid or duplicate item.')
     seen.add(row.id)
     const n=available(s,row),amount=pick.amount
@@ -58,7 +71,7 @@ export function discardPractice(s,selected){
     value+=amount*BigInt(itemPrice(s,row))
   }
   s.unlisted??={}
-  for(const {row:{id,key,tool},units,stock,left} of moves){
+  for(const {row:{id,key,tool,seed},units,stock,left} of moves){
     if(tool!=null){
       const queue=practiceTools(s,tool,true)
       const worn=s.storedTools??={}
@@ -66,7 +79,8 @@ export function discardPractice(s,selected){
       setPracticeTools(s,tool,queue)
       if(tool===0)s.can=0
       if(tool===1)s.bucket=0
-    }else if(key)s[key]=left
+    }else if(seed!=null)s.seeds[seed]=left
+    else if(key)s[key]=left
     else if(left)s.practicePrizes.set(id,left)
     else s.practicePrizes.delete(id)
     s.unlisted[id]=stock
@@ -85,7 +99,8 @@ export function deliverPracticePrize(s,row){
   }else throw Error('Prize inventory changed.')
   if(tool!=null){
     setPracticeTools(s,tool,[...practiceTools(s,tool,true),s.storedTools[id].shift()])
-  }else if(key)s[key]++
+  }else if(row.seed!=null)s.seeds[row.seed]++
+  else if(key)s[key]++
   else{
     s.practicePrizes??=new Map()
     s.practicePrizes.set(id,(s.practicePrizes.get(id)||0)+1)

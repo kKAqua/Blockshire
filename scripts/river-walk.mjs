@@ -31,6 +31,7 @@ export function withRiverWalk(source){
   edit('  const caption=id=>',`  // A building door changes the local scene only. The shop is dispatched
   // separately, after walking up to its ground-floor attendant.
   const rooms=river?.createInterior({scene,c,cast,hero:()=>state.hero,scale:()=>heroScale,
+    heroAt:BS.heroAt,inspectSelf:BS.inspectSelf,
     serve(id){
       if(!rooms.active||rooms.upper||rooms.id!==id)return
       if(id==='tailor'||id==='furnisher')return square.inspect(id)
@@ -68,6 +69,10 @@ export function withRiverWalk(source){
   if(BS.plazaDraft&&river&&!river.preview)notice('Draft unavailable. Showing the published plaza.')`)
   edit('    const footY=', '    if(rooms?.active)return rooms.draw(t)\n    const footY=')
   edit('    if(editing()){\n      Object.assign(view,', '    if(rooms?.active)return rooms.resize()\n    if(editing()){\n      Object.assign(view,')
+  edit('const base=max(w/1672,min(h/941,max(w/564,h/1190)))',`// Use the farm's live viewport, including its portrait and ultrawide limits.
+    // A sprite pixel spans two street units and one farm unit, for every rig.
+    const farm=use('estate/geometry.mjs').frameFor(player,clamp(w/h,.3,4.5),false,0,1,null,0)
+    const base=h/(2*farm.h)`)
   edit('    if(!panel.open&&dt>(path.length', '    if(!panel.open&&dt>(rooms?.active||path.length')
   edit('      if(!editing()){\n        for(let remaining=dt;remaining>0&&!panel.open;',`      if(rooms?.active)rooms.update(dt)
       else if(!editing()){
