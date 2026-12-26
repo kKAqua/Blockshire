@@ -1,3 +1,4 @@
+import {isStarterBatch,isRedrawBatch} from './first-equip.mjs'
 import {commodity} from './commodity.mjs'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
@@ -266,6 +267,8 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
+  if(steps.length>1&&steps.some(s=>s.method==='requestAdminDraw'))return isRedrawBatch(steps)
+  if(isStarterBatch(steps))return true
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
   if(steps.some(s=>shop(s.target))&&!(steps.length===1||steps.length===2&&
     steps[0].target==='Seed'&&steps[0].method==='approve'&&shop(steps[1].target)&&steps[1].method==='buy'))return false
@@ -294,6 +297,7 @@ export async function verifyTargets(a,m,steps,provider,digest){
   const names=new Set(steps.map(s=>s.target))
   if(m.farmRoster){names.add('Homestead');names.add('FarmRoster')}
   if(steps.some(s=>s.method==='sellAnimalAt'))names.add('RoundPolicy')
+  if(steps.some(s=>s.method==='claimToolAt')){names.add('Items');names.add('NpcBoard')}
   if(names.has('Apparel')){names.add('Genesis');names.add('GenesisCharacters')}
   if(names.has('Furniture')){names.add('Genesis');names.add('Houses')}
   if(steps.some(s=>shop(s.target)&&s.method==='buy')){names.add('Seed');names.add('Treasury')}

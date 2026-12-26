@@ -143,6 +143,10 @@ export async function checkout(session,plan,refresh,valid){
     let mode=prior?null:plan.preference
     if(prior){
       if(!await choose([[unknown?'I checked, nothing is pending':'Check status','check'],['Back',null]]))return false
+    }else if(plan.starter&&mode==='supported'){
+      const list=node(host,'ol')
+      for(const step of reviewed)node(list,'li',describe(step,session.a))
+      status.before(list)
     }else if(!mode){
       const count=reviewed.length
       const list=node(host,'ol')
@@ -151,7 +155,7 @@ export async function checkout(session,plan,refresh,valid){
       const canGroup=count>1&&session.mode==='supported'
       show(canGroup?'One grouped wallet request on Base Sepolia.':count>1?'Your wallet needs '+count+' separate confirmations.':'Confirm in your wallet on Base Sepolia.')
       mode=await choose([...(canGroup?[['Confirm together',session.mode]]:[]),
-        [canGroup?'Confirm separately':'Continue','unsupported'],['Cancel',null]])
+        [canGroup?'Confirm separately':plan.starter&&count>1?'Continue with '+count+' confirmations':'Continue','unsupported'],['Cancel',null]])
       if(!mode)return false
     }
     if(!valid())return false
@@ -162,7 +166,7 @@ export async function checkout(session,plan,refresh,valid){
       await plan.validate?.()
       if(!valid())return false
       if(session.state?.farmRoster!==roster)throw Error('Farm selection changed. Review your action again.')
-      await session.execute(reviewed,mode,show)
+      await session.execute(reviewed,mode,show,plan.starter??false)
     }
     done=true
   }catch(error){
@@ -174,7 +178,7 @@ export async function checkout(session,plan,refresh,valid){
   }finally{
     if(started&&valid()){
       show('Updating your game…')
-      await refresh()
+      await refresh(done&&!prior?plan.farm:undefined)
     }
     if(valid())dialog.close()
   }
