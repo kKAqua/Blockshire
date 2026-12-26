@@ -287,6 +287,11 @@ export async function connect(wallet, assets, report, changed) {
   }catch(error){reads.close();throw error}
   const provider=new BrowserProvider(reads,84532,{cacheTimeout:-1,pollingInterval:1800})
   const c=Object.fromEntries(Object.keys(data.abi).map(k=>[k,new Contract(a[k],data.abi[k],provider)]))
+  // A second read-only lane on the same authorized wallet keeps the HUD
+  // out of the snapshot / receipt queue and its shared retry backoff.
+  const clockReads=walletReads(wallet,{timeout:3500})
+  const clockProvider=new BrowserProvider(clockReads,84532,{cacheTimeout:-1})
+  const clockSource={provider:clockProvider,home:c.Homestead.connect(clockProvider)}
   const events=['chainChanged','accountsChanged','disconnect']
   let closed=false
   const close=()=>{
@@ -294,6 +299,8 @@ export async function connect(wallet, assets, report, changed) {
     closed=true
     for(const e of events)wallet.removeListener?.(e,changed)
     opening=false
+    clockReads.close()
+    clockProvider.destroy()
     reads.close()
     provider.destroy()
   }
@@ -520,7 +527,7 @@ export async function connect(wallet, assets, report, changed) {
     }
     // 'ready' requires a wallet upgrade. Never propose changing account type.
     session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
-      a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
+      a,account,provider,clockSource,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
     return session
   }catch(e){close();throw e}
 }
