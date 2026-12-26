@@ -1,0 +1,79 @@
+{
+  "name": "Kael",
+  "description": "Kael is a Genesis character in BlockShire. The portrait shows the original Studio design.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/2.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "2"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "GenesisCharacters"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#cd7774"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Drakari"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Male"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Ember"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Buzz Cut"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Pewter"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#817895"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Angry"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Wicked"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Amber"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Dragonscale Armor"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
+    }
+  ]
+}

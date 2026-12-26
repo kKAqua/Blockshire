@@ -1,0 +1,35 @@
+{
+  "name": "Sugarcane",
+  "description": "Sugarcane is a crop in BlockShire.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/4007.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "4007"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Farm"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Crop"
+    },
+    {
+      "trait_type": "Crop tags",
+      "value": "Tropical"
+    }
+  ]
+}

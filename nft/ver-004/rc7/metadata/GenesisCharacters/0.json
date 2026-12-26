@@ -1,0 +1,79 @@
+{
+  "name": "Aqua",
+  "description": "Aqua is a Genesis character in BlockShire. The portrait shows the original Studio design.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/0.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "0"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "GenesisCharacters"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#3c5776"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Human"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Male"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Side Bangs"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Chestnut"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#8d4d36"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Blank"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Flat"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Midnight"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Farmer"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
+    }
+  ]
+}

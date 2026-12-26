@@ -1,0 +1,26 @@
+{
+  "network": "Base Sepolia",
+  "chainId": 84532,
+  "block": 76987877,
+  "phase": "before owner transaction",
+  "standardReads": 145,
+  "parsed": 145,
+  "missingImage": 64,
+  "missingDescription": 65,
+  "missingImageByCollection": {
+    "Farm": 55,
+    "Items": 7,
+    "Houses": 1,
+    "Farms": 1
+  },
+  "onchainSample": {
+    "collection": "Farms",
+    "id": 0,
+    "trait": "Occupied Plots",
+    "value": 1
+  },
+  "staticValidation": {
+    "templates": 187,
+    "studioCovers": 176
+  }
+}

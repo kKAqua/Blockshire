@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://sepolia.base.org https://base-sepolia-rpc.publicnode.com; base-uri 'none'; form-action 'none'">
+<title>BlockShire · NFT 元数据</title><link rel="stylesheet" href="review.css"></head>
+<body><main><header><div><b>BLOCKSHIRE　 /　 VER. 004　 RC7</b><h1>NFT 元数据</h1></div><div class="pill">Base Sepolia　·　84532</div></header>
+<section><p id="status" role="status">核对 Studio 目录…</p><p id="summary"></p><p id="detail"></p>
+<div class="actions"><button id="read">重新读链</button><button id="export" disabled>导出链上 JSON</button><button id="assets">验证所有文件</button><a href="designs.json">来源清单</a></div></section>
+<section id="admin"><h2>补齐缺失的默认图</h2><p>仅为 Genesis 合约中缺图的资产调用 setImageURI。保留已有图片、动态属性与目录设置。004 无法单独写入描述。服装与家具的 URI 由各自合约生成。</p><p id="account">读取和查看不需要钱包。写入需要 Genesis 所有者确认，仅支付测试网 Gas。</p>
+<div class="actions"><button id="connect">连接管理员钱包</button><button disabled id="prepare">预检缺图项</button><button disabled id="send">确认写入</button></div><p id="plan"></p></section>
+<section><div class="actions"><select id="mode" aria-label="视图"><option value="live">链上 URI</option><option value="missing">链上缺图</option><option value="design">Studio 定稿</option></select><select id="filter" aria-label="集合"><option value="">全部集合</option></select><input id="find" placeholder="名称或编号" aria-label="名称或编号"></div>
+<p class="hint">左侧缩略图来自 Studio。展开每行查看原始链上 JSON。ERC-1155 按已登记款式读取，包含零库存物品。ERC-721 只列已铸造且未销毁的个体。</p>
+<div id="rows"></div></section></main><script type="module" src="review.mjs?v=2"></script></body></html>
