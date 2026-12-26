@@ -334,11 +334,23 @@ async function checkGrove(editor){
     await view.locator('body[data-arrival=playing] #game:not([inert]) #dock [data-open=album]').waitFor()
     await sameFarm()
     await farm.dispose()
+    await view.locator('#user').click()
+    const info=view.locator('#panel[open][data-section=profile]')
+    await info.locator('.study-strip').waitFor()
+    assert.equal(await info.locator('#body :is(button,input,select,.wd-room,.farm-bag)').count(),0)
+    await info.locator('#dismiss').click()
+    await view.locator('#money').click()
+    await view.locator('#panel[open][data-section=account] #dismiss').click()
+    assert.deepEqual(await splash.evaluate(()=>window.walletCalls),[],path+' contacted a wallet during practice')
+
+    // Open the real wardrobe in a fixed cabin, independent of the drawn house.
+    await page.goto(base+path+(editor?'&':'?')+'interior=0-0',{waitUntil:'domcontentloaded'})
+    const closet=view.frameLocator('iframe[src*="world/scene.html"]').locator('#placed [aria-label="Dressing Room"]')
+    await closet.waitFor({state:'visible',timeout:30000})
     const screen=await view.locator('#world iframe').first().elementHandle()
     const room=view.locator('dialog#panel[open][data-section=wardrobe]')
     async function dress(){
-      await view.locator('#user').click()
-      await view.getByRole('button',{name:'Dressing Room',exact:true}).click()
+      await closet.click()
       await room.locator('.wd-sprite').waitFor()
     }
     await dress()
