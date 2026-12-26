@@ -56,7 +56,7 @@ test('public Ver. 004 RC4 matches the base CLI and pins all three extensions bef
   const version=page('index.html').match(/page\.mjs\?v=([a-f0-9]{16}-[a-f0-9]{12})/)[1]
   assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
   assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
-  for(const p of ['extension.mjs','verify-extension.mjs']){
+  for(const p of ['extension.mjs','verify-extension.mjs','receipt-watch.mjs','recover-receipt.mjs']){
     assert.ok((page('page.mjs')+page('extension.mjs')).includes('./'+p+'?v='+version))
     assert.doesNotMatch(page(p),/from ['"](?:ethers|node:)/)
     await import(pathToFileURL(join(dest,p)))

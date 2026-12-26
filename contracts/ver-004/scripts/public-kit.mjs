@@ -90,7 +90,7 @@ out('release.mjs','export default '+JSON.stringify(release,null,2)+'\n')
 const client = {}
 for(const p of ['index.html','style.css','page.mjs','release-check.mjs'])client[p]=text('public/'+p)
 for(const p of ['connect.mjs','wallet.mjs'])client[p]=modules('browser/'+p)
-for(const p of ['verify-extension.mjs','extension.mjs'])client[p]=modules('public/'+p)
+for(const p of ['verify-extension.mjs','extension.mjs','receipt-watch.mjs','recover-receipt.mjs'])client[p]=modules('public/'+p)
 const version=release.buildSha256.slice(0,16)+'-'+digest(JSON.stringify([release.extensionsSha256,client])).slice(2,14)
 for(const [path,source] of Object.entries(client))
   out(path,source.replace(/(\.(?:mjs|css))(?=['"])/g,'$1?v='+version))

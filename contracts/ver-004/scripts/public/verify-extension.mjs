@@ -33,12 +33,12 @@ function poolHash(artifact,code,a) {
   return keccak256(bytes)
 }
 
-async function snapshot(provider,m,finalized) {
+async function snapshot(provider,m,tag) {
   check(m.tag===releaseTag && m.profile==='sepolia' && m.chainId===84532 &&
     m.receipts.length===publicActions.length && m.receipts.every((r,i)=>r.action===publicActions[i] && r.block>0),
     '请先核验完整的基础轮次')
   check(Number(await provider.send('eth_chainId',[]))===84532,'请连接 Base Sepolia')
-  const block=await provider.getBlock(finalized?'finalized':'latest')
+  const block=await provider.getBlock(tag)
   check(block?.number>0 && isHexString(block.hash,32),'无法取得核验区块，请检查钱包 RPC')
   return {blockTag:block.number,blockHash:block.hash}
 }
@@ -79,7 +79,7 @@ async function checkLinks(provider,m,abi,blockTag,expected) {
 
 // Call before requesting a new creation, including on recovery from a base-only file.
 export async function verifyEmptyLinks(provider,m,abi) {
-  const snap=await snapshot(provider,m,false)
+  const snap=await snapshot(provider,m,'latest')
   await checkLinks(provider,m,abi,snap.blockTag)
   await unchanged(provider,snap)
 }
@@ -133,11 +133,15 @@ async function checkSteps(provider,m,abi,artifacts,records,blockTag) {
   return {receipts,furniture,pool,apparel}
 }
 
-export async function verifyExtension(provider,m,abi,artifacts,records) {
+export async function verifyExtension(provider,m,abi,artifacts,records,{prebindSafe=false}={}) {
   check(Array.isArray(records) && records.length>=1 && records.length<=steps.length &&
     records.every((r,i)=>r?.action===steps[i] && isHexString(r.hash,32)) &&
     new Set(records.map(r=>r.hash)).size===records.length,'扩展交易记录顺序或哈希不符')
-  const snap=await snapshot(provider,m,records.length>=2)
+  // A faster preflight is opt-in on this test network. It can never produce a
+  // completed record. All three transactions must pass again at finalized.
+  check(!prebindSafe || records.length===2,'仅第 24 项可选择提前预演')
+  const tag=records.length===1?'latest':prebindSafe?'safe':'finalized'
+  const snap=await snapshot(provider,m,tag)
   const {blockTag}=snap
   const last=await provider.getTransactionReceipt(records.at(-1).hash)
   check(last?.status===1 && last.hash===records.at(-1).hash,'交易尚未确认或执行失败，请先核对钱包记录')
@@ -146,28 +150,32 @@ export async function verifyExtension(provider,m,abi,artifacts,records) {
   const verified=await checkSteps(provider,m,abi,artifacts,records,blockTag)
   const {furniture,pool,apparel}=verified
   const a=m.addresses,at={blockTag}
-  for(const key of primary) {
-    const code=await provider.getCode(a[key],blockTag)
-    check(code!=='0x' && keccak256(code)===m.codeHashes[key],'基础合约运行代码不符 · '+key)
+  // Keep reads pinned, with at most four large code responses in flight.
+  for(let i=0;i<primary.length;i+=4) {
+    await Promise.all(primary.slice(i,i+4).map(async key=>{
+      const code=await provider.getCode(a[key],blockTag)
+      check(code!=='0x' && keccak256(code)===m.codeHashes[key],'基础合约运行代码不符 · '+key)
+    }))
   }
   const game=await checkLinks(provider,m,abi,blockTag,records.length===3?[pool,apparel,furniture]:null)
   const decor=new Contract(furniture,artifacts.Furniture.abi,provider)
-  check(await provider.getCode(furniture,blockTag)===artifacts.Furniture.deployedBytecode.object &&
-    await decor.game(at)===a.Genesis && await decor.houses(at)===a.Houses,'家具代码或房屋关联不符')
+  const [fCode,fGame,fHouses]=await Promise.all([provider.getCode(furniture,blockTag),decor.game(at),decor.houses(at)])
+  check(fCode===artifacts.Furniture.deployedBytecode.object && fGame===a.Genesis &&
+    fHouses===a.Houses,'家具代码或房屋关联不符')
   let codeHash
   if(pool) {
     codeHash=poolHash(artifacts.WishingPool,await provider.getCode(pool,blockTag),a)
     const wish=new Contract(pool,artifacts.WishingPool.abi,provider)
     const room=new Contract(apparel,artifacts.Apparel.abi,provider)
-    check(await wish.game(at)===a.Genesis && await wish.home(at)===a.Homestead &&
-      await wish.store(at)===a.OfficialStore && await wish.seed(at)===a.Seed &&
-      await wish.DISCARD_VERSION(at)===1n && await wish.furniture(at)===furniture &&
-      await wish.wardrobe(at)===apparel,'许愿池与本轮合约关联不符')
-    check(await provider.getCode(apparel,blockTag)===artifacts.Apparel.deployedBytecode.object &&
-      await room.game(at)===a.Genesis && await room.characters(at)===a.GenesisCharacters,
-      '服装代码或角色关联不符')
+    const [genesis,home,store,seed]=await Promise.all([wish.game(at),wish.home(at),wish.store(at),wish.seed(at)])
+    const [version,decorAddress,roomAddress]=await Promise.all([wish.DISCARD_VERSION(at),wish.furniture(at),wish.wardrobe(at)])
+    check(genesis===a.Genesis && home===a.Homestead && store===a.OfficialStore && seed===a.Seed &&
+      version===1n && decorAddress===furniture && roomAddress===apparel,'许愿池与本轮合约关联不符')
+    const [roomCode,roomGame,characters]=await Promise.all([provider.getCode(apparel,blockTag),room.game(at),room.characters(at)])
+    check(roomCode===artifacts.Apparel.deployedBytecode.object &&
+      roomGame===a.Genesis && characters===a.GenesisCharacters,'服装代码或角色关联不符')
     if(records.length===2) await game.bindWishingPool.staticCall(pool,{from:m.deployer,blockTag})
   }
   await unchanged(provider,snap)
-  return {...snap,...verified,codeHash}
+  return {...snap,...verified,codeHash,prebindSafe}
 }

@@ -72,3 +72,9 @@ dialog::backdrop{background:#112a22a6}
 #addresses{display:grid;gap:5px;font:13px/1.7 ui-monospace,monospace}
 #results{margin-top:12px}
 @media(max-width:825px){.overview{grid-template-columns:1fr;gap:8px}.overview div+div{border:0;padding-left:0}.overview b{font-size:1rem}.overview span{font-size:.82rem}.settings code{display:block}section,aside{min-width:0}.layout{grid-template-columns:minmax(0,1fr)}}
+#resumeOnly,#proof,#safeOptions{margin:12px 0;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#f6faf5;font-size:.9rem}
+#proof span{display:block;color:var(--sub);margin-top:4px}
+#safeOptions .check{margin:0}
+#safeOptions .note{margin:6px 0 0 25px}
+#recoverTx{margin:14px 0;color:var(--leaf)}
+#recoverHash{font:13px ui-monospace,monospace}

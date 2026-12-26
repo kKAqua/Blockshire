@@ -197,3 +197,42 @@ test('a rejected extension request is resumable and an ambiguous one requires th
   await assert.rejects(runExtensions(ctx,saved,false),/交易哈希/)
   assert.equal(requests,2)
 })
+
+test('a restore-only link recovers steps 23 and 24 from either old checkpoint without signatures',async()=>{
+  const {runExtensions,resumePair}=await import('./public/extension.mjs')
+  const hashes=records.slice(0,2).map(r=>r.hash)
+  const resumeHashes=resumePair('#resume='+hashes.join(','))
+  assert.deepEqual(resumeHashes,hashes)
+  assert.equal(resumePair(''),null)
+  assert.throws(()=>resumePair('#resume='+hashes[0]))
+  assert.throws(()=>resumePair('#resume='+hashes[0]+','+hashes[0]))
+  for(let n=0;n<=2;n++){
+    const {provider,m}=fixture(2)
+    provider.getBlockNumber=async()=>30
+    const digest='a'.repeat(64)
+    const record=n?{...m,extension:{digest,receipts:records.slice(0,n)}}:m
+    const wallet={request:async({method})=>method==='eth_chainId'?'0x14a34':
+      method==='eth_accounts'?[m.deployer]:assert.fail('No wallet transaction on resume')}
+    const saved=[]
+    const ctx={provider,wallet,abi,artifacts,digest,resumeHashes,unchanged(){},save:v=>saved.push(v),status(){}}
+    const restored=await runExtensions(ctx,record)
+    assert.deepEqual(restored.extension.receipts.map(r=>r.hash),hashes)
+    assert.equal(restored.extension.apparel,apparel)
+    assert.equal(restored.wishingPool,undefined)
+    if(n<2)await assert.rejects(runExtensions(ctx,record,false),/先用原账户/)
+    await assert.rejects(runExtensions({...ctx,resumeHashes:[hashes[1],hashes[0]]},restored),/不一致/)
+    assert.equal(saved.length,1)
+  }
+})
+
+test('a safe snapshot is opt-in only for preflight and will never finalize the deployment',async()=>{
+  const f=fixture(2)
+  const get=f.provider.getBlock.bind(f.provider)
+  f.provider.getBlock=async tag=>tag==='safe'?get(26):get(tag)
+  f.provider.final=20
+  await assert.rejects(f.run(),{code:'WAIT_FINALITY'})
+  const result=await verifyExtension(f.provider,f.m,abi,artifacts,records.slice(0,2),{prebindSafe:true})
+  assert.equal(result.prebindSafe,true)
+  assert.deepEqual(f.simulations,[26])
+  await assert.rejects(verifyExtension(f.provider,f.m,abi,artifacts,records,{prebindSafe:true}),/仅第 24 项/)
+})

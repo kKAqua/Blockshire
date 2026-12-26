@@ -2,7 +2,7 @@ import { formatEther } from '../ethers.min.js'
 import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../deploy-core.mjs'
 import { authorize, discover, timeout } from './connect.mjs'
 import { session, identity, supportsAtomic } from './wallet.mjs'
-import { allReceipts, baseOnly, compatibleProgress, extraActions, extraGas, readExtension, runExtensions } from './extension.mjs'
+import { allReceipts, baseOnly, compatibleProgress, extraActions, extraGas, readExtension, resumePair, runExtensions } from './extension.mjs'
 import { actionLabels, extensionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
 import release from './release.mjs'
 import { publishRound, sharedDraft } from '../round-link.mjs'
@@ -25,13 +25,14 @@ function errorText(e) {
   if(e.code===4001 || e.code==='ACTION_REJECTED')return '已取消钱包请求。'
   return String(e.shortMessage || e.message || e).slice(0,220)
 }
-function show(m) {
+function show(m,checking=false) {
   const receipts=allReceipts(m)
-  const count=receipts.filter(r=>r.block).length
-  $('count').textContent=count+' / '+rows.length
-  $('progress').value=count
-  $('stage').textContent=count===actions.length?'全部通过':count>=publicActions.length?
-    '第 2 阶段 · 广场合约与绑定':'第 1 阶段 · 基础合约'
+  const count=checking?0:receipts.filter(r=>r.block).length
+  $('count').textContent=receipts.length+' / '+rows.length
+  $('progress').value=receipts.length
+  $('stage').textContent=checking?'已读取 '+receipts.length+' 项记录 · 正在复核':
+    count===actions.length?'全部通过':receipts.length>=publicActions.length?
+    '已提交 '+receipts.length+' 项 · 已核验 '+count+' 项':'第 1 阶段 · 基础合约'
   rows.forEach((row,i)=>{
     const r=receipts[i]
     const el=document.createElement(r?'a':'span')
@@ -40,8 +41,9 @@ function show(m) {
       el.target='_blank'
       el.rel='noopener noreferrer'
     }
-    el.textContent=r?.block?'已确认 ↗':r?'已发送 ↗':'待确认'
-    row.className=r?.block?'done':r?'current':''
+    const safe=i===23 && m?.extension?.prebindSafe
+    el.textContent=r&&checking?'待复核 ↗':safe?'预演通过 ↗':r?.block?'已核验 ↗':r?'已发送 ↗':'待确认'
+    row.className=checking&&r?'current':r?.block?'done':r?'current':''
     row.lastChild.replaceWith(el)
   })
 }
@@ -68,6 +70,7 @@ function review(action,tx,state) {
   const notes=[]
   if(action==='Furniture')notes.push('创建本轮独立的家具集合，关联房屋合约。')
   if(action==='WishingPool')notes.push('同时创建服装集合。已核验家具地址 '+state.furniture+'。')
+  if(action==='bindWishingPool' && state.prebindSafe)notes.push('你选择了提前绑定。第 24 项已达到 safe，仍可能发生链重组。若希望等到最终确认，请停止并取消提前绑定选项。')
   if(action==='bindWishingPool')notes.push('绑定预演已通过。此操作仅能执行一次。许愿池 '+state.pool+'，服装 '+state.apparel+'，家具 '+state.furniture+'。')
   if(steps.includes('fund'))notes.push('将向本轮随机数合约转入预算，请核对收款地址和金额。')
   if(steps.includes('open USDC'))notes.push('在 Genesis 设置激活价 1 USDC，代币地址 '+circleUSDC+'（6 位小数）。此项无需支付或授权 USDC。')
@@ -94,6 +97,12 @@ async function main() {
     check(response.ok,'缺少公开文件 '+path)
     return response.text()
   }
+  const resumeHashes=resumePair(location.hash)
+  if(resumeHashes){
+    $('resumeOnly').hidden=false
+    $('resumeOnly').textContent='恢复模式 · 只核对原轮次。使用原钱包点击「检查已有连接」，复核第 23、24 项。不会重新部署合约。'
+    $('recovery').open=true
+  }
   const data=JSON.parse(await readPublic('../data.json'))
   const kit=await decodeKit(release,data,contract=>readPublic('./contracts/'+contract+'.json'))
   $('usdc').textContent=circleUSDC
@@ -110,15 +119,49 @@ async function main() {
   const selectedPlan=account=>bindPlan(kit,account,$('preset').value,$('speed').value)
   const preview=()=>selectedPlan('0x0000000000000000000000000000000000000001')
   $('exportPlan').onclick=()=>download('genesis.json',preview().genesis)
-  let atomicSupported=false,paused=false
-  $('stopWait').onclick=()=>{paused=true; $('stopWait').disabled=true;status('正在暂停核验，已保存进度…')}
-  function extensions(m,readOnly) {
-    paused=false
-    return runExtensions({provider:app.provider,wallet,abi:data.abi,artifacts:kit.extensions,
-      digest:release.extensionsSha256,save:store,review,unchanged,status,
-      recoverHash:$('recoverHash').value.trim(),paused:()=>paused,
-      waiting:on=>{$('stopWait').hidden=!on;$('stopWait').disabled=false}
-    },m,readOnly)
+  let atomicSupported=false,watcher
+  $('stopWait').onclick=()=>{watcher?.abort();$('stopWait').disabled=true}
+  $('earlyBind').onchange=()=>{
+    if(!busy && record?.extension?.prebindSafe && !$('earlyBind').checked) {
+      active=false
+      $('accept').checked=false
+      controls()
+      status('已取消提前绑定，请点击「检查已有连接」等待最终确认。')
+    }
+  }
+  function mined(n,r) {
+    const row=rows[n-1]
+    if(!row.lastChild.href) {
+      const link=document.createElement('a')
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      row.lastChild.replaceWith(link)
+    }
+    row.lastChild.href='https://sepolia.basescan.org/tx/'+r.hash
+    row.lastChild.textContent='已上链 · 待核验 ↗'
+    row.className='current'
+    $('stage').textContent=n===25?'绑定交易已上链，剩余核验无需签名':'第 '+n+' 项回执成功 · 区块 '+r.blockNumber
+    $('proof').hidden=false
+    $('proofLink').href='https://sepolia.basescan.org/tx/'+r.hash
+    $('proofLink').textContent='第 '+n+' 项 · 查看交易 ↗'
+    $('proofText').textContent='已上链至区块 '+r.blockNumber+'。'+(n===25?'全部交易已发出，等待最终核验。':'无需再次发送这笔交易。')
+    $('safeOptions').hidden=n!==24
+  }
+  async function extensions(m,readOnly) {
+    watcher=new AbortController()
+    const recoverHash=readOnly?$('recoverHash').value.trim():''
+    if(m.extension?.receipts.length || m.extension?.pending){
+      status('正在核验已提交的扩展交易，请勿重发。')
+      $('save').disabled=false
+    }
+    try {
+      return await runExtensions({provider:app.provider,wallet,abi:data.abi,artifacts:kit.extensions,
+        digest:release.extensionsSha256,save:store,review,unchanged,status,
+        recoverHash,signal:watcher.signal,onMined:mined,resumeHashes,
+        allowSafe:()=>$('earlyBind').checked,
+        waiting:on=>{$('stopWait').hidden=!on;$('stopWait').disabled=false}
+      },m,readOnly)
+    } finally {watcher=null;$('stopWait').hidden=true}
   }
   let providers=[],wallet,account,app,quote,record,imported,expected,key,active=false,busy=false,completed=false
   const money=()=>fees($('budget').value,$('cap').value)
@@ -131,8 +174,12 @@ async function main() {
     for(const id of ['scan','file','preset','draft'])$(id).disabled=frozen
     for(const id of ['budget','cap'])$(id).disabled=frozen || !!record
     $('atomic').disabled=frozen || !atomicSupported || record?.receipts.length===publicActions.length
-    $('recoverHash').disabled=frozen
-    $('recoverTx').hidden=!record?.extension?.pending
+    const last=record?.extension?.receipts?.at(-1)
+    $('recoverTx').hidden=record?.receipts.length!==publicActions.length || completed
+    $('recoverCaption').textContent=record?.extension?.pending?'原钱包中已提交的交易哈希':
+      last&&!last.block?'仅在钱包已加速或取消时，填写替代交易哈希':'若下一项已经签过，请补录该交易哈希后点「检查已有连接」'
+    $('recoverHash').disabled=frozen || $('recoverTx').hidden
+    if(!$('recoverTx').hidden && $('recoverHash').value.trim())active=false
     if(record?.extension?.pending && !busy)$('recovery').open=true
     $('save').disabled=!record
     $('save').textContent=completed?'下载完整记录 deployment.json':'下载进度'
@@ -149,6 +196,7 @@ async function main() {
     active=atomicSupported=false
     $('atomic').checked=false
     $('mode').textContent='连接后检测原子批量支持。不会请求升级账户。'
+    $('safeOptions').hidden=$('proof').hidden=true
     $('account').textContent='尚未连接'
     $('accept').checked=false
     $('digest').textContent=preview().genesisDigest
@@ -174,6 +222,8 @@ async function main() {
   function store(m) {
     unchanged()
     record=m
+    if(m.extension?.receipts?.length===3 || m.wishingPool)$('safeOptions').hidden=true
+    if(m.wishingPool)$('proof').hidden=true
     if(imported)imported=structuredClone(m)
     show(m)
     $('save').disabled=false
@@ -212,6 +262,12 @@ async function main() {
   }
   $('save').onclick=()=>record && download(completed?'deployment.json':'progress.json',record)
   $('accept').onchange=controls
+  $('recoverHash').oninput=()=>{
+    $('accept').checked=false
+    active=false
+    status('请点击「检查已有连接」核验原交易。此操作不会发送交易。')
+    controls()
+  }
   $('atomic').onchange=()=>{
     $('accept').checked=false
     $('mode').textContent=$('atomic').checked
@@ -261,11 +317,13 @@ async function main() {
   }
   $('clearFile').onclick=()=>{
     $('file').value=''
+    $('recoverHash').value=''
     imported=null
     invalidate()
     status('已取消导入。未删除浏览器中的部署记录。')
   }
   $('file').onchange=async()=>{
+    $('recoverHash').value=''
     imported=null
     invalidate()
     const file=$('file').files[0]
@@ -314,22 +372,27 @@ async function main() {
       const previous=expected ? JSON.parse(expected):null
       if(imported && previous)check(compatibleProgress(previous,imported),'本机与导入的交易冲突，已停止。')
       const prior=imported || previous
+      if(resumeHashes)check(prior?.receipts?.length===publicActions.length,
+        '恢复模式禁止新部署。请切回原浏览器及部署账户，或先导入原 progress.json（至少含基础 22 项）。')
       if(prior){
         check(prior.deployer===account,'恢复进度需要原部署者钱包')
         plan=restoreSettings(prior)
         record=prior
-        show(null)
+        show(record,true)
+        $('save').disabled=false
         $('budget').value=formatEther(BigInt(record.budgetWei))
         $('cap').value=formatEther(BigInt(record.maxFeeWei))
 
       }
-      atomicSupported=await supportsAtomic(wallet,account)
+      const baseReady=record?.receipts.length===publicActions.length
+      atomicSupported=!baseReady && await supportsAtomic(wallet,account)
       $('atomic').checked=atomicSupported
       $('mode').textContent=atomicSupported
         ? '钱包支持原子批量。每组共用一笔交易，失败时整组回退。取消勾选可逐笔提交。'
         : '当前账户将逐笔提交。不会请求升级账户。'
       const reviewedWallet={async request(req){
         if(req.method==='eth_sendTransaction' || req.method==='wallet_sendCalls'){
+          check(!resumeHashes,'恢复模式禁止发送基础交易。')
           const action=publicActions[app.m.receipts.length]
           unchanged()
           check(await review(action,req.params[0]),'已停止。')
@@ -337,13 +400,18 @@ async function main() {
           await identity(wallet,account)
           status('等待钱包确认第 '+(app.m.receipts.length+1)+' 项。签名后请等待两个区块。')
         }
+        // A timeout applies only to reads. A wallet signature or a sent
+        // transaction is never retried by the UI.
+        if(/^eth_(?:get|call|chainId|blockNumber|gasPrice|estimateGas|accounts|feeHistory|maxPriorityFeePerGas)/.test(req.method)){
+          return timeout(wallet.request(req),22000,'节点读取超时，请保留进度后检查已有连接。')
+        }
         return wallet.request(req)
       }}
       app=session(reviewedWallet,plan,{get atomic(){return atomicSupported && $('atomic').checked},save:store,beforeSend:unchanged,onCheck:(action,i)=>status('正在核对第 '+(i+1)+' 项…')})
       if(record){
         const live=await timeout(app.review(kit.artifacts,baseOnly(record)),240000,'进度核验超时，请重新预检。')
-        show(live)
         if(live.receipts.length===publicActions.length) {
+          show({...live,extension:record.extension},true)
           const verified=await extensions(record.extension?{...live,extension:record.extension}:live,true)
           if(verified.wishingPool)return finish(verified)
           $('recoverHash').value=''
@@ -351,10 +419,17 @@ async function main() {
           $('mode').textContent='基础轮次已通过核验。剩余创建和绑定逐笔确认。'
         } else store(live)
       }
-      status('核对 Base Sepolia、USDC 合约、随机数报价和余额…')
-      quote=await timeout(app.quote(),30000,'预检超时，请重新检查。')
+      if(baseReady) {
+        status('基础部署已核验，正在检查剩余 Gas…')
+        const [balance,gasPrice]=await timeout(Promise.all([app.provider.getBalance(account),
+          app.provider.send('eth_gasPrice',[])]),30000,'查询余额或 Gas 超时，请检查已有连接。')
+        quote={balance,price:BigInt(gasPrice),indicativeGas:0n}
+      } else {
+        status('核对 Base Sepolia、USDC 合约、随机数报价和余额…')
+        quote=await timeout(app.quote(),30000,'预检超时，请重新检查。')
+      }
       quote.indicativeGas+=quote.price*extraGas(record?.extension?.receipts.length||0)
-      $('price').textContent=formatEther(quote.word)
+      $('price').textContent=baseReady?'本轮已拨付':formatEther(quote.word)
       $('balance').textContent=formatEther(quote.balance)
       $('gas').textContent=formatEther(quote.indicativeGas)
       update()
@@ -375,6 +450,9 @@ async function main() {
         const probe=key+'/probe'
         localStorage.setItem(probe,'1')
         localStorage.removeItem(probe)
+        check(!resumeHashes || (record?.receipts.length===publicActions.length &&
+          record.extension?.receipts?.length===2 && !record.extension.pending &&
+          resumeHashes.every((hash,i)=>record.extension.receipts[i].hash===hash)),'恢复模式只允许核验后继续第 25 项。')
         const base=record?.receipts.length===publicActions.length ? record :
           record ? await app.resume(kit.artifacts) : await app.deploy(kit.artifacts,$('budget').value,$('cap').value)
         finish(await extensions(base,false))
@@ -385,6 +463,8 @@ async function main() {
         (Number(e.code)===-32602 || /invalid params/i.test(message))
       if(invalidBatch){
         status('钱包拒绝了最后一组参数。已保留前 '+fundIndex+' 项。请先核对钱包中没有待处理交易，点击「检查已有连接」。确认从第 '+(fundIndex+1)+' 项继续后，可取消勾选「合并关联操作和激活设置」逐笔确认。',true)
+      }else if(String(e.code).startsWith('WAIT_')){
+        status(message,e.code!=='WAIT_PAUSED')
       }else{
         status(message+(record?' 请下载进度，先核对已发出的交易。':' 请先检查钱包历史，再重新预检。'),true)
       }

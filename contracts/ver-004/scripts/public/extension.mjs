@@ -4,10 +4,11 @@
 import { ContractFactory, Interface, getAddress, getCreateAddress, isHexString, keccak256, toQuantity } from 'ethers'
 import { check, estimateCreation, publicActions } from '../deploy-core.mjs'
 import { verifyEmptyLinks, verifyExtension } from './verify-extension.mjs'
+import { waitReceipt, waitFinal } from './receipt-watch.mjs'
+import { recoverReceipt } from './recover-receipt.mjs'
 
 export const extraActions=Object.freeze(['Furniture','WishingPool','bindWishingPool'])
 const chainId='0x14a34'
-const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 export function extraGas(count) {
   return [6500000n,12000000n,500000n].slice(count).reduce((a,b)=>a+b,0n)*115n/100n
 }
@@ -42,6 +43,16 @@ export function compatibleProgress(previous,imported) {
       next.length>prior.length) && prior.every((r,i)=>r.hash===next[i]?.hash)
 }
 
+// A recovery link contains only a pair of public transaction hashes. Never
+// accept addresses, transaction data or a new deployment from a recovery URL.
+export function resumePair(fragment) {
+  if(!fragment?.startsWith('#resume='))return null
+  const hashes=fragment.slice(8).toLowerCase().split(',')
+  check(hashes.length===2 && hashes.every(h=>isHexString(h,32)) && hashes[0]!==hashes[1],
+    '恢复链接不完整。请使用原链接或导入最新进度。')
+  return hashes
+}
+
 async function identity(wallet,m) {
   check(Number(await wallet.request({method:'eth_chainId'}))===84532,'请选择 Base Sepolia')
   const [who]=await wallet.request({method:'eth_accounts'})
@@ -60,54 +71,61 @@ async function requestFor(m,abi,artifacts,action,previous) {
   return factory.getDeployTransaction(...args)
 }
 
-// A wait never sends or resends a transaction. Closing the page or pausing
-// during finality leaves the transaction hash available for read-only recovery.
+function guard(ctx) {
+  ctx.unchanged()
+  check(!ctx.paused?.() && !ctx.signal?.aborted,'核验已暂停，已保存的交易不会重发。')
+}
+
+// Bound a group of read-only checks. No sign, broadcast or journal write can
+// happen inside the timer. Late replies cannot advance a discarded operation.
+async function boundedRead(ctx,read) {
+  guard(ctx)
+  let timer,onAbort
+  const limit=new Promise((_,reject)=>{
+    onAbort=()=>reject(Error('已暂停核验。点击「检查已有连接」继续。'))
+    ctx.signal?.addEventListener('abort',onAbort,{once:true})
+    timer=setTimeout(()=>reject(Error('链上核验响应超时。请检查节点连接，保留原交易并重新核验。')),ctx.checkTimeoutMs??90000)
+  })
+  try {
+    const result=await Promise.race([limit,Promise.resolve().then(read)])
+    guard(ctx)
+    return result
+  } finally {
+    clearTimeout(timer)
+    ctx.signal?.removeEventListener('abort',onAbort)
+  }
+}
+async function reconcile(ctx,base,rows,replacement) {
+  const {provider,abi,artifacts}=ctx
+  // These addresses are used only for read-only transaction comparison.
+  // verifyExtension will independently derive them before any signing.
+  const prior=rows.length>1?await provider.getTransactionReceipt(rows.at(-2).hash):null
+  const expected=await requestFor(base,abi,artifacts,rows.at(-1).action,
+    {furniture:prior?.contractAddress,pool:prior?.contractAddress})
+  return recoverReceipt(provider,base,rows,replacement,expected)
+}
+
 async function verifySaved(ctx,base,rows) {
-  const {provider,abi,artifacts,waiting,status,unchanged}=ctx
+  const {provider,abi,artifacts,status}=ctx
   const n=publicActions.length+rows.length
   if(!rows.length) {
-    await verifyEmptyLinks(provider,base,abi)
+    await boundedRead(ctx,()=>verifyEmptyLinks(provider,base,abi))
     return null
   }
   const last=rows.at(-1)
-  try {
-    let mined
-    for(;;) {
-      unchanged()
-      check(!ctx.paused?.(),'已暂停，已提交的交易仍会在链上处理。')
-      mined=await provider.getTransactionReceipt(last.hash)
-      if(mined && await provider.getBlockNumber()>mined.blockNumber)break
-      waiting?.(true)
-      status('等待第 '+n+' 项交易确认。已保存交易哈希，请勿重发。')
-      await delay(2400)
-    }
-    check(mined.status===1,'第 '+n+' 项交易执行失败，请核对钱包中的回执。')
-    for(;;) {
-      unchanged()
-      check(!ctx.paused?.(),'已暂停核验，进度已保存。')
-      try {
-        if(rows.length>=2) {
-          const final=await provider.getBlock('finalized')
-          check(final?.number>0,'无法读取最终确认区块，请检查 Base Sepolia RPC。')
-          if(final.number<mined.blockNumber) {
-            waiting?.(true)
-            status('第 '+n+' 项已上链，等待 Base Sepolia 最终确认。当前区块 '+final.number+
-              '，目标 '+mined.blockNumber+'。可暂停并稍后检查已有连接，无需重发。')
-            await delay(12000)
-            continue
-          }
-        }
-        waiting?.(false)
-        status(rows.length===2?'正在核对三个合约并只读模拟绑定…':'正在核验第 '+n+' 项交易、代码及关联地址…')
-        return await verifyExtension(provider,base,abi,artifacts,rows)
-      } catch(e) {
-        if(e.code!=='WAIT_FINALITY')throw e
-        waiting?.(true)
-        status(e.message)
-        await delay(12000)
-      }
-    }
-  } finally { waiting?.(false) }
+  const mined=await waitReceipt(ctx,last,n)
+  guard(ctx)
+  if(mined.status===0)throw Object.assign(Error('第 '+n+' 项执行失败。用原账户点击「检查已有连接」核验失败回执，页面不会自动重试。'),{code:'REVERT_RECEIPT'})
+  check(mined.status===1,'交易回执状态未确定，禁止重发。')
+  ctx.onMined?.(n,mined)
+  const final=rows.length>=2 ? await waitFinal(ctx,mined,n) : null
+  guard(ctx)
+  const prebindSafe=!!final?.prebindSafe
+  check(!prebindSafe || (rows.length===2 && ctx.allowSafe?.()),'提前预演已取消，请重新核验。')
+  status(rows.length===2?'核对三个合约及关联地址，正在模拟绑定…':'正在核验第 '+n+' 项交易、代码及关联地址…')
+  const result=await boundedRead(ctx,()=>verifyExtension(provider,base,abi,artifacts,rows,{prebindSafe}))
+  check(result.receipts.at(-1).blockHash===mined.blockHash,'等待期间回执区块发生变化，请重新核验。')
+  return result
 }
 
 // Signing is possible only inside the page's deployment lock. Reconnecting
@@ -118,20 +136,63 @@ export async function runExtensions(ctx,record,readOnly=true) {
   check(base.profile==='sepolia' && base.chainId===84532 && base.receipts.length===publicActions.length &&
     base.receipts.every((r,i)=>r.action===publicActions[i] && r.block>0),'请核验前 22 项')
   const rows=readExtension(record,digest)
-  const pending=record.extension?.pending
+  const supplied=ctx.resumeHashes
+  let hydrated=false
+  if(supplied) {
+    check(supplied.length===2 && supplied.every((hash,i)=>isHexString(hash,32) &&
+      (!rows[i] || rows[i].hash===hash)),'恢复链接与已保存的交易不一致，已停止。')
+    if(rows.length<2) {
+      check(readOnly,'请先用原账户核验恢复链接。')
+      while(rows.length<2)rows.push({action:extraActions[rows.length],hash:supplied[rows.length]})
+      hydrated=true
+    }
+  }
+  const pending=hydrated?undefined:record.extension?.pending
   if(pending) {
     check(readOnly && isHexString(ctx.recoverHash,32),'钱包请求结果未知，请在「继续本版部署」填入原交易哈希，核验前不会重发。')
     rows.push({action:pending,hash:ctx.recoverHash.toLowerCase()})
   }
   await identity(wallet,base)
-  let state=await verifySaved(ctx,base,rows)
+  const audit=structuredClone(record.extension?.reconciled??[])
+  check(Array.isArray(audit) && audit.every(x=>extraActions.includes(x?.action) &&
+    isHexString(x.hash,32) && isHexString(x.checked,32) && typeof x.failed==='boolean'),'历史核验记录无效')
+  let state,rollback=false
+  async function recover(hash) {
+    const old=rows.at(-1)
+    const result=await boundedRead(ctx,()=>reconcile(ctx,base,rows,hash))
+    rows.splice(0,rows.length,...result.rows)
+    rollback=!!result.failed
+    audit.push({action:old.action,hash:old.hash,checked:hash||old.hash,failed:rollback})
+  }
+  const replacement=ctx.recoverHash?.toLowerCase()
+  let appended=hydrated
+  if(!pending && !hydrated && readOnly && replacement && rows.at(-1)?.hash!==replacement){
+    if(!rows.length || rows.at(-1).block) {
+      // An old checkpoint can lack the next hash even though a transaction was
+      // signed. Its full calldata, sender, effects and order must be replayed.
+      check(rows.length<extraActions.length && isHexString(replacement,32) &&
+        !allReceipts(record).some(r=>r.hash.toLowerCase()===replacement),'补录的交易哈希无效或已在进度中。')
+      rows.push({action:extraActions[rows.length],hash:replacement})
+      appended=true
+    } else await recover(replacement)
+  }
+  try {
+    state=await verifySaved(ctx,base,rows)
+  } catch(e) {
+    if(!readOnly || pending || appended || rollback || e.code!=='REVERT_RECEIPT')throw e
+    await recover()
+    state=await verifySaved(ctx,base,rows)
+  }
+  guard(ctx)
   function checkpoint(pending) {
     const extension={digest,receipts:rows.map(r=>({...r}))}
+    if(audit.length)extension.reconciled=audit
     if(pending)extension.pending=pending
     const next={...base,extension}
     if(state && state.receipts.length===rows.length) {
       const {furniture,pool,apparel,blockTag,blockHash,codeHash}=state
       Object.assign(extension,{furniture,pool,apparel,blockTag,blockHash})
+      if(state.prebindSafe)extension.prebindSafe=true
       if(rows.length===3) {
         next.wishingPool={address:pool,codeHash}
         extension.codeHashes={Furniture:keccak256(artifacts.Furniture.deployedBytecode.object),
@@ -146,18 +207,28 @@ export async function runExtensions(ctx,record,readOnly=true) {
     if(state)rows.splice(0,rows.length,...state.receipts)
     unchanged()
     await identity(wallet,base)
+    guard(ctx)
     const verified=checkpoint()
+    if(rollback)throw Error('已核实原交易失败或取消，并保留之前成功的进度。请再次检查已有连接，确认后再签这一项。')
     if(readOnly || rows.length===extraActions.length)return verified
     const action=extraActions[rows.length]
+    check(!supplied || action==='bindWishingPool','恢复链接仅允许最后一步绑定。')
     const request=await requestFor(base,abi,artifacts,action,state)
-    const gas=await estimateCreation(provider,request,base.deployer)
+    status('正在预估第 '+(publicActions.length+rows.length+1)+' 项 Gas，尚未请求钱包签名。')
+    const gas=await boundedRead(ctx,()=>estimateCreation(provider,request,base.deployer))
     const tx={from:base.deployer,chainId,gas:toQuantity(gas),value:'0x0',data:request.data}
     if(request.to)tx.to=request.to
     unchanged()
     check(await review(action,{...tx},state),'已停止。')
     await identity(wallet,base)
-    await verifyEmptyLinks(provider,base,abi)
-    unchanged()
+    if(action==='bindWishingPool'){
+      check(!state.prebindSafe || ctx.allowSafe?.(),'提前预演已取消，请再检查已有连接。')
+      const anchor=await boundedRead(ctx,()=>provider.getBlock(state.blockTag))
+      check(anchor?.hash===state.blockHash,'预演区块发生变化，已停止签名。请重新核验。')
+    }
+    await boundedRead(ctx,()=>verifyEmptyLinks(provider,base,abi))
+    await identity(wallet,base)
+    guard(ctx)
     checkpoint(action)
     status('等待钱包确认第 '+(publicActions.length+rows.length+1)+' 项。')
     let hash
