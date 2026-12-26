@@ -31,6 +31,10 @@ node admin/build.mjs
 
 只向仓库根目录下的 `deployments/84532/ver-004-rc7/` 新增两个公开文件，内容相同则跳过。目标目录已有不同记录或不完整文件时会停止。保留 `current.json` 及所有历史部署目录。管理台构建会将部署记录和 ABI 绑定到本地输出的 Ver. 004 客户端，仍需单独测试并发布。
 
+## RC7 链上归档
+
+同目录的 `deployment.json` 是使用 Base Sepolia 公开交易和日志重建的完整记录，包含 22 项基础和 3 项扩展回执。创建时间使用部署会话首次上链时间。启动交易为 [0x2b12…09b1](https://sepolia.basescan.org/tx/0x2b12e7c4887a06eea027cc66418a64603038cf8afdaca0c9ffd185e9c53309b1)，最后的绑定和权限交接在 [区块 76943026](https://sepolia.basescan.org/tx/0xfe40ca6580a8cfd407ba6cbe7ff368084e18d332ad34fa7f948e6028224a21ac) 完成。离线导入命令会检查已有归档和基础清单的一致性。合约当前状态仍须在线核对。
+
 ## 一次签名网页的构建与回归测试
 
 依赖 Forge、Anvil、Node.js、Python Playwright 和 Chromium。先在本目录执行 `npm ci` 与 `npm run build`，再执行以下命令。浏览器测试只使用本机 Anvil，并拦截所有网页请求。第二次故意丢弃钱包已发送交易的响应，两次都在自动执行中刷新页面。

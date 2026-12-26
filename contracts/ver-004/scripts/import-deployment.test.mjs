@@ -144,7 +144,7 @@ test('the offline session manifest pins deterministic addresses and a single pay
     assert.throws(()=>checkDownload(bad),undefined,String(change))
   }
 })
-test('the complete session download checks all 25 steps and publishes only the base schema',()=>{
+test('the complete session download checks all 25 steps and publishes only the base schema',t=>{
   const base=sessionSample()
   const {Furniture:furniture,WishingPool:pool,Apparel:apparel}=predict(session)
   const receipts=['Furniture','WishingPool','bindWishingPool'].map((action,i)=>({
@@ -162,6 +162,20 @@ test('the complete session download checks all 25 steps and publishes only the b
   const result=publishedCheck(m)
   assert.equal(result.transactions,25)
   assert.deepEqual(result.manifest,base)
+  const root=mkdtempSync(join(tmpdir(),'blockshire-rc7-archive-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const manifest=join(root,'input.json')
+  writeFileSync(manifest,JSON.stringify(m))
+  assert.equal(importDeployment({manifest,write:true},root).status,'imported')
+  const dir=directory('sepolia',releaseTag,root).dir
+  const archive=join(dir,'deployment.json')
+  writeFileSync(archive,JSON.stringify(m))
+  assert.equal(importDeployment({manifest:archive},root).status,'unchanged')
+  assert.equal(importDeployment({manifest:join(dir,'manifest.json')},root).status,'unchanged')
+  writeFileSync(archive,JSON.stringify({...m,extra:'unexpected'}))
+  assert.throws(()=>importDeployment({manifest,write:true},root))
+  writeFileSync(archive,JSON.stringify({...m,extension:{...m.extension,blockHash:hash(777)}}))
+  assert.throws(()=>importDeployment({manifest,write:true},root))
   for(const change of [
     m=>delete m.wishingPool,m=>delete m.extension,m=>m.extension.pending='secret',
     m=>m.extension.receipts.pop(),m=>m.extension.receipts[1].sender=deployer,

@@ -146,7 +146,8 @@ export function offlineImporter(expected,root) {
     try { return JSON.parse(bytes) } catch { throw Error('Malformed JSON') }
   }
   function importDeployment({manifest,abi,plan,write=false},destination=root) {
-    const result=checkDownload(readJSON(manifest),abi===undefined ? undefined : read(abi,2**20),
+    const input=readJSON(manifest)
+    const result=checkDownload(input,abi===undefined ? undefined : read(abi,2**20),
       plan===undefined ? undefined : readJSON(plan))
     const paths=directory('sepolia',releaseTag,destination)
     const abiFile=join(paths.dir,'abi.json')
@@ -156,9 +157,18 @@ export function offlineImporter(expected,root) {
       else if(!write) return {...result,status:'checked'}
       else mkdirSync(path)
       if(path===paths.dir && stat) {
-        check(equal(readdirSync(path).sort(),['abi.json','manifest.json']) &&
+        const files=readdirSync(path).sort()
+        const archived=files.includes('deployment.json')
+        check(equal(files,archived?['abi.json','deployment.json','manifest.json']:['abi.json','manifest.json']) &&
           equal(readJSON(paths.manifest),result.manifest) && read(abiFile,2**20).equals(Buffer.from(result.abiText)),
           'Existing deployment differs or is incomplete. No files replaced.')
+        // Preserve the two-file public interface. A separate, optional archive
+        // must reproduce this very manifest and all three validated extensions.
+        if(archived) {
+          const record=readJSON(join(path,'deployment.json'))
+          check(equal(record,{...result.manifest,...sessionExtras(record,result.manifest)}) &&
+            (!input.extension || equal(input,record)), 'Existing deployment archive differs. No files replaced.')
+        }
         return {...result,status:'unchanged'}
       }
     }
