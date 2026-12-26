@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=3dbdbf28b02f0a67'
-import { paint } from './foil.mjs?v=3dbdbf28b02f0a67'
-import { wheel } from './wheel.mjs?v=3dbdbf28b02f0a67'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=3dbdbf28b02f0a67'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=3dbdbf28b02f0a67'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=3dbdbf28b02f0a67'
+import {albumTraits} from '../album.mjs?v=f3d03dad000bbb7a'
+import { paint } from './foil.mjs?v=f3d03dad000bbb7a'
+import { wheel } from './wheel.mjs?v=f3d03dad000bbb7a'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './pools.mjs?v=f3d03dad000bbb7a'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=f3d03dad000bbb7a'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=f3d03dad000bbb7a'
 
 const prefs='blockshire:ver-004-rc4:pack-ui:v1:'
 function read(key,fallback){
@@ -15,8 +15,8 @@ function write(key,value){
 const css=new URL('./pack.css?v=grove4',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
-export function unopenedBundle(account,draws=[]){
-  return draws.some(e=>e.bundled&&e.state===4&&!e.transferred&&e.held.includes(e.tokenId)&&read(revealKey(account,e),false)!==true)
+export function unopenedBundle(account,draws=[],ownerTrio=false){
+  return draws.some(e=>(e.bundled||ownerTrio)&&e.state===4&&!e.transferred&&e.held.includes(e.tokenId)&&read(revealKey(account,e),false)!==true)
 }
 const active = new WeakMap()
 
@@ -101,12 +101,37 @@ function gallery(host,opts) {
     return c
   }
   const seen=e=>revealed.has(revealKey(account,e))||(editor?opts.wasRevealed?.(e.pool):read(revealKey(account,e),false)===true)
-  const describe=e=>view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
+  const activeCopy=(e,id)=>e.equipped===id&&(e.tokenId!==id||e.mintedToken==null||e.transferred||e.equippedToken===e.mintedToken)
+  const describe=e=>{
+    const v=view(e,seen(e),opts.state.mint,!!opts.state.journey.adminSupply)
+    if(v.status==='Equipped'&&!activeCopy(e,v.featured))v.status='New copy'
+    return v
+  }
   const all=()=>pools.map(({kind})=>{const e=entry(kind);return {e,v:describe(e)}})
   const starter=()=>opts.bundle?starterFor(all()):null
   const batch=()=>{
     const bundle=starter()
     return bundle?[bundle]:opts.performMany?batchFor(all()):[]
+  }
+  const setup=()=>opts.starter&&all().every(({v})=>!v.pending&&!v.canOpen)?opts.starter:null
+  const kitHint=kit=>kit.items+' · '+kit.notice
+  const kitAction=kit=>action('setup',kit.label==='Claim packs'?kit.label:'Equip &amp; enter')+(canVisit()?'<button data-op="visit" class="go-back">Skip for now</button>':'')
+  async function equipAll(){
+    const kit=setup()
+    if(!kit||busy)return
+    busy=true
+    main.inert=actions.inert=true
+    hint.textContent='Checking your starter items…'
+    let ok=false
+    try{ok=await kit.run()}
+    finally{
+      busy=false
+      if(!disposed){
+        main.inert=actions.inert=false
+        sync(opts,true)
+        if(ok&&!opts.starter&&canVisit())await opts.onEnter()
+      }
+    }
   }
   const canVisit=()=>opts.state.playing&&opts.onEnter&&all().every(({e,v})=>!e.bundled||!v.canOpen&&!v.pending)
   const holdings=()=>all().flatMap(({e,v})=>e.held.filter(id=>id<pools[e.pool].count).map(id=>({e,id,wrapped:e.tokenId===id&&v.canOpen})))
@@ -244,7 +269,8 @@ function gallery(host,opts) {
     const missing=list.find(({v})=>v.disabled)
     const opened=count()
     const bundle=many[0]?.action==='bundle'?many[0]:null
-    const nextKey=data+many.length+!!ready+busy+!!opts.openWish
+    const kit=setup()
+    const nextKey=data+many.length+!!ready+busy+!!opts.openWish+(kit?kitHint(kit):'')
     if(!force&&phase==='lobby'&&lastLobby===nextKey)return
     const focus=phase!=='lobby'?pool:root.activeElement?.dataset?.kind
     lastLobby=nextKey
@@ -258,14 +284,17 @@ function gallery(host,opts) {
     else if(pending)text=pendingText(pending.e)
     else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
     else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
-    if(bundle&&!ready){
+    if(kit){
+      text=kitHint(kit)
+      actions.innerHTML=kitAction(kit)
+    }else if(bundle&&!ready){
       text=bundle.mask===7?(editor?'One draw · Three packs · Local practice':'One wallet confirmation · Three packs · Auto-equip'):
         'Available · '+bundle.names+'. Other collections excluded.'
       actions.innerHTML=action('batch',bundle.heading)
-    }else if(ready)actions.innerHTML=action('visit','Enter Game')
+    }else if(ready&&!opts.starter)actions.innerHTML=action('visit','Enter Game')
     else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
     else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
-    if(opts.openBag&&!ready&&!bundle&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Equipment &amp; bag</button>'
+    if(opts.openBag&&!ready&&!bundle&&!kit&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Equipment &amp; bag</button>'
     if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
     if(opts.openWish)actions.innerHTML+='<button class="go-back" data-op="wish" title="Genesis farm and house draws for active wallets">Wishing Pool</button>'
     hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
@@ -481,12 +510,19 @@ function gallery(host,opts) {
     const next=count()===pools.length?'Collections':'Next collection'
     let text='Tap the card for details.'
     if(op?.action==='claimDraw')text='Your card is reserved. Claim it to finish minting.'
-    else if(e.equipped===card.id)text='Equipped · Tap the card for details.'
+    else if(activeCopy(e,card.id))text='Equipped · Tap the card for details.'
     else if(!e.held.includes(card.id))text='This card has left your wallet.'
     hint.textContent=text
     const morePacks=opts.performMany&&e.state===4&&e.tokenId===card.id&&
       all().some(({v})=>v.pending||v.canOpen)
-    if(op?.action==='equip'&&morePacks){
+    const kit=setup()
+    if(kit){
+      hint.textContent=kitHint(kit)
+      actions.innerHTML=kitAction(kit)
+    }else if(morePacks&&opts.starter){
+      hint.textContent='Open all three packs to equip everything together.'
+      actions.innerHTML=action('next','Next collection')
+    }else if(op?.action==='equip'&&morePacks){
       hint.textContent='Open the remaining packs to equip your cards together.'
       actions.innerHTML=action('next','Next collection')+'<button data-op="equip" class="go-back">'+op.heading+'</button>'
     }else if(op?.action==='equip'&&many[0]?.action==='equip'&&many.some(x=>x.pool===pool)){
@@ -496,7 +532,7 @@ function gallery(host,opts) {
     }else if(opts.openBag&&e.managed&&!morePacks&&!canVisit()){
       hint.textContent='Equip a farm in your bag, then assign a house to that farm.'
       actions.innerHTML=action('bag','Open bag')+'<button data-op="next" class="go-back">'+next+'</button>'
-    }else actions.innerHTML=canVisit()?action('visit','Enter Game'):action('next',next)
+    }else actions.innerHTML=canVisit()&&!opts.starter?action('visit','Enter Game'):action('next',next)
   }
 
   // A failed, rejected or delayed write is never retried here. Wait for a
@@ -567,6 +603,7 @@ function gallery(host,opts) {
       case 'next':
       case 'back':back();break
       case 'visit':if(canVisit())opts.onEnter?.();break
+      case 'setup':void equipAll();break
       case 'batch':submit(batch());break
       case 'menu':menu();break
       case 'exit':album.close();opts.onExit?.();break

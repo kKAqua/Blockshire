@@ -1,22 +1,24 @@
-import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
-import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
-import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
-import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=3dbdbf28b02f0a67'
-import {readCounts,readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
-import {aggregate} from './rpc-aggregate.mjs?v=3dbdbf28b02f0a67'
-import {validPlan,verifyTargets} from './actions.mjs?v=3dbdbf28b02f0a67'
+import {sameKit} from './first-equip.mjs?v=f3d03dad000bbb7a'
+import {ids as toolIds} from './tool-actions.mjs?v=f3d03dad000bbb7a'
+import {readInterior} from './interior.mjs?v=f3d03dad000bbb7a'
+import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=f3d03dad000bbb7a'
+import {readBeer} from './beer.mjs?v=f3d03dad000bbb7a'
+import {readVitals} from './vitality.mjs?v=f3d03dad000bbb7a'
+import {bindMonetary,readMealEffect} from './commodity.mjs?v=f3d03dad000bbb7a'
+import {readCounts,readPlanting} from './starter.mjs?v=f3d03dad000bbb7a'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=f3d03dad000bbb7a'
+import {aggregate} from './rpc-aggregate.mjs?v=f3d03dad000bbb7a'
+import {validPlan,verifyTargets} from './actions.mjs?v=f3d03dad000bbb7a'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=3dbdbf28b02f0a67'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
-import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=3dbdbf28b02f0a67'
-import {readFarmRules,readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
-import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
-import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=3dbdbf28b02f0a67'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=f3d03dad000bbb7a'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=f3d03dad000bbb7a'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=f3d03dad000bbb7a'
+import {bindPaidDraw,hasMail} from './release.mjs?v=f3d03dad000bbb7a'
+import {readBoard} from './board.mjs?v=f3d03dad000bbb7a'
+import {readFarmRules,readGearRules} from './balance.mjs?v=f3d03dad000bbb7a'
+import {validSpeed} from './clock.mjs?v=f3d03dad000bbb7a'
+import {readRanch} from './ranch.mjs?v=f3d03dad000bbb7a'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=f3d03dad000bbb7a'
 
 const chain = '0x14a34'
 const pins = {
@@ -163,6 +165,9 @@ export async function loadState(c,a,account,provider,rows,selection) {
   const [active,playingNow,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
   const journey=await readOnboarding(c,a,account,at,active)
+  // Individual rights may be zero until the founder is reserved in this batch.
+  if(active&&!mint&&journey.adminSupply&&c.PaidDraw?.starterLeft&&journey.draws.every(e=>e.state===4))
+    journey.adminStock=await Promise.all([0,1,2].map(i=>c.PaidDraw.starterLeft(i,at)))
   if(active&&c.PaidDraw&&journey.draws?.[0]){
     const ids=journey.draws[0].held
     const [limits,records]=await Promise.all([readCounts(c,at),Promise.all(ids.map(id=>readPlanting(c,account,id,at)))])
@@ -192,7 +197,16 @@ export async function loadState(c,a,account,provider,rows,selection) {
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
   if(!playing) {
     const beer=active?await readBeer(c,account,at):null
-    return {account,active,playing,balance,mint,journey,beer,blockTag:at.blockTag,...(farmRoster?{farmRoster}:{})}
+    const setup={}
+    // A skipped automatic equip can leave the player in packs, before the
+    // normal farm board has loaded its vendors and tool entitlements.
+    if(active&&!mint&&farmRoster&&journey.draws?.every(e=>e.state===4)){
+      const [[,,categories,actions,enabled],...claimed]=await Promise.all([
+        c.NpcBoard.npcs(2n,at),...toolIds.map(id=>c.Workshop.claimed(account,id,at))])
+      setup.npcs=[{id:2n,categories,actions,enabled}]
+      setup.tools=toolIds.map((id,i)=>({id,claimed:claimed[i]}))
+    }
+    return {account,active,playing,balance,mint,journey,beer,blockTag:at.blockTag,...setup,...(farmRoster?{farmRoster}:{})}
   }
   if(farmRoster)check(farmRoster.active!==undefined,'No equipped farm. Refresh your farms.')
   const state=await readBoard(c,a,account,provider,()=>journey,at.blockTag)
@@ -282,11 +296,15 @@ export async function connect(wallet, assets, report, changed) {
     if(p?.id)return resumeBatch(wallet,account,p.id,{onStatus})
     if(p)return acknowledgeUnknown(account)
   }
-  async function execute(steps,mode,onStatus) {
+  async function execute(steps,mode,onStatus,starter=false) {
     await identity()
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
+    const redraw=steps.length>1&&steps.some(s=>s.method==='requestAdminDraw')
+    if(redraw)check(starter==='redraw'&&mode==='supported','This redraw requires a grouped wallet request.')
+    if(steps.length>1&&steps.some(s=>s.method==='replaceWithHouse'))check(starter===true,'Review the farm switch first.')
+    if(starter)check(sameKit(session.state,steps,redraw),'Starter items changed. Refresh and review again.')
     const activation=steps.find(s=>s.method==='activate')
     if(activation){
       const [,price,version]=activation.args
@@ -301,18 +319,26 @@ export async function connect(wallet, assets, report, changed) {
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
       return {to:tx.to,data:tx.data}
     }))
-    if(mode==='supported' && calls.length>1) {
+    if(mode==='supported' && (calls.length>1||starter||activation||['drawGenesisBundle','requestAdminDraw'].includes(steps[0].method))) {
       // Later batch calls can require state created by an earlier one.
       // The wallet simulates the atomic batch. Check the first call here.
       const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
+      if(starter){
+        // A founder reservation creates both property rights. The wallet simulates
+        // those dependent calls together. Simulate the independent calls here.
+        const independent=redraw?routed.slice(0,-2):routed
+        for(let i=1;i<independent.length;i+=4)await Promise.all(independent.slice(i,i+4).map(step=>
+          c[step.target][step.method].staticCall(...step.args,{from:account})))
+      }
       await checkFarmIntent(c,account,selected,routed,provider)
       await verifyTargets(a,m,steps,provider,keccak256)
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
       return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
     }
+    let expectedRoster=selected
     for(const [i,call] of calls.entries()){
       const {target,method,args}=routed[i]
       const relay=target==='RoundRandomness' && method==='deliver'
@@ -322,7 +348,7 @@ export async function connect(wallet, assets, report, changed) {
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
-      await checkFarmIntent(c,account,selected,routed.slice(i),provider)
+      await checkFarmIntent(c,account,expectedRoster,routed.slice(i),provider)
       await verifyTargets(a,m,steps.slice(i),provider,keccak256)
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
@@ -334,6 +360,8 @@ export async function connect(wallet, assets, report, changed) {
       rememberTx(account,hash)
       onStatus('Waiting for confirmation '+(i+1)+' of '+steps.length+'…')
       await receipt(hash,call)
+      if(starter && target==='Homestead' && method==='equip' && expectedRoster)
+        expectedRoster={...expectedRoster,character:Number(args[1])}
     }
   }
   async function reload(key){
@@ -360,10 +388,22 @@ export async function connect(wallet, assets, report, changed) {
     m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
     report('Loading your farm…')
     const state=await reload()
+    // A relay may have confirmed a previous single call before the old UI
+    // could match its outer sender. Only clear mined requests already
+    // covered by this account's freshly read snapshot. Never resend them.
+    const priorHash=lastTx(account)
+    if(priorHash&&/^0x[0-9a-f]{64}$/i.test(priorHash)){
+      try{
+        const prior=await provider.getTransactionReceipt(priorHash)
+        if(prior?.status===1&&prior.hash.toLowerCase()===priorHash.toLowerCase()&&
+          prior.blockNumber<=state.blockTag&&(await provider.getBlock(prior.blockNumber))?.hash===prior.blockHash&&
+          lastTx(account)===priorHash)rememberTx(account,null)
+      }catch{ /* Keep the existing explicit status check if the read fails. */ }
+    }
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=3dbdbf28b02f0a67')
+      const {bindWish}=await import('./plaza-wish.mjs?v=f3d03dad000bbb7a')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

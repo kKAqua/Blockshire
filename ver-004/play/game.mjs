@@ -1,35 +1,36 @@
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
-import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
-import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
-import {applyLook} from './wardrobe-art.mjs?v=3dbdbf28b02f0a67'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=3dbdbf28b02f0a67'
-import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
-import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=f3d03dad000bbb7a'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=f3d03dad000bbb7a'
+import {renderWardrobe} from './wardrobe.mjs?v=f3d03dad000bbb7a'
+import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=f3d03dad000bbb7a'
+import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=f3d03dad000bbb7a'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=f3d03dad000bbb7a'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=f3d03dad000bbb7a'
+import {readVitals} from './vitality.mjs?v=f3d03dad000bbb7a'
+import * as talents from '../ops/talents.mjs?v=f3d03dad000bbb7a'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=3dbdbf28b02f0a67'
-import {title} from './title.mjs?v=3dbdbf28b02f0a67'
-import {createArrival} from './arrival.mjs?v=3dbdbf28b02f0a67'
-import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
-import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
-import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=51705598adb7d6e0'
-import {capability} from './batch.mjs?v=3dbdbf28b02f0a67'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3dbdbf28b02f0a67'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=3dbdbf28b02f0a67'
-import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3dbdbf28b02f0a67'
-import {scoutChanged} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=3dbdbf28b02f0a67'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=3dbdbf28b02f0a67'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3dbdbf28b02f0a67'
-import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
+import {clockLabels,readClock} from './clock.mjs?v=f3d03dad000bbb7a'
+import {title} from './title.mjs?v=f3d03dad000bbb7a'
+import {createArrival} from './arrival.mjs?v=f3d03dad000bbb7a'
+import {discover} from './connect.mjs?v=f3d03dad000bbb7a'
+import {readFailure} from './wallet-reads.mjs?v=f3d03dad000bbb7a'
+import {activity,renderJournal} from './journal.mjs?v=f3d03dad000bbb7a'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=1d53275f67b1c5e1'
+import {capability} from './batch.mjs?v=f3d03dad000bbb7a'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=f3d03dad000bbb7a'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=f3d03dad000bbb7a'
+import {weatherIcon} from './forecast.mjs?v=f3d03dad000bbb7a'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=f3d03dad000bbb7a'
+import {scoutChanged} from './ranch.mjs?v=f3d03dad000bbb7a'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=f3d03dad000bbb7a'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=f3d03dad000bbb7a'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=f3d03dad000bbb7a'
+import {prepareStart} from '../ops/onboarding.mjs?v=f3d03dad000bbb7a'
+import {repeatOperation} from './repeat.mjs?v=f3d03dad000bbb7a'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=3dbdbf28b02f0a67'
-import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
-import {showWish} from './plaza-wish.mjs?v=3dbdbf28b02f0a67'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3dbdbf28b02f0a67'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=f3d03dad000bbb7a'
+import {showDiscard} from './discard.mjs?v=f3d03dad000bbb7a'
+import {showWish} from './plaza-wish.mjs?v=f3d03dad000bbb7a'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=f3d03dad000bbb7a'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -216,6 +217,8 @@ function open(section,detail={}){
     if(!current?.state.playing||!current.state.vitals)return close()
     return liveStatus(host,ctx,sceneId)
   }
+  if(section==='bag'&&!practiceOnly)ctx.starter=starterChoice(current)
+  if(section==='profile'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)
   const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
     if(!valid())return
@@ -233,6 +236,17 @@ function setPacks(value){
   render()
 }
 
+function redrawChoice(current){
+  const plan=redrawKit(current.state)
+  if(!plan||current.mode!=='supported')return null
+  return {...plan,run:async()=>{
+    if(session!==current||submitting||review.open||dialog?.section!=='profile')return
+    if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
+    const ok=await send({...plan,starter:'redraw',preference:'supported',
+      validate:()=>verifyRedraw(current.c,current.account,current.provider,plan)})
+    if(ok&&session===current)setPacks(true)
+  }}
+}
 async function repeatPack(pool){
   const current=session
   if(submitting||!current?.state.active)return
@@ -242,11 +256,13 @@ async function repeatPack(pool){
   try{
     const step=await validate()
     if(session!==current||submitting||dialog?.section!=='profile')return
-    const ok=await send({title:op.heading,summary:op.summary,steps:[step],validate})
+    const ok=await send({title:op.heading,summary:op.summary,steps:[step],validate,
+      preference:current.mode==='supported'?'supported':undefined})
     if(ok&&session===current)setPacks(true)
   }catch(e){if(current===session)toast(message(e))}
 }
 function disconnect(){
+  showStarter(null)
   stopDecorating()
   pendingPool=false;lastMail=0
   packs=false
@@ -378,6 +394,48 @@ function renderWorld(s){
   }
   if(sceneKind==='farm')routeGate.sync(true)
 }
+// A single, reviewed starter request. Opening the game, receiving a card
+// or returning to a tab never initiates a signature.
+function starterChoice(current){
+  if(!current||practiceOnly||!current.c.FarmRoster)return null
+  const plan=starterKit(current.state)
+  if(!plan)return null
+  const grouped=current.mode==='supported'
+  const listed=plan.steps.some(s=>s.target==='Apparel'||s.target==='Furniture'||s.method==='equip')
+  const notice=(plan.replace?'Review farm replacement · ':'')+(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
+    ' · Gas only'+(listed?' · Cancels affected NFT listings':'')
+  return {label:plan.title,items:plan.items||'Reserved packs',notice,run:async()=>{
+    if(session!==current||submitting||review.open)return false
+    if(!sameKit(current.state,plan.steps)){toast('Your items changed. Refresh to review them.');return false}
+    const ok=await send({...plan,starter:true,preference:grouped&&!plan.replace?'supported':undefined})
+    if(!ok||session!==current)return false
+    const remaining=starterKit(current.state)
+    if(remaining&&sameKit(current.state,plan.steps)){
+      toast('Check the latest inventory with Refresh. Do not resubmit.')
+      return false
+    }
+    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated. Check your house and bag.')
+    return true
+  }}
+}
+function showStarter(choice){
+  let host=$('starterKit')
+  if(!choice){host?.remove();return}
+  if(!host){
+    host=document.createElement('div')
+    host.id='starterKit'
+    host.className='glass'
+    Object.assign(host.style,{position:'absolute',right:'max(10px,env(safe-area-inset-right))',
+      top:'max(70px,calc(56px + env(safe-area-inset-top)))',zIndex:4,maxWidth:'min(340px,92vw)',
+      padding:'10px 12px',textAlign:'right',borderRadius:'12px',color:'#fff9dd',background:'#112e25ef'})
+    $('game').append(host)
+  }
+  host.replaceChildren()
+  const action=button(host,choice.label,choice.run,'wood')
+  action.style.cssText='width:100%;min-height:33px;font-size:17px;padding:3px 12px;margin:0 0 8px'
+  node(host,'div',choice.items).style.cssText='font-size:14px;line-height:1.35;color:#ffdf8d'
+  node(host,'div',choice.notice).style.cssText='font-size:12px;line-height:1.35'
+}
 function activeOutfit(s){
   const id=s.journey.draws?.[0]?.equipped
   return s.journey.wardrobe?.characters.find(c=>String(c.id)===String(id))
@@ -392,6 +450,8 @@ function render(){
   $('user').title='Account · '+account
   if(!s.playing)packs=false
   const inGame=s.playing&&!packs
+  const starter=starterChoice(session)
+  showStarter(inGame?starter:null)
   $('dock').hidden=!inGame
   showClock(s)
   if(inGame){
@@ -423,21 +483,21 @@ function render(){
   }
   const current=session
   dispose=renderDraw($('draw'),{
-    arrival:true,
+    arrival:true,starter,
     bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
     onEnter:async()=>{
       if(submitting||$('draw').inert||!current.state.playing)return
       await arrival.fadePacks()
       if(current===session)setPacks(false)
     },
-    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:baseDesign.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
   })
   showTrail()
 }
-async function refresh(force=false){
+async function refresh(force=false,key){
   const c=session
   if(!c||(!force&&submitting))return
   if(refreshing&&!force)return refreshing
@@ -445,7 +505,7 @@ async function refresh(force=false){
   $('sync').disabled=true
   refreshing=(async()=>{
     try{
-      const next=await c.reload()
+      const next=await c.reload(key)
       if(c!==session||ticket!==revision)return
       const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
@@ -469,7 +529,7 @@ async function send(plan){
   submitting=true
   const c=session
   try{
-    const ok=await checkout(c,plan,()=>refresh(true),()=>session===c)
+    const ok=await checkout(c,plan,key=>refresh(true,key),()=>session===c)
     if(ok&&session===c&&plan.steps?.some(t=>t.method==='scout')&&dialog?.detail?.trail){
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
         panel.animate([{opacity:0},{opacity:1}],{duration:520})
@@ -500,7 +560,8 @@ async function performMany(entries){
       const validate=()=>prepareStart(intent,c.c,c.a,c.account)
       const step=await validate()
       if(session!==c)return
-      return await send({title:intent.heading,summary:intent.summary,steps:[step],validate})
+      return await send({title:intent.heading,summary:intent.summary,steps:[step],validate,
+        preference:intent.action==='bundle'&&c.mode==='supported'?'supported':undefined})
     }
     const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
     if(c!==session)return
@@ -525,7 +586,10 @@ async function start(entry){
       toast('Wallet changed. Connect again to load your account.')
     })
     session=connected
-    packs=connected.state.playing&&unopenedBundle(connected.account,connected.state.journey.draws)
+    const j=connected.state.journey
+    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
+    packs=connected.state.playing&&(unopenedBundle(connected.account,j.draws,ownerPacks)||
+      !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
     selectedWallet=entry.provider
     lastClock=waiting=Date.now()
     render()
@@ -580,8 +644,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=3dbdbf28b02f0a67')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
+    const {startPractice}=await import('./training.mjs?v=f3d03dad000bbb7a')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=f3d03dad000bbb7a')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -593,7 +657,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=3dbdbf28b02f0a67')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=f3d03dad000bbb7a')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -615,7 +679,7 @@ function select(){
     node(host,'p','Choose your Base Sepolia wallet.','muted')
     for(const e of entries)button(host,e.name,()=>start(e))
   }else{
-    const url=new URL('./',location.href).href
+    const url=new URL(location.pathname,location.origin).href
     node(host,'p','Open this page in Chrome with a wallet extension, or paste the link into the browser inside your wallet.')
     node(host,'code',url)
     button(host,'Copy game link',async e=>{
@@ -630,7 +694,7 @@ async function tick(){
   if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
   const s=c.state,now=Date.now()
   if(!s.playing||packs){
-    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)?3500:9000)){
+    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)||repeatTrio(s.journey.draws)?3500:9000)){
       waiting=now
       await refresh()
     }
@@ -728,6 +792,7 @@ async function boot(){
   try{
     assets=await resources()
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
+    if(!editorMode)baseDesign=design=withGenesisCards(baseDesign)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
@@ -751,7 +816,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=3dbdbf28b02f0a67')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=f3d03dad000bbb7a')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
       }else if(direct)await enterPractice()

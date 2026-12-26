@@ -1,18 +1,18 @@
-import {claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
-import {renderDrink} from './beer-ui.mjs?v=3dbdbf28b02f0a67'
-import {beerPlan} from './beer.mjs?v=3dbdbf28b02f0a67'
+import {claimHomePlan} from './interior.mjs?v=f3d03dad000bbb7a'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=f3d03dad000bbb7a'
+import {renderDrink} from './beer-ui.mjs?v=f3d03dad000bbb7a'
+import {beerPlan} from './beer.mjs?v=f3d03dad000bbb7a'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=3dbdbf28b02f0a67'
-import {renderMarket} from './market.mjs?v=3dbdbf28b02f0a67'
-import {renderRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=3dbdbf28b02f0a67'
-import {renderAlbum} from './album.mjs?v=3dbdbf28b02f0a67'
-import {renderForecast} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {renderField,renderFertilizer} from './field.mjs?v=3dbdbf28b02f0a67'
-import {renderErrands,renderToolRack} from './errands.mjs?v=3dbdbf28b02f0a67'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=3dbdbf28b02f0a67'
-import {equipOp} from './draw/pools.mjs?v=3dbdbf28b02f0a67'
+import {supportsAnimals} from './livestock.mjs?v=f3d03dad000bbb7a'
+import {renderMarket} from './market.mjs?v=f3d03dad000bbb7a'
+import {renderRanch} from './ranch.mjs?v=f3d03dad000bbb7a'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=f3d03dad000bbb7a'
+import {renderAlbum} from './album.mjs?v=f3d03dad000bbb7a'
+import {renderForecast} from './forecast.mjs?v=f3d03dad000bbb7a'
+import {renderField,renderFertilizer} from './field.mjs?v=f3d03dad000bbb7a'
+import {renderErrands,renderToolRack} from './errands.mjs?v=f3d03dad000bbb7a'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=f3d03dad000bbb7a'
+import {equipOp} from './draw/pools.mjs?v=f3d03dad000bbb7a'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -54,6 +54,10 @@ function bag(host,ctx){
       drink:async()=>ctx.send(await beerPlan(ctx,s.beer,'drinkBeer')),
       sell:()=>open('market',{sellBeer:true})})
     ctx.onClock?.(()=>update(s.vitals))
+  }
+  if(ctx.starter){
+    button(host,ctx.starter.label,ctx.starter.run)
+    node(host,'p',ctx.starter.items+' · '+ctx.starter.notice,'muted')
   }
   for(const token of s.journey.unclaimedFurniture??[]){
     button(host,'Claim bed + wardrobe · House #'+token,()=>ctx.send(claimHomePlan(token)),'secondary')
@@ -243,10 +247,14 @@ export async function renderPanel(host,ctx){
         const box=node(host,'article')
         node(box,'h3','Genesis draw · Administrator')
         node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        if(ctx.redraw){
+          button(box,ctx.redraw.title,ctx.redraw.run)
+          node(box,'p','1 wallet request · '+ctx.redraw.notice,'muted')
+        }
         for(const d of draws){
           const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
           const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
-            !left?'Sold out':s.mint?'Paused':d.state!==4?'Open your first pack':''
+            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw with character':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
           if(status)node(box,'p',name+' · '+status,'muted')
           else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
         }

@@ -1,12 +1,12 @@
 // Use the published Genesis recipes and Studio's own contact masks in every view.
 // Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
-import published from './design/published.mjs?v=3dbdbf28b02f0a67'
-import {markLook} from './world/look.mjs?v=3dbdbf28b02f0a67'
-import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=3dbdbf28b02f0a67'
-import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=3dbdbf28b02f0a67'
-import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=3dbdbf28b02f0a67'
+import published from './design/published.mjs?v=f3d03dad000bbb7a'
+import {markLook} from './world/look.mjs?v=f3d03dad000bbb7a'
+import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=f3d03dad000bbb7a'
+import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=f3d03dad000bbb7a'
+import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=f3d03dad000bbb7a'
 
-import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=3dbdbf28b02f0a67'
+import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=f3d03dad000bbb7a'
 export {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem}
 
 const genesis=new Map(published.catalog.filter(r=>r.collection==='GenesisCharacters').map(r=>[r.id,r]))
@@ -29,7 +29,10 @@ function recipe(id,look){
   const base=genesis.get(id)
   if(!base)throw new RangeError('Unknown Genesis character')
   const t=normalize(base.components)
-  if(look==null)return t
+  // Before the original set is claimed, Apparel.look returns empty item
+  // slots. Show the published character art until issuance, without adding
+  // anything to inventory. Once issued, empty slots are deliberate.
+  if(look==null||look.issued===false)return t
   // Never merge race, skin, gender or facial geometry from a look.
   t.outfit=fitted(look.outfit,outfits.length)
   t.hat=fitted(look.headwear,headwear.length)
@@ -75,6 +78,32 @@ function raster(width,height,draw){
   draw(context(canvas,width,height))
   return canvas.toDataURL('image/png')
 }
+function cardImage(id,t,color){
+  // Match the NFT Studio's right-facing bust crop with a two-pixel top margin.
+  const side=frame(id,t,'right',0,false),hip=35
+  const size=Math.max(W,hip+2-Math.floor(side.findIndex(Boolean)/W))
+  return raster(size,size,ctx=>{
+    ctx.fillStyle=color
+    ctx.fillRect(0,0,size,size)
+    paint(ctx,side.slice(0,hip*W),Math.floor((size-W)/2),size-hip)
+  })
+}
+
+// Draw and Album read row.image before the wallet has any selected character.
+// Compose the native outfit and hat in the same pass as the Studio portrait.
+// Keep the pack and Studio aliases in sync without changing the owned items.
+export function withGenesisCards(design){
+  const art={...design.art}
+  const rows=design.rows.map(row=>{
+    const id=Number(row.id),base=genesis.get(id)
+    if(row.collection!=='GenesisCharacters'||!base)return row
+    const t=recipe(id,null),image=cardImage(id,t,design.cast[id].color)
+    art[base.image]=art['studio/'+base.key+'/image']=image
+    return dressedRow(row,id,t,image)
+  })
+  return {...design,art,rows}
+}
+
 function artwork(id,t,color){
   // Use the published timings and sheet positions, including the extended idle
   // strips. Zero's legacy 40x58 sheet is replaced by the Studio 32x42 rig.
@@ -95,14 +124,7 @@ function artwork(id,t,color){
     })
   })
   const portrait=raster(W,H,ctx=>paint(ctx,frame(id,t,'front',0,false)))
-  // Match the NFT Studio's right-facing bust crop with a two-pixel top margin.
-  const side=frame(id,t,'right',0,false),hip=35
-  const size=Math.max(W,hip+2-Math.floor(side.findIndex(Boolean)/W))
-  const image=raster(size,size,ctx=>{
-    ctx.fillStyle=color
-    ctx.fillRect(0,0,size,size)
-    paint(ctx,side.slice(0,hip*W),Math.floor((size-W)/2),size-hip)
-  })
+  const image=cardImage(id,t,color)
   return {sheet,image,motion:{cell,anchor,width,height,clips,portrait}}
 }
 

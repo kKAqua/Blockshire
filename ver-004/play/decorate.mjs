@@ -1,8 +1,8 @@
-import {HOMES,FURNITURE,bedroom,stock,unpack,pack,toggleBond,isBound,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,carry} from './furniture.mjs?v=3dbdbf28b02f0a67'
-import {sheets} from './furniture-sprites.mjs?v=3dbdbf28b02f0a67'
-import {roomItems,resetRoom} from './interior.mjs?v=3dbdbf28b02f0a67'
-import {allowed,snap,rotateAt} from './room-grid.mjs?v=3dbdbf28b02f0a67'
-import {PORTALS} from './room-plans.mjs?v=3dbdbf28b02f0a67'
+import {HOMES,FURNITURE,bedroom,stock,unpack,pack,toggleBond,isBound,objects,sortObjects,oriented,elementary,size,tileBox,supports,surface,carry} from './furniture.mjs?v=f3d03dad000bbb7a'
+import {sheets} from './furniture-sprites.mjs?v=f3d03dad000bbb7a'
+import {roomItems,resetRoom} from './interior.mjs?v=f3d03dad000bbb7a'
+import {allowed,snap,rotateAt} from './room-grid.mjs?v=f3d03dad000bbb7a'
+import {PORTALS} from './room-plans.mjs?v=f3d03dad000bbb7a'
 
 const groups=['Bedroom','Seats','Tables','Storage','Kitchen','Rugs','Wall','Plants','Small']
 function family(p){
