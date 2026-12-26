@@ -37,7 +37,8 @@ contract WalletClockTest {
         monetary = MonetaryPolicy(deployed);
         VillageEconomy village = monetary.village();
         require(address(village).code.length <= 24576 && village.staminaVersion() == 5);
-        uint256 start = block.timestamp;
+        uint256 start = 1_800_000_000;
+        vm.warp(start);
         farmRoster.checkpointCharacter(address(this));
         vm.warp(start+900);
         farmRoster.checkpointCharacter(address(this));

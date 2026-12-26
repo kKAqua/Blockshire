@@ -24,10 +24,11 @@ export function stage(){
     'contracts/ver-004/package.json','contracts/ver-004/package-lock.json',
     'frontend/ver-004/game','frontend/ver-004/tests','tools/toolbox']
   for(const p of shared)copy(join(repo,p),file(p))
-  const overlays=['contracts/ver-005/src','contracts/ver-005/test','contracts/ver-005/foundry.toml',
+  const overlays=['contracts/ver-005/src/Vitality.sol','contracts/ver-005/src/IVitality.sol',
+    'contracts/ver-005/test/AwakeDrain.t.sol','contracts/ver-005/foundry.toml',
     'frontend/ver-005/game','frontend/ver-005/tests','tools/ver-005/toolbox']
   for(const p of overlays)copy(join(repo,p),file(p.replace('tools/ver-005/','tools/').replace('/ver-005/','/ver-004/')))
-  copy(join(repo,'contracts/ver-005/integration'),file('contracts/ver-004/test'))
+  copy(join(repo,'contracts/ver-005/integration/WalletClock.t.sol'),file('contracts/ver-004/test/WalletClock.t.sol'))
   patchAdmin(root)
   patchPlayer(root)
   for(const area of ['contracts','frontend'])renameSync(file(area+'/ver-004'),file(area+'/ver-005'))
