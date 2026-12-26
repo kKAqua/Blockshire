@@ -1,5 +1,5 @@
-import {toolGauge} from './balance.mjs?v=975a01ec41daf4e2'
-import {walletPlanting} from './starter.mjs?v=975a01ec41daf4e2'
+import {toolGauge} from './balance.mjs?v=ac067a74c5d0b27e'
+import {walletPlanting} from './starter.mjs?v=ac067a74c5d0b27e'
 
 const tools=[7002,7003,7004,7005,7006]
 const seed=id=>id>=3000&&id<3016

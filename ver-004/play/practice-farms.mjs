@@ -1,7 +1,7 @@
 // Disposable lesson only. A token's low word identifies its artwork. The high
 // word is the mint serial and never changes on unequip, sale or repurchase.
-import {wakeUp} from './vitality.mjs?v=975a01ec41daf4e2'
-import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=975a01ec41daf4e2'
+import {wakeUp} from './vitality.mjs?v=ac067a74c5d0b27e'
+import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=ac067a74c5d0b27e'
 
 const stride=2**32
 const seedUnit=10n**18n

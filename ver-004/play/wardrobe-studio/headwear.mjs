@@ -1,6 +1,6 @@
 // HAT-01 · A cracked golden shell. Keys are attached to the same head
 // translation as the hair, including the two highest side-walk frames.
-import {stamp} from './features.mjs?v=975a01ec41daf4e2'
+import {stamp} from './features.mjs?v=ac067a74c5d0b27e'
 const egg={K:'#110c19',D:'#99512d',S:'#da853e',A:'#f4af43',H:'#ffda61',L:'#ffef9d',W:'#fffbe4'}
 const crown=[
  [13,'KKKKKK'],

@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=975a01ec41daf4e2'
-import {OUTLINES} from '../room-outlines.mjs?v=975a01ec41daf4e2'
-import {inside} from '../interior.mjs?v=975a01ec41daf4e2'
-import {ROOM_PLANS} from '../room-plans.mjs?v=975a01ec41daf4e2'
-import {roomId} from '../vitality.mjs?v=975a01ec41daf4e2'
-import {spriteChange} from './look.mjs?v=975a01ec41daf4e2'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=ac067a74c5d0b27e'
+import {OUTLINES} from '../room-outlines.mjs?v=ac067a74c5d0b27e'
+import {inside} from '../interior.mjs?v=ac067a74c5d0b27e'
+import {ROOM_PLANS} from '../room-plans.mjs?v=ac067a74c5d0b27e'
+import {roomId} from '../vitality.mjs?v=ac067a74c5d0b27e'
+import {spriteChange} from './look.mjs?v=ac067a74c5d0b27e'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -168,7 +168,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=975a01ec41daf4e2').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=ac067a74c5d0b27e').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -250,7 +250,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=slots-13d5d2e5f298',import.meta.url).href
+    frame.src=new URL('scene.html?v=09e185f05f125e16',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

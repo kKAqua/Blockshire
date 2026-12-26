@@ -1,5 +1,5 @@
-import {feedData} from './actions.mjs?v=975a01ec41daf4e2'
-import {checkRules,feedingTerms} from './balance.mjs?v=975a01ec41daf4e2'
+import {feedData} from './actions.mjs?v=ac067a74c5d0b27e'
+import {checkRules,feedingTerms} from './balance.mjs?v=ac067a74c5d0b27e'
 
 const check=(ok,message='Feeder changed. Refresh your ranch.')=>{if(!ok)throw Error(message)}
 const index=n=>Number.isInteger(n)&&n>=0&&n<3

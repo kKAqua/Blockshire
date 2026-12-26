@@ -27,20 +27,17 @@ export function readFailure(error){
   return 'unknown'
 }
 const closedError=()=>Error('Wallet session closed.')
-export function walletReads(wallet,{onRetry,timeout=10000,backoff=300,retries=3}={}){
+export function walletReads(wallet,{onRetry,timeout=10000,backoff=300}={}){
   const queue=[]
   let active=0,closed=false,pauseUntil=0
   async function read(input){
-    // A stuck blockNumber method must not strand login or a manual
-    // refresh. The HUD already probes independently on a separate lane.
-    const height=input.method==='eth_blockNumber'&&retries>0
     for(let n=0;;n++){
       while(!closed&&pauseUntil>Date.now())await new Promise(r=>setTimeout(r,pauseUntil-Date.now()))
       if(closed)throw closedError()
       let timer
       try{
         const timedOut=new Promise((_,reject)=>{
-          timer=setTimeout(()=>reject(Error('Node request timed out.')),height?Math.min(timeout,1200):timeout)
+          timer=setTimeout(()=>reject(Error('Node request timed out.')),timeout)
         })
         const value=await Promise.race([wallet.request(input),timedOut])
         if(closed)throw closedError()
@@ -52,14 +49,8 @@ export function walletReads(wallet,{onRetry,timeout=10000,backoff=300,retries=3}
         if(input.method==='eth_call'&&!input.params?.[0]?.to&&Number(error?.code)===-32603&&
           !error?.data?.originalError&&!temporary.test(error?.message||''))
           throw Error('Batched reads unavailable.')
-        if(height&&readFailure(error)!=='wallet'&&
-          ([-32601,4200].includes(Number(error?.code))||/timed out|unsupported/i.test(error?.message??''))){
-          const head=await read({method:'eth_getBlockByNumber',params:['latest',false]})
-          if(!/^0x[0-9a-f]+$/i.test(head?.number))throw Error('Missing Base Sepolia height.')
-          return head.number
-        }
         if(readFailure(error)!=='temporary')throw error
-        if(n===retries)throw Object.assign(Error('Base Sepolia is busy. Please reconnect in a moment.'),{code:429})
+        if(n===3)throw Object.assign(Error('Base Sepolia is busy. Please reconnect in a moment.'),{code:429})
         pauseUntil=Math.max(pauseUntil,Date.now()+Math.round(backoff*2**n*(1+Math.random()*.3)))
         onRetry?.()
       }finally{clearTimeout(timer)}
@@ -77,12 +68,7 @@ export function walletReads(wallet,{onRetry,timeout=10000,backoff=300,retries=3}
     // Optional capability checks are already time limited in batch.mjs.
     if(input.method==='wallet_getCapabilities')return wallet.request(input)
     if(!repeatable.has(input.method))return Promise.reject(Error('Not a read request.'))
-    return new Promise((resolve,reject)=>{
-      const job={input,resolve,reject}
-      if(['eth_accounts','eth_chainId','eth_getTransactionReceipt','eth_getTransactionByHash'].includes(input.method))queue.unshift(job)
-      else queue.push(job)
-      run()
-    })
+    return new Promise((resolve,reject)=>{queue.push({input,resolve,reject});run()})
   }
   return {request,close(){
     closed=true
