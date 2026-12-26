@@ -295,9 +295,11 @@ contract Workshop is ReentrancyGuard, FarmScope {
             land.pens = index + 1;
             // No rain credit from before construction.
             _save(msg.sender, index, 0, 0, _tick());
-        } else land.cleared = index;
+        } else {
+            land.cleared = index;
+            notices.refresh(2, key);
+        }
         emit Expanded(msg.sender, pen, index, cost, wearCost);
-        notices.refresh(2, key);
     }
 
     function _work(address player, uint8 action, uint256 cost) private returns (uint256) {
@@ -546,14 +548,23 @@ contract Workshop is ReentrancyGuard, FarmScope {
         }
     }
 
+    /// Last committed checkpoint on the token, independent of wallet focus.
+    function waterRecord(uint256 key, uint8 pen) external view returns (uint256, uint256, uint256) {
+        Land storage land = sites[key];
+        Trough storage t = land.troughs[pen];
+        return (land.pens, t.level, t.checkpoint);
+    }
+
     function _save(address player, uint8 pen, uint256 level, uint256 rate, uint256 tick) private {
-        Trough storage t = _land(player).troughs[pen];
+        uint256 key = home.farmKey(player);
+        Trough storage t = sites[key].troughs[pen];
         if (t.dieAfter == 0) (t.capacity, t.evaporation) = balance.troughRule();
         if (level > t.capacity) level = t.capacity;
         t.level = level;
         t.checkpoint = tick;
         t.dormant = false;
         emit TroughChanged(player, pen, level, rate);
+        notices.refresh(2, key);
     }
 
     function fillTrough(uint8 pen) external playing nonReentrant {

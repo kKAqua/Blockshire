@@ -117,7 +117,9 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, support.estates().extraAttributes(_home(), id, t.category));
         }
         if (t.category == Traits.Category.Farm) {
-            attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(_home().cropland()), id));
+            Homestead home = _home();
+            attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(home.cropland()),
+                address(home.animalAppraisal()), id));
         }
         attrs = string.concat(attrs, support.effectAttributes(t), resources);
         return support.estates().inlineJSON(_home(), id, category, art, attrs,

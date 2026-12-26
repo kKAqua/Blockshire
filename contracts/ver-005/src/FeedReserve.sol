@@ -91,6 +91,11 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
         return feeders[key][slot].unlocked;
     }
 
+    /// Stored, settled meals only. feedStock() additionally projects time.
+    function settledMeals(uint256 key, uint8 slot) external view returns (uint256) {
+        return feeders[key][slot].bin.meals;
+    }
+
     function _feeder(address player, uint8 slot) internal view returns (Feeder storage) {
         return feeders[_feedHome().farmKey(player)][slot];
     }
@@ -132,7 +137,11 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
         feeder.unlocked = true;
         h.currency().safeTransferFrom(msg.sender, h.shop(), uint256(expectedPrice) * 1 ether);
         emit FeederUnlocked(msg.sender, slot, expectedPrice);
-        _notify(2, h.farmKey(msg.sender));
+        _farmChanged(msg.sender);
+    }
+
+    function _farmChanged(address player) private {
+        _notify(2, _feedHome().farmKey(player));
     }
 
     function _notify(uint8 group, uint256 id) internal {
@@ -189,6 +198,9 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
     // also prevents a later deposit from buying back missed meals.
     function _settle(address player, uint8 slot, Reserve storage r, bool depositing) private returns (uint8 eligible) {
         uint256 tick = _feedHome().gameTick();
+        // This also covers a same-tick withdrawal. The last exit uses the
+        // workshop's water checkpoint to refresh the emptied pen.
+        if (depositing || r.meals != 0) _farmChanged(player);
         // No meal can be due twice at the same checkpoint. Deposits always
         // project eligibility, even after another operation in this tick.
         if ((r.meals != 0 && r.checkpoint != tick) || depositing) {

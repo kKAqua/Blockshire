@@ -28,7 +28,8 @@ try{
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
   const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/InteractionMetadata',
-    'assets/RanchInteractionMetadata',
+    'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
+    'economy/Wardrobe','economy/Decor',
     'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   try {

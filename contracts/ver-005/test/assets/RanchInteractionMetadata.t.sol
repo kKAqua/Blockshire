@@ -93,6 +93,36 @@ contract RanchInteractionMetadataTest is TimeFixture, InteractionChecks {
         string memory fed = _decode(home.farms().tokenURI(farm));
         _number(fed, "Automatic Feeders", 1);
         require(_equal(_image(initial), _image(fed)));
+
+        _stock(4000, 2);
+        vm.startPrank(ALICE);
+        station.drawWater(7003);
+        logsVm.recordLogs();
+        station.fillTrough(0);
+        _updated(address(home.farms()), farm);
+        (uint256 level,) = station.trough(ALICE, 0);
+        string memory filled = _decode(home.farms().tokenURI(farm));
+        require(level > 0);
+        _number(filled, "Pen 1 Recorded water", level);
+        _number(filled, "Pen 1 Water record (tick)", home.gameTick());
+        _number(filled, "Pen 1 Settled meals", 0);
+
+        wild.buyAnimal(0);
+        items.safeTransferFrom(ALICE, address(game.policy()), 5000, 1,
+            abi.encode(uint8(0), uint8(0), game.maxLifespan(5000)));
+        (, uint256 quote,) = home.balanceRules().feedStock(ALICE, 0);
+        logsVm.recordLogs();
+        items.safeTransferFrom(ALICE, address(home.balanceRules()), 4000, 2,
+            abi.encode(uint8(0), quote, uint16(0), uint8(1)));
+        _updated(address(home.farms()), farm);
+        _number(_decode(home.farms().tokenURI(farm)), "Pen 1 Settled meals", 2);
+
+        logsVm.recordLogs();
+        home.balanceRules().withdrawFeed(0);
+        _updated(address(home.farms()), farm);
+        _number(_decode(home.farms().tokenURI(farm)), "Pen 1 Settled meals", 0);
+        require(items.balanceOf(ALICE, 4000) == 2);
+        vm.stopPrank();
     }
 
     function testLiveAnimalMealCollectWithdrawAndRestable() public {

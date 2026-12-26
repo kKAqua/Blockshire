@@ -487,6 +487,9 @@ contract PaidDraw is ReentrancyGuard {
     }
 }
 
+interface IPenRecord {
+    function penRecord(uint256 key, uint8 slot) external view returns (uint256, uint256, uint256, uint256);
+}
 interface IPlantedLand {
     function planted(uint256 key) external view returns (uint8);
     function snapshot(uint256 key, uint8 plot) external view returns
@@ -500,7 +503,7 @@ contract PaidDrawFactory {
         return string.concat(',{"trait_type":"', key, '","value":', Strings.toString(value), "}");
     }
 
-    function plotAttributes(address ledger, uint256 id) external view returns (string memory attrs) {
+    function plotAttributes(address ledger, address assessor, uint256 id) external view returns (string memory attrs) {
         IPlantedLand land = IPlantedLand(ledger);
         uint8 occupied = land.planted(id);
         // Nine slots per token. Human-readable plot numbers start at one.
@@ -516,6 +519,14 @@ contract PaidDrawFactory {
                 _number(string.concat(prefix, "Watered"), watered ? 1 : 0),
                 _number(string.concat(prefix, "Fertilized"), fertilized ? 1 : 0),
                 _number(string.concat(prefix, "Harvests Left"), left));
+        }
+        for (uint8 i; i < 3; ++i) {
+            (uint256 count, uint256 water, uint256 tick, uint256 meals) = IPenRecord(assessor).penRecord(id, i);
+            if (i >= count) break;
+            string memory prefix = string.concat("Pen ", Strings.toString(i + 1), " ");
+            attrs = string.concat(attrs, _number(string.concat(prefix, "Recorded water"), water),
+                _number(string.concat(prefix, "Water record (tick)"), tick),
+                _number(string.concat(prefix, "Settled meals"), meals));
         }
     }
 

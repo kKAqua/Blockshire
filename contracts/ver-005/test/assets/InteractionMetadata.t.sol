@@ -124,6 +124,26 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         revert("missing URI event");
     }
 
+    function testEveryItemEffectUpdatesTraitsUriAndEventInOneCall() public {
+        string[3] memory effects = ["Fertilizer credit", "Feed credit", "First watering"];
+        for (uint256 id = 7000; id <= 7002; ++id) {
+            string memory before = home.items().uri(id);
+            uint16 next = home.talentLogic().effectBps(id) == 0 ? 750 : 0;
+            logsVm.recordLogs();
+            home.talentLogic().setEffectBps(id, next, home.talentLogic().itemRevision());
+            InteractionVm.Log memory update = _adminLog(address(home.items()), "URI(string,uint256)");
+            require(update.topics[1] == bytes32(id));
+            string memory afterUpdate = home.items().uri(id);
+            require(!_equal(before, afterUpdate));
+            require(_equal(abi.decode(update.data, (string)), afterUpdate));
+            require(home.items().traits(id).bonusBps == next);
+            string memory json = _decode(afterUpdate);
+            _number(json, "Bonus (bps)", next);
+            _label(json, "Effect", effects[id - 7000]);
+            require(_equal(_image(json), _image(_decode(before))));
+        }
+    }
+
     function testAdminEditsRefreshOnlyTheAffectedERC1155Type() public {
         string memory seed = home.farmGoods().uri(3000);
         string memory untouched = home.farmGoods().uri(3001);
@@ -144,11 +164,12 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         require(keccak256(bytes(tool)) != keccak256(bytes(home.items().uri(7006))));
 
         AnimalAppraisal notifier = home.animalAppraisal();
+        address target = address(home.items());
         vm.startPrank(ALICE);
         vm.expectRevert();
         notifier.refresh(2, 0);
         vm.expectRevert();
-        game.publishMetadata(address(home.items()), 7006);
+        game.publishMetadata(target, 7006);
         vm.stopPrank();
     }
 

@@ -8,6 +8,9 @@ import {AnimalLife, ILifeRanch, ILifeRegistry} from "./AnimalLife.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 
+interface IWaterRecords {
+    function waterRecord(uint256 key, uint8 slot) external view returns (uint256, uint256, uint256);
+}
 interface IAppraisalStore {
     struct Reference { uint128 sale; uint128 buyback; uint64 units; uint128 budget; bool enabled; uint64 version; }
     function pricing(uint8 category,uint32 generation,uint256 design) external view returns (
@@ -75,6 +78,16 @@ contract AnimalAppraisal {
             selector = IMetadataHome.items.selector;
         }
         IMetadataPublisher(game).publishMetadata(_read(h, selector), id);
+    }
+
+    /// Only persisted values here. Rain, evaporation and projected meals are
+    /// time-dependent and remain available through the live simulation views.
+    function penRecord(uint256 key, uint8 slot) external view returns (uint256, uint256, uint256, uint256) {
+        address ranch = address(home.wildlife());
+        if (ranch == address(0)) return (0, 0, 0, 0);
+        IWaterRecords station = IWaterRecords(_read(ranch, IMetadataRanch.workshop.selector));
+        (uint256 count, uint256 water, uint256 tick) = station.waterRecord(key, slot);
+        return (count, water, tick, home.balanceRules().settledMeals(key, slot));
     }
 
     // Run infrequent cross-climate validation on this world's read-only assessor.
