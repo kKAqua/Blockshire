@@ -1,5 +1,6 @@
-import {outfits,headwear,paintItem} from './wardrobe-art.mjs'
+import {outfits,headwear,paintItem,initialLook,paintLook} from './wardrobe-art.mjs'
 import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs'
+import {worn} from './welcome-farm.mjs'
 
 const catalog=shopItems(outfits,headwear)
 function add(host,tag,text,cls){
@@ -21,26 +22,167 @@ function thumb(host,item){
   }else paintItem(add(host,'canvas'),item.id>100?'headwear':'outfit',item.id%100)
 }
 
-export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toast,active}){
+// The mirror borrows the player's appearance, never their inventory or save callback.
+// Quotes may arrive later or fail entirely. Neither can replace an in-progress look.
+function fittingRoom(host,{hero,look},items,wallet,buy,reload){
+  const original={...(look??initialLook(hero))}
+  const slots=[['Outfit','Outfits','outfit'],['Headwear','Headwear','headwear']]
+  const faces=['front','right','back','left']
+  const picks={},cards=new Map()
+  let tab='Outfit',facing=0,walking=false,phase=0,compare=false,timer
+  let quotes=new Map(),balance,loading=true
+
+  const room=add(host,'div',null,'fit-room')
+  const mirror=add(room,'div',null,'fit-view')
+  const stage=add(mirror,'div',null,'wd-stage fit-stage')
+  for(const cls of ['wd-glints','wd-platform'])add(stage,'i',null,cls).setAttribute('aria-hidden','true')
+  const sprite=add(stage,'canvas',null,'wd-sprite')
+  sprite.setAttribute('role','img')
+  const turn=add(stage,'div',null,'wd-turn')
+  function rotate(step){
+    facing=(facing+step+4)%4
+    phase=0
+    render()
+  }
+  button(turn,'',()=>rotate(-1),'wd-left secondary').setAttribute('aria-label','Turn left')
+  const direction=add(turn,'span')
+  button(turn,'',()=>rotate(1),'wd-right secondary').setAttribute('aria-label','Turn right')
+  const tools=add(mirror,'div',null,'fit-controls')
+  const walk=button(tools,'Walk',()=>{walking=!walking;phase=0;render()})
+  const before=button(tools,'Original',()=>{compare=!compare;render()})
+  const reset=button(tools,'Reset',()=>{
+    for(const [kind] of slots)delete picks[kind]
+    compare=false
+    render()
+  })
+
+  const shelf=add(room,'div',null,'fit-shelf')
+  const tabs=add(shelf,'div',null,'bt-tabs')
+  tabs.setAttribute('role','group')
+  tabs.setAttribute('aria-label','Clothing category')
+  const grid=add(shelf,'div',null,'bt-grid')
+  for(const [kind,label] of slots){
+    const btn=button(tabs,label,()=>{
+      tab=kind
+      compare=false
+      grid.scrollTop=0
+      render()
+    })
+    for(const item of items.filter(i=>i.kind===kind)){
+      const card=button(grid,'',()=>{
+        picks[kind]=item
+        compare=false
+        render()
+      },'bt-card')
+      thumb(card,item)
+      add(card,'span',item.name)
+      cards.set(item,{card,btn,price:add(card,'small')})
+    }
+  }
+
+  const footer=add(room,'div',null,'fit-footer')
+  const description=add(footer,'div',null,'fit-summary')
+  description.setAttribute('role','status')
+  const product=add(description,'strong'),stock=add(description,'small')
+  const refresh=button(footer,'Refresh',reload)
+  const action=button(footer,'',()=>{
+    const row=quotes.get(picks[tab])
+    if(!compare&&row&&!action.disabled)return buy(row)
+  },'bt-buy')
+
+  function preview(){
+    clearTimeout(timer)
+    const draft={...original}
+    if(!compare)for(const [kind,,slot] of slots){
+      if(picks[kind])draft[slot]=picks[kind].id%100
+    }
+    const face=faces[facing]
+    direction.textContent=face[0].toUpperCase()+face.slice(1)
+    sprite.setAttribute('aria-label',[compare?'Original':'Preview',face,
+      outfits.find(i=>i.id===draft.outfit)?.name,headwear.find(i=>i.id===draft.headwear)?.name].filter(Boolean).join(' · '))
+    function frame(){
+      if(!room.isConnected)return
+      paintLook(sprite,hero,draft,face,phase,walking)
+      if(walking)timer=setTimeout(()=>{phase=(phase+1)%8;frame()},120)
+    }
+    frame()
+  }
+  function render(){
+    const item=picks[tab],row=quotes.get(item),offer=row?.offer
+    const any=!!(picks.Outfit||picks.Headwear)
+    before.disabled=reset.disabled=!any
+    before.textContent=compare?'Try-on':'Original'
+    before.setAttribute('aria-pressed',String(compare))
+    walk.setAttribute('aria-pressed',String(walking))
+    for(const [i,{card,btn,price}] of cards){
+      const q=quotes.get(i)?.offer
+      btn.setAttribute('aria-pressed',String(tab===i.kind))
+      card.hidden=tab!==i.kind
+      card.setAttribute('aria-pressed',String(!compare&&picks[tab]===i))
+      price.textContent=!q?'Preview':!q.active?'Off sale':!orderable(q)?'Sold out':q.price+' SEED'
+    }
+    product.textContent=compare?'Your original look':item?.name??'Select an item to try it on'
+    const status=loading?'Checking prices…':balance==null?'Prices unavailable · Preview only':
+      (wallet?'':'Practice · ')+balance.toLocaleString('en-US')+' SEED'
+    stock.textContent=status+(row&&!compare?' · Owned '+row.owned+
+      (offer.active&&!offer.sample?' · '+Math.max(0,offer.cap-offer.sold)+' left':''):'')
+    refresh.disabled=loading
+    action.hidden=compare||!item||!row
+    action.disabled=action.hidden||!orderable(offer)||balance<offer.price
+    action.textContent=!row?'':!offer.active?'Off sale':!orderable(offer)?'Sold out':balance<offer.price?'Low balance':
+      (wallet?'Buy':'Practice buy')+' · '+offer.price+' SEED'
+    preview()
+  }
+  render()
+  return (rows,funds,busy=false)=>{
+    quotes=new Map(rows.map(r=>[r.item,r]))
+    balance=funds
+    loading=busy
+    render()
+  }
+}
+
+export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toast,active,profile}){
   const home=id==='furnisher',items=catalog.filter(g=>(g.id>1000)===home)
-  const host=sheet(home?'Furniture Shop':'Clothing Shop','boutique')
+  const host=sheet(home?'Furniture Shop':'Fitting Room',home?'boutique':'fitting')
   back(null)
   const valid=()=>host.isConnected&&active()
   const wallet=!!session
   let filter='',selected,busy=false,pending=false
   let rows=[],balance=0
+  const fitting=!home&&fittingRoom(host,avatar(),items,wallet,buy,load)
+  function avatar(){
+    const {hero,look}=profile()
+    return {hero,look:wallet?worn(session.state):look}
+  }
+  async function buy({item,offer}){
+    if(!valid()||busy||pending||!orderable(offer)||balance<offer.price)return
+    pending=host.inert=true
+    try{
+      if(wallet){
+        const plan=await purchasePlan(session,item,offer)
+        if(valid()&&await sendShop(plan))toast(item.name+' minted.')
+      }else{
+        practicePurchase(shopDemo,item,offer)
+        shopDemo.changed()
+        toast(item.name+(home?' · Place it in your house.':' · Wear it in the dressing room.'))
+      }
+    }catch(e){if(valid())toast(wallet?'Review the current price, stock and balance.':e.message)}
+    finally{pending=host.inert=false;if(valid())await load()}
+  }
   // Selection, filters and local purchases repaint the list. Restore the right
   // scroll container so a long catalogue doesn't jump back to its first item.
   function scrollState(){
     return {left:host.querySelector('.bt-tabs')?.scrollLeft||0,top:host.querySelector('.bt-grid')?.scrollTop||0}
   }
   async function load(){
-    if(!valid()||busy)return
+    if(!valid()||busy||pending)return
     busy=true
     const scroll=scrollState()
-    host.replaceChildren()
+    if(fitting)fitting([],null,true)
+    else host.replaceChildren()
     if(!wallet){
-      if(!shopDemo){add(host,'p','Shop preview unavailable.');return}
+      if(!shopDemo)return unavailable('Shop preview unavailable.')
       const {state,wardrobe}=shopDemo
       balance=state.seed
       const inventory=wardrobe.inventory
@@ -49,8 +191,8 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
     }else{
       const {account,c,provider}=session
       const collection=home?c.Furniture:c.Apparel
-      if(!collection?.listings){add(host,'p','This round has no verified shop.');return}
-      add(host,'p','Checking stock and prices…')
+      if(!collection?.listings)return unavailable('This round has no verified shop.')
+      if(home)add(host,'p','Checking stock and prices…')
       try{
         const at={blockTag:await provider.getBlockNumber()}
         const [held,funds]=await Promise.all([collection.balanceOfBatch(items.map(()=>account),items.map(i=>i.id),at),
@@ -61,19 +203,23 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
           terms.push(...await Promise.all(items.slice(j,j+8).map(item=>collection.listings(item.id,at))))
         }
         balance=Number(funds/10n**16n)/100
-        rows=items.map((item,i)=>({item,offer:listing(terms[i]),owned:held[i]})).filter(x=>x.offer.active)
+        rows=items.map((item,i)=>({item,offer:listing(terms[i]),owned:held[i]})).filter(x=>!home||x.offer.active)
       }catch{
-        if(valid()){
-          busy=false
-          host.replaceChildren()
-          add(host,'p','Could not verify shop offers. No order was sent.')
-          button(host,'Retry',load)
-        }
-        return
+        return unavailable('Could not verify shop offers. No order was sent.')
       }
     }
     busy=false
-    if(valid())paint(scroll)
+    if(!valid())return
+    if(fitting)fitting(rows,balance)
+    else paint(scroll)
+  }
+  function unavailable(message){
+    busy=false
+    if(!valid())return
+    if(fitting)return fitting([],null)
+    host.replaceChildren()
+    add(host,'p',message)
+    button(host,'Retry',load)
   }
   function paint({left,top}){
     host.replaceChildren()
@@ -104,21 +250,7 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
     const enough=balance>=offer.price
     const enabled=orderable(offer)
     const action=button(details,!offer.active?'Off sale':!enabled?'Sold out':!enough?'Low balance':
-      (wallet?'Mint':'Practice buy')+' · '+offer.price+' SEED',async()=>{
-      if(!valid()||busy||pending||!enabled||!enough)return
-      pending=action.disabled=true
-      try{
-        if(wallet){
-          const plan=await purchasePlan(session,item,offer)
-          if(valid()&&await sendShop(plan))toast(item.name+' minted.')
-        }else{
-          practicePurchase(shopDemo,item,offer)
-          shopDemo.changed()
-          toast(item.name+(home?' · Place it in your house.':' · Wear it in the dressing room.'))
-        }
-      }catch(e){if(valid())toast(wallet?'Review the current price, stock and balance.':e.message)}
-      finally{pending=false;if(valid())await load()}
-    },'bt-buy')
+      (wallet?'Mint':'Practice buy')+' · '+offer.price+' SEED',()=>buy(row),'bt-buy')
     action.disabled=!enough||!enabled
     const grid=add(host,'div',null,'bt-grid')
     for(const {item:i,offer:q} of filtered){

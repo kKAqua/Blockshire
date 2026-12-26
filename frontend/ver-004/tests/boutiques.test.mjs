@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {shopItems,listing,practicePurchase,practiceOffer,purchasePlan,orderable} from '../game/boutique-catalog.mjs'
 import {validPlan} from '../game/actions.mjs'
 import {createMarket,advance} from '../game/monetary.mjs'
-import {outfits,headwear} from '../game/wardrobe-art.mjs'
+import {outfits,headwear,paintLook,initialLook} from '../game/wardrobe-art.mjs'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
@@ -150,26 +150,112 @@ test('both south storefronts handle taps and have solid counters, walkable signs
   assert.equal(route(1100,880,1100,1430).length,1)
 })
 
-test('practice panel confirms both item types and displays the new balance and inventory',async t=>{
-  const {showBoutique}=await import('../game/boutiques.mjs')
-  const {practiceWardrobe}=await import('../game/wardrobe.mjs')
+function fittingHarness(t){
   class Node {
     children=[]
     isConnected=true
     append(child){this.children.push(child)}
     replaceChildren(){this.children=[]}
     setAttribute(k,v){this[k]=v}
-    getContext(){return {fillRect(){}}}
+    getContext(){
+      const frame=this.pixels=[]
+      return {fillRect(x,y){frame[y*32+x]=this.fillStyle}}
+    }
     all(){return [this,...this.children.flatMap(c=>c.all())]}
     querySelector(selector){return this.all().find(el=>el.className===selector.slice(1))}
   }
-  const host=new Node(),active=()=>true
-  const state={seed:200,market:createMarket(null,0)}
-  const wardrobe=practiceWardrobe({rows:[]})
+  const host=new Node()
   globalThis.document={createElement:()=>new Node()}
   t.after(()=>{delete globalThis.document})
-  const view={sheet:()=>host,active,shopDemo:{state,wardrobe,changed(){}},toast(){},back(){}}
+  return {host,view:{sheet(){host.replaceChildren();return host},active:()=>true,back(){},toast(){}},
+    click:text=>host.all().find(el=>el.textContent===text).onclick(),
+    card:name=>host.querySelector('.bt-grid').children.find(b=>b.children[1].textContent===name)}
+}
+
+test('the mirror layers unowned apparel over the equipped token, compares, turns and resets without a transaction',async t=>{
+  const {showBoutique}=await import('../game/boutiques.mjs')
+  const {host,view,click,card}=fittingHarness(t)
+  const hero=7,original={...initialLook(hero),outfit:2,headwear:3,dye:0x534926}
+  const token=Object.freeze({...original,id:739n,hero,issued:true})
+  const journey={draws:[{equipped:739n}],hasWardrobe:false,wardrobe:{characters:[{id:7n,hero:0},token]}}
+  let calls=0,offline=false
+  const session={state:{journey},account:'player',provider:{getBlockNumber(){if(offline)throw Error();return 22}},
+    c:{Seed:{balanceOf:()=>0n},Apparel:{balanceOfBatch:()=>goods.map(()=>0n),listings:()=>[20n,2n,0n,false]}}}
+  Object.assign(view,{profile:()=>({hero}),session,sendShop:()=>{calls++}})
+  const same=(gear,face='front')=>{
+    const canvas=document.createElement('canvas')
+    paintLook(canvas,hero,gear,face)
+    assert.deepEqual(host.querySelector('.wd-sprite').pixels,canvas.pixels)
+  }
+  const shop=showBoutique('tailor',view)
+  same(original)
+  assert.equal(host.querySelector('.bt-grid').children.filter(i=>!i.hidden).length,11)
+  card('Snow Robe').onclick()
+  same({...original,outfit:11})
+  await shop
+  click('Headwear')
+  assert.equal(host.querySelector('.bt-grid').children.filter(i=>!i.hidden).length,5)
+  card('Golden Eggshell').onclick()
+  const draft={...original,outfit:11,headwear:1}
+  same(draft)
+  assert(host.querySelector('.bt-buy').disabled)
+  click('Original')
+  same(original)
+  assert(host.querySelector('.bt-buy').hidden)
+  click('Try-on')
+  for(const face of ['right','back','left','front']){
+    host.all().find(el=>el['aria-label']==='Turn right').onclick()
+    same(draft,face)
+  }
+  offline=true
+  await click('Refresh')
+  same(draft)
+  assert(host.querySelector('.bt-buy').disabled)
+  click('Reset')
+  same(original)
+  card('Halo').onclick()
   await showBoutique('tailor',view)
+  same(original)
+  assert.equal(calls,0)
+})
+
+test('unissued Automata can try on sold-out items, only explicit buy sends the selected quote',async t=>{
+  const {showBoutique}=await import('../game/boutiques.mjs')
+  const {host,view,card,click}=fittingHarness(t)
+  const journey={draws:[{equipped:0n}],wardrobe:{characters:[{id:0n,hero:10,issued:false}]}}
+  const sent=[]
+  const session={state:{journey},account:'player',a,provider:{getBlockNumber:()=>22},
+    c:{Seed:{balanceOf:()=>100n*unit,allowance:()=>100n*unit},Apparel:{balanceOfBatch:()=>goods.map(()=>0n),
+      listings:id=>[20n,2n,Number(id)===4?2n:0n,true]}}}
+  await showBoutique('tailor',{...view,profile:()=>({hero:10}),session,sendShop:plan=>sent.push(plan.steps)})
+  card('Fairy Dress').onclick()
+  assert.equal(host.querySelector('.bt-buy').textContent,'Sold out')
+  assert(host.querySelector('.bt-buy').disabled)
+  const canvas=document.createElement('canvas')
+  paintLook(canvas,10,{outfit:4,headwear:0})
+  assert.deepEqual(host.querySelector('.wd-sprite').pixels,canvas.pixels)
+  click('Headwear')
+  card('Halo').onclick()
+  assert.equal(sent.length,0)
+  await host.querySelector('.bt-buy').onclick()
+  assert.deepEqual(sent,[[{target:'Apparel',method:'buy',args:[104n,20n]}]])
+})
+
+test('practice panel confirms both item types and displays the new balance and inventory',async t=>{
+  const {showBoutique}=await import('../game/boutiques.mjs')
+  const {practiceWardrobe}=await import('../game/wardrobe.mjs')
+  const {host,view,card,click}=fittingHarness(t)
+  const state={seed:200,market:createMarket(null,0)}
+  const wardrobe=practiceWardrobe({rows:[]})
+  const look=Object.freeze({...initialLook(0),outfit:5,headwear:0})
+  Object.assign(view,{profile:()=>({hero:0,look}),shopDemo:{state,wardrobe,changed(){}}})
+  await showBoutique('tailor',view)
+  card('Maid Dress').onclick()
+  click('Walk')
+  click('Walk')
+  assert.equal(state.seed,200)
+  assert.equal(wardrobe.inventory[1],1)
+  assert.equal(look.outfit,5)
   await host.querySelector('.bt-buy').onclick()
   assert.equal(state.seed,164)
   assert.equal(wardrobe.inventory[1],2)

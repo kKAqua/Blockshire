@@ -29,7 +29,7 @@ function mount(reduced=false){
   // masks, using smaller Studio rasters to keep CI independent of GPU support.
   const create=runInNewContext(source+`
     const real=renderSite
-    renderSite=(s,m,t)=>real(s,m,t,{w:420,h:290,fit:true})
+    renderSite=(s,m,t)=>globalThis.room=real(s,m,t,{w:420,h:290,fit:true})
     ;(${createRiverInterior.toString()})`,env)
   const scene={...node(),width:1280,height:800}
   const inside=create({scene,c:paint,hero:()=>2,scale:()=>1,
@@ -44,8 +44,49 @@ function mount(reduced=false){
     for(let i=0;i<n;i++)inside.update(1/30)
     inside.draw(3)
   }
-  return {inside,served,exits,el,advance,scene,env,buttons,camera,actor,inspections,body:document.body}
+  return {inside,served,exits,el,advance,scene,env,buttons,camera,actor,inspections,fields,body:document.body}
 }
+
+test('the tailor curtain and mirror share one fitting sign and support touch, approach and E',()=>{
+  const {inside,scene,env,el,advance,served,fields,camera,buttons}=mount(true)
+  inside.enter('tailor')
+  env.emit('keydown',{code:'Digit0'})
+  advance()
+  assert.equal([...buttons].filter(b=>b.dataset.roomStop==='fitting').length,1)
+  assert.equal(el('fitting').title,'Fitting Room')
+  function point(name,height){
+    const {x,z}=env.room.parts.find(p=>p.name===name)
+    const [u,v]=env.room.V([x,height,z])
+    return {button:0,isPrimary:true,pointerId:7,pointerType:'touch',
+      clientX:camera.x+camera.k*u,clientY:camera.y+camera.k*v}
+  }
+  for(const [name,height] of [['Gold fitting mirror',20],['Velvet fitting booth',29]]){
+    const e=point(name,height)
+    scene.emit('pointermove',{...e,pointerType:'mouse'})
+    assert.equal(fields.hint.textContent,'Fitting Room')
+    scene.emit('pointerdown',e)
+    scene.emit('pointerup',e)
+    assert.deepEqual(served,[])
+    advance()
+    assert.deepEqual(served,['tailor'])
+    assert.equal(fields.near.hidden,false)
+    assert.match(fields.talk.textContent,/Fitting Room/)
+    env.emit('keydown',{code:'KeyE'})
+    advance()
+    assert.deepEqual(served,['tailor','tailor'])
+    served.length=0
+  }
+  el('merchant').onclick()
+  advance()
+  el('fitting').onclick()
+  inside.stop()
+  advance()
+  assert.deepEqual(served,['tailor'])
+  el('fitting').onclick()
+  advance()
+  assert.deepEqual(served,['tailor','tailor'])
+  assert(!inside.upper)
+})
 
 test('both shop floors pick the character at the rendered zoom without stealing drags or serving the shop',()=>{
   const {inside,scene,advance,el,served,camera,actor,inspections}=mount(true)
@@ -81,6 +122,7 @@ test('all five buildings require an explicit conversation and have a two-way sta
     advance()
     assert.equal(served.length,0)
     assert.equal(el('merchant').hidden,false)
+    assert.equal(!!el('fitting'),id==='tailor')
     el('merchant').onclick()
     assert.equal(served.length,0)
     advance()
@@ -89,7 +131,7 @@ test('all five buildings require an explicit conversation and have a two-way sta
     advance()
     assert.equal(inside.upper,true)
     assert.equal(body.dataset.floor,'upper')
-    assert(!el('merchant')&&!el('exit'))
+    assert(!el('merchant')&&!el('exit')&&!el('fitting'))
     el('stair').onclick()
     advance()
     assert.equal(inside.upper,false)
