@@ -51,7 +51,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc5' && m.receipts.length===publicActions.length &&
+  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc6' && m.receipts.length===publicActions.length &&
     m.addresses?.BalanceFactory && m.addresses.USDC===circleUSDC,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
@@ -60,8 +60,9 @@ export function paymentPlan(payment, addresses) {
   const {token,balance,allowance,price}=payment
   check(token==='USDC'&&addresses.USDC===circleUSDC&&enabledPrice(price),'USDC activation is unavailable.')
   check(balance>=price,'Get test USDC from the Circle faucet and refresh.')
-  return [...(allowance<price?['authorize']:[]),'activate']
-    .map(action=>startOperation({...payment,action},addresses))
+  const activation=startOperation({...payment,action:'activate'},addresses)
+  return [...(allowance<price?[startOperation({...payment,action:'authorize'},addresses)]:[]),
+    {...activation,method:'activateAndDraw'}]
 }
 
 // All reads for one verification use a single block. Parallel reads are
@@ -240,7 +241,7 @@ export async function loadState(c,a,account,provider,rows,selection) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
-const txKey=who=>'bs:84532:004-rc5:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc6:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -252,7 +253,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc5','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc6','Wallet play is unavailable in practice.')
   const {data}=assets, m={...assets.m}, a={...m.addresses}
   let session
   const req=(method,params=[])=>wallet.request({method,params})
@@ -310,7 +311,14 @@ export async function connect(wallet, assets, report, changed) {
     if(redraw)check(starter==='redraw'&&steps.length===1,'Review the full redraw first.')
     if(steps.length>1&&steps.some(s=>s.method==='replaceWithHouse'))check(starter===true,'Review the farm switch first.')
     if(starter)check(sameKit(session.state,steps,redraw),'Starter items changed. Refresh and review again.')
-    const activation=steps.find(s=>s.method==='activate')
+    const activation=steps.find(s=>s.method==='activateAndDraw')
+    check(!steps.some(s=>s.method==='activate'),'Use the combined activation and draw.')
+    if(activation){
+      check(steps.length===1||mode==='supported','Atomic approval is required. No transaction sent.')
+      check(c.Genesis.interface.hasFunction('activateAndDraw(address,uint256,uint256)')&&
+        c.Apparel&&c.Furniture&&c.PaidDraw&&c.FarmRoster,'The complete starter set is unavailable.')
+      await c.RoundPolicy.checkOpen(2)
+    }
     if(activation){
       const [,price,version]=activation.args
       check(a.USDC===circleUSDC,'Unexpected USDC address.')
@@ -324,7 +332,7 @@ export async function connect(wallet, assets, report, changed) {
       check(tx.to===a[target] && !tx.value,'Invalid transaction.')
       return {to:tx.to,data:tx.data}
     }))
-    if(mode==='supported' && (calls.length>1||starter||activation||['drawGenesisBundle','requestAdminDraw'].includes(steps[0].method))) {
+    if(mode==='supported' && (calls.length>1||starter||['drawGenesisBundle','requestAdminDraw'].includes(steps[0].method))) {
       // Later batch calls can require state created by an earlier one.
       // The wallet simulates the atomic batch. Check the first call here.
       const {target,method,args}=routed[0]

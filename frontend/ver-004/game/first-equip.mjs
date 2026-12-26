@@ -221,3 +221,24 @@ function newEstate(state){
   return {steps,farm,replace:old!=null,summary:'Switch to character #'+id+', farm #'+farm+' and house #'+home+
     '. '+warning+' All NFTs stay in your wallet. First equip cancels any open character listing.'}
 }
+
+// Check the delivered serials on initial entry only. Returning players may
+// have changed clothes, rearranged rooms or sold their tools since then.
+export function starterDelivered(state){
+  const {journey:j,tools}=state
+  if(!state.active||!state.playing||j?.draws?.length!==3||
+      !j.draws.every((e,i)=>e.pool===i&&e.bundled&&fromDraw(e)))return false
+  const [actor,home,farm]=j.draws
+  if(actor.equipped!==actor.tokenId||!ownsCopy(home)||!ownsCopy(farm)||
+      home.equippedToken!==home.mintedToken||farm.equippedToken!==farm.mintedToken)return false
+  const look=j.wardrobe?.characters.find(x=>x.id===actor.equipped)
+  const held=id=>j.wardrobe.inventory?.[id]>0n
+  if(!look?.issued||(!look.outfit&&look.hero!==10)||
+    (look.outfit&&(!look.bindOutfit||!held(look.outfit)))||
+    (look.headwear&&(!look.bindHeadwear||!held(100+look.headwear))))return false
+  const room=j.interior
+  if(!room?.issued||room.token!==home.equippedToken||!j.hasWardrobe)return false
+  const bound=room.decor.filter(word=>word>>>31).map(word=>word&255)
+  if(!bound.includes(2)||!bound.some(id=>[1,17,33].includes(id)))return false
+  return [7002,7003,7004,7005,7006].every(id=>tools?.some(t=>t.id===id&&t.claimed&&t.held>0n))
+}

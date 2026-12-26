@@ -37,7 +37,7 @@ export function offlineImporter(expected,root) {
   }
   function checkDownload(m,abi,reviewed) {
     const clean=publicRound(m)
-    check(m.profile==='sepolia' && releaseTag==='ver-004-rc5' && m.addresses.Wrapper===wrapper,'Expected Ver. 004 RC5 Base Sepolia wrapper')
+    check(m.profile==='sepolia' && releaseTag==='ver-004-rc6' && m.addresses.Wrapper===wrapper,'Expected Ver. 004 RC6 Base Sepolia wrapper')
     check(clean.addresses.USDC===circleUSDC,'Expected Circle USDC on Base Sepolia')
     publicAddress(m.deployer)
     for(const value of Object.values(clean.addresses)) publicAddress(value)
@@ -59,10 +59,10 @@ export function offlineImporter(expected,root) {
     validatePlan(clean.genesis,dashboard)
     const {abiText,plan:{bytecode,...plan}}=kitData(releaseTag,m.deployer,clean.genesis,1)
     check(m.buildSha256===release.buildSha256 && m.abiSha256===release.abiSha256,
-      'Manifest differs from published Ver. 004 RC5 kit')
+      'Manifest differs from published Ver. 004 RC6 kit')
     check(plan.buildSha256===release.buildSha256 && plan.abiSha256===release.abiSha256 &&
-      (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC5 kit')
-    check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC5 kit')
+      (preset==='custom' || plan.genesisDigest===release[preset]),'Local build differs from published Ver. 004 RC6 kit')
+    check(abi===undefined || Buffer.from(abi).equals(Buffer.from(abiText)),'ABI differs from Ver. 004 RC6 kit')
     checkRoleLayout(clean.addresses, JSON.parse(abiText))
     // Never copy a caller-supplied object into the publication directory.
     const manifest={...plan,created:m.created,roundId:clean.roundId,addresses:clean.addresses,receipts,

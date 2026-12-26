@@ -400,7 +400,7 @@ test(
     const admin = await p.getSigner(0),
       guest = await p.getSigner(1)
     const genesis = json('config/genesis.dashboard.json')
-    const m = await deployRound(admin, 'local', 'ver-004-rc5', { root, genesis, speed: 1 })
+    const m = await deployRound(admin, 'local', 'ver-004-rc6', { root, genesis, speed: 1 })
     const data = {
       ...sample(),
       abi: Object.fromEntries(Object.entries(catalog(true)).map(([name, a]) => [name, a.abi])),
@@ -1191,7 +1191,7 @@ const balancesAbi = {
   ],
 }
 
-test('RC5 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
+test('RC6 refuses stale catalogs without feeding, stock retirement, full balance, item and livestock methods',()=>{
   const rows=sample().rows, abi=balancesAbi
   const animalMethods=[
     'function animalTerms(uint8) view returns(uint16[4],uint16,uint32,uint64,uint256,uint256)',
@@ -1229,12 +1229,12 @@ test('RC5 refuses stale catalogs without feeding, stock retirement, full balance
     ['function setFeederPrice(', 'function setFeederPrice(uint256,uint64)'],
   ]) {
     const FarmBalance=abi.FarmBalance.map(f=>f.startsWith(method)?legacy:f)
-    assert.throws(()=>requireReleaseCatalog({abi:{...abi,FarmBalance},rows}),/RC5/)
+    assert.throws(()=>requireReleaseCatalog({abi:{...abi,FarmBalance},rows}),/RC6/)
   }
   for (const [key, methods] of Object.entries(abi))
     for (const missing of methods)
-      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC5/)
-  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC5/)
+      assert.throws(()=>requireReleaseCatalog({abi:{...abi,[key]:methods.filter(f=>f!==missing)},rows}),/RC6/)
+  assert.throws(()=>requireReleaseCatalog({abi,rows:rows.filter(r=>r.id!==7006)}),/RC6/)
 })
 
 test('farm rules retain the Genesis record, validate all 27 defaults, pin revisions and preserve at least one habitat',()=>{

@@ -149,6 +149,10 @@ abstract contract Admission is Ownable2Step, ReentrancyGuard {
 
     /// @notice Activation is permanent. Genesis supply is separate from activation.
     function activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external nonReentrant {
+        _activate(token, expectedPrice, expectedVersion);
+    }
+
+    function _activate(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) internal {
         checkOpen(1);
         if (active[msg.sender]) revert AlreadyActive();
 

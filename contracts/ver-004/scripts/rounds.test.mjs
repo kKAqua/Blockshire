@@ -1507,10 +1507,10 @@ test('creation simulation and wallet gas use the same ceiling and fail closed',a
   await assert.rejects(guarded.request({method:'eth_sendTransaction',params:[{from,...request,gas:'0x1000001'}]}),/Gas limit out of range/)
 })
 
-test('Ver. 004 RC5 refuses RC1, RC2, RC3, RC4 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
+test('Ver. 004 RC6 refuses RC1, RC2, RC3, RC4, RC5 and all Ver. 003 signing and recovery packages before any wallet or RPC request',async()=>{
   const account='0x0000000000000000000000000000000000000001'
-  assert.equal(releaseTag,'ver-004-rc5')
-  assert.deepEqual(previousTags,['ver-004-rc4','ver-004-rc3','ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+  assert.equal(releaseTag,'ver-004-rc6')
+  assert.deepEqual(previousTags,['ver-004-rc5','ver-004-rc4','ver-004-rc3','ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
   const wallet={request:async()=>assert.fail('unexpected wallet call')}
   const {restorePrefix}=await import('./deploy-core.mjs')
   for(const tag of previousTags){
@@ -1522,16 +1522,16 @@ test('Ver. 004 RC5 refuses RC1, RC2, RC3, RC4 and all Ver. 003 signing and recov
     await assert.rejects(selectRound({},'sepolia',tag,true),expected)
     await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),expected)
   }
-  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc6','ver-003-rc6','other']){
-    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC5/)
-    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC5/)
-    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC5/)
-    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC5/)
-    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC5/)
+  for(const tag of [undefined,'qa-002','ver-003','ver-004-rc7','ver-003-rc6','other']){
+    assert.throws(()=>kitData(tag,account,{}),/Ver\. 004 RC6/)
+    assert.throws(()=>session(wallet,{tag,speed:10}),/Ver\. 004 RC6/)
+    await assert.rejects(deployRound({},'sepolia',tag),/Ver\. 004 RC6/)
+    await assert.rejects(selectRound({},'sepolia',tag,true),/Ver\. 004 RC6/)
+    await assert.rejects(restorePrefix({}, {}, {tag:releaseTag}, {tag}),/Ver\. 004 RC6/)
   }
 })
 
-test('Ver. 004 RC5 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
+test('Ver. 004 RC6 checks inventory burning, live balance, revision guards, pen snapshots and disposal before signing',()=>{
   // Use compiler-style tuple[] outputs. Ethers omits the default mutability.
   const abi=methods=>JSON.parse(new Interface(methods).formatJson()).map(f=>({stateMutability:'nonpayable',...f}))
   const quote='function disposalFee(uint8) view returns (uint256)'
@@ -1593,7 +1593,7 @@ test('Ver. 004 RC5 checks inventory burning, live balance, revision guards, pen 
       'function disposeAnimal(uint256,uint256)','function withdrawAnimal(uint256)','function restable(uint256,uint8,uint8)',
       'function onERC1155Received(address,address,uint256,uint256,bytes) returns(bytes4)']),
     Genesis:abi(['function paidDraw() view returns(address)','function activate(address,uint256,uint256)',
-      'function drawGenesisBundle(uint8)','function requestAdminBundle()','function bundled(uint256) view returns(bool)']),
+      'function activateAndDraw(address,uint256,uint256)','function drawGenesisBundle(uint8)','function requestAdminBundle()','function bundled(uint256) view returns(bool)']),
     Workshop:abi(['function wellPeriod(address) view returns(uint32)','function penCare(address,uint8) view returns(uint32,uint32,uint32,uint16)',
       'function unlockChecked(bool,uint8,uint256,uint256)','function spendSickle(address)','function craftAtCost(uint256,uint256,uint256)',
       'function penRules(address,uint8) view returns(uint32,uint16,uint8,uint8,uint8,uint8)']),
@@ -1686,7 +1686,7 @@ test('Ver. 004 RC5 checks inventory burning, live balance, revision guards, pen 
   for(const [name,methods] of Object.entries(modules)) {
     for(const missing of methods) {
       assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,[name]:methods.filter(m=>m!==missing)}),
-        new RegExp('RC5.*'+name+'.'+missing.name))
+        new RegExp('RC6.*'+name+'.'+missing.name))
     }
   }
   for(const signature of ['liveCount() view returns(uint64)','serialAt(address,uint8) view returns(uint256)',
@@ -1700,7 +1700,7 @@ test('Ver. 004 RC5 checks inventory burning, live balance, revision guards, pen 
   }
   for(const methods of [[quote,clear+' payable'],[quote,clear.replace(',uint256','')],
     [quote.replace('view',''),clear],[quote.replace('uint256','uint8'),clear]]){
-    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC5/)
+    assert.throws(()=>checkReleaseInterface(releaseTag,{...modules,Wildlife:abi([...methods,'function buyAnimalAtPrice(uint8,uint256)'])}),/RC6/)
   }
   for(const vault of ['Treasury','OfficialStore','BuybackTreasury','CharacterVault']){
     for(const name of ['withdraw','withdraw721','withdraw1155']){

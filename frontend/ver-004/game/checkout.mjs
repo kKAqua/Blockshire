@@ -58,6 +58,7 @@ export function describe({target,method,args},addresses){
   }
   if(method==='buyMeal')return 'Order '+mealNames[args[0]]+' · Pay at most '+units(args[2])+' SEED'
   if(method==='trade')return (args[1]?'Buy ':'Sell ')+args[2]+' × Farm #'+args[0]+(args[1]?' · Pay at most ':' · Receive at least ')+units(args[3])+' SEED'
+  if(method==='activateAndDraw')return 'Activate for '+tokenAmount(args[1])+' test USDC and draw all three packs'
   if(method==='activate')return 'Activate with '+tokenAmount(args[1])+' test USDC'
   if(method==='approve'){
     if(target==='Seed')return 'Approve exactly '+units(args[1])+' SEED for '+recipient()
@@ -92,13 +93,16 @@ export function renderAdmission(host,session,send,refresh){
   const payment=j.payment,steps=quote(payment)
   const offer={price:enabledPrice(payment.price)?tokenAmount(payment.price):null,
     balance:tokenAmount(payment.balance),low:payment.balance<payment.price,steps:steps.map(step=>describe(step,session.a))}
-  presentOffer(host,{supply:j.supply,paused:j.paused,mode:session.mode,payment:offer,refresh,
+  const available=state=>!state.active&&!state.mint&&!state.journey.paused&&
+    state.journey.supply?.length===3&&state.journey.supply.every(q=>q>0n)
+  const needsBatch=steps.length>1
+  presentOffer(host,{supply:j.supply,paused:j.paused||session.state.mint,mode:session.mode,payment:offer,refresh,
     submit:preference=>send({
-      title:'Activate your account',summary:'Pay '+offer.price+' test USDC to activate this wallet. Start with 0 SEED. First equip enables starter planting on one farm. Only the first player to equip this character can use it.',
+      title:'Activate & draw all three',summary:'Pay '+offer.price+' test USDC once. Your character, house and farm equip on delivery, with the original outfit and furnishings. Five tools go straight into your bag.',
       steps,preference,validate:async()=>{
         const next=await session.reload()
         const live=next.journey.payment
-        if(next.active||next.journey.paused||!live||live.price!==payment.price||live.version!==payment.version||
+        if(!available(next)||needsBatch&&preference!=='supported'||!live||live.price!==payment.price||live.version!==payment.version||
           quote(live).map(step=>describe(step,session.a)).join()!==steps.map(step=>describe(step,session.a)).join())throw Error('Your account changed. Review the updated offer.')
       }})
   })

@@ -1,4 +1,4 @@
-// Run from contracts/ver-004 after a release build with node scripts/standalone-rc5.mjs <empty-output-dir>
+// Run from contracts/ver-004 after a release build with node scripts/standalone-rc6.mjs <empty-output-dir>
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs'
 import {basename,dirname,join,resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -9,7 +9,7 @@ const root=resolve(process.argv[2])
 const dst=join(root,'usdc-deploy')
 const {catalog,json}=await import(pathToFileURL(resolve('scripts/rounds.mjs')))
 const {releaseTag}=await import(pathToFileURL(resolve('scripts/deploy-core.mjs')))
-assert.equal(releaseTag,'ver-004-rc5')
+assert.equal(releaseTag,'ver-004-rc6')
 mkdirSync(dst,{recursive:true})
 const known=new Map()
 function stage(path) {
@@ -40,7 +40,7 @@ const {default:release}=await import(pathToFileURL(join(dst,'release.mjs')))
 const {decodeKit,bindPlan}=await import(pathToFileURL(join(dst,'release-check.mjs')))
 const kit=await decodeKit(release,data,name=>readFileSync(join(dst,'contracts',name+'.json'),'utf8'))
 assert.equal(kit.plan.tag,releaseTag)
-assert.ok(kit.artifacts.Genesis.abi.some(f=>f.name==='requestAdminBundle'))
+for(const name of ['requestAdminBundle','activateAndDraw'])assert.ok(kit.artifacts.Genesis.abi.some(f=>f.name===name))
 assert.equal(bindPlan(kit,'0x0000000000000000000000000000000000000001','dashboard','1').genesisDigest,release.genesisDigest)
 const link=await import(pathToFileURL(join(root,'round-link.mjs')))
 assert.ok(link.roundKey.includes(releaseTag))

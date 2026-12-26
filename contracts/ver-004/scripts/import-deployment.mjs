@@ -1,4 +1,4 @@
-// Offline import of the public Ver. 004 RC5 wallet kit's completed manifest. Never sign or use RPC.
+// Offline import of the public Ver. 004 RC6 wallet kit's completed manifest. Never sign or use RPC.
 import {resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {parseArgs} from 'node:util'
@@ -7,8 +7,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Pin the release deployed by the browser. Local recompilation alone cannot identify a release.
 const release = {
-  buildSha256:'c00495a95b7447d0ec4c030bb44553375248ad197db4d0005ca095a0ca041fc6',
-  abiSha256:'15496b40ff2456e382b593ca193d1a53c53233d6aea9070a39de933cbc1265ac',
+  buildSha256:'12e20836cb6b29a6102dca2ffc8f2fe736ebbb59fca956aadd6c74970a0fa57d',
+  abiSha256:'c86d6ec57a47a1b46fa0a8845774cc4a35a935daad1a2123b5ce428011865b41',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 }

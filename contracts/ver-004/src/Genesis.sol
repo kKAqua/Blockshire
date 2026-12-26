@@ -7,8 +7,9 @@ import {IBoard} from "./IRoundAccess.sol";
 
 import {RoundPolicy} from "./RoundPolicy.sol";
 
-import {Homestead} from "./Homestead.sol";
+import {Homestead, IWildlife} from "./Homestead.sol";
 import {Admission} from "./Admission.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {Traits} from "./Traits.sol";
 import {Metadata} from "./Metadata.sol";
@@ -224,6 +225,13 @@ contract Genesis is Admission, Metadata {
         return _request(category);
     }
 
+    /// @notice Pay the reviewed activation quote and reserve all three packs.
+    /// Failure in any reservation or starter grant rolls back the entire payment.
+    function activateAndDraw(IERC20 token, uint256 expectedPrice, uint256 expectedVersion) external nonReentrant {
+        _activate(token, expectedPrice, expectedVersion);
+        _bundle(7, false);
+    }
+
     /// @notice Submit the exact reviewed subset in one transaction. Bits 0/1/2 = character/house/farm.
     /// A stale selection reverts the entire transaction, including bookings and prepaid requests.
     function drawGenesisBundle(uint8 mask) external nonReentrant {
@@ -243,14 +251,12 @@ contract Genesis is Admission, Metadata {
         for (uint8 i; i < 3; ++i) {
             if ((mask & (1 << i)) == 0) continue;
             Category category = Category(i);
-            if (repeat) {
-                if (status(msg.sender, category) != State.Minted) revert Unavailable();
-            } else if (requestOf[msg.sender][category] != 0 || !active[msg.sender]) revert Unavailable();
-            if (_availability(msg.sender, category) != State.Available) revert Unavailable();
+            if (status(msg.sender, category) != (repeat ? State.Minted : State.Available)) revert Unavailable();
+            if (repeat && _availability(msg.sender, category) != State.Available) revert Unavailable();
             bundled[_request(category)] = true;
         }
-        if (address(homestead.wildlife()) != address(0))
-            IStarterTools(address(homestead.wildlife().workshop())).issueStarterTools(msg.sender);
+        IWildlife wildlife = homestead.wildlife();
+        if (address(wildlife) != address(0)) IStarterTools(address(wildlife.workshop())).issueStarterTools(msg.sender);
     }
 
     /// @dev Homestead checks live balances after the recipient hook, including token ID zero.
@@ -274,7 +280,11 @@ contract Genesis is Admission, Metadata {
         paidDraw.bookStarter(msg.sender, uint8(category));
         id = ++requestCount;
         requestOf[msg.sender][category] = id;
-        draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
+        // Request IDs are monotonic. The unused fields are zero by construction.
+        Draw storage draw = draws[id];
+        draw.player = msg.sender;
+        draw.category = category;
+        draw.state = State.Pending;
         if (category == Category.Character) characterQueue[queued++] = id;
         emit Requested(msg.sender, category, id);
         if (category == Category.Character || replacing[msg.sender] != 0) source.requestFounder(id);

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>BlockShire · Ver. 004 RC5 部署</title>
+<title>BlockShire · Ver. 004 RC6 部署</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header><nav><span class="logo">BlockShire</span><span>测试网部署</span></nav></header>
 <main>
-<div class="kicker">Ver. 004 RC5　/　Base Sepolia · 84532</div>
-<h1>部署 Ver. 004 RC5</h1>
+<div class="kicker">Ver. 004 RC6　/　Base Sepolia · 84532</div>
+<h1>部署 Ver. 004 RC6</h1>
 <p class="intro">在一个页面完成合约部署、绑定和核验。可随时保存进度，使用原账户从下一项继续。</p>
 <p id="resumeOnly" hidden></p>
 <div class="overview">
@@ -47,7 +47,7 @@
 <label class="check"><input type="checkbox" id="atomic" disabled>批量部署、绑定和激活</label>
 <p class="note" id="mode">连接后自动检测钱包的原子批量能力。不会请求升级账户。</p>
 <details id="recovery"><summary>继续本版部署</summary>
-<p class="note">同一浏览器会自动查找进度。换设备请导入最新的 progress.json 或 deployment.json。仅支持本轮 RC5 进度。请勿用旧文件覆盖新进度。已提交的步骤如未显示，请先用原钱包连接，再在这里补录哈希核验。</p>
+<p class="note">同一浏览器会自动查找进度。换设备请导入最新的 progress.json 或 deployment.json。仅支持本轮 RC6 进度。请勿用旧文件覆盖新进度。已提交的步骤如未显示，请先用原钱包连接，再在这里补录哈希核验。</p>
 <label id="recoverTx" hidden><span id="recoverCaption">原交易哈希</span><input id="recoverHash" type="text" maxlength="66" placeholder="从原钱包的交易记录中复制 0x…" autocomplete="off"></label>
 <input id="file" type="file" accept="application/json,.json" disabled>
 <button type="button" class="secondary" id="clearFile" hidden>取消导入</button>
@@ -65,19 +65,19 @@
 </div>
 <button class="secondary" id="stopWait" hidden>暂停等待并保留进度</button>
 <p class="note">批量模式按上述顺序直接打开钱包，无需在网页重复确认。只有最后一组会转入测试 ETH 预算，另付网络费。可在钱包拒绝下一笔以停止。</p>
-<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC5，并核对账户、网络、USDC 地址、配置、时间倍率和预算。已确认的交易无法撤销。</label>
+<label class="check"><input type="checkbox" id="accept" disabled>我已确认本次部署的是 Ver. 004 RC6，并核对账户、网络、USDC 地址、配置、时间倍率和预算。已确认的交易无法撤销。</label>
 <button class="primary" id="start" disabled>开始核对</button>
-<div id="done" hidden>请保存完整的 RC5 部署记录，供玩家端核验。</div>
+<div id="done" hidden>请保存完整的 RC6 部署记录，供玩家端核验。</div>
 </section>
 <aside>
 <div class="top"><h2>已提交的步骤</h2><strong id="count">0 / 25</strong></div>
 <progress id="progress" max="25" value="0"></progress>
 <div class="kicker" id="stage">第 1 阶段 · 基础合约</div>
 <ol id="steps"></ol>
-<button class="secondary" id="save" disabled>下载进度 · Ver. 004 RC5</button>
-<p class="note">下载文件名自动包含版本、文件类型与新加坡时间。轮次进度还会标明轮次编号和已提交步骤。旧文件可直接导入。</p>
+<button class="secondary" id="save" disabled>下载进度 · Ver. 004 RC6</button>
+<p class="note">下载文件名自动包含版本、文件类型与新加坡时间。轮次进度还会标明轮次编号和已提交步骤。仅可导入同版进度。</p>
 <div id="results" hidden>
-<button class="secondary" id="baseManifest">下载基础清单 · Ver. 004 RC5</button>
+<button class="secondary" id="baseManifest">下载基础清单 · Ver. 004 RC6</button>
 <h3>已核验的集合和许愿池</h3><div id="addresses"></div>
 </div>
 <p class="note">批量模式有 11 次独立创建和 5 次合并请求。最后一次同时完成第 21–25 项，创建家具、许愿池和服装合约并绑定。网络最终确认可能需要数十分钟，可以暂停，稍后用原钱包点击「检查已有连接」。第 25 项上链后无需再签名。</p>

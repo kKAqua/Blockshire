@@ -58,7 +58,7 @@ export function studioPanel(bs,r,esc) {
   if(!bs?.stats||r.g!==1)return ''
   const key=keyFor(r), item=bs.get(key)
   if(!item)return ''
-  const plan=bs.read('admin','ver-004-rc4')?.assets?.[key]
+  const plan=bs.read('admin',releaseTag)?.assets?.[key]
   const refs=bs.read('editor')?.usage?.[key]
   const scenes=Array.isArray(refs)?[...new Set(refs)]:[]
   const status=plan?(plan.revision===item.revision?'已核对':'定稿已变更，请复核'):'未保存'

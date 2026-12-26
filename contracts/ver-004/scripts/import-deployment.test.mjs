@@ -12,8 +12,8 @@ import {offlineImporter} from './offline-import.mjs'
 
 // Independently pinned Linux/Foundry v1.11.0 rehearsal. It has no publication directory.
 const {checkDownload,importDeployment}=offlineImporter({
-  buildSha256:'c00495a95b7447d0ec4c030bb44553375248ad197db4d0005ca095a0ca041fc6',
-  abiSha256:'15496b40ff2456e382b593ca193d1a53c53233d6aea9070a39de933cbc1265ac',
+  buildSha256:'12e20836cb6b29a6102dca2ffc8f2fe736ebbb59fca956aadd6c74970a0fa57d',
+  abiSha256:'c86d6ec57a47a1b46fa0a8845774cc4a35a935daad1a2123b5ce428011865b41',
   dashboard:'0xf5bc64d90daf83ee277ad3700570dec93aa97b9389ee58e510d54791b2625a34',
   original:'0x64c331d3871b9d5d8acb0a2cfc6b103dc331cf1979b48579676a202a743323bc',
 })
@@ -49,7 +49,7 @@ function sample(genesis=dashboard,atomic=false) {
   return {...meta,created:'2026-12-19T00:00:00.000Z',roundId:hash(50),addresses,receipts,
     budgetWei:'10000000000000000',maxFeeWei:'100000000000000',codeHashes}
 }
-test('the published RC5 importer refuses a mismatched bundle before any writes',()=>{
+test('the published RC6 importer refuses a mismatched bundle before any writes',()=>{
   const m=sample()
   assert.equal(publishedCheck(m,Buffer.from(abiText)).preset,'dashboard')
   m.buildSha256='bd45df39975f34de3dfbed5bd5aac8ca0b3dbd7c78f58518e4cc4ed4f6cf11dc'
@@ -125,7 +125,7 @@ test('rejects incomplete records, stale releases, mismatched ABI, fields outside
   const good=sample(dashboard,true)
   assert.throws(()=>checkDownload(good,abiText+' '),/ABI differs/)
   for(const change of [
-    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc4',m=>m.tag='ver-004-rc6',m=>m.chainId=31337,m=>m.speed=10,m=>m.schema=2,
+    m=>m.tag='ver-003-rc5',m=>m.tag='ver-003-rc4',m=>m.tag='ver-004-rc1',m=>m.tag='ver-004-rc2',m=>m.tag='ver-004-rc3',m=>m.tag='ver-004-rc4',m=>m.tag='ver-004-rc5',m=>m.tag='ver-004-rc7',m=>m.chainId=31337,m=>m.speed=10,m=>m.schema=2,
     m=>m.receipts.pop(),m=>m.receipts.at(-1).action='open MockUSDT',m=>m.codeHashes.USDC=hash(0),
     m=>m.addresses.USDC=address(123),m=>m.receipts[0].sender=address(123),m=>m.receipts[1].block=1,
     m=>m.receipts[7].gas='100',m=>m.receipts[7].sender=deployer,m=>m.receipts[4].hash=m.receipts[0].hash,

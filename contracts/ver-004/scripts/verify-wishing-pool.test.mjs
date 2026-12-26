@@ -22,7 +22,7 @@ test('pre-bind and post-bind require distinct, consistent collection states',()=
 })
 
 test('a prefilled pool or untrusted base fails before RPC',()=>{
-  const bytes=Buffer.from('{"profile":"sepolia","tag":"ver-004-rc5","wishingPool":{}}')
+  const bytes=Buffer.from('{"profile":"sepolia","tag":"ver-004-rc6","wishingPool":{}}')
   assert.throws(()=>trustedBase(bytes,'0'.repeat(64)),/independently reviewed/)
   assert.throws(()=>trustedBase(bytes,sha256(bytes).slice(2)),/base round only/)
 })

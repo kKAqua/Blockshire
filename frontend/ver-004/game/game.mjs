@@ -2,7 +2,7 @@ import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs'
 import {renderWardrobe} from './wardrobe.mjs'
 import {applyLook,withGenesisCards} from './wardrobe-art.mjs'
-import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs'
+import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs'
 import {wardrobePlan} from './wardrobe-wallet.mjs'
 import {statusHud,liveStatus} from './vitality-ui.mjs'
 import {readVitals} from './vitality.mjs'
@@ -478,7 +478,12 @@ function render(){
   if(!s.active){
     dispose?.()
     dispose=null
-    renderAdmission($('admission'),session,send,refresh)
+    const pending=session
+    renderAdmission($('admission'),session,async plan=>{
+      const ok=await send(plan)
+      if(ok&&pending===session)pending.firstArrival=true
+      return ok
+    },refresh)
     button($('admission').querySelector('.offer-controls'),'Back to menu',()=>{
       if(!submitting&&!review.open)disconnect()
     },'offer-alternative')
@@ -490,13 +495,24 @@ function render(){
     bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
     onEnter:async()=>{
       if(submitting||$('draw').inert||!current.state.playing)return
+      if(current.firstArrival){
+        if(refreshing)return
+        const prior=current.state
+        await refresh()
+        if(session!==current||submitting||current.state===prior)return
+        if(!starterDelivered(current.state)){
+          toast('Starter items are not verified yet. Check your bag and refresh. No new payment is needed.')
+          return
+        }
+        current.firstArrival=false
+      }
       await arrival.fadePacks()
       if(current===session)setPacks(false)
     },
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
-    onExit:s.playing?()=>setPacks(false):undefined
+    onExit:s.playing&&!current.firstArrival?()=>setPacks(false):undefined
   })
   showTrail()
 }

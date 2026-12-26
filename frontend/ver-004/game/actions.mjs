@@ -9,7 +9,7 @@ const actions={
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
-  Genesis:'activate drawGenesisBundle requestDraw requestAdminDraw requestAdminBundle claim',
+  Genesis:'activate activateAndDraw drawGenesisBundle requestDraw requestAdminDraw requestAdminBundle claim',
   USDC:'approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip unequip',NpcBoard:'acceptAtTerms deliver recordRain',
@@ -221,7 +221,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
     if(target==='USDC')return !!a.USDC&&args.length===2&&!!who&&(who===a.Genesis||who===a.PaidDraw)&&typeof value==='bigint'&&value>0n&&value<=1000000000n
     return [a.Marketplace,a.OfficialStore,zero].includes(who)&&validId(value)
   }
-  if(method==='activate')return args.length===3&&!!who&&who===a.USDC&&
+  if(method==='activate'||method==='activateAndDraw')return args.length===3&&!!who&&who===a.USDC&&
     typeof value==='bigint'&&value>0n&&value<=1000000000n&&typeof args[2]==='bigint'&&args[2]>0n
   if(method==='listAtFee')return args.length===6&&nft(a,who)&&validId(value)&&
     ([a.Farm,a.Items].includes(who)||args[2]===1n)&&
@@ -260,7 +260,7 @@ function paired(a,{target,method,args:[operator,value]},next){
       default:return false
     }
   }
-  if(target==='USDC')return action==='activate'&&args[0]===a[target]&&value===args[1]
+  if(target==='USDC')return (action==='activate'||action==='activateAndDraw')&&args[0]===a[target]&&value===args[1]
   const same=(address,id)=>address===a[target]&&(method==='setApprovalForAll'||id===value)
   if(action==='listAtFee')return same(args[0],args[1])
   if(action==='sellAt')return same(args[1],args[2])
@@ -278,7 +278,7 @@ export function validPlan(a,steps,account){
       steps.length===2&&steps[0].target==='Seed'&&steps[0].method==='approve'&&steps[1].method==='buyMeal'))return false
   if(steps.some(s=>s.target==='PaidDraw')&&!(steps.length===1||
       steps.length===2&&steps[0].method==='approve'&&['buyDraw','paidRename'].includes(steps[1].method)))return false
-  if(steps.some(s=>s.method==='activate')&&(steps.at(-1).method!=='activate'||
+  if(steps.some(s=>['activate','activateAndDraw'].includes(s.method))&&(!['activate','activateAndDraw'].includes(steps.at(-1).method)||
     steps.length>2||(steps.length===2&&steps[0].target!=='USDC')))return false
   let next
   const approvals=new Set()
@@ -306,6 +306,10 @@ export async function verifyTargets(a,m,steps,provider,digest){
   if(names.has('Monetary')){names.add('Seed');names.add('Farm')}
   if(names.has('PaidDraw')||names.has('WishingPool'))names.add('Genesis')
   if(steps.some(s=>s.method==='activate'))names.add('USDC')
+  if(steps.some(s=>s.method==='activateAndDraw')){
+    for(const name of ['USDC','Treasury','PaidDraw','Workshop','Items','RoundRandomness','GenesisCharacters',
+      'Houses','Farms','Apparel','Furniture','Homestead','FarmRoster'])names.add(name)
+  }
   if(steps.some(s=>s.method==='paidRename'))names.add('Seed')
   if(steps.some(s=>s.method==='renameCharacter'||s.method==='paidRename')){
     names.add('GenesisCharacters')

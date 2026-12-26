@@ -756,12 +756,12 @@ export async function openRound(wallet, data, m, account) {
   check(
     ['local', 'sepolia'].includes(m.profile) &&
       m.chainId === (m.profile === 'local' ? 31337 : 84532) &&
-      m.schema === 1 && m.tag === 'ver-004-rc5' && m.speed === 1 &&
+      m.schema === 1 && m.tag === 'ver-004-rc6' && m.speed === 1 &&
       m.addresses?.FarmBalance && m.addresses.TalentBook &&
       m.addresses.NpcBoard && m.addresses.USDC &&
       (m.chainId===31337||addr(m.addresses.USDC)===circleUSDC) &&
       m.addresses.RoundPolicy,
-    '仅支持 Ver. 004 RC5 部署清单',
+    '仅支持 Ver. 004 RC6 部署清单',
   )
   account = addr(account)
   m = {...m, addresses:Object.freeze({...m.addresses}), codeHashes:Object.freeze({...m.codeHashes})}

@@ -39,19 +39,23 @@ export function presentOffer(host,{supply,payment,paused,mode,submit,refresh,exi
   const line=add(showcase,'p','offer-reward')
   add(line,'strong','','Start with free planting')
   add(line,'span','','The first player to equip a character can start one crop on one farm. Plant, harvest and sell produce to earn SEED.')
-  add(line,'span','','Activation opens paid draws at the Wishing Pool, even without a character.')
+  if(!local)add(line,'span','','Your three cards equip automatically, including their outfit and furnishings. Find five free tools in your bag.')
   const panel=add(box,'div','offer-panel')
   const label=add(panel,'div','offer-label')
   add(label,'h3','','Activation')
   add(label,'span','',local?'Editor · Local only':'Base Sepolia')
-  if(supply.some(n=>!n))add(panel,'p','warn','Free packs are limited. Trade for missing equipment or check the Wishing Pool for farm and house releases.')
+  const sold=supply.length!==3||supply.some(n=>!n)
   const p=payment
   const price=add(panel,'div','offer-price')
   add(price,'strong','',p.price?p.price+' test USDC':'USDC payment paused')
   if(!local)add(price,'span','','Balance · '+p.balance+' test USDC')
   const summary=add(panel,'div','offer-plan')
   const controls=add(panel,'div','offer-controls')
-  if(paused||!p.price||p.low||!p.steps.length){
+  if(!local&&(sold||(!paused&&!p.low&&p.steps.length>1&&mode!=='supported'))){
+    add(summary,'p','warn',sold?'A starter pool has sold out. No activation payment will be taken.':
+      'This wallet cannot approve USDC and activate in one request. Use a wallet with atomic calls enabled. Nothing has been sent.')
+    action(controls,'offer-primary','Refresh',refresh)
+  }else if(paused||!p.price||p.low||!p.steps.length){
     if(!local&&!paused&&p.price&&p.low){
       add(summary,'p','warn','Insufficient test USDC. Choose Base Sepolia on Circle’s faucet, then return here and refresh.')
       const link=add(controls,'a','offer-alternative','Get test USDC from Circle ↗')
@@ -63,17 +67,11 @@ export function presentOffer(host,{supply,payment,paused,mode,submit,refresh,exi
   }else{
     const list=add(summary,'ol','offer-steps')
     for(const step of p.steps)add(list,'li','',step)
-    const group=p.steps.length>1?mode:'single'
-    const copy={supported:'One grouped request. Gas is paid in test ETH.',
-      ready:'Grouping may require a smart account upgrade. Choose separate confirmations to keep your current setup. Gas uses test ETH.',
-      unsupported:p.steps.length+' wallet confirmations, one at a time. Gas uses test ETH.',
-      single:'One wallet confirmation. Gas is paid in test ETH.'}
-    add(summary,'p',group==='ready'?'warn':'',local?'Editor practice. No wallet, fees or real draws.':copy[group])
-    action(controls,'offer-primary',local?'Try Genesis Draw':group==='ready'?'Review grouped activation':'Activate · '+p.price+' test USDC',
-      ()=>submit(mode))
+    add(summary,'p','',local?'Editor practice. No wallet, fees or real draws.':
+      'One wallet request. Gas uses test ETH. Open your packs after the on-chain results arrive.')
+    action(controls,'offer-primary',local?'Try Genesis Draw':'Activate & draw · '+p.price+' test USDC',
+      ()=>submit(p.steps.length>1?'supported':'unsupported'))
     if(local)action(controls,'offer-alternative','Back to menu',exit)
-    else if(['ready','supported'].includes(group))
-      action(controls,'offer-alternative','Confirm separately',()=>submit('unsupported'))
   }
   host.replaceChildren(box)
 }

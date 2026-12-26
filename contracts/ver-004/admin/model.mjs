@@ -23,13 +23,13 @@ import {
   tagNames,
 } from '../scripts/talents.mjs?v=tv1'
 import { deceasedAnimal,basePalette,unpackPalette,automaticFeeding, worldDefaults, worldRules, applyWorld, revisionFor, cleanupFee, scale, tiers, initialAnimalCare, longestCycle, lifespanTrait, voucherRoute, legacyAnimalRoute, voucherTraits } from './world.mjs?v=animals1'
-import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc4'
+import { productPrices, toolPrices, limits, cropWater } from '../scripts/economy-data.mjs?v=v4rc6'
 import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mjs?v=pet5'
 // The same designs are shared across releases. Check the new care inputs and output widths too.
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])
   if(!images.hasFunction('setImageURI(address,uint256,string)')||!images.hasFunction('imageURI(address,uint256)')||!images.hasEvent('ImageChanged(address,uint256,string)'))
-    throw Error('Ver. 004 RC5 合约数据缺少单件图片接口')
+    throw Error('Ver. 004 RC6 合约数据缺少单件图片接口')
   const interfaces = new Map()
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
@@ -55,7 +55,7 @@ export function requireReleaseCatalog(data) {
         throw Error('许愿池限额接口与当前版本不匹配，请核对合约版本。')
     }
     if(![x.method,x.revision,x.getter].every(f=>abi.hasFunction(f)))
-      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC5 管理台。')
+      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC6 管理台。')
   }
   const wildlife = new Interface(data?.abi?.Wildlife || [])
   const farm = new Interface(data?.abi?.FarmBalance || [])
@@ -102,7 +102,7 @@ export function requireReleaseCatalog(data) {
       !farm.hasFunction('setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)') ||
       !wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
       !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
-    throw Error('合约或素材数据与 Ver. 004 RC5 不匹配，请重新加载管理台。')
+    throw Error('合约或素材数据与 Ver. 004 RC6 不匹配，请重新加载管理台。')
 }
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
