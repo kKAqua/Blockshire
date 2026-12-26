@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {FarmRoster} from "../src/FarmRoster.sol";
+import {VillageEconomy} from "../src/VillageEconomy.sol";
+import {MonetaryPolicy} from "../src/MonetaryPolicy.sol";
+
+interface WalletVm {
+    function warp(uint256 timestamp) external;
+    function getCode(string calldata artifact) external view returns (bytes memory);
+}
+
+// Exercise the production roster hook and the actual ledger created by the policy.
+// Only the identity, roster owner and unrelated farm dependencies are stand-ins.
+contract WalletClockTest {
+    WalletVm private constant vm = WalletVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    FarmRoster public farmRoster;
+    MonetaryPolicy public monetary;
+    function issuer() external view returns(address) { return address(this); }
+    function homestead() external view returns(address) { return address(this); }
+    function owner() external view returns(address) { return address(this); }
+    function cropland() external view returns(address) { return address(this); }
+    function animalAppraisal() external view returns(address) { return address(this); }
+    function farmGoods() external view returns(address) { return address(this); }
+    function items() external view returns(address) { return address(this); }
+    function currency() external view returns(address) { return address(this); }
+    function farmKey(address) external pure returns(uint256) { return type(uint256).max; }
+
+    function testEquippingStartsRealPolicyLedgerAndOnlyThatWallet() public {
+        farmRoster = new FarmRoster(address(this), address(0), address(0));
+        bytes memory init = abi.encodePacked(vm.getCode("MonetaryPolicy.sol:MonetaryPolicy"),
+            abi.encode(address(this),address(this)));
+        require(init.length <= 49152, "policy creation too large");
+        address deployed;
+        assembly ("memory-safe") { deployed := create(0,add(init,32),mload(init)) }
+        require(deployed != address(0) && deployed.code.length <= 24576, "policy deployment failed");
+        monetary = MonetaryPolicy(deployed);
+        VillageEconomy village = monetary.village();
+        require(address(village).code.length <= 24576 && village.staminaVersion() == 5);
+        uint256 start = block.timestamp;
+        farmRoster.checkpointCharacter(address(this));
+        vm.warp(start+900);
+        farmRoster.checkpointCharacter(address(this));
+        vm.warp(start+1800);
+        (uint256 energy, uint256 food,,,,) = village.vitals(address(this));
+        require(energy==8000 && food==9975, "one day awake");
+        (energy, food,,,,) = village.vitals(address(0xbeef));
+        require(energy==10000 && food==10000, "different wallet");
+        village.work(address(this),0,0);
+        (energy, food,,,,) = village.vitals(address(this));
+        require(energy==7850 && food==9885, "charge planting once");
+    }
+}

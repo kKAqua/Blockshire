@@ -17,9 +17,5 @@ jobs:
         with:
           version: v1.11.0
           cache: false
-      - name: Test wallet clocks, fatigue and sleep
-        working-directory: contracts/ver-005
-        run: |
-          npm ci --prefix ../ver-004 --ignore-scripts
-          ln -s ../ver-004/node_modules node_modules
-          forge test -vvv
+      - name: Check the contract, player, Editor and Dashboard together
+        run: node scripts/ver-005/check.mjs
