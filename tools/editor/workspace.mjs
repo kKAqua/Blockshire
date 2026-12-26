@@ -328,7 +328,7 @@ async function mount(name, view) {
       }
       frame.src = (candidate?'./app-004.html':'./app.html')+'?'+query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'leaves1'})
+      const params = new URLSearchParams({v:'leaves2'})
       const season=url.searchParams.get('season')
       if(candidate&&/^(spring|summer|autumn|winter)$/i.test(season))params.set('season',season)
       const asset = url.searchParams.get('asset')

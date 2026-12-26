@@ -117,7 +117,7 @@ export function expedition({region,hero,house,meal,season,notice}){
     requestAnimationFrame(()=>{cover.style.opacity='1'})
     setTimeout(()=>{
       if(done)return
-      pane.src='./expedition/index.html?v=leaves1'
+      pane.src='./expedition/index.html?v=leaves2'
       cover.append(pane)
     },delay)
   })

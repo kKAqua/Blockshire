@@ -24,9 +24,10 @@ test('deciduous trees keep their original silhouette and show pink, gold or cool
     const [r,g,b,alpha]=at(next,83,45)
     assert.equal(alpha,153)
     if(season===0){
-      const canopy=Array.from({length:160*16},(_,i)=>at(next,i%160,Math.floor(i/160)*10))
-      assert.ok(canopy.some(([r,g,b])=>r>215&&r>g+18&&b>140))
-      assert.ok(canopy.some(([r,g,b])=>g>r&&g>b))
+      for(let i=1;i<160*82;i++){
+        const [r,g,b]=at(next,i%160,Math.floor(i/160))
+        assert.ok(r>215&&r>g+18&&b>140&&b>g)
+      }
     }
     if(season===2)assert.ok(r>230&&g>150&&b<170)
     if(season===3){
@@ -43,6 +44,43 @@ test('foliage does not paint similarly colored meadows, water or snow',()=>{
       const next=recolor(art,kind,3)
       assert.deepEqual(at(next,176,128),[...rgb,255])
       if(rgb[2]>160)assert.deepEqual(at(next,25,8),[...rgb,255])
+    }
+  }
+})
+test('cherry and gold replace the full leaf range while snow leaves dark summer greens intact',()=>{
+  for(const rgb of [[13,39,60],[24,83,58],[69,141,75],[218,211,70]]){
+    const tile=s=>recolor(board(32,32,rgb),'tree',s)
+    const [r,g,b]=at(tile(0),4,2)
+    assert.ok(r>g&&b>g)
+    const [red,green,blue]=at(tile(2),4,2)
+    assert.ok(red>green&&red>blue)
+    if(rgb[1]<100)assert.deepEqual(at(tile(3),4,2),[...rgb,255])
+    for(const s of [0,1,2,3])assert.deepEqual(at(tile(s),4,26),[...rgb,255])
+  }
+})
+test('seasonal groves have stable neighbours and respect original ground cover',()=>{
+  const sites=[
+    ['plaza',1071,576,[[51,58],[24,329],[860,356]],[[42,365],[294,64],[656,122],[155,114],[507,136],[295,511],[705,215]]],
+    ['atlas',1152,768,[[67,167],[357,369],[694,405]],[[128,102],[518,138],[917,345],[1040,358],[309,535],[973,460]]],
+    ['farm0',768,512,[[72,40],[525,440]],[[26,192],[381,58],[119,367],[594,394],[699,478],[119,130]]],
+    ['ranch0',768,512,[[37,303],[697,32]],[[282,57],[276,145],[590,391],[647,479]]],
+    ['hall0',768,512,[[66,35]],[[130,64],[222,27],[238,55]]],
+    ['tree0',768,512,[[36,9]],[[96,95],[170,43],[55,67]]]
+  ]
+  const rgb=[68,164,70]
+  for(const [kind,w,h,trees,stable] of sites)for(const s of [0,2,3]){
+    const a=recolor(board(w,h,rgb),kind,s)
+    for(const [x,y] of trees)assert.notDeepEqual(at(a,x,y),[...rgb,255],kind+' tree '+x+','+y)
+    for(const [x,y] of stable)assert.deepEqual(at(a,x,y),[...rgb,255],kind+' original '+x+','+y)
+  }
+})
+test('evergreens, berries, shrubs, coasts and highlands bypass canvas creation entirely',()=>{
+  const a=board(96,64,[40,148,72]),original=a.data.slice()
+  const {foliage}=makeFoliage()
+  for(const kind of ['shrub','bush','berry','farm1','farm2','ranch1','ranch2','evergreen']){
+    for(const season of [0,1,2,3]){
+      assert.equal(foliage(a,kind,season),a)
+      assert.deepEqual(recolor(a,kind,season).data,original)
     }
   }
 })
@@ -72,5 +110,5 @@ test('only changing season repaints, summer reuses the exact original and CORS f
 })
 test('the packaged player uses the seasonal artwork for the ground, wind and ranch',()=>{
   const code=readFileSync(new URL('../game/world/runtime.js',import.meta.url),'utf8')
-  for(const line of ["BS.foliage(s.customBG??art.bg,'farm'+r,BS.season())","bg:leaves,weather","BS.foliage(s.customBG??art.ranch,'ranch'+r,BS.season())","season:()=>live.season??1"])assert.ok(code.includes(line))
+  for(const line of ["BS.foliage(s.customBG??art.bg,'farm'+r,BS.season(),BS.hasFacade?-1:id)","bg:leaves,weather","BS.foliage(s.customBG??art.ranch,'ranch'+r,BS.season())","season:()=>live.season??1"])assert.ok(code.includes(line))
 })

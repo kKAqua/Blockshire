@@ -579,6 +579,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       line(farms.label(),'study-note')
     if(['help','album','map'].includes(section)){
       const state=section==='album'?{beer:{rules:s.beer.rules}}:{playing:true,farmRoster:farms.roster(),journey:{characterNames:s.characterNames,usedCharacters:[...s.usedCharacters].map(BigInt),starters:s.starters,starterCounts:s.starterCounts,garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
+      if(section==='map')state.calendar={season:treeSeason()}
       return renderPanel(host,{section,open,state,detail,travel,...farmControls(host),sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }

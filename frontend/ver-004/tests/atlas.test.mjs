@@ -186,3 +186,51 @@ test('town landmarks preserve existing routes, directional focus and touch confi
   click(1483,448)
   assert.equal(calls.length,10)
 })
+
+test('an open atlas follows the live season, keeping the ranch preview and highlighted route',async t=>{
+  const element=()=>({
+    style:{setProperty(){}},dataset:{},children:[],isConnected:true,
+    append(...nodes){this.children.push(...nodes)},setAttribute(){},
+    getContext(){
+      return new Proxy({
+        canvas:this,drawImage:source=>{this.last=source},
+        getImageData:()=>({width:16,height:16,data:new Uint8ClampedArray(16*16*4)}),
+        createLinearGradient:()=>({addColorStop(){}})
+      },{get:(o,key)=>o[key]??(()=>{})})
+    }
+  })
+  for(const [key,value] of Object.entries({document:{createElement:element},Path2D:class{},
+    Image:class{width=16;height=16;async decode(){}}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+    Object.defineProperty(globalThis,key,{configurable:true,value})
+  }
+  const host=element(),frame=season=>({calendar:{season}}),settle=()=>new Promise(setImmediate)
+  const state={...frame(1n),live:frame(0n),farmRoster:{active:0,equipped:[0,1,2],owned:[0,1,2].map(id=>({id,quantity:1}))}}
+  let tick
+  await renderAtlas(host,{state,sceneKind:'farm',onClock:fn=>{tick=fn}})
+  const [map,footer]=host.children,[canvas,plains,highlands,coast]=map.children,[thumb]=footer.children
+  await settle()
+  const spring=canvas.last
+  assert.match(spring.last.src,/woodlands-/)
+  assert.match(thumb.last.last.src,/cabin-plains/)
+  plains.onclick({detail:1})
+  footer.children.at(-1).onpointerenter()
+  coast.onpointerenter({pointerType:'mouse'})
+  await settle()
+  assert.match(thumb.last.last.src,/ranch-windmill/)
+  tick(frame(1n))
+  await settle()
+  assert.equal(canvas.last,spring.last)
+  assert.match(thumb.last.src,/ranch-windmill/)
+  assert.equal(coast.dataset.show,'yes')
+  tick(frame(3n))
+  await settle()
+  assert.equal(canvas.last.last,spring.last)
+  assert.match(thumb.last.last.src,/ranch-windmill/)
+  for(const [pin,id] of [[highlands,'highlands'],[coast,'coast']]){
+    pin.onclick({detail:1})
+    await settle()
+    assert.match(thumb.last.src,new RegExp('cabin-'+id))
+  }
+})

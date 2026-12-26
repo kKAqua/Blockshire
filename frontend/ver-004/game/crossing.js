@@ -88,19 +88,19 @@
     }
     const coast=s.region===1,snow=s.region===2,a=s.actor||{x:0,y:0}
     if(v.x+v.w<(coast?608:522))return
-    // Reuse the farm's seasonal atlas for the island palms, bridge shrubs
-    // and both depths of forest. Each renderer keys its layers by image.
+    // The woodland cuts crowns from the plains' tree-only atlas. The coast,
+    // highlands and the bridge (including its shrubs) always use original art.
     const terrain=s.art.terrain||s.art.bg,scene=globalThis.BS
-    const img=scene?.foliage?.(terrain,'farm'+s.region,scene.season?.()??1)??terrain
+    const img=s.region===0?scene?.foliage?.(terrain,'farm0',scene.season?.()??1)??terrain:terrain
     c.save()
     if(coast){
       window.coastTrail[front?'front':'back'](c,img,t,fixed,a.x,a.y)
     }else{
       if(!front){
         window.forestTrail.back(c,img,t,fixed,snow)
-        window.stoneBridge(c,img,t,fixed,snow,false)
+        window.stoneBridge(c,terrain,t,fixed,snow,false)
       }else{
-        window.stoneBridge(c,img,t,fixed,snow,true)
+        window.stoneBridge(c,terrain,t,fixed,snow,true)
         window.forestTrail.front(c,img,t,fixed,a.x,a.y,snow)
       }
     }

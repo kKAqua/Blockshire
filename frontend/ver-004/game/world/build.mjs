@@ -61,10 +61,10 @@ function source(name){
   if(name==='estate/scene.mjs'){
     s=installHomeVoid(s)
     // Feed the very same painted board to the ground, wind and foreground.
-    s=patched(s,'ctx.drawImage(s.customBG??art.bg,0,0,768,512)',`const leaves=BS.foliage(s.customBG??art.bg,'farm'+r,BS.season())
+    s=patched(s,'ctx.drawImage(s.customBG??art.bg,0,0,768,512)',`const leaves=BS.foliage(s.customBG??art.bg,'farm'+r,BS.season(),BS.hasFacade?-1:id)
   ctx.drawImage(leaves,0,0,768,512)`)
     s=patched(s,'view:v,bg:art.bg,weather','view:v,bg:leaves,weather')
-    s=patched(s,'ctx.drawImage(s.art.bg,0,0,768,512)',"ctx.drawImage(BS.foliage(s.art.bg,'farm'+s.region,BS.season()),0,0,768,512)")
+    s=patched(s,'ctx.drawImage(s.art.bg,0,0,768,512)',"ctx.drawImage(BS.foliage(s.art.bg,'farm'+s.region,BS.season(),BS.hasFacade?-1:s.house),0,0,768,512)")
     s=patched(s,'const item=s.stageItems?.[i]', 'const item=i<room.fixedLights?s.stageItems?.[i]:undefined')
     s=patched(s,'if(scale===1)return drawProp(ctx,type,x,y,r,t)',"if(type==='mailbox')drawLetter(ctx,x,y,scale)\n    if(scale===1)return drawProp(ctx,type,x,y,r,t)")
     s=patched(s,/    const img=new Image\(\)[\s\S]*?cache.set\(path,img\.decode\(\).then\(\(\)=>img\)/,'    cache.set(path,BS.raster(path)')

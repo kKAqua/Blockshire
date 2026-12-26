@@ -22,26 +22,30 @@ test('release contains the published layout, ground and atlas in the sandbox wit
   assert.match(files['world/index.mjs'],/scene\.html\?v=[a-f0-9]{16}/)
 })
 
-test('market seasons change the forest, oak, tree and shrubs once without painting the street furniture or changing placement',()=>{
+test('market oaks change once per atlas orientation while evergreens, shrubs, berries and furniture stay unchanged',()=>{
   let season=1
   const calls=[],world={season:()=>season,foliage(source,kind,season){
     calls.push([source,kind,season])
     return source+'-'+season
   }}
-  const layers=[...plan.scenery,...plan.buildings].map(s=>({s,lot:{canvas:s.kind||s.id,left:s.x,top:s.y}}))
+  const atlas=runInNewContext(read('scenery-atlas.js')+'\nsceneryAtlas')
+  assert.ok(plan.scenery.some(s=>s.kind==='tree'))
+  assert.ok(plan.scenery.some(s=>s.kind==='oak'))
+  assert.notDeepEqual(atlas.tree.slice(0,4),atlas.oak.slice(0,4))
+  const art=s=>s.kind==='oak'||s.kind==='tree'?s.kind+s.face:s.kind||s.id
+  const oakArt=[...new Set(plan.scenery.filter(s=>s.kind==='oak').map(art))]
+  const layers=[...plan.scenery,...plan.buildings,{kind:'bush',x:275,y:345}]
+    .map(s=>({s,lot:{canvas:art(s),left:s.x,top:s.y}}))
   const original=structuredClone(layers)
   const display=streetCanopies('ground',layers,true,world)
   assert.equal(display(),'ground')
   assert.equal(calls.length,0)
-  const plants={tree:'tree',oak:'tree',shrub:'bush',berry:'bush'}
   for(season of [0,2,3]){
     calls.length=0
     for(let frame=0;frame<30;frame++)assert.equal(display(),'ground-'+season)
-    const expected=[['ground','plaza',season]]
+    const expected=[['ground','plaza',season],...oakArt.map(source=>[source,'tree',season])]
     for(const {s,lot} of layers){
-      const kind=plants[s.kind]
-      if(kind)expected.push([s.kind,kind,season])
-      assert.equal(lot.canvas,kind?s.kind+'-'+season:s.kind||s.id)
+      assert.equal(lot.canvas,s.kind==='oak'?art(s)+'-'+season:art(s))
     }
     assert.deepEqual(calls,expected)
   }
@@ -52,7 +56,7 @@ test('market seasons change the forest, oak, tree and shrubs once without painti
   calls.length=0
   const fallback=streetCanopies('display-only',layers,false,world)
   assert.equal(fallback(),'display-only')
-  assert.ok(calls.length>0&&calls.every(([source])=>source!=='display-only'))
+  assert.deepEqual(calls,oakArt.map(source=>[source,'tree',season]))
 })
 
 test('services, keyboard and deep links follow the actual site transforms across both banks',()=>{
