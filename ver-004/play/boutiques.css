@@ -1,19 +1,59 @@
-#panel[data-section=boutique]{width:min(790px,96vw)}
+#panel[data-section=boutique]{
+  width:min(790px,96vw);
+  max-height:92dvh;
+  --bt-art:76px;
+}
+#panel[data-section=boutique][open]{display:flex;flex-direction:column}
+#panel[data-section=boutique] #body{
+  display:flex;flex-direction:column;min-height:0;gap:10px;padding:15px 20px 18px
+}
+#panel[data-section=boutique]>header,
+#panel[data-section=boutique] #body>:not(.bt-grid){flex:none}
 .bt-ribbon,.bt-tabs,.bt-details{display:flex;gap:10px;align-items:center}
 .bt-ribbon{flex-wrap:wrap}
 .bt-ribbon strong,.bt-details strong,.bt-card small{color:var(--gold)}
-.bt-ribbon button{margin-left:auto}
-.bt-tabs{overflow:auto;padding:2px 2px 7px;gap:7px}
-.bt-tabs button{white-space:nowrap;padding:5px 12px;min-height:36px;text-transform:capitalize}
+.bt-ribbon button{margin-left:auto;padding:6px 12px}
+.bt-tabs{overflow-x:auto;padding:2px 2px 6px;gap:7px;scrollbar-width:thin;scrollbar-color:#b0ae6f #132f29}
+.bt-tabs button{white-space:nowrap;flex:none;padding:5px 12px;min-height:36px;text-transform:capitalize}
 .bt-tabs button[aria-pressed=true]{background:#da963a;color:#362a2c;border-color:#ffda78}
-.bt-details{background:#102f2b;border:2px solid #487457;border-radius:10px;padding:12px;gap:15px;flex-wrap:wrap}
+.bt-details{background:#102f2b;border:2px solid #487457;border-radius:10px;padding:10px;gap:15px;flex-wrap:wrap}
 .bt-details>div{display:grid;min-width:115px;flex:1;gap:4px}
-.bt-buy{margin-left:auto}
-.bt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;max-height:40dvh;overflow:auto;padding:3px 7px 7px 3px;scrollbar-color:#b0ae6f #132f29}
-#body .bt-card{display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:5px;padding:10px 6px 8px;min-width:0;color:var(--ink);background:#1e4a3f;border:2px solid #35634f;box-shadow:0 3px #0c261e}
-#body .bt-card[aria-pressed=true]{border-color:#ffe18a;background:#365b41}
+.bt-buy{margin-left:auto;max-width:100%}
+
+/* Size tracks from the artwork and both labels, even when the scrollport is full.
+   The shared button minimum is only a touch target, not a product row height. */
+.bt-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));
+  grid-auto-rows:max-content;align-content:start;gap:10px;
+  min-height:170px;max-height:55dvh;overflow:auto;overscroll-behavior:contain;
+  padding:4px 7px 8px 4px;scroll-padding:5px;scrollbar-color:#b0ae6f #132f29
+}
+#body .bt-card{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--bt-art) minmax(2.5em,1fr) auto;
+  align-items:center;justify-items:center;gap:4px;min-width:0;min-height:max-content;
+  padding:8px 6px;font-size:14px;line-height:1.25;text-align:center;
+  color:var(--ink);background:#1e4a3f;border:2px solid #35634f;box-shadow:0 3px #0c261e
+}
 #body .bt-card:hover{border-color:#9ec687}
-#body .bt-card span{font-size:14px;line-height:1.25}
-#body :is(.bt-card,.bt-details) :is(img,canvas){image-rendering:pixelated;object-fit:contain;width:78px;height:78px;max-width:100%}
+#body .bt-card[aria-pressed=true]{border-color:#ffe18a;background:#365b41;box-shadow:inset 0 0 0 1px #d5a850,0 3px #0c261e}
+#body .bt-card:focus-visible{outline-offset:0}
+#body .bt-card :is(span,small){max-width:100%;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+#body :is(.bt-card,.bt-details) :is(img,canvas){
+  image-rendering:pixelated;object-fit:contain;width:var(--bt-art);height:var(--bt-art);max-width:100%;flex:none
+}
 #body .bt-card canvas{padding:6px}
-@media(max-width:560px){#panel[data-section=boutique] #body{padding:12px}.bt-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:35dvh}.bt-buy{width:100%}.bt-details{gap:9px;padding:9px}#body :is(.bt-card,.bt-details) :is(img,canvas){width:65px;height:65px}}
+@media(max-width:560px){
+  #panel[data-section=boutique]{--bt-art:64px}
+  #panel[data-section=boutique] #body{padding:10px 12px 14px;gap:8px}
+  .bt-ribbon{display:grid;grid-template-columns:1fr auto;gap:0 6px}
+  .bt-ribbon button{grid-area:1/2/3/3}
+  .bt-grid{grid-template-columns:repeat(auto-fill,minmax(min(92px,100%),1fr));gap:7px;min-height:148px}
+  #body .bt-card{padding:6px 4px;font-size:13px}
+  .bt-buy{width:100%}
+  .bt-details{gap:8px;padding:8px}
+}
+@media(max-height:560px){
+  #panel[data-section=boutique][open]{display:block}
+  #panel[data-section=boutique] #body>.bt-grid{flex:none}
+}

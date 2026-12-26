@@ -1,5 +1,5 @@
-import {outfits,headwear,paintItem} from './wardrobe-art.mjs?v=3631afc03772e338'
-import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=3631afc03772e338'
+import {outfits,headwear,paintItem} from './wardrobe-art.mjs?v=389faabf5da32fbe'
+import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=389faabf5da32fbe'
 
 const catalog=shopItems(outfits,headwear)
 function add(host,tag,text,cls){
@@ -29,9 +29,15 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
   const wallet=!!session
   let filter='',selected,busy=false,pending=false
   let rows=[],balance=0
+  // Selection, filters and local purchases repaint the list. Restore the right
+  // scroll container so a long catalogue doesn't jump back to its first item.
+  function scrollState(){
+    return {left:host.querySelector('.bt-tabs')?.scrollLeft||0,top:host.querySelector('.bt-grid')?.scrollTop||0}
+  }
   async function load(){
     if(!valid()||busy)return
     busy=true
+    const scroll=scrollState()
     host.replaceChildren()
     if(!wallet){
       if(!shopDemo){add(host,'p','Shop preview unavailable.');return}
@@ -67,9 +73,9 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
       }
     }
     busy=false
-    if(valid())paint()
+    if(valid())paint(scroll)
   }
-  function paint(){
+  function paint({left,top}){
     host.replaceChildren()
     const ribbon=add(host,'div',null,'bt-ribbon')
     add(ribbon,'strong',balance.toLocaleString('en-US')+' SEED')
@@ -81,7 +87,7 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
     const kinds=['',...new Set(rows.map(r=>r.item.kind))]
     if(!kinds.includes(filter))filter=''
     for(const k of kinds){
-      const tab=button(tabs,k||'All',()=>{if(!pending){filter=k;paint()}})
+      const tab=button(tabs,k||'All',()=>{if(!pending){filter=k;paint({left:tabs.scrollLeft,top:0})}})
       tab.setAttribute('aria-pressed',String(k===filter))
     }
     const filtered=rows.filter(r=>!filter||r.item.kind===filter)
@@ -116,12 +122,18 @@ export async function showBoutique(id,{sheet,back,session,shopDemo,sendShop,toas
     action.disabled=!enough||!enabled
     const grid=add(host,'div',null,'bt-grid')
     for(const {item:i,offer:q} of filtered){
-      const card=button(grid,'',()=>{if(pending||busy)return;const y=grid.scrollTop;selected=i.id;paint();host.querySelector('.bt-grid').scrollTop=y},'bt-card')
+      const card=button(grid,'',()=>{
+        if(pending||busy)return
+        selected=i.id
+        paint(scrollState())
+      },'bt-card')
       card.setAttribute('aria-pressed',String(i.id===item.id))
       thumb(card,i)
       add(card,'span',i.name)
       add(card,'small',!q.active?'Off sale':!orderable(q)?'Sold out':q.price+' SEED')
     }
+    tabs.scrollLeft=left
+    grid.scrollTop=top
   }
   await load()
   if(!wallet&&valid()&&shopDemo?.bridge?.on){
