@@ -1,5 +1,5 @@
-import {readTool} from './rc7-field-refresh.mjs?v=29c3b4e2689e'
-import {readCamp,readPens} from './rc7-board-ranch.mjs?v=22ef7ad077d8'
+import {readTool,readHoldings} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
+import {readCamp,readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 import {readMealEffect,explainPausedOrders} from './commodity.mjs?v=3dbdbf28b02f0a67'
@@ -35,7 +35,7 @@ export async function refreshBoard(ctx){
   const {c,a,account,state,at,steps,refreshOwnership}=ctx
   const actions=steps?.filter(s=>s.method!=='approve'&&s.method!=='setApprovalForAll')
   if(!actions?.length)return null
-  const ids=new Set(),pens=new Set(),offers=new Set()
+  const ids=new Set(),pens=new Set(),offers=new Set(),lookups=[]
   let money=false,workshop=false,wildlife=false,expand=false,trough=false
   let vitals=false,meal=false,beer=false,camp=false,pets=false,ownership=false
   let tasks=false,budget=false
@@ -98,8 +98,11 @@ export async function refreshBoard(ctx){
       }
       case 'Marketplace.listAtFee':case 'Marketplace.cancel':break
       case 'Marketplace.buy':{
-        const order=await c.Marketplace.order(x,at)
-        transfer(order.asset,order.tokenId);money=true
+        lookups.push(async()=>{
+          const order=await c.Marketplace.order(x,at)
+          transfer(order.asset,order.tokenId)
+        })
+        money=true
         break
       }
       case 'OfficialStore.buyAt':case 'OfficialStore.sellAt':
@@ -113,8 +116,8 @@ export async function refreshBoard(ctx){
         for(const [asset,token] of x)transfer(asset,token)
         break
       case 'WishingPool.wish':case 'WishingPool.settle':
-        money=true;await wish();break
-      case 'WishingPool.claim':await wish(x);break
+        money=true;lookups.push(()=>wish());break
+      case 'WishingPool.claim':lookups.push(()=>wish(x));break
       case 'RoundRandomness.deliver':{
         if(state.ranch?.camp.visit.key===x){camp=true;break}
         const request=await c.RoundRandomness.requests(x,at)
@@ -171,7 +174,12 @@ export async function refreshBoard(ctx){
   function get(promise,apply){reads.push(Promise.resolve(promise).then(apply))}
   function patchRanch(data){next.ranch={...next.ranch,...data}}
   function patchGarden(data){next.journey={...next.journey,garden:{...next.journey.garden,...data}}}
-  if(money)get(c.Seed.balanceOf(account,at),value=>next.balance=value)
+  if(lookups.length){
+    // The final wallet balance is independent of order or prize discovery.
+    const [balance]=await Promise.all([money?c.Seed.balanceOf(account,at):state.balance,...lookups.map(fetch=>fetch())])
+    if(ownership&&!refreshOwnership)return null
+    if(money)next.balance=balance
+  }else if(money)get(c.Seed.balanceOf(account,at),value=>next.balance=value)
   if(beer)get(readBeer(c,account,at),value=>{check(value);next.beer=value})
   if(state.playing){
     if(workshop)get(c.Seed.allowance(account,a.Workshop,at),value=>next.allowance=value)
@@ -188,15 +196,15 @@ export async function refreshBoard(ctx){
       return readPens({...ctx,state:next},pens)
     })(),patchRanch)
 
-    const farm=[],items=[]
+    const farmRead=readHoldings(c.Farm,account,[...ids].filter(id=>id<7000),at)
+    const itemRead=readHoldings(c.Items,account,[...ids].filter(id=>id>=7000),at)
     for(const id of ids){
-      if(id<7000)farm.push(id)
-      else if(id<7002)items.push(id)
+      if(id<7002)get(id<7000?farmRead(id):itemRead(id),value=>update(id,value))
       else {
         const i=state.tools.findIndex(t=>t.id===id)
         check(i>=0)
         if(next.tools===state.tools)next.tools=state.tools.slice()
-        get(readTool(c,account,id,at,state.tools[i]),t=>{next.tools[i]=t;update(id,t.held)})
+        get(readTool(c,account,id,at,state.tools[i],false,itemRead(id)),t=>{next.tools[i]=t;update(id,t.held)})
       }
     }
     function update(id,value){
@@ -217,35 +225,29 @@ export async function refreshBoard(ctx){
         if(id===7001)patchRanch({feed:value})
       }
     }
-    for(const [contract,list] of [[c.Farm,farm],[c.Items,items]]){
-      if(list.length===1)get(contract.balanceOf(account,list[0],at),v=>update(list[0],v))
-      else if(list.length)get(contract.balanceOfBatch(list.map(()=>account),list,at),values=>{
-        check(values.length===list.length)
-        list.forEach((id,i)=>update(id,values[i]))
-      })
-    }
     if(budget)get(c.NpcBoard.availability(account,at),room=>{
       next.available=room.globalAvailable<room.walletAvailable?room.globalAvailable:room.walletAvailable
     })
     let slots,changed
     if(tasks||state.tasks?.some(t=>ids.has(t.item)))get(c.NpcBoard.activeTasks(account,at),v=>slots=v)
-    const readOffer=async(id,day)=>{
-      const [live,taken]=await Promise.all([c.NpcBoard.dailyTask(id,at),c.NpcBoard.accepted(account,id,day,at)])
+    const readOffer=async(id,day,known)=>{
+      const [live,taken]=await Promise.all([known??c.NpcBoard.dailyTask(id,at),c.NpcBoard.accepted(account,id,day,at)])
       check(live.npcId===id)
-      return {...task(a,state,live),taken}
+      return {live,taken}
     }
     if(offers.size)get(Promise.all(Array.from(offers,id=>readOffer(id,state.day))),v=>changed=v)
     await Promise.all(reads)
     if(changed){
       // If the signature crossed midnight, all daily offers have rotated.
       // Never apply an old accepted flag to a new task.
-      if(changed[0].day!==state.day){
-        next.day=changed[0].day
+      if(changed[0].live.day!==state.day){
+        next.day=changed[0].live.day
         ;[changed,slots]=await Promise.all([
-          Promise.all(state.offers.map(t=>readOffer(t.npcId,next.day))),
+          Promise.all(state.offers.map(t=>readOffer(t.npcId,next.day,changed.find(x=>x.live.npcId===t.npcId)?.live))),
           slots??c.NpcBoard.activeTasks(account,at)
         ])
       }
+      changed=changed.map(({live,taken})=>({...task(a,next,live),taken}))
       check(changed.every(t=>t.day===next.day))
       await explainPausedOrders(c,changed,at)
       next.offers=state.offers.map(t=>changed.find(x=>x.npcId===t.npcId)??t)

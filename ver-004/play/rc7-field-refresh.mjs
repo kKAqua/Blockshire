@@ -11,9 +11,30 @@ export async function readPlot(c,account,i,at){
     percent:duration?Number(progress*100n/(duration*10000n)):0}
 }
 
-export async function readTool(c,account,id,at,prior,includeClaim=false){
+// Build one pinned ERC-1155 read per contract, including tools. Keep the
+// common single-token action on balanceOf and validate before publishing.
+export function readHoldings(contract,account,ids,at){
+  const keys=[...new Set(ids)]
+  let batch
+  return async id=>{
+    const i=keys.indexOf(id)
+    check(i>=0)
+    let value
+    if(keys.length===1)value=await contract.balanceOf(account,id,at)
+    else {
+      batch??=contract.balanceOfBatch(keys.map(()=>account),keys,at)
+      const values=await batch
+      check(values.length===keys.length)
+      value=values[i]
+    }
+    check(typeof value==='bigint'&&value>=0n)
+    return value
+  }
+}
+
+export async function readTool(c,account,id,at,prior,includeClaim=false,holding){
   const [held,wear,uses,claimed]=await Promise.all([
-    c.Items.balanceOf(account,id,at),c.Workshop.wear(account,id,at),
+    holding??c.Items.balanceOf(account,id,at),c.Workshop.wear(account,id,at),
     id<7004?c.Workshop.usesLeft(account,id,at):0n,
     includeClaim?c.Workshop.claimed(account,id,at):prior.claimed
   ])
@@ -32,7 +53,7 @@ async function fieldCamp(c,account,at,prior,rows){
     c.Habitat.scoutPool(account,at),c.Habitat.petRevision(at)
   ])
   check(mask<32n&&mask.toString(2).split('1').length-1===camp.eligible)
-  if(Number(mask)===prior.mask&&weights===prior.weights&&revision===prior.revision)return camp
+  if(Number(mask)===prior.mask&&weights===prior.weights&&revision===prior.revision&&prior.visitors?.length===camp.eligible)return camp
   const ids=[0,1,2,3,4].filter(i=>Number(mask)&(1<<i)).map(i=>camp.region*5+i+1)
   const [pause,cooldown,period,chance,visitors]=await Promise.all([
     c.RoundPolicy.paused(6,at),c.Wildlife.cooldown(account,at),c.Wildlife.nextPeriod(account,at),
@@ -84,7 +105,7 @@ export async function refreshField({c,a,account,state,rows,at,steps}){
         if(character!=null)starters.add(character)
         // A starter crop can outlive a character switch.
         for(const [id,entry] of Object.entries(current.starters||{}))
-          if(entry.pending&&entry.crop===p.crop&&entry.farm===g.farmKey)starters.add(BigInt(id))
+          if(entry.pending&&entry.crop===p.crop&&String(entry.farm)===String(g.farmKey??state.farmRoster?.active))starters.add(BigInt(id))
         break
       }
       case 'NpcBoard.recordRain':watering=true;break
@@ -109,9 +130,14 @@ export async function refreshField({c,a,account,state,rows,at,steps}){
   function patch(object,key,promise){
     reads.push(Promise.resolve(promise).then(value=>{object[key]=value}))
   }
+  let camp,scouting
+  const refreshPool=()=>scouting??=fieldCamp(c,account,at,state.ranch.camp,rows).then(data=>{camp=data})
   if(plots.size){
     garden.plots=g.plots.slice()
-    for(const i of plots)patch(garden.plots,i,readPlot(c,account,i,at))
+    for(const i of plots)reads.push(readPlot(c,account,i,at).then(plot=>{
+      garden.plots[i]=plot
+      if(!scout&&state.ranch?.camp&&(plot.mature||plot.dead))return refreshPool()
+    }))
   }
   if(expand)patch(garden,'unlockedPlots',c.Workshop.unlockedPlots(account,at).then(Number))
   if(pay)patch(next,'balance',c.Seed.balanceOf(account,at))
@@ -126,37 +152,35 @@ export async function refreshField({c,a,account,state,rows,at,steps}){
     patch(garden,'level',c.Workshop.wellLevel(account,at))
     patch(garden,'wellPeriod',c.Workshop.wellPeriod(account,at).then(period=>{check(period>0n);return period}))
   }
+  const farmRead=readHoldings(c.Farm,account,[...balances].filter(id=>id<7000),at)
+  const itemRead=readHoldings(c.Items,account,[...tools,...[...balances].filter(id=>id>=7000)],at)
   if(tools.size||fills.size){
     next.tools=state.tools.slice()
     for(const id of new Set([...tools,...fills])){
       const index=state.tools.findIndex(t=>t.id===id),prior=state.tools[index]
       check(prior)
-      patch(next.tools,index,tools.has(id)?readTool(c,account,id,at,prior,claims.has(id)):
+      patch(next.tools,index,tools.has(id)?readTool(c,account,id,at,prior,claims.has(id),itemRead(id)):
         c.Workshop.usesLeft(account,id,at).then(uses=>({...prior,uses})))
     }
   }
   if(tools.size||balances.has(7000)||balances.has(7001))next.items=Array.from(state.items)
   for(const id of balances){
-    if(id>=7000)patch(next.items,id-7000,c.Items.balanceOf(account,id,at))
+    if(id>=7000)patch(next.items,id-7000,itemRead(id))
     else if(id>=6000){
       if(next.goods===state.goods)next.goods=Array.from(state.goods)
-      patch(next.goods,11+id-6000,c.Farm.balanceOf(account,id,at))
+      patch(next.goods,11+id-6000,farmRead(id))
     }else{
       if(garden.stock===g.stock)garden.stock=Array.from(g.stock)
-      patch(garden.stock,id<4000?id-3000:16+id-4000,c.Farm.balanceOf(account,id,at))
+      patch(garden.stock,id<4000?id-3000:16+id-4000,farmRead(id))
     }
   }
   const affected=t=>t.water?watering:balances.has(t.item)||tools.has(t.item)
   let slots
   if(state.tasks?.some(affected))
     reads.push(c.NpcBoard.activeTasks(account,at).then(list=>{slots=list}))
-  let camp
-  if(scout&&state.ranch?.camp)
-    reads.push(fieldCamp(c,account,at,state.ranch.camp,rows).then(data=>{camp=data}))
+  if(scout&&state.ranch?.camp)reads.push(refreshPool())
   await Promise.all(reads)
   for(const t of next.tools)if(tools.has(t.id))next.items[t.id-7000]=t.held
-  if(!scout&&state.ranch?.camp&&[...plots].some(i=>garden.plots[i].mature||garden.plots[i].dead))
-    camp=await fieldCamp(c,account,at,state.ranch.camp,rows)
   if(camp||balances.has(7001))next.ranch={...state.ranch,...(camp?{camp}:{}),...(balances.has(7001)?{feed:next.items[1]}:{})}
   if(slots)next.tasks=state.tasks.flatMap(t=>{
     if(!affected(t))return [t]

@@ -36,53 +36,64 @@ async function readPenRules(c,account,slot,at={}) {
     amount:Number(amount),factor:Number(factor),units:Number(units)}
 }
 
-async function readPen(who,slot,at,c,occupied,water,opened) {
-  const [level,rate] = water
-  const pen = {slot,level:Number(level),rate:Number(rate),animal:null,species:'',count:0,animals:[]}
-  const [records,rules] = occupied ? await Promise.all([
-    Promise.all(slots.map(i => c.Wildlife.animalAt(who,slot,i,at))),readPenRules(c,who,slot,at)
-  ]) : [[]]
-  pen.rules=rules
-  const [[hungryAfter,dieAfter,capacity,evaporation],unlocked,terms]=await Promise.all([
-    c.Workshop.penCare(who,slot,at),opened&&c.FarmBalance.feederUnlocked(who,slot,at),
+async function readResident(c,who,slot,position,breed,at){
+  if(!supportsAnimals(c))return
+  const serial=await c.RoundPolicy.serialAt(who,slot,position,at)
+  const individual=await animalRecord(c,serial,at)
+  check(individual&&same(individual.owner,who)&&individual.breed===Number(breed)&&
+    individual.slot===slot&&individual.position===position)
+  individual.listing=await animalListing(c,individual,at)
+  return individual
+}
+
+// Start each occupied position's dependent reads as soon as it is known.
+// Validate the shared feeding schedule after all pinned reads have settled.
+async function readPen(who,slot,at,c,occupied) {
+  const pen={slot,animal:null,species:'',count:0,animals:[]}
+  const [records,rules,[hungryAfter,dieAfter,capacity,evaporation],feeder,terms]=await Promise.all([
+    occupied&&Promise.all(slots.map(async position=>{
+      const [breed,present,ready]=await c.Wildlife.animalAt(who,slot,position,at)
+      if(!present)return null
+      check(valid(Number(breed),11))
+      const [o,feeding,individual]=await Promise.all([
+        c.Wildlife.animalOutcome(who,slot,position,at),readFeeder(c,who,slot,position,at),
+        readResident(c,who,slot,position,breed,at)
+      ])
+      return {breed,ready,o,feeding,individual}
+    })),
+    occupied&&readPenRules(c,who,slot,at),
+    c.Workshop.penCare(who,slot,at),
+    c.FarmBalance.feederUnlocked(who,slot,at).then(async unlocked=>({
+      unlocked,stock:occupied&&unlocked?await readFeedStock(c,who,slot,at):undefined
+    })),
     occupied&&c.FarmBalance.penFeeding(who,slot,at),
   ])
-  pen.feeder=unlocked
+  pen.rules=occupied?rules:undefined
+  pen.feeder=feeder.unlocked
   if(occupied){
     pen.care=feedingTerms(terms)
-    if(unlocked){
-      pen.stock=await readFeedStock(c,who,slot,at)
+    if(feeder.unlocked){
+      pen.stock=feeder.stock
       check(pen.stock.meals<=pen.care.mealCapacity)
     }
     check(pen.care.hungryAfter===Number(hungryAfter)&&pen.care.dieAfter===Number(dieAfter)&&rules.period<pen.care.hungryAfter)
   }
-  check(capacity>0n&&evaporation>0n&&typeof unlocked==='boolean')
+  check(capacity>0n&&evaporation>0n&&typeof pen.feeder==='boolean')
   Object.assign(pen,{capacity:Number(capacity),evaporation:Number(evaporation),hungryAfter:Number(hungryAfter),dieAfter:Number(dieAfter)})
-  pen.animals = await Promise.all(slots.map(async position => {
-    const [breed,present,ready] = records[position] || []
-    if (!present) return {position,occupied:false,ready:0}
-    check(valid(Number(breed),11) && (pen.animal == null || pen.animal === Number(breed)))
-    pen.animal = Number(breed)
-    pen.species = breeds[pen.animal]
+  pen.animals=slots.map(position=>{
+    if(!occupied||!records[position])return {position,occupied:false,ready:0}
+    const {breed,ready,o,feeding,individual}=records[position]
+    check(pen.animal==null||pen.animal===Number(breed))
+    pen.animal=Number(breed)
+    pen.species=breeds[pen.animal]
     pen.count++
-    const [o,feeding]=await Promise.all([
-      c.Wildlife.animalOutcome(who,slot,position,at),readFeeder(c,who,slot,position,at),
-    ])
-    let individual
-    if(supportsAnimals(c)){
-      const serial=await c.RoundPolicy.serialAt(who,slot,position,at)
-      individual=await animalRecord(c,serial,at)
-      check(individual&&same(individual.owner,who)&&individual.breed===Number(breed)&&
-        individual.slot===slot&&individual.position===position)
-      individual.listing=await animalListing(c,individual,at)
-    }
     const dead=individual?.dead??o.dead
     check(dead||Number(o.lastFed)===feeding.lastFed&&feeding.stage<4)
     if(!dead&&feeding.nextMeal)check(!o.dead&&pen.stock?.meals&&(pen.stock.eligible&(1<<position))&&
       feeding.nextMeal===feeding.lastFed+(ready?pen.care.hungryAfter:pen.care.criticalAfter))
     return {position,occupied:true,ready:Number(ready),...feeding,hungry:o.hungry,individual,
       resolved:dead||o.resolved,dead,units:dead?0:Number(o.units)}
-  }))
+  })
   if(pen.stock){
     const due=pen.animals.filter(p=>p.nextMeal)
     check(due.length<=pen.stock.meals)
@@ -154,38 +165,41 @@ export async function readPens({c,account,at,state},changed) {
   const pens=await Promise.all(state.ranch.pens.map(async old=>{
     const {slot}=old
     if(slot>=open)return old
-    const [water,summary]=await Promise.all([
+    const [water,pen]=await Promise.all([
       c.Workshop.trough(account,slot,at),
-      changed.has(slot)&&c.Wildlife.pens(account,slot,at)
+      changed.has(slot)?c.Wildlife.pens(account,slot,at).then(async summary=>{
+        const updated=await readPen(account,slot,at,c,summary[1])
+        updated.locked=false
+        check(!!updated.count===summary[1])
+        if(updated.animals.some(p=>p.dead)){
+          const fee=await c.Wildlife.disposalFee(updated.animal,at)
+          check(fee===expectedDisposalFee(state.rules.breeds[updated.animal].cost,state.rules.disposal),'Unexpected disposal fee. Refresh the ranch.')
+          updated.disposalFee=fee
+        }
+        return updated
+      }):old
     ])
-    if(!summary)return {...old,level:Number(water[0]),rate:Number(water[1])}
-    const pen=await readPen(account,slot,at,c,summary[1],water,true)
-    pen.locked=false
-    check(!!pen.count===summary[1])
-    if(pen.animals.some(p=>p.dead)){
-      const fee=await c.Wildlife.disposalFee(pen.animal,at)
-      check(fee===expectedDisposalFee(state.rules.breeds[pen.animal].cost,state.rules.disposal),'Unexpected disposal fee. Refresh the ranch.')
-      pen.disposalFee=fee
-    }
-    return pen
+    return {...pen,level:Number(water[0]),rate:Number(water[1])}
   }))
   return {pens,tick:Number(state.tick)}
 }
 
-async function readPets({c,a,account,state,rows,at},limit){
+async function readPets({c,a,account,state,rows,at},limitRead){
   const w=c.Wildlife
-  const [holdings,party,tuning]=await Promise.all([
-    c.Habitat.holdings(account,at),c.Habitat.equipped(account,at),c.Habitat.petTuning(at)
+  const [holdings,party,tuning,limit]=await Promise.all([
+    c.Habitat.holdings(account,at),c.Habitat.equipped(account,at),c.Habitat.petTuning(at),limitRead
   ])
   check(party.length<=Number(limit)&&party.every(x=>holdings.some(item=>item.id===x.id)))
   const pets = await Promise.all(holdings.map(async held => {
-    const [info,identity]=await Promise.all([w.pets(held.id,at),c.Habitat.individual(held.id,at)])
-    const species=Number(info.species),slot=party.findIndex(x=>x.id===held.id)
-    const farmKey=state.farmRoster&&slot>=0?Number(await c.Habitat.petFarm(held.id,at)):undefined
+    const slot=party.findIndex(x=>x.id===held.id)
+    const [info,identity,home,t,plains,highlands]=await Promise.all([
+      w.pets(held.id,at),c.Habitat.individual(held.id,at),
+      state.farmRoster&&slot>=0?c.Habitat.petFarm(held.id,at):undefined,
+      w.traits?.(held.id,at),...[1,3].map(i=>c.Habitat.terrain?.(held.generation,held.design,2n**64n-1n,i,at))
+    ])
+    const species=Number(info.species),farmKey=state.farmRoster&&slot>=0?Number(home):undefined
     const away=farmKey!==undefined&&farmKey!==state.farmRoster.active
     const traits=individual(identity.appearance,identity.talentValue)
-    const [t,plains,highlands]=await Promise.all([w.traits?.(held.id,at),...[1,3].map(i=>
-      c.Habitat.terrain?.(held.generation,held.design,2n**64n-1n,i,at))])
     const points=[...(t?.bonuses||[info.bonus,0,0,0,0,0]),...(t?.special||Array(7).fill(0)),
       effective(Number(plains||0),traits.talentValue),effective(Number(highlands||0),traits.talentValue)]
     const labels=['Growth','First watering','Fertilizing','Coastal growth','Taming','Pet amplifier',
@@ -201,30 +215,43 @@ async function readPets({c,a,account,state,rows,at},limit){
   return {pets,key,followLimit,followers,follower:followers[0]||null}
 }
 
-export async function readCamp(ctx,includePets){
+async function readVisitors({c,account,at,rows},conditions,region){
+  const pool=await scoutTerms(c,account,at,conditions)
+  const ids=[0,1,2,3,4].filter(i=>pool.mask&(1<<i)).map(i=>region*5+i+1)
+  pool.visitors=await Promise.all(ids.map(async id=>{
+    const pet=display(rows,'Wildlife',id),name=pet?.name||'M'+String(id).padStart(3,'0')
+    const [food,window]=await c.Habitat.petRule(id,at)
+    const meal=[[Number(food.crop),food.units]]
+    if(food.extraUnits)meal.push([Number(food.extra),food.extraUnits])
+    return {name,meal,window}
+  }))
+  return pool
+}
+
+async function readEncounter(ctx){
   const {c,a,account,state,rows,at}=ctx
-  const [visit,conditions,limit]=await Promise.all([
-    c.Wildlife.encounter(account,at),c.Wildlife.conditions(account,at),c.Habitat.equipLimit(at)
+  const [visit,conditions]=await Promise.all([c.Wildlife.encounter(account,at),c.Wildlife.conditions(account,at)])
+  const stage=Number(visit.stage),region=Number(conditions.region)-1
+  const withOrigin=state.farmRoster&&stage>0&&stage<4
+  const [v,origin,crossing,pool]=await Promise.all([
+    readVisit(c,a,account,at,visit,rows),
+    withOrigin&&c.Habitat.visitFarm(account,at),
+    crossingTerms(c,account,region,at),
+    stage===0&&Number(conditions.eligible)?readVisitors(ctx,conditions,region):{}
   ])
-  const v = await readVisit(c,a,account,at,visit,rows)
-  if(state.farmRoster&&v.stage>0&&v.stage<4){
-    v.origin=Number(await c.Habitat.visitFarm(account,at))
+  if(withOrigin){
+    v.origin=Number(origin)
     v.away=v.origin!==state.farmRoster.active
   }
-  const camp = {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
-    region:Number(conditions.region)-1,slots:Number(limit),mask:0,
+  return {level:Number(conditions.level),kinds:Number(conditions.kinds),farmId:conditions.farmId,
+    region,mask:0,...crossing,...pool,
     harvests:Number(conditions.harvests),eligible:Number(conditions.eligible),visit:v}
-  Object.assign(camp,await crossingTerms(c,account,camp.region,at))
-  if(v.stage===0&&camp.eligible){
-    Object.assign(camp,await scoutTerms(c,account,at,conditions))
-    const ids=Array.from({length:5},(_,i)=>i).filter(i=>camp.mask&(1<<i)).map(i=>camp.region*5+i+1)
-    camp.visitors=await Promise.all(ids.map(async id=>{
-      const pet=display(rows,'Wildlife',id),name=pet?.name||'M'+String(id).padStart(3,'0')
-      const [food,window]=await c.Habitat.petRule(id,at)
-      const meal=[[Number(food.crop),food.units]]
-      if(food.extraUnits)meal.push([Number(food.extra),food.extraUnits])
-      return {name,meal,window}
-    }))
-  }
-  return {camp,...(includePets?await readPets(ctx,limit):{})}
+}
+
+export async function readCamp(ctx,includePets){
+  const limitRead=ctx.c.Habitat.equipLimit(ctx.at)
+  const [camp,limit,pets]=await Promise.all([
+    readEncounter(ctx),limitRead,includePets&&readPets(ctx,limitRead)
+  ])
+  return {camp:{...camp,slots:Number(limit)},...pets}
 }

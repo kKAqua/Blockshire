@@ -2,7 +2,7 @@ import {mealNames} from './tavern.mjs?v=3dbdbf28b02f0a67'
 import {presentOffer} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {node,button,units} from './rc7-panels.mjs?v=orchard-031a0ade'
 import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {paymentPlan} from './rc7-session.mjs?v=24fc3de346bf'
+import {paymentPlan} from './rc7-session.mjs?v=55bf273b7be2'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
@@ -112,11 +112,23 @@ export function renderAdmission(host,session,send,refresh){
 export async function checkout(session,plan,refresh,valid,notify=()=>{}){
   const dialog=document.getElementById('review'),host=document.getElementById('reviewBody')
   const prior=session.pending(),unknown=prior&&prior.id===null
+  async function applyConfirmed(key){
+    if(!valid())return
+    const change=session.changes()
+    if(!change)return
+    // A status display failure cannot invalidate a mined action or prevent
+    // reconciliation. Drop the change only when refresh has applied it.
+    try{notify('Updating game from Base Sepolia…')}catch{}
+    if(valid())await refresh(key,change)
+  }
   if(prior&&!unknown){
     // Read-only continuation. Never treat recovery as approval of a new plan.
-    if(!prior.sync)await session.resume(()=>{})
-    const change=session.changes()
-    if(change&&valid())await refresh(undefined,change)
+    // A later pending call may fail after an earlier step was confirmed.
+    try{
+      if(!prior.sync)await session.resume(()=>{})
+    }finally{
+      await applyConfirmed()
+    }
     return false
   }
   if(!prior&&!plan)return false
@@ -190,8 +202,7 @@ export async function checkout(session,plan,refresh,valid,notify=()=>{}){
     if(valid()&&dialog.open)dialog.close()
     // Rejections and validation errors have nothing to reread. If a separate
     // multi-call request stopped part way, refresh only its confirmed prefix.
-    const change=started&&valid()&&session.changes()
-    if(change)await refresh(done&&!prior?plan.farm:undefined,change)
+    if(started)await applyConfirmed(done&&!prior?plan.farm:undefined)
   }
   return done&&!prior
 }

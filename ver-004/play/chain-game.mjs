@@ -1,3 +1,7 @@
+import {createAccountWatch} from './account-changes.mjs?v=fa38c7c83ceb'
+import {createVisibleFarm} from './visible-farm.mjs?v=ea2d2af3fed6'
+import {readPlot} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
+import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {openSeedCart} from './seed-shop.mjs?v=seeds-2de8cc1d'
@@ -8,24 +12,25 @@ import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {statusHud,liveStatus} from './vitality-ui.mjs?v=tabs-5eed6bd719'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
-import {formatEther} from '../ops/ethers.min.js'
-import {createHudClock,auditClock} from './rc7-hud-clock.mjs?v=dd04af226c3b'
+import {formatEther,Interface} from '../ops/ethers.min.js'
+import {createWorldFeed} from './world-feed.mjs?v=25789b3389a7'
+import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=cf7ef5ab3bf8'
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
 import {createArrival} from './chain-arrival.mjs?v=south-17fc43f72'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
-import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
+import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=d0c153f1d241'
-import {capability} from './rc7-batch.mjs?v=23f193411a56'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=55bf273b7be2'
+import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=tabs-5eed6bd719'
 import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=south-17fc43f72'
-import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=797eb229f139'
+import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
@@ -137,6 +142,7 @@ function farmActions(current,valid){
           if(!valid()||ticket!==revision||submitting)return
           if(!next.playing||next.farmRoster?.active!==key)throw Error('That farm needs a house and an equipped character.')
           current.state=next
+          accountWatch.applied(current,next)
           packs=false
           render()
           travel(kind)
@@ -332,6 +338,7 @@ function disconnect(){
   waiting=lastVitals=0
   maintenance=null
   hudClock.reset()
+  accountWatch.reset()
 }
 function showClock(s,frame=s.live||s,quality='live'){
   const clock=$('clock').querySelector('span')
@@ -362,7 +369,7 @@ function showClock(s,frame=s.live||s,quality='live'){
   const stale=quality==='stale'
   const height=node(line,'span',stale?'Syncing…':labels.chain,'base-height')
   if(stale)height.style.color='#ffcf82'
-  const hint=stale?'Last verified time · Reconnecting · ':''
+  const hint=stale?'Last verified time · Reconnecting · ':quality==='public'?'Base Sepolia · Public world read · ':''
   control.title=hint+'Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 let routeGate,badge,lastScout=0,walkOnArrival=false
@@ -564,6 +571,7 @@ async function refresh(force=false,key,change,source=dialog){
       const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
       c.state=next
+      accountWatch.applied(c,next,change)
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
@@ -754,6 +762,7 @@ async function enterWallet(){
     waitingWallet=null
     session=wallet
     selectedWallet=entry.provider
+    accountWatch.applied(session,session.state)
     const j=wallet.state.journey
     const ownerPacks=j.adminSupply&&(repeatTrio(j.draws)||j.draws.every(e=>e.bundled))
     packs=wallet.state.playing&&(unopenedBundle(wallet.account,j.draws,ownerPacks)||
@@ -857,6 +866,8 @@ function select(){
 }
 // The read-only clock is independent of transaction, approval and panel
 // locks. Those locks still apply to every gameplay update below.
+const accountWatch=createAccountWatch()
+const hydrateVisible=createVisibleFarm({readPlot,readPens})
 const hudClock=createHudClock({
   getWallet:()=>selectedWallet,visible:()=>!document.hidden,
   paint(s,frame,quality){
@@ -867,7 +878,10 @@ const hudClock=createHudClock({
       if(dialog?.section==='forecast')dialog.onClock?.(frame)
     }
   },
-  confirmed:(c,s,frame)=>void tick(c,s,frame)
+  confirmed(c,s,frame){
+    void tick(c,s,frame)
+    void checkAccount(c,s,frame)
+  }
 })
 function pulse(force=false){
   if(document.hidden)return
@@ -881,6 +895,64 @@ function pulse(force=false){
   return hudClock.pulse(c,force)
 }
 
+function available(c,s){
+  return c===session&&s===c.state&&!document.hidden&&!review.open&&!submitting&&!refreshing&&!packs&&!c.pending()
+}
+async function checkAccount(c,s,frame){
+  if(!available(c,s))return
+  const change=await accountWatch.scan(c,frame)
+  if(!change||!available(c,s))return
+  // Let the user finish a draft before remounting its panel.
+  if(panel.open&&!['bag','tasks','journal','album','account','vitals','forecast'].includes(dialog?.section))return
+  await refresh(false,undefined,change)
+}
+// Slow mail, vitality and scouting calls run independently. Each has at
+// most one pending request per snapshot and can only update that snapshot.
+const auxiliary=new WeakMap()
+function background(s,key,run){
+  if(!auxiliary.has(s))auxiliary.set(s,new Set())
+  const active=auxiliary.get(s)
+  if(active.has(key))return
+  active.add(key)
+  void run().catch(()=>{}).finally(()=>active.delete(key))
+}
+function maintain(c,s,frame,before,now){
+  if(!available(c,s))return
+  const at={blockTag:frame.blockTag},view={c:c.readAt?.(frame.blockTag)??c.c,account:c.account,a:c.a,state:s}
+  const scene=sceneKind
+  if(!panel.open&&world)void hydrateVisible(view,s,frame,scene,()=>available(c,s)&&sceneKind===scene&&!panel.open,
+    patch=>world?.update(patch))
+  if(s.vitals&&(s.vitals.sleeping||dialog?.section==='vitals'||now-lastVitals>=12000)){
+    background(s,'vitals',async()=>{
+      const next=await readVitals(view.c,c.account,at)
+      if(!available(c,s))return
+      if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
+          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)
+        return refresh(false,undefined,{scope:'vitals'})
+      lastVitals=now
+      s.vitals=next
+      statusHud(next)
+    })
+  }
+  if(now-lastMail>=10000&&view.c.PaidDraw&&dialog?.section!=='mailbox'){
+    background(s,'mail',async()=>{
+      lastMail=now
+      const mail=await hasMail(view,s.journey.draws[1].equippedToken,at)
+      if(available(c,s)&&mail!==s.mail&&dialog?.section!=='mailbox'){s.mail=mail;world?.update({mail})}
+    })
+  }
+  const camp=s.ranch.camp
+  const waitingResult=camp.visit.stage===1||camp.visit.stage===3
+  const boundary=[camp.until,camp.visit.deadline].some(n=>n&&before.tick<n&&frame.tick>=n)
+  const phase=frame.calendar.phase!==before.calendar.phase
+  if(boundary||phase||(!panel.open||dialog?.section==='camp')&&now-lastScout>=(waitingResult?3300:9000)){
+    background(s,'scout',async()=>{
+      lastScout=now
+      const changed=await scoutChanged(view,frame)
+      if(available(c,s)&&(changed||boundary))return refresh(false,undefined,{scope:'camp'})
+    })
+  }
+}
 async function tick(c,s,head){
   if(c!==session||s!==c.state||document.hidden||review.open||refreshing||maintenance===c||submitting)return
   const now=Date.now()
@@ -897,37 +969,8 @@ async function tick(c,s,head){
     const frame=head.blockTag>(s.live||s).blockTag?await auditClock(c,s,head):null
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
+    const before=s.live||s
     if(frame){
-      if(s.vitals&&(s.vitals.sleeping||dialog?.section==='vitals'||now-lastVitals>=12000)){
-        const next=await readVitals(c.c,c.account,{blockTag:frame.blockTag})
-        if(c!==session||s!==c.state||submitting||refreshing)return
-        lastVitals=now
-        if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
-          // A passive debit is routine. Keep open panels, drafts and scroll
-          // position intact. An increase can mean food or a meal was consumed.
-          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)return await refresh(false,undefined,{scope:'vitals'})
-        s.vitals=next
-      }
-      if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){
-        lastMail=now
-        const mail=await hasMail(c,s.journey.draws[1].equippedToken,{blockTag:frame.blockTag})
-        if(c!==session||s!==c.state||submitting||refreshing)return
-        if(mail!==s.mail&&dialog?.section!=='mailbox'){s.mail=mail;world?.update({mail})}
-      }
-      const before=s.live||s
-      const camp=s.ranch.camp
-      const waitingResult=camp.visit.stage===1||camp.visit.stage===3
-      const boundary=[camp.until,camp.visit.deadline].some(n=>n&&before.tick<n&&frame.tick>=n)
-      const phase=frame.calendar.phase!==before.calendar.phase
-      // Check the chain at every region time window and during VRF delivery. Keep idle farm polling light.
-      if(!panel.open||dialog?.section==='camp'||boundary||phase){
-        if(boundary||phase||now-lastScout>=(waitingResult?3300:9000)){
-          lastScout=now
-          const changed=await scoutChanged(c,frame)
-          if(c!==session||s!==c.state||submitting||refreshing||review.open)return
-          if(changed||boundary)return await refresh(false,undefined,{scope:'camp'})
-        }
-      }
       s.live=frame
       showTrail()
       statusHud(s.vitals)
@@ -936,7 +979,10 @@ async function tick(c,s,head){
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
       (!panel.open||['pen','tasks','npc','journal'].includes(dialog?.section)||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
       await refresh()
-    }else if(frame&&dialog?.section!=='forecast')dialog?.onClock?.(frame)
+    }else if(frame){
+      if(dialog?.section!=='forecast')dialog?.onClock?.(frame)
+      maintain(c,s,frame,before,now)
+    }
   }catch{
     // A slow optional read must not stop the clock or mark a payment as failed.
     if(c===session&&c.state===s)badge?.set('')
@@ -1010,6 +1056,24 @@ async function boot(){
     }else{
       playText.textContent='Connect wallet'
       $('network').textContent='Base Sepolia'
+      if(new URLSearchParams(location.search).get('sync')==='check'){
+        const read=createWorldFeed({target:assets.m.addresses.Homestead,interface:new Interface(assets.data.abi.Homestead)})
+        let height=0,left=12
+        async function probe(){
+          if(session||connecting||document.hidden)return
+          try{
+            const raw=await read(0,height)
+            if(raw&&!session&&!connecting&&validWorld(raw.calendar,raw.weather)){
+              height=raw.blockTag
+              $('network').textContent='Base #'+height+' · '+raw.calendar.dayBlock+'/900'
+            }
+          }catch{
+            if(!session&&!connecting)$('network').textContent='Base Sepolia · Read unavailable'
+          }
+          if(--left)setTimeout(probe,2000)
+        }
+        void probe()
+      }
       $('play').onclick=select
     }
     if(!practiceOnly){

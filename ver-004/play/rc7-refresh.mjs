@@ -1,6 +1,6 @@
-import {readPens} from './rc7-board-ranch.mjs?v=22ef7ad077d8'
-import {refreshField,readTool,readPlot} from './rc7-field-refresh.mjs?v=29c3b4e2689e'
-import {refreshBoard,refreshCamp} from './rc7-board-refresh.mjs?v=75b87af3d128'
+import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
+import {refreshField,readTool,readPlot,readHoldings} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
+import {refreshBoard,refreshCamp} from './rc7-board-refresh.mjs?v=86c9cb56a9cb'
 import {readWardrobe,clothing,readLook} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
@@ -57,8 +57,9 @@ async function refreshDelivery(ctx){
 }
 async function refreshStarter(ctx){
   const {c,account,state,at,refreshOwnership}=ctx
+  const holding=readHoldings(c.Items,account,state.tools.map(t=>t.id),at)
   const [next,tools]=await Promise.all([refreshOwnership(state),
-    Promise.all(state.tools.map(t=>readTool(c,account,t.id,at,t,true)))])
+    Promise.all(state.tools.map(t=>readTool(c,account,t.id,at,t,true,holding(t.id))))])
   if(!next)return null
   const items=Array.from(next.items)
   for(const tool of tools)items[tool.id-7000]=tool.held
