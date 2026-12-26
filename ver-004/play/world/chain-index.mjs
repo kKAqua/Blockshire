@@ -243,7 +243,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=leaves-f7e9a0fd',import.meta.url).href
+    frame.src=new URL('scene.html?v=trees-e10e7558',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
