@@ -1,0 +1,57 @@
+name: Ver. 005 stamina tests
+on:
+  push:
+    branches: ['work/ver-005/stamina']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - name: Verify repository links, version archives and deployment records
+        run: node scripts/check-repository.mjs
+      - name: Check the contract, player, Editor and Dashboard together
+        run: node scripts/ver-005/check.mjs
+      - name: Verify real character controls at desktop and mobile widths
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/panel" playwright-core@1.55.0
+          cp scripts/ver-005/status-browser.mjs "$RUNNER_TEMP/panel/"
+          node "$RUNNER_TEMP/panel/status-browser.mjs"
+  watering:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Read the Ver. 005 moisture window candidate for integration only
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: c56072f66dc275fec0050a25bc5b3ae371c0fbf4
+          path: water-candidate
+          sparse-checkout: contracts/ver-005/src
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - name: Confirm rejected watering never wakes or charges the player
+        run: |
+          stage="$(mktemp -d)"
+          cp -R contracts/ver-004/{src,test,scripts,package*.json,foundry.toml} "$stage/"
+          cp water-candidate/contracts/ver-005/src/Cropland.sol "$stage/src/"
+          cp contracts/ver-005/src/{IVitality,Vitality}.sol "$stage/src/"
+          cp contracts/ver-005/integration/watering/WaterStamina.t.sol "$stage/test/economy/"
+          cd "$stage"
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/vrf-deps.mjs
+          forge test --match-contract '^WaterStaminaTest$' -vvv

@@ -1,0 +1,59 @@
+import {waterWindow,waterLabel} from './water-window.mjs'
+
+// Older operating records have no cropCare table. A malformed table must
+// not silently replace even one species with an unrelated set of deadlines.
+export function cropCareSnapshot(rows){
+  if(rows===undefined)return []
+  if(!Array.isArray(rows)||rows.length!==16)return null
+  const result=[]
+  for(const row of rows){
+    if(!Array.isArray(row)||row.length!==4)return null
+    const [interval,damage,death,tags]=row
+    if(![interval,damage,death,tags].every(Number.isSafeInteger)||
+       !(interval>0&&interval<damage&&damage<death&&death<=10000&&tags>=0&&tags<=7))return null
+    result.push([interval,damage,death])
+  }
+  return result
+}
+
+export function practiceCareTime(duration,careBps){
+  const [interval,damage,death]=careBps??[2500,5000,7500]
+  const ticks=bps=>Math.ceil(duration*bps/10000)
+  return {reminder:ticks(interval),damage:ticks(damage),wither:ticks(death)}
+}
+
+// In practice, watered means "currently moist". Only boosted records a
+// successful manual watering in the current harvest cycle.
+export function practiceWater(s,p,care){
+  return waterWindow({watered:p.boosted,rain:s.rain,elapsed:s.tick-p.lastWater,
+    reminder:care.reminder,damage:care.damage,death:care.wither,
+    damaged:p.damaged,remaining:p.ready-s.tick})
+}
+
+export function drawPracticeWater({s,p,spec,i,care,host,node,line,time,doIt,store,nav,boost}){
+  const status=practiceWater(s,p,care)
+  if(s.rain)line('Rain is watering this crop. Your can keeps its water and durability.','study-note')
+  else{
+    const dry=s.tick-p.lastWater,remaining=p.ready-s.tick
+    const days=node(host,'div',null,'soil-timeline')
+    for(const [label,limit] of [['Water in',care.reminder],['Yield loss',care.damage],['Withers in',care.wither]]){
+      const cell=node(days,'div'),left=limit-dry
+      node(cell,'small',label)
+      let value=left>remaining?'Safe':left<=0?'Now':time(left)
+      if(label==='Water in')value=status.state==='safe'?'Safe':status.allowed?'Now':time(status.wait)
+      if(label==='Yield loss'&&p.damaged)value='−25%'
+      node(cell,'strong',value)
+    }
+    if(!p.boosted)line('First watering adds '+boost+'% growth.')
+    else if(status.state==='safe')line('Enough moisture until estimated maturity.')
+    else if(status.state==='urgent')line('Water now to prevent withering. Earlier yield loss remains.','study-note')
+    else line('Watering resets the dry timer. Extra water cannot be stored.')
+  }
+  const ready=s.tools[0]>0&&s.can>=spec.water
+  if(status.allowed&&!ready){
+    if(!s.tools[0]){line('Claim a watering can at the Workshop.','study-note');store(nav())}
+    else line('Fill your can at the farm well first. This crop uses '+spec.water+' water.','study-note')
+  }
+  const label=waterLabel(status,time)+(status.allowed?' · '+s.can+' / 3 in can':'')
+  doIt(host,label,'water',i,0,!status.allowed||!ready)
+}
