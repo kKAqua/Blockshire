@@ -1,4 +1,5 @@
 import {feedPercent} from '../../ver-004/play/tavern.mjs'
+import {encounterMap} from '../../ver-004/play/expedition/forest.mjs?v=leaves1'
 import {paletteFor,effective,individual,tinted,samplePet,previewRules,sparkle} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {study,decodeMotion,drawPose,cadence,flying,flightStep,altitude} from '../../toolbox/pet-motion.mjs?v=flight1'
 import {profile,encounterPlan,bonus,growth,sample} from './balance.mjs?v=estate4'
@@ -6,6 +7,7 @@ import {trialFor,saveTrial,subscribeRules,practiceParty,saveParty,draft,rulesFor
 const $=id=>document.getElementById(id),bs=window.BS
 const world=$('world'),ctx=world.getContext('2d'),W=768,H=512
 const areas=['Firefly Forest','Tidal Cavern','Aurora Ruins']
+const previewSeason=['spring','summer','autumn','winter'].indexOf(new URLSearchParams(location.search).get('season')?.toLowerCase())
 const code=id=>'M'+String(id).padStart(3,'0')
 const img=async src=>{const node=new Image();node.src=src;await node.decode();return node}
 const key=id=>'Wildlife/1/'+id,heroKey=()=>'GenesisCharacters/1/'+Number($('hero').value)
@@ -297,6 +299,7 @@ async function select(next,keep=false,visit=null){
     const assets=await Promise.all([img('../art/encounters/'+slug+'.png'),img(hero.sheet),decodeMotion(art(pet))])
     if(n!==epoch)return
     ;[map,sheet,atlas]=assets
+    map=encounterMap(map,region,visit?.season??previewSeason)
     loaded=true;restart(visit);showParty()
   }catch(err){
     if(n!==epoch)return
@@ -469,7 +472,7 @@ addEventListener('message',async e=>{
     const input=trialFor(r)
     const plan=encounterPlan(r,input,profile(bs,r*5+1,h,false,team()).rate)
     const roll=plan.eligible?sample(plan.odds):0
-    const visit={tripId,meal:e.data.meal,blocked:plan.eligible?'':plan.blocked||plan.problems[0]||'No available visitors.'}
+    const visit={tripId,meal:e.data.meal,season:e.data.season,blocked:plan.eligible?'':plan.blocked||plan.problems[0]||'No available visitors.'}
     expedition=visit;leaving=false;trialRegion=-1
     tuning=previewRules()
     const current=practiceParty()

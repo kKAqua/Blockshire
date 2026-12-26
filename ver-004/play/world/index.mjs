@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=8e7c9b46398ede94'
-import {OUTLINES} from '../room-outlines.mjs?v=8e7c9b46398ede94'
-import {inside} from '../interior.mjs?v=8e7c9b46398ede94'
-import {ROOM_PLANS} from '../room-plans.mjs?v=8e7c9b46398ede94'
-import {roomId} from '../vitality.mjs?v=8e7c9b46398ede94'
-import {spriteChange} from './look.mjs?v=8e7c9b46398ede94'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=417a669abef55449'
+import {OUTLINES} from '../room-outlines.mjs?v=417a669abef55449'
+import {inside} from '../interior.mjs?v=417a669abef55449'
+import {ROOM_PLANS} from '../room-plans.mjs?v=417a669abef55449'
+import {roomId} from '../vitality.mjs?v=417a669abef55449'
+import {spriteChange} from './look.mjs?v=417a669abef55449'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -167,7 +167,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=8e7c9b46398ede94').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=417a669abef55449').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -184,10 +184,13 @@ export function mountWorld(container,initial,interact,onStageError) {
     return {dayBlock:valid(data.dayBlock,0,899)?data.dayBlock:data.night?675:225,
       lightStep:data.lightStep===400?400:2000}
   }
+  // Keep the original green trees before a calendar is available.
+  const treeSeason=()=>valid(data.season,0,3)?data.season:1
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
+      season:treeSeason(),
       visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
@@ -241,7 +244,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=6d6c5a5f744d4b9d',import.meta.url).href
+    frame.src=new URL('scene.html?v=3055855492946e30',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -356,8 +359,8 @@ export function mountWorld(container,initial,interact,onStageError) {
     data={...data,...patch}
     for(const key of ['hero','house','region'])if(typeof data[key]==='bigint')data[key]=Number(data[key])
     const sky=lighting()
-    if(data.plaza&&(!old.plaza||old.dayBlock!==data.dayBlock||old.night!==data.night)){
-      data.plaza.syncLight?.({...sky,night:!!data.night})
+    if(data.plaza&&(old.plaza!==data.plaza||old.dayBlock!==data.dayBlock||old.night!==data.night||old.season!==data.season)){
+      data.plaza.syncLight?.({...sky,night:!!data.night,...('season' in data?{season:treeSeason()}:{})})
     }
     const equipped=['hero','house','region'].some(key=>old[key]!==data[key])
     const changed=['project','art','cast'].some(key=>old[key]!==data[key])

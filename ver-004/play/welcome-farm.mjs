@@ -1,6 +1,6 @@
 // A title picture has no authority. It cannot create a session, select a
 // farm, unlock a plot or supply equipment to a running game.
-import {coat} from './pet-profile.mjs?v=8e7c9b46398ede94'
+import {coat} from './pet-profile.mjs?v=417a669abef55449'
 
 const within=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max
 
@@ -32,12 +32,18 @@ export function worn(s){
   return look
 }
 
+// The staged farm, later equipment refreshes and live ticks all use the
+// same chain calendar. A local preview must never supply the wallet's season.
+export function farmSky({calendar,weather}){
+  return {night:calendar.night,dayBlock:Number(calendar.dayBlock),season:Number(calendar.season),
+    weather:['fair','rain','thunder','snow'][weather]}
+}
+
 export function farmOptions(s,design){
-  const [hero,house,region]=worldGear(s),frame=s.live||s
+  const [hero,house,region]=worldGear(s)
   return {hero,house,region,decor:s.journey.interior?.decor??[],restAvailable:!!s.vitals,
     sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),
-    mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),
-    weather:['fair','rain','thunder','snow'][frame.weather],
+    mail:s.mail,...farmSky(s.live||s),
     plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
     project:design.project,cast:design.cast,art:design.art}
 }

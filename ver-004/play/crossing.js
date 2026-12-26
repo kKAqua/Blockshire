@@ -88,7 +88,10 @@
     }
     const coast=s.region===1,snow=s.region===2,a=s.actor||{x:0,y:0}
     if(v.x+v.w<(coast?608:522))return
-    const img=s.art.terrain||s.art.bg
+    // Reuse the farm's seasonal atlas for the island palms, bridge shrubs
+    // and both depths of forest. Each renderer keys its layers by image.
+    const terrain=s.art.terrain||s.art.bg,scene=globalThis.BS
+    const img=scene?.foliage?.(terrain,'farm'+s.region,scene.season?.()??1)??terrain
     c.save()
     if(coast){
       window.coastTrail[front?'front':'back'](c,img,t,fixed,a.x,a.y)
