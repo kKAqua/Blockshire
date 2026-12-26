@@ -1,3 +1,4 @@
+import {snapshotContracts} from '../game/snapshot-reads.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFarmRules as direct} from '../game/balance.mjs'
@@ -94,7 +95,7 @@ test('entry reads the pinned world and rules without waiting for the inventory',
   let resolveBoard,worldRead=false
   const board=new Promise(resolve=>{resolveBoard=resolve})
   const deps={
-    readAssets:async()=>({journey}),farmView:c=>c,readFarmRules,aggregate:f.aggregate,
+    readAssets:async()=>({journey}),farmView:c=>c,snapshotContracts,readFarmRules,aggregate:f.aggregate,
     readBoard:async(...args)=>{assert.equal(args.at(-1),at.blockTag);return board},
     readGearRules:empty,validSpeed:Number,check:assert.ok,readRanch:empty,
     hasMail:empty,readMealEffect:empty,readVitals:empty,readBeer:empty

@@ -1,5 +1,5 @@
 import {readPens} from './board-ranch.mjs'
-import {refreshField,readTool,readPlot} from './field-refresh.mjs'
+import {refreshField,readTool,readPlot,readHoldings} from './field-refresh.mjs'
 import {refreshBoard,refreshCamp} from './board-refresh.mjs'
 import {readWardrobe,clothing,readLook} from './wardrobe-wallet.mjs'
 import {readInterior} from './interior.mjs'
@@ -57,8 +57,9 @@ async function refreshDelivery(ctx){
 }
 async function refreshStarter(ctx){
   const {c,account,state,at,refreshOwnership}=ctx
+  const holding=readHoldings(c.Items,account,state.tools.map(t=>t.id),at)
   const [next,tools]=await Promise.all([refreshOwnership(state),
-    Promise.all(state.tools.map(t=>readTool(c,account,t.id,at,t,true)))])
+    Promise.all(state.tools.map(t=>readTool(c,account,t.id,at,t,true,holding(t.id))))])
   if(!next)return null
   const items=Array.from(next.items)
   for(const tool of tools)items[tool.id-7000]=tool.held

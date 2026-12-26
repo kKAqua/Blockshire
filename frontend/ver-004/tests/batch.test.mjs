@@ -214,3 +214,41 @@ test('concurrent duplicate requests are suppressed and every receipt must be inc
   assert.equal(lookups,4)
   assert.equal(writes().length,1)
 })
+
+test('fast follow-up status reads account for wallet latency and return to normal cadence',async t=>{
+  const {send,methods,writes}=fixture()
+  const checks=[]
+  const original=globalThis.setTimeout
+  let now=10000
+  t.mock.method(Date,'now',()=>now)
+  t.mock.method(globalThis,'setTimeout',(fn,delay,...args)=>{
+    if(delay<=1200){
+      now+=delay
+      return original(fn,0,...args)
+    }
+    return original(fn,delay,...args)
+  })
+  methods.wallet_getCallsStatus=()=>{
+    checks.push(now)
+    now+=100
+    return checks.length===4?success:waiting
+  }
+  await send({pollMs:1200,timeoutMs:10000})
+  assert.deepEqual(checks,[10000,10450,11250,12450])
+  assert.equal(writes().length,1)
+})
+
+test('switching accounts during a terminal reply keeps the original pending marker',async()=>{
+  const {methods,send,account,writes,resume}=fixture()
+  methods.wallet_getCallsStatus=()=>{
+    methods.eth_accounts=()=>[]
+    return {...waiting,status:400}
+  }
+  await assert.rejects(send(),pendingFailure)
+  assert.deepEqual(pendingBatch(account),{id})
+  methods.eth_accounts=()=>[account]
+  methods.wallet_getCallsStatus=()=>success
+  await resume()
+  assert.equal(pendingBatch(account),null)
+  assert.equal(writes().length,1)
+})

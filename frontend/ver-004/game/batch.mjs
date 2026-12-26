@@ -112,10 +112,11 @@ async function included(wallet, receipt) {
 
 async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, pollMs=2100}) {
   const deadline = Date.now() + timeoutMs
-  let failure
+  let failure,attempt=0
   tell(onStatus,'Waiting for confirmation on Base Sepolia…')
   try {
     while (Date.now() < deadline) {
+      const started=Date.now()
       await verifyAccount(wallet,account)
       const result = await read(wallet,'wallet_getCallsStatus',[id],Math.min(readTimeout,Math.max(1,deadline-Date.now())))
       if (result?.id !== id || result.chainId?.toLowerCase() !== CHAIN ||
@@ -126,6 +127,9 @@ async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, 
         // EIP-5792 classes 4xx and 5xx are definite failures. Class 6xx can
         // have partial effects, so must never unlock a retry automatically.
         if (receipts?.some(r => r?.status === '0x1')) throw error('Some wallet calls may have completed. Check your inventory.')
+        // A switch while wallet_getCallsStatus was in flight must not
+        // release the original account's retry lock.
+        await verifyAccount(wallet,account)
         failure = error(status < 500 ? 'The wallet did not submit the batch.' : 'The batch reverted. Check your wallet for gas charges.',
           {terminal:true,code:status,id})
         throw failure
@@ -144,7 +148,13 @@ async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, 
       } else if (status < 100 || status >= 300) {
         throw error('The batch may have partial effects. Check your wallet and game state.')
       }
-      await new Promise(resolve => setTimeout(resolve,Math.min(pollMs, Math.max(0,deadline-Date.now()))))
+      // Check early for fast inclusion. Measure from the start of the
+      // last read so wallet latency is not added to every polling interval.
+      // Slow nodes still get a quiet period. Only status reads are repeated.
+      const interval=Math.min(pollMs,attempt===0?450:attempt===1?800:pollMs)
+      attempt++
+      const delay=Math.max(Math.min(interval,200),interval-(Date.now()-started))
+      await new Promise(resolve=>setTimeout(resolve,Math.min(delay,Math.max(0,deadline-Date.now()))))
     }
     throw error('Confirmation is still pending. Check status again without resending.')
   } catch (e) {

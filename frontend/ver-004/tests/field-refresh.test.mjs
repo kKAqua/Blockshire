@@ -10,7 +10,7 @@ const make=()=>{
   const calls=[],responses={
     Homestead:{inspect:[{clock:{duration:1800n,progress:4000000n},crop:0n,dead:false,weatherDead:false,watered:true,
       plantedAt:100n,hydratedAt:250n,waterCost:1n},false]},
-    Farm:{balanceOf:5n},Items:{balanceOf:1n},
+    Farm:{balanceOf:5n,balanceOfBatch:[5n,7n]},Items:{balanceOf:1n,balanceOfBatch:[2n,1n]},
     Workshop:{wear:10000n,usesLeft:2n,claimed:true,wellLevel:7200n,wellPeriod:43200n,unlockedPlots:3n},
     NpcBoard:{activeTasks:[{day:2n,npcId:1n,progress:1n,lastWaterDay:2n},{day:1n,npcId:2n,progress:6n,lastWaterDay:0n}]},
     Seed:{balanceOf:367n,allowance:0n},
@@ -98,4 +98,40 @@ test('A malformed plot aborts without touching prior state',async()=>{
   responses.Homestead.inspect[0].clock.duration=0n
   await assert.rejects(()=>run(home('water',0)),/verify this farm update/)
   assert.equal(state.tools[0].uses,3n)
+})
+test('A combined harvest and watering batches each contract and preserves tool and crop indexing',async()=>{
+  const {run,calls,state}=make()
+  const next=await run(home('harvest',0),home('harvest',1),home('water',0))
+  assert.deepEqual(calls.filter(x=>x[0]==='Farm'||x[0]==='Items'),[
+    ['Items','balanceOfBatch',[account,account],[7006,7002]],
+    ['Farm','balanceOfBatch',[account,account],[4000,4001]]
+  ])
+  assert.deepEqual(next.journey.garden.stock.slice(16,18),[5n,7n])
+  assert.equal(next.tools[4].held,2n)
+  assert.equal(next.items[6],2n)
+  assert.equal(next.tools[0].held,1n)
+  assert.equal(next.tasks[1].progress,5n)
+  assert.deepEqual(state.journey.garden.stock.slice(16,18),[0n,0n])
+})
+test('Incomplete or invalid stock responses abort without patching any previous holdings',async()=>{
+  const {run,state,responses}=make()
+  const before=structuredClone(state)
+  for(const values of [[2n],[1n,-1n],[1n,undefined]]){
+    responses.Farm.balanceOfBatch=values
+    await assert.rejects(()=>run(home('harvest',0),home('harvest',1)),/verify this farm update/)
+    assert.deepEqual(state,before)
+  }
+})
+test('A mature crop triggers one encounter refresh while tool wear is still pending',async()=>{
+  const {run,calls,responses}=make()
+  let finish
+  responses.Homestead.inspect[1]=true
+  responses.Workshop.wear=new Promise(resolve=>{finish=resolve})
+  const pending=run(home('water',0),home('water',1))
+  await new Promise(resolve=>setImmediate(resolve))
+  const reads=calls.filter(x=>x[1]==='conditions').length
+  finish(10000n)
+  const result=await pending
+  assert.equal(reads,1)
+  assert.equal(result.ranch.camp.harvests,23)
 })

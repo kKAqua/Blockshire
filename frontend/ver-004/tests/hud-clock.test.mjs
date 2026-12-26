@@ -1,3 +1,4 @@
+import {createAccountWatch} from '../game/account-changes.mjs'
 // Exercise the wallet player with controlled Base responses and a monotonic test clock.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -75,7 +76,7 @@ function game(t){
   node(controls.clock,'img');const span=node(controls.clock,'span')
   const events=[],fx={readV:async()=>({...actor.state.vitals}),scout:async()=>false,mail:async()=>false}
   const skip=()=>{}
-  const bindings={...clock,...hud,actor,$:id=>controls[id]??={},node,weather:WEATHER,seasons:SEASONS,document,panel,review,skip,
+  const bindings={...clock,...hud,actor,accountWatch:createAccountWatch(),hydrateVisible:skip,$:id=>controls[id]??={},node,weather:WEATHER,seasons:SEASONS,document,panel,review,skip,
     practiceOnly:false,editorMode:false,statusHud:skip,weatherIcon:(w,night)=>String(w)+'/'+night,
     toast:x=>events.push('error '+x),showTrail:()=>events.push('trail'),
     readVitals:(...args)=>{events.push('vitals');return fx.readV(...args)},
@@ -253,7 +254,8 @@ for(const mode of ['mail','scout','policy']){
   assert.equal(count,1)
   await g.next()
   assert.equal(count,1)
-  assert.equal(g.actor.state.live,undefined)
+  if(mode==='policy')assert.equal(g.actor.state.live,undefined)
+  else assert.equal(g.actor.state.live.blockTag,102)
   gate.reject(Error('auxiliary reader offline'))
   await after()
   assert.match(g.text(),/Base #102/)
@@ -458,3 +460,84 @@ test('cached block numbers get a bounded header check, never an inferred height'
  assert.deepEqual(a.clockReads,[[0,104]])
  assert.equal(clock.latest(a.state).blockTag,104)
 })
+
+test('608/900 recovers on a real header even with two stuck number calls',async t=>{
+  const g=game(t),a=account('A',100,4208)
+  a.state.weather=1
+  a.sky=1
+  g.run.switchTo(a)
+  let probes=0
+  a.provider.send=async method=>{
+    if(method==='eth_blockNumber')return new Promise(()=>{})
+    assert.equal(method,'eth_getBlockByNumber')
+    probes++
+    return {number:'0x68'}
+  }
+  await g.pump(0,true)
+  assert.match(g.text(),/Spring 5 · 22:12 · RainDay ticks 608/)
+  await g.pump(2550)
+  await g.pump(1000)
+  assert.equal(probes,1)
+  assert.match(g.text(),/Day ticks 612 .*Base #104/)
+  assert.equal(a.state.live.blockTag,104)
+})
+test('a lagging eth_call replica can read the preceding block without replaying old data',async()=>{
+  const a=account('A')
+  a.c.Homestead.currentWorld=async(farm,at)=>{
+    if(at.blockTag===104)throw Error('header not found')
+    return encoded(2203)
+  }
+  assert.equal((await hud.sampleClock(a,a.state,100,104)).blockTag,103)
+  await assert.rejects(hud.sampleClock(a,a.state,103,104),/header not found/)
+})
+test('independent world read bypasses all wallet stalls and never authorizes a player action',async t=>{
+  const g=game(t),a=g.actor
+  const held=deferred()
+  let blockTag=105
+  a.clockSource={provider:{send:()=>held.promise},home:a.c.Homestead,readPublic:async farm=>{
+    assert.equal(farm,0)
+    return {blockTag,calendar:calendar(2200+blockTag-100),weather:1}
+  }}
+  await g.pump(0,true)
+  await g.pump(2600)
+  await g.pump(2500)
+  assert.match(g.text(),/Day ticks 405 .*Base #105/)
+  assert.equal(a.state.live,undefined)
+  assert.match(g.title(),/Public world read/)
+  blockTag=106
+  await g.pump(2200)
+  assert.match(g.text(),/Base #106/)
+  held.resolve('0x67')
+  await after()
+  assert.match(g.text(),/Base #106/)
+  assert.equal(a.state.live.blockTag,103)
+  a.clockSource.provider=a.provider
+  a.height=107
+  await g.pump(1200,true)
+  assert.match(g.text(),/Base #107/)
+  assert.equal(a.state.live.blockTag,107)
+  assert.doesNotMatch(g.title(),/Public world read/)
+})
+test('rejected numbers trigger recovery without an extension subscription',async t=>{
+  const g=game(t),a=g.actor
+  a.provider.send=async method=>{
+    if(method==='eth_blockNumber')throw Error('unsupported')
+    return {number:'0x67'}
+  }
+  await g.pump(0,true)
+  await g.pump(1000)
+  assert.match(g.text(),/Base #103/)
+})
+test('a public reply for a previous farm cannot paint into a replacement state',async t=>{
+  const g=game(t),a=g.actor,gate=deferred()
+  a.clockSource={provider:a.provider,home:a.c.Homestead,readPublic:()=>gate.promise}
+  await g.pump(0,true)
+  await g.pump(3001)
+  g.run.switchTo(account('B',100,4000))
+  await g.pump(0,true)
+  const text=g.text()
+  gate.resolve({blockTag:121,calendar:calendar(2221),weather:3})
+  await after()
+  assert.equal(g.text(),text)
+})
+

@@ -33,10 +33,11 @@ test('core NFT sale refreshes ownership',async()=>{
  assert.equal(next.balance,3n);assert.equal(next.cards,true)
 })
 test('discard follows wallet holdings, tools and orders without rereading unrelated keys',async()=>{
- const ctx=mock({'Farm.balanceOfBatch':(_,ids)=>{assert.deepEqual(ids,[4001,5005]);return [3n,2n]},'Items.balanceOf':(_,id)=>id===7001?2n:0n,
+ const ctx=mock({'Farm.balanceOfBatch':(_,ids)=>{assert.deepEqual(ids,[4001,5005]);return [3n,2n]},'Items.balanceOfBatch':(_,ids)=>{assert.deepEqual(ids,[7001,7003]);return [2n,0n]},
   'NpcBoard.activeTasks':[reward],'Workshop.wear':0n,'Workshop.usesLeft':0n})
  ctx.state={...state,tasks:[{item:7001}]}
  const next=await run(ctx,step('WishingPool','discard',[['items',7001n],['items',7003n],['farm',4001n],['farm',5005n]]))
+ assert.equal(ctx.calls.filter(x=>x==='Items.balanceOfBatch').length,1)
  assert.equal(next.tasks[0].progress,2n);assert.equal(next.ranch.feed,2n);assert.equal(next.tools[0].held,0n)
  assert.equal(next.items[3],0n);assert.equal(next.goods[5],2n);assert.equal(next.ranch.animals[5],2n)
  assert.equal(next.journey.garden.stock[17],3n);assert.deepEqual(state,old)
@@ -92,5 +93,43 @@ test('new day rotates daily NPC offers and accepted flags',async()=>{
  const ctx=mock({'NpcBoard.dailyTask':id=>({...reward,day:4n,npcId:id}),'NpcBoard.accepted':(_,id,day)=>day===3n,'NpcBoard.activeTasks':[reward],'NpcBoard.availability':room})
  ctx.state={...state,offers:[{npcId:1n},{npcId:2n}]}
  const next=await run(ctx,step('NpcBoard','acceptAtTerms',1n))
+ assert.equal(ctx.calls.filter(x=>x==='NpcBoard.dailyTask').length,2)
  assert.equal(next.day,4n);assert.ok(next.offers.every(t=>!t.taken&&t.day===4n))
+})
+test('A trade caps both the repriced offer and the active task by the post-trade wallet',async()=>{
+ const ctx=mock({'Seed.balanceOf':6n,'Items.balanceOf':0n,'NpcBoard.dailyTask':reward,
+  'NpcBoard.accepted':false,'NpcBoard.availability':room,'NpcBoard.activeTasks':[reward]})
+ ctx.state={...state,offers:[{npcId:1n,taken:false}],tasks:[{item:7001}]}
+ const next=await run(ctx,step('Monetary','trade',7001n))
+ assert.equal(next.balance,6n)
+ assert.equal(next.ranch.feed,0n)
+ assert.equal(next.offers[0].progress,0n)
+ assert.equal(next.tasks[0].progress,0n)
+ assert.deepEqual(state,old)
+})
+test('Market discovery runs alongside payment reads and skips unsupported mixed actions',async()=>{
+ let finish
+ const ctx=mock({'Marketplace.order':new Promise(resolve=>{finish=resolve}),'Seed.balanceOf':2n,'Farm.balanceOf':3n})
+ assert.equal(await run(ctx,step('Marketplace','buy',1n),step('Unknown','action')),null)
+ assert.deepEqual(ctx.calls,[])
+ const pending=run(ctx,step('Marketplace','buy',1n))
+ const started=ctx.calls.slice()
+ finish({asset:'farm',tokenId:4001n})
+ const next=await pending
+ assert.ok(started.includes('Seed.balanceOf'))
+ assert.equal(next.journey.garden.stock[17],3n)
+})
+test('The pen and its care state refresh while trough levels are still pending',async()=>{
+ let finish
+ const ctx=mock({'Workshop.trough':new Promise(resolve=>{finish=resolve}),'Wildlife.pens':[0n,false,0n],
+ 'Workshop.penCare':[10n,20n,30n,2n],'FarmBalance.feederUnlocked':true,'Seed.balanceOf':1n})
+ const pending=run(ctx,step('FarmBalance','unlockFeeder',0))
+ await new Promise(resolve=>setImmediate(resolve))
+ const started=ctx.calls.slice()
+ finish([2n,1n])
+ const next=await pending
+ assert.ok(started.includes('Workshop.penCare'))
+ assert.ok(started.includes('FarmBalance.feederUnlocked'))
+ assert.equal(next.ranch.pens[0].feeder,true)
+ assert.equal(next.ranch.pens[1].level,2)
 })
