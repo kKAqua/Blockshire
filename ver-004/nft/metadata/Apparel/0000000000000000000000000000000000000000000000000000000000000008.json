@@ -1,0 +1,35 @@
+{
+  "name": "High Collar Cloak",
+  "description": "High Collar Cloak is a BlockShire outfit cosmetic. It has no gameplay effects.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Apparel/8.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "8"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Apparel"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Outfit"
+    },
+    {
+      "trait_type": "Slot",
+      "value": "Outfit"
+    }
+  ]
+}

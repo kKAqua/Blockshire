@@ -1,0 +1,35 @@
+{
+  "name": "Potato Seeds",
+  "description": "Potato Seeds is a seed in BlockShire.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/3002.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "3002"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Farm"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Seed"
+    },
+    {
+      "trait_type": "Crop tags",
+      "value": "None"
+    }
+  ]
+}

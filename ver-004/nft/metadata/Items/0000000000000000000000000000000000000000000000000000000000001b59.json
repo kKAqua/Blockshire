@@ -1,0 +1,31 @@
+{
+  "name": "Feed",
+  "description": "Feed is a feed in BlockShire.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Items/7001.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7001"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Items"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Feed"
+    }
+  ]
+}

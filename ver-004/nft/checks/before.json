@@ -1,0 +1,281 @@
+{
+  "phase": "pre-write",
+  "date": "2026-12-27",
+  "timezone": "Asia/Singapore",
+  "source": "BaseScan collection transfers and individual NFT pages. A missing properties panel does not establish an empty URI.",
+  "entries": [
+    {
+      "collection": "GenesisCharacters",
+      "id": 11,
+      "explorer": "https://sepolia.basescan.org/nft/0x16031f806dda153f0302165a2965c7675ddfe51b/11",
+      "shownProperties": 21,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Houses",
+      "id": 0,
+      "explorer": "https://sepolia.basescan.org/nft/0x7f2a51f67e191b27116a198704fb5d025965c23c/0",
+      "shownProperties": 9,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farms",
+      "id": 0,
+      "explorer": "https://sepolia.basescan.org/nft/0xca0a8438ebcf82aeb0158058643489ad62ca8a46/0",
+      "shownProperties": 15,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4000,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4000",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4001,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4001",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4002,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4002",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4003,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4003",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4004,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4004",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4005,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4005",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4006,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4006",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4007,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4007",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4008,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4008",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4009,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4009",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4010,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4010",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4011,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4011",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4012,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4012",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4013,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4013",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4014,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4014",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 4015,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/4015",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6000,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6000",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6001,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6001",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6002,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6002",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6003,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6003",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6004,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6004",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6005,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6005",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6006,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6006",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6007,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6007",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6008,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6008",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6009,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6009",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Farm",
+      "id": 6010,
+      "explorer": "https://sepolia.basescan.org/nft/0x2c3cb91e50f65fc45059730fbb5a5ef9b617bf80/6010",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Items",
+      "id": 7002,
+      "explorer": "https://sepolia.basescan.org/nft/0x19502aa1123cb3290e2049cc39945f9ef4b97c12/7002",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Items",
+      "id": 7003,
+      "explorer": "https://sepolia.basescan.org/nft/0x19502aa1123cb3290e2049cc39945f9ef4b97c12/7003",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Items",
+      "id": 7004,
+      "explorer": "https://sepolia.basescan.org/nft/0x19502aa1123cb3290e2049cc39945f9ef4b97c12/7004",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Items",
+      "id": 7005,
+      "explorer": "https://sepolia.basescan.org/nft/0x19502aa1123cb3290e2049cc39945f9ef4b97c12/7005",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Items",
+      "id": 7006,
+      "explorer": "https://sepolia.basescan.org/nft/0x19502aa1123cb3290e2049cc39945f9ef4b97c12/7006",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Furniture",
+      "id": 1001,
+      "explorer": "https://sepolia.basescan.org/nft/0x8dd9937c8c6a839909ce6289d9390ae7ac099f7f/1001",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Furniture",
+      "id": 1002,
+      "explorer": "https://sepolia.basescan.org/nft/0x8dd9937c8c6a839909ce6289d9390ae7ac099f7f/1002",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Apparel",
+      "id": 11,
+      "explorer": "https://sepolia.basescan.org/nft/0xfd6fac38e4c55cb2a2fdb75e58f40ad29f20b55d/11",
+      "shownProperties": null,
+      "image": "placeholder"
+    },
+    {
+      "collection": "Apparel",
+      "id": 102,
+      "explorer": "https://sepolia.basescan.org/nft/0xfd6fac38e4c55cb2a2fdb75e58f40ad29f20b55d/102",
+      "shownProperties": null,
+      "image": "placeholder"
+    }
+  ]
+}

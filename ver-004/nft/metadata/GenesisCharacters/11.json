@@ -1,0 +1,79 @@
+{
+  "name": "Yuki",
+  "description": "Yuki is a Genesis character in BlockShire. The portrait shows the original Studio design.",
+  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/11.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "11"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "GenesisCharacters"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#a6e3e1"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Nivara"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Short Bob"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Frost"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#d4f6ff"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Sapphire"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Snow Robe"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "Snowflake"
+    }
+  ]
+}
