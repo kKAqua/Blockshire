@@ -169,7 +169,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     }
   }
   function environment(){
-    document.body.classList.toggle('has-hotbar',!!live.hand)
+    document.body?.classList?.toggle?.('has-hotbar',!!live.hand)
     settings.night=live.night
     settings.weather=live.weather==='thunder'?'rain':['fair','rain','snow'].includes(live.weather)?live.weather:scene.settings.weather
     drawLayers.rebuild()
@@ -190,7 +190,7 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
     !e.target?.closest?.('input,textarea,select,[contenteditable=true],dialog')
   if(scene.kind==='farm'){
     let last=-Infinity,delta=0
-    canvas.addEventListener('wheel',e=>{
+    canvas.addEventListener?.('wheel',e=>{
       if(!canSelect(e)||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return
       e.preventDefault()
       const now=performance.now()
