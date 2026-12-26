@@ -29,7 +29,9 @@ export function createVisibleFarm({readPlot,readPens}){
     if(link[sceneKind]?.rows!==rows)
       link[sceneKind]={rows,display:rows,cursor:0,next:0,failures:0}
     const l=link[sceneKind],entered=visit
-    if(l.busy||block<l.next)return
+    // Repeated heads within a single game tick cannot advance growth.
+    // Transactions and account events still bypass this display throttle.
+    if(l.busy||block<l.next||frame.tick===l.tick)return
     const at={blockTag:block}
     l.busy=true
     l.next=block+2
@@ -71,6 +73,7 @@ export function createVisibleFarm({readPlot,readPens}){
       update(patch)
       l.display=patch.plots||patch.pens
       l.cursor=cursor
+      l.tick=frame.tick
       l.failures=0
     }catch{
       // Keep the last verified display, reducing pressure on a slow RPC.

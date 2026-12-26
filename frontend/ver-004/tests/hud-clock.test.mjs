@@ -368,6 +368,9 @@ test('push reads the pinned world immediately, coalesces bursts and stops on clo
  a.skyBlock=null
  gate.resolve(encoded(2201))
  await after()
+ assert.deepEqual(a.clockReads,[[0,101]])
+ ms=800
+ await clock.pulse(a)
  assert.deepEqual(a.clockReads,[[0,101],[0,103]])
  assert.deepEqual(painted,[100,101,103])
  assert.equal(a.headers,1)

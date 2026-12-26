@@ -82,3 +82,14 @@ test('travelling does not roll untouched rows back to the initial snapshot',asyn
   await run(13)
   assert.deepEqual(updates.at(-1).plots.map(p=>p.percent),[11,11,11,13,13,13,1,1,1])
 })
+
+test('many fast blocks within one game tick do not trigger repeated crop reads',async()=>{
+  let requests=0
+  const hydrate=createVisibleFarm({readPlot:async()=>{requests++;return {used:true}}})
+  const {s,c}=fixture({})
+  const run=(blockTag,tick)=>hydrate(c,s,{blockTag,tick},'farm',()=>true,()=>{})
+  for(let n=11;n<22;n++)await run(n,11n)
+  assert.equal(requests,3)
+  await run(22,12n)
+  assert.equal(requests,6)
+})

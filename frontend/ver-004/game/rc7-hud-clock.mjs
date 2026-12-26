@@ -132,7 +132,7 @@ export function createHudClock({paint,confirmed,now=()=>performance.now(),read=s
       const previous=link?.farm===farm?link:null
       link={owner:c,state:s,farm,backup:previous?.backup,backupAt:previous?.backupAt,
         retry:previous?.retry??0,failures:0,anchor:keep?link.anchor:base,at:keep?link.at:(base.clockReadAt??t),
-        due:0,active:0,sent:-Infinity,checkAt:0,entered:false}
+        due:0,active:0,lastHint:-Infinity,sent:-Infinity,checkAt:0,entered:false}
     }
     const l=link
     if(!preparing&&!l.entered){
@@ -152,6 +152,11 @@ export function createHudClock({paint,confirmed,now=()=>performance.now(),read=s
     const rescue=!l.pending&&(l.numberFailed||t-l.at>=3500)&&t>=l.checkAt
     if(rescue?l.checking:l.active>=2||(l.active&&t-l.sent<2500))return
     const hint=l.pending
+    // A fast chain may emit several headers for a single game tick.
+    // Preserve the newest pending height, with at most one push read per
+    // 800 ms. Foreground refresh and receipt reconciliation remain immediate.
+    if(hint&&!force&&t-l.lastHint<800)return
+    if(hint)l.lastHint=t
     if(!hint){
       if(!force&&!rescue&&t<l.due)return
       if(t-l.sent<350&&(t-l.at<5000||l.lastForced))return

@@ -1,5 +1,5 @@
-import {createAccountWatch} from './account-changes.mjs?v=1'
-import {createVisibleFarm} from './visible-farm.mjs?v=1'
+import {createAccountWatch} from './account-changes.mjs?v=2'
+import {createVisibleFarm} from './visible-farm.mjs?v=2'
 import {readPlot} from './field-refresh.mjs?v=1'
 import {readPens} from './board-ranch.mjs?v=1'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'

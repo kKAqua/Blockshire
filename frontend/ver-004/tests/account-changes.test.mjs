@@ -110,3 +110,10 @@ test('errors back off, retry the same uncovered range and use a single full snap
   f.watch.applied(f.c,{blockTag:1000},{scope:'account'})
   assert.equal(await f.scan(1000),null)
 })
+
+test('a slow entry scans contiguous ranges without triggering a second full load',async()=>{
+  const f=fixture()
+  f.results=[]
+  for(const n of [209,212,217])assert.equal(await f.scan(n),null)
+  assert.deepEqual(f.requests.map(q=>[Number(q.fromBlock),Number(q.toBlock)]),[[101,148],[149,196],[197,217]])
+})
