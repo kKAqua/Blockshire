@@ -1,7 +1,7 @@
 // Rehearsal only. Session storage retains presentation state, never wallet credentials.
 // No provider, receipts, local unlock store or game session is involved.
-import {renderDraw} from './draw/index.mjs?v=f3d03dad000bbb7a'
-import {pools} from './draw/pools.mjs?v=f3d03dad000bbb7a'
+import {renderDraw} from './draw/index.mjs?v=2a29bcac484d7862'
+import {pools} from './draw/pools.mjs?v=2a29bcac484d7862'
 
 const keys=['hero','house','region']
 const memoryKey='blockshire:editor:004:genesis:practice:v1'

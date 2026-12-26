@@ -1,12 +1,12 @@
 // Use the published Genesis recipes and Studio's own contact masks in every view.
 // Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
-import published from './design/published.mjs?v=f3d03dad000bbb7a'
-import {markLook} from './world/look.mjs?v=f3d03dad000bbb7a'
-import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=f3d03dad000bbb7a'
-import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=f3d03dad000bbb7a'
-import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=f3d03dad000bbb7a'
+import published from './design/published.mjs?v=2a29bcac484d7862'
+import {markLook} from './world/look.mjs?v=2a29bcac484d7862'
+import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=2a29bcac484d7862'
+import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=2a29bcac484d7862'
+import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=2a29bcac484d7862'
 
-import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=f3d03dad000bbb7a'
+import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=2a29bcac484d7862'
 export {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem}
 
 const genesis=new Map(published.catalog.filter(r=>r.collection==='GenesisCharacters').map(r=>[r.id,r]))
@@ -92,12 +92,18 @@ function cardImage(id,t,color){
 // Draw and Album read row.image before the wallet has any selected character.
 // Compose the native outfit and hat in the same pass as the Studio portrait.
 // Keep the pack and Studio aliases in sync without changing the owned items.
-export function withGenesisCards(design){
+export function withGenesisCards(design,wardrobe){
+  // Practice keeps the illustrated catalogue. For a wallet only a verified
+  // token of the correct race can provide clothing for the player's cards.
+  if(wardrobe&&!wardrobe.characters?.length)return design
   const art={...design.art}
   const rows=design.rows.map(row=>{
     const id=Number(row.id),base=genesis.get(id)
     if(row.collection!=='GenesisCharacters'||!base)return row
-    const t=recipe(id,null),image=cardImage(id,t,design.cast[id].color)
+    const token=wardrobe?.characters.find(c=>String(c.id)===String(row.id)&&c.hero===id)
+    if(wardrobe&&!token)return row
+    const look=token?.issued===false?{...token,issued:undefined,outfit:0,headwear:0}:token
+    const t=recipe(id,look),image=cardImage(id,t,design.cast[id].color)
     art[base.image]=art['studio/'+base.key+'/image']=image
     return dressedRow(row,id,t,image)
   })

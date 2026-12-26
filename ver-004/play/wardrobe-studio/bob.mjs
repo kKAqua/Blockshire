@@ -1,6 +1,6 @@
 // HAIR-06 · Short Bob. Chin-length panels curl under the jaw. A broken
 // fringe and the cool reflected band wrap around the same crown on turns.
-import {stamp} from './features.mjs?v=f3d03dad000bbb7a'
+import {stamp} from './features.mjs?v=2a29bcac484d7862'
 
 const front=[
  [13,'KKKKKK'],
