@@ -7,6 +7,7 @@ import { readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { sha256, toUtf8Bytes } from 'ethers'
 import { catalog, json } from '../scripts/rounds.mjs'
 import { draftPreview } from './model.mjs'
+import { farmPoint } from '../../../frontend/ver-004/game/atlas.mjs'
 
 test('NFT hub routes all designs, linked resources, versions and activation prices', async t => {
   const data = {
@@ -373,8 +374,10 @@ test('NFT hub routes all designs, linked resources, versions and activation pric
   await click('mapPin')
   fields.mapName.value='Volcano Ridge'
   fields.mapRegion.value='2'
-  fields.mapX.value='239'
-  fields.mapY.value='328'
+  // The collision probe must follow the plains landmark when routes move.
+  const [plainsX,plainsY]=farmPoint(0)
+  fields.mapX.value=String(plainsX)
+  fields.mapY.value=String(plainsY)
   await click('submit','',true)
   assert.match(el('.err').textContent,/已有地标/)
   fields.mapX.value='1080'
