@@ -74,6 +74,14 @@ export function withRiverWalk(source){
         for(let remaining=dt;remaining>0&&!panel.open&&!rooms?.active;`)
   edit('    const n=nearest()','    if(rooms?.active)return\n    const n=nearest()')
   edit('square.pick(x,y,player,heroScale)||hit(x,y,hosts)','square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))')
+  // The solver can return a partial route if a draft obstructs the exit.
+  // Never activate Farm at an arbitrary nearby point or through the gate leaf.
+  edit('    path=roads.route(player.x,player.y,x,y)',`    path=roads.route(player.x,player.y,x,y)
+    if(river&&id==='home'){
+      const [u,v]=path.at(-1)||[player.x,player.y]
+      if(hypot(u-x,v-y)>1){path=[];return}
+      if(!path.length)player.face=river.farmFacing(player)
+    }`)
   edit('    if(id)return go(id)',`    if(river&&id==='home'&&river.gate(x,y))return start(...river.gate(x,y),id)
     if(id)return go(id)`)
   edit('    let d=108,id=', '    if(square.closest)return square.closest(player)\n    let d=108,id=')
@@ -84,8 +92,13 @@ export function withRiverWalk(source){
       else if(river&&dx&&river.clear(player.x,player.y,x,player.y+rise)){player.x=x;player.y+=rise}
       else if(river&&dy&&river.clear(player.x,player.y,player.x,y))player.y=y`)
   edit('if(hypot(a-player.x,b-player.y)<speed*dt+1)', 'if(hypot(a-player.x,b-player.y)<speed*dt+1&&(!river||river.clear(player.x,player.y,a,b)))')
-  edit('if(player.walk&&!pending&&player.y<293&&player.x>=1339&&player.x<=1529)',
-    'if(player.walk&&!pending&&(river?player.y<319&&river.gate(player.x,player.y):player.y<293&&player.x>=1339&&player.x<=1529))')
+  edit('  function interact(){',`  const facingAt=id=>river&&id==='home'?river.farmFacing(player):spots[id][2]
+  function interact(){`)
+  edit('player.face=spots[id][2];open(id)', 'player.face=facingAt(id);open(id)')
+  edit('timer+=dt;player.face=spots[pending][2]', 'timer+=dt;player.face=facingAt(pending)')
+  edit('if(timer>.13){const n=pending;', "if(timer>.13||(pending==='home'&&river?.northLane(player))){const n=pending;")
+  edit("if(player.walk&&!pending&&player.y<293&&player.x>=1339&&player.x<=1529){stop();open('home')",
+    "if(player.walk&&!pending&&(river?river.crossedNorth(player):player.y<293&&player.x>=1339&&player.x<=1529)){stop();if(river)player.face='back';open('home')")
   edit('stride=0,shadow=true,dressed){\n    drawGenesis(c,','stride=0,shadow=true,dressed,ctx=c){\n    drawGenesis(ctx,')
   edit('const footY=(player.y-view.y)', 'river?.constrain(view)\n    const footY=(player.y-view.y)')
   edit(`    c.drawImage(bg,west,north);c.imageSmoothingEnabled=false

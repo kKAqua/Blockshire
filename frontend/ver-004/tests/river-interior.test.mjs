@@ -9,9 +9,11 @@ const source=['core','shops','stalls','smithyard','heritage','inn','workshops','
   .join('\n')
 
 function mount(reduced=false){
-  const buttons=new Set(),fields={},served=[],exits=[]
+  const buttons=new Set(),fields={},served=[],exits=[],camera={}
   const paint={createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),
-    save(){},restore(){},putImageData(){},setTransform(){},translate(){},fillRect(){},clearRect(){},
+    save(){},restore(){},putImageData(){},
+    setTransform(k,b,c,d,x,y){if(k!==1||x||y)Object.assign(camera,{k,x,y})},
+    translate(){},fillRect(){},clearRect(){},
     drawImage(){},beginPath(){},rect(){},fill(){},ellipse(){},stroke(){}}
   function node(){
     const events={}
@@ -37,7 +39,7 @@ function mount(reduced=false){
     for(let i=0;i<n;i++)inside.update(1/30)
     inside.draw(3)
   }
-  return {inside,served,exits,el,advance,scene,env,buttons,body:document.body}
+  return {inside,served,exits,el,advance,scene,env,buttons,camera,body:document.body}
 }
 
 test('all five buildings require an explicit conversation and have a two-way stair and front exit',()=>{
@@ -69,6 +71,64 @@ test('all five buildings require an explicit conversation and have a two-way sta
     assert(!inside.active&&buttons.size===0)
     assert.equal(body.dataset.interior,undefined)
     exits.length=served.length=0
+  }
+})
+
+test('the entrance opens on the full room, eases in and tracks the walk without restarting on stairs',()=>{
+  const {inside,el,advance,camera,env,served}=mount()
+  inside.enter('furnisher')
+  advance(0)
+  const wide=camera.k
+  inside.update(.42)
+  advance(6)
+  assert.equal(camera.k,wide,'a slow first render must not skip the opening view')
+  advance(16)
+  const mid=camera.k
+  advance(25)
+  const {k,x,y}=camera
+  assert(wide<mid&&mid<k&&k>wide*1.5)
+  el('merchant').onclick()
+  advance(14)
+  assert.equal(camera.k,k)
+  assert(Math.hypot(camera.x-x,camera.y-y)>10,'camera should move along with the player')
+  advance()
+  assert.deepEqual(served,['furnisher'])
+  el('stair').onclick()
+  advance()
+  assert(inside.upper&&camera.k>wide*1.5)
+  env.emit('keydown',{code:'Escape'})
+  inside.enter('furnisher')
+  advance(0)
+  assert.equal(camera.k,wide)
+})
+
+test('manual control overrides arrival zoom, 0 restores follow and reduced motion skips the intro',()=>{
+  const {inside,advance,scene,camera,env,buttons}=mount()
+  inside.enter('tailor')
+  advance(0)
+  const wide=camera.k
+  advance(13)
+  scene.emit('wheel',{deltaY:-100})
+  advance(1)
+  const manual=camera.k
+  advance(50)
+  assert.equal(camera.k,manual)
+  env.emit('keydown',{code:'Digit0'})
+  advance(1)
+  assert.equal(camera.k,wide)
+  env.emit('keydown',{code:'Digit0'})
+  advance(45)
+  const reduced=mount(true)
+  reduced.inside.enter('tailor')
+  reduced.advance(0)
+  assert.equal(camera.k,reduced.camera.k)
+  assert(camera.k>manual)
+  scene.width=env.innerWidth=390
+  scene.height=env.innerHeight=844
+  advance(1)
+  for(const b of buttons){
+    const [x,y]=b.style.transform.match(/-?\d+/g).map(Number)
+    assert(!b.hidden&&x>=0&&y>=0&&x+38<=scene.width&&y+38<=scene.height)
   }
 })
 

@@ -53,6 +53,26 @@ test('services, keyboard and deep links follow the actual site transforms across
     assert.equal(m.closest({x,y}),id)
   }
   for(const entry of ['east','west','north','south','benches','bridge','riverfront','woodpath'])check(m.arrival(entry))
+  // Taps on the timber door and the open lane have the same visible approach.
+  const north=m.arrival('north')
+  assert.deepEqual([...north],[1352,345])
+  for(const [x,y] of [[1430,330],[1352,345],[1370,360]]){
+    assert.equal(m.target(x,y,[]),'home')
+    assert.deepEqual([...m.gate(x,y)],[...north])
+  }
+  for(const from of [m.arrival('benches'),...m.sites.map(s=>m.door(s)),[1630,620]]){
+    assert.deepEqual([...m.route(from,north).at(-1)],[...north])
+  }
+  const atGate={x:north[0],y:north[1]}
+  assert.equal(m.closest(atGate),'home')
+  assert.equal(m.farmFacing(atGate),'back')
+  assert(!m.crossedNorth(atGate))
+  assert(m.crossedNorth({x:1352,y:337}))
+  assert(!m.crossedNorth({x:1430,y:318}))
+  assert(!m.northLane({x:1376,y:337}))
+  assert.notEqual(m.closest({x:1430,y:330}),'home')
+  assert.equal(m.farmFacing({x:1120,y:1490}),'front')
+  assert.equal(m.farmFacing(m.objects.home),'left')
   for(const [kind,id] of Object.entries({pool:'wish',board:'news',sign:'home',bin:'discard'})){
     const {x,y}=m.scenery.find(s=>s.kind===kind)
     assert.equal(m.target(x,y,[]),id)

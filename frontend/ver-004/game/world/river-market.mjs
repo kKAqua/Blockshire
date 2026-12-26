@@ -23,9 +23,10 @@ export function bindRiverMarket(map){
   anchor('home',sign,nearest(sign.x+24,sign.y+18),'left')
   objects.wish=pool;actions.set(pool,'wish')
   objects.discard=bin;actions.set(bin,'discard')
-  // These two exits and the stone bridge are part of the underlying banks.
   spots.river=[...nearest(1990,720),'right']
-  const north=nearest(1430,336),south=nearest(1120,1500)
+  // The arch is baked into the ground. Don't snap an obstructed draft exit
+  // to the wrong side of the timber door or to the forge.
+  const north=[1352,345],south=nearest(1120,1500)
   const entries={workshop:'forge',counter:'smith',stalls:'seeds',west:'home',east:'river'}
   const bench=prop('bench')
   const portals={north,south,bridge:[2260,704],riverfront:[2110,716],woodpath:[2990,738],
@@ -35,8 +36,16 @@ export function bindRiverMarket(map){
     if(Array.isArray(target))return nearest(target[0],target[1])
   }
   function gate(x,y){
-    if(y<335&&x>1310&&x<1545)return north
+    if(y<=364&&x>1310&&x<1455)return north
     if(y>1420&&x>1000&&x<1210)return south
+  }
+  // Tapping the arch is generous. Walking or pressing E must be on the path.
+  function northLane(p){
+    return Math.abs(p.x-north[0])<=14&&p.y<=north[1]+10&&map.clear(p.x,p.y,...north)
+  }
+  function crossedNorth(p){return p.y<=north[1]-6&&northLane(p)}
+  function farmFacing(p){
+    return northLane(p)?'back':gate(p.x,p.y)===south?'front':'left'
   }
   function target(x,y,hosts){
     for(const [id,p] of hosts){
@@ -52,7 +61,7 @@ export function bindRiverMarket(map){
     }
   }
   function closest(p){
-    if(gate(p.x,p.y))return 'home'
+    if(northLane(p)||gate(p.x,p.y)===south)return 'home'
     let distance=100,match=''
     for(const [id,[x,y]] of Object.entries(spots)){
       const d=Math.hypot(p.x-x,p.y-y)
@@ -79,7 +88,7 @@ export function bindRiverMarket(map){
       Object.assign(p,{x:u,y:v,custom:true,hidden:!visible(id)})
     }
   }
-  return Object.assign(map,{objects,spots,arrival,target,closest,setHosts,gate,
+  return Object.assign(map,{objects,spots,arrival,target,closest,setHosts,gate,northLane,crossedNorth,farmFacing,
     nextTo:p=>Math.hypot((p.x-pool.x)/238,(p.y-pool.y)/132)<1.32,
     nearBin:p=>Math.hypot(p.x-bin.x,p.y-bin.y)<78,
     spawn:()=>nearest(pool.x+Math.round((Math.random()-.5)*252),pool.y+181+Math.round(Math.random()*28)),
