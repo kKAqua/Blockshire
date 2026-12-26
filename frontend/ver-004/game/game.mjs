@@ -8,7 +8,8 @@ import {statusHud,liveStatus} from './vitality-ui.mjs'
 import {readVitals} from './vitality.mjs'
 import * as talents from '../talents.mjs'
 import {formatEther} from '../ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs'
+import {createHudClock,auditClock} from './rc7-hud-clock.mjs'
+import {clockLabels} from './clock.mjs'
 import {title} from './title.mjs?v=grove4'
 import {createArrival} from './arrival.mjs?v=home5'
 import {discover} from './connect.mjs'
@@ -50,7 +51,7 @@ if(editorMode)window.addEventListener('message',e=>{
 })
 let baseDesign
 let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
-let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
+let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,maintenance,waiting=0,selectedWallet
 function toast(text){
   clearTimeout(toastTimer)
   const el=$('toast')
@@ -314,10 +315,11 @@ function disconnect(){
   $('user').textContent=''
   $('money').textContent=''
   $('toast').hidden=true
-  lastClock=waiting=0
+  waiting=lastVitals=0
+  maintenance=null
+  hudClock.reset()
 }
-function showClock(s){
-  statusHud(s.playing&&!packs?s.vitals:null)
+function showClock(s,frame=s.live||s,quality='live'){
   const clock=$('clock').querySelector('span')
   const control=$('clock'),pic=control.querySelector('img')
   control.disabled=!s.playing
@@ -327,17 +329,20 @@ function showClock(s){
     pic.src='./sprout.svg?v=3'
     return
   }
-  const frame=s.live||s
   const src=weatherIcon(frame.weather,frame.calendar.night)
   if(pic.src!==src)pic.src=src
   const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
-  clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
+  const mark=quality==='estimate'?'~':''
+  clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+mark+pad(Math.floor(minute/60))+':'+pad(minute%60)
   node(clock,'span',' · '+weather[frame.weather],'subtime')
   const labels=clockLabels(frame)
   const line=node(clock,'span',null,'clock-progress')
-  node(line,'span',labels.day,'day-ticks')
-  node(line,'span',labels.chain,'base-height')
-  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
+  node(line,'span',mark+labels.day,'day-ticks')
+  const stale=quality==='stale'
+  const height=node(line,'span',stale?'Syncing…':labels.chain,'base-height')
+  if(stale)height.style.color='#ffcf82'
+  const hint=stale?'Last verified time · Reconnecting · ':mark?'Estimated time · Last verified block · ':''
+  control.title=hint+'Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 let routeGate,badge,lastScout=0,walkOnArrival=false
 function activeTrail(){
@@ -478,7 +483,9 @@ function render(){
   const starter=starterChoice(session)
   showStarter(inGame?starter:null)
   $('dock').hidden=!inGame
-  showClock(s)
+  statusHud(inGame?s.vitals:null)
+  if(inGame&&!practiceOnly)hudClock.pulse(session,true)
+  else {hudClock.reset();showClock(s)}
   if(inGame){
     dispose?.()
     dispose=null
@@ -558,7 +565,7 @@ async function refresh(force=false,key,change,source=dialog){
       else if(dialog&&dialog===source&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
       if(change){c.applied(change);showTrail()}
       if(notice)toast(notice)
-      lastClock=waiting=Date.now()
+      waiting=Date.now()
     }catch(e){
       if(change&&c.changes()===change)throw e
       if(c===session&&ticket===revision)toast(message(e))
@@ -659,7 +666,7 @@ async function start(entry){
     packs=connected.state.playing&&(unopenedBundle(connected.account,j.draws,ownerPacks)||
       !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
     selectedWallet=entry.provider
-    lastClock=waiting=Date.now()
+    waiting=Date.now()
     render()
     if(session.pending()&&session.pending().id!==null)void send()
   }catch(error){
@@ -757,10 +764,23 @@ function select(){
     button(host,'Check again',select,'secondary')
   }
 }
-async function tick(){
+// The read-only clock is independent of transaction, approval and panel
+// locks. Those locks still apply to every gameplay update below.
+const hudClock=createHudClock({paint:showClock,confirmed:(c,s,frame)=>void tick(c,s,frame)})
+function pulse(force=false){
+  if(document.hidden)return
   const c=session
-  if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
-  const s=c.state,now=Date.now()
+  if(!c||!c.state.playing||packs){
+    hudClock.reset()
+    if(c)void tick(c,c.state)
+    return
+  }
+  return hudClock.pulse(c,force)
+}
+
+async function tick(c,s,head){
+  if(c!==session||s!==c.state||document.hidden||review.open||refreshing||maintenance===c||submitting)return
+  const now=Date.now()
   if(!s.playing||packs){
     if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)||repeatTrio(s.journey.draws)?3500:9000)){
       waiting=now
@@ -768,11 +788,10 @@ async function tick(){
     }
     return
   }
-  if(now-lastClock<1750)return
-  lastClock=now
-  clockBusy=true
+  if(!head)return
+  maintenance=c
   try{
-    const frame=await readClock(c,s)
+    const frame=head.blockTag>(s.live||s).blockTag?await auditClock(c,s,head):null
     if(c!==session||s!==c.state||submitting||refreshing)return
     if(frame?.changed){await refresh();return}
     if(frame){
@@ -808,7 +827,7 @@ async function tick(){
       }
       s.live=frame
       showTrail()
-      showClock(s)
+      statusHud(s.vitals)
       world?.update(farmSky(frame))
     }
     const live=s.live||s
@@ -817,13 +836,10 @@ async function tick(){
       await refresh()
     }else if(frame)dialog?.onClock?.(frame)
   }catch{
-    if(c===session){
-      badge?.set('')
-      lastClock=Date.now()+10000
-      toast('Time sync paused. Refresh to reconnect.')
-    }
+    // A slow optional read must not stop the clock or mark a payment as failed.
+    if(c===session&&c.state===s)badge?.set('')
   }
-  finally{clockBusy=false}
+  finally{if(maintenance===c)maintenance=null}
 }
 $('sync').onclick=()=>refresh()
 $('dismiss').onclick=close
@@ -892,8 +908,12 @@ async function boot(){
       $('network').textContent='Base Sepolia'
       $('play').onclick=select
     }
-    if(!practiceOnly)setInterval(tick,2000)
-    if(!practiceOnly)document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()})
+    if(!practiceOnly){
+      setInterval(pulse,500)
+      const resume=()=>pulse(true)
+      document.addEventListener('visibilitychange',resume)
+      for(const event of ['focus','pageshow','online'])window.addEventListener(event,resume)
+    }
   }catch(e){
     playText.textContent='Reload game'
     $('play').onclick=()=>location.reload()
