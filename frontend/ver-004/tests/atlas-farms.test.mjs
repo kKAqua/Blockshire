@@ -23,7 +23,7 @@ test('one selected farm, three open destinations and matching terrain previews',
 })
 
 test('extra farm types reuse scene art without taking over existing hit areas',()=>{
-  const types=[{id:3,name:'Volcano',region:2,x:1080,y:244},{id:4,name:'Cove',region:1,x:418,y:728}]
+  const types=[{id:3,name:'Volcano',region:2,x:1080,y:244},{id:4,name:'Cove',region:1,x:584,y:525}]
   const {places}=plan({owned:owned(0,3),equipped:[0,3],active:3,types})
   const extra=places.filter(p=>p.extra)
   assert.equal(extra.length,2)
@@ -33,7 +33,7 @@ test('extra farm types reuse scene art without taking over existing hit areas',(
   assert.equal(places.find(p=>p.id==='highlands').access,'locked')
   assert.equal(extra[1].access,'locked')
   assert.equal(atlasHit(1080,244,0,places),'farm-3')
-  assert.equal(atlasHit(418,728,0,places),'market')
+  assert.equal(atlasHit(584,525,0,places),'market')
   for(const p of places)assert.equal(atlasHit(p.x,p.y,0,places),p.id)
 })
 
