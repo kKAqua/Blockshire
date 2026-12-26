@@ -12,7 +12,7 @@ import {formatEther} from '../ops/ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=975a01ec41daf4e2'
 import {title} from './title.mjs?v=975a01ec41daf4e2'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=975a01ec41daf4e2'
-import {createArrival} from './arrival.mjs?v=fit-a59b2107b9'
+import {createArrival} from './arrival.mjs?v=south-17fc43f72'
 import {discover} from './connect.mjs?v=975a01ec41daf4e2'
 import {readFailure} from './wallet-reads.mjs?v=975a01ec41daf4e2'
 import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
@@ -23,7 +23,7 @@ import {renderDraw,unopenedBundle} from './draw/index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=975a01ec41daf4e2'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=975a01ec41daf4e2'
 import {scoutChanged} from './ranch.mjs?v=tabs-5eed6bd719'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=tabs-5eed6bd719'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=south-17fc43f72'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=975a01ec41daf4e2'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=975a01ec41daf4e2'
 import {prepareStart} from '../ops/onboarding.mjs?v=975a01ec41daf4e2'
@@ -724,7 +724,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=tabs-v4-closet')
+    const {startPractice}=await import('./editor-training.mjs?v=south-17fc43f72')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=975a01ec41daf4e2')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

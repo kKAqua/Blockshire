@@ -1,10 +1,10 @@
 import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=975a01ec41daf4e2'
-import {foliage} from './world/foliage.mjs?v=975a01ec41daf4e2'
+import {foliage} from './world/foliage.mjs?v=south-17fc43f72'
 
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.
 const W=1536,H=1024
-export const world=new URL('./woodlands-873a94940.webp',import.meta.url).href
+export const world=new URL('./woodlands-17fc43f72.webp',import.meta.url).href
 const houses=['cabin','hall','tree']
 // Farm IDs follow the inventory, not the order of the trails on the map.
 const regions=['plains','coast','highlands']
@@ -13,41 +13,49 @@ const ranches=['windmill','palm','snowpine']
 // Fade the last few paces at both ends. Never draw a line over the treetops.
 const routes={
   plains:[
-    ['M375 675 C338 652 318 642 328 608',331,650,328,608],
-    ['M208 388 Q175 409 211 441',200,397,209,441]
+    ['M576 670 C578 700 518 713 544 747 Q575 773 510 800',548,765,514,797],
+    ['M409 834 Q469 816 442 790',446,815,442,790]
   ],
   highlands:[
-    ['M447 669 Q467 644 475 621 L486 605',464,646,486,605],
-    ['M635 237 Q606 253 632 278',628,241,631,278]
+    ['M600 460 Q639 454 631 425 Q628 410 660 389',637,408,661,389],
+    ['M778 196 Q734 218 784 244',758,218,784,244]
   ],
   coast:[
-    ['M496 726 L642 722 Q719 694 804 722 Q914 744 1006 705',947,719,1006,705],
-    ['M1262 616 Q1205 628 1207 657',1244,619,1207,657]
+    ['M642 528 Q709 517 796 545 Q856 521 920 546 Q1036 579 1092 507',1054,538,1093,507],
+    ['M1308 503 Q1247 515 1256 546',1267,515,1256,546]
   ]
 }
 const destinations=[
-  ['plains','Emerald Plains',239,328,'Northwest · Beside the tavern',
-    [81,349,92,314,133,276,132,262,152,260,155,272,192,259,223,289,282,276,326,290,383,311,405,346,396,373,340,391,215,397,135,382,89,365]],
-  ['highlands','Frostpeak Highlands',708,187,'North · Up the mountain pass',
-    [552,214,561,187,593,148,595,124,616,124,619,134,663,132,702,171,723,155,701,149,725,130,707,108,724,90,751,116,779,89,798,104,769,133,793,156,778,176,781,180,837,197,859,215,852,241,807,264,726,265,644,248,587,234]],
-  ['coast','Sunshore Coast',1305,543,'East · Across the bridge, past the fishmonger',
-    [1154,565,1160,524,1154,507,1195,485,1193,470,1215,469,1220,483,1255,468,1288,503,1324,498,1412,522,1465,565,1444,590,1379,619,1324,630,1250,617,1206,591,1168,578]],
-  ['tavern','Tavern',228,642,'Requests and the official shop',
-    [128,677,128,608,166,588,239,560,267,561,311,600,305,625,328,653,336,682,269,710,210,718,153,699]],
-  ['market','Market',418,728,'The wishing pool and town square',
-    [339,743,351,712,391,695,402,695,387,675,394,666,418,675,442,665,448,675,433,695,471,707,496,731,493,754,464,773,419,782,380,775,349,761]],
-  ['trade','Player market',581,770,'Browse player listings',
-    [503,776,515,755,532,730,558,734,572,725,643,747,650,786,613,813,562,805,521,792]],
-  ['camp','Camp',579,891,'Choose a companion',
-    [469,910,478,886,509,880,527,853,570,844,608,851,630,843,636,815,660,826,661,848,679,851,682,918,624,941,550,949,502,933]],
-  ['forge','Workshop',578,615,'Arrive at the smith’s counter',
-    [491,643,501,609,504,556,535,550,563,533,564,513,594,510,596,533,624,546,638,574,665,592,673,638,645,672,593,706,529,688,526,661],'counter'],
-  ['stalls','Produce stall',272,830,'Visit the produce stand',
-    [195,852,204,823,193,786,229,769,255,793,296,783,326,813,354,826,354,862,275,886,221,873],'stalls'],
-  ['bridge','Stone bridge',725,721,'Cross to the east bank',
-    [647,741,653,683,670,678,675,689,723,683,774,688,779,674,794,679,805,749,777,767,758,750,723,741,698,748,680,765],'bridge'],
-  ['fishery','Fishmonger',894,655,'East bank · Outside the shop',
-    [802,695,808,637,836,628,900,617,905,573,931,573,940,592,974,611,973,630,991,641,978,694,943,713,876,721,826,713],'fishery']
+  ['plains','Emerald Plains',261,817,'South · Through the forest to the plains',
+    [103,844,117,814,145,786,153,780,154,764,167,764,172,750,181,751,183,766,214,754,244,787,272,788,303,767,327,782,337,794,399,816,416,835,412,859,378,878,321,887,268,887,214,877,175,863,128,856]],
+  ['highlands','Frostpeak Highlands',844,153,'Northeast · Up the mountain pass',
+    [709,179,718,150,740,133,740,108,758,108,761,118,801,114,825,146,845,132,827,119,852,110,838,92,852,78,874,99,897,79,912,93,891,112,910,131,900,145,966,164,969,195,938,216,866,222,813,214,761,204,723,193]],
+  ['coast','Sunshore Coast',1345,441,'East · Across the bridge, past the fishmonger',
+    [1220,459,1224,433,1219,413,1257,395,1256,384,1274,384,1276,395,1308,381,1337,410,1375,403,1438,425,1458,449,1450,481,1409,499,1354,508,1304,502,1244,481]],
+  // Published River Market, including the two south shops, the
+  // outdoor tool counter and both awnings. The storehouse is scenery.
+  ['tavern','Tavern',414,409,'The Blue Lantern',
+    [336,435,340,363,391,327,445,325,467,337,469,355,492,372,487,410,497,437,496,454,439,483,383,462]],
+  ['market','Market',584,525,'The wishing pool and town square',
+    [528,525,536,508,568,497,561,479,581,475,588,479,607,472,607,483,596,496,622,504,639,518,637,541,618,555,590,563,549,557,529,542]],
+  ['trade','Player market',633,582,'Browse player listings',
+    [600,600,602,569,640,550,660,558,655,591,637,611,619,611]],
+  ['camp','Camp',739,626,'Choose a companion',
+    [690,643,701,618,723,617,735,598,769,589,782,608,779,638,749,653,716,658]],
+  ['forge','Workshop',717,410,'By the forge entrance',
+    [652,454,656,398,673,388,677,374,704,341,747,355,785,379,781,410,758,438,775,453,741,477,702,473,674,471],'forge'],
+  ['stalls','Produce stall',640,634,'Visit the produce stand',
+    [613,645,616,618,625,607,671,623,664,645,651,665,627,657],'stalls'],
+  ['bridge','Stone bridge',858,543,'Cross to the east bank',
+    [799,558,805,517,815,515,825,520,857,515,895,519,902,512,912,517,918,560,908,575,890,559,857,552,829,565,812,574],'bridge'],
+  ['fishery','Fishmonger',979,477,'East bank · Outside the shop',
+    [911,502,905,472,940,450,938,441,970,408,1023,429,1049,451,1037,470,1052,484,1046,515,992,541,959,533],'fishery'],
+  ['tailor','Clothing Shop',372,553,'At the tailor’s door',
+    [304,586,317,536,314,530,346,496,389,507,431,527,427,549,438,561,430,580,392,607,356,614],'tailor'],
+  ['furnisher','Furniture Shop',495,578,'At the furniture shop entrance',
+    [439,605,445,569,440,550,466,519,527,535,559,555,548,570,563,599,544,615,511,640,475,625],'furnisher'],
+  ['smithyard','Tool Merchant',734,496,'At the workshop counter',
+    [706,507,710,484,743,467,760,477,765,499,740,519,716,516],'counter']
 ].map(([id,label,x,y,hint,edge,gate])=>({id,label,x,y,hint,edge,gate,top:Math.min(...edge.filter((_,i)=>i%2))}))
 
 function slot(n){
@@ -127,8 +135,8 @@ export function rosterFarms(roster,rows=[],homes=housePlan(roster,rows)){
 // Future estates can pin a registered site on the same north-up map. Reserve
 // the painted landmarks and fall back to a clear spot for unplaced sites.
 const clearings=[
-  [1080,244],[525,380],[1050,847],[290,140],[138,495],[845,399],[1280,775],
-  [377,487],[150,132],[905,875],[459,169],[1080,418],[1250,920],[114,930]
+  [1080,244],[574,261],[1050,847],[290,140],[138,495],[729,885],[1280,697],
+  [263,322],[115,190],[905,875],[459,156],[1125,380],[1184,903],[561,903]
 ]
 export function farmPoint(id){
   const p=base[id]

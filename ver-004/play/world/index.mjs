@@ -250,7 +250,7 @@ export function mountWorld(container,initial,interact,onStageError) {
       if(frame!==target||closed)return
       const {hero,house,region,art,cast}=data
       pendingLook=null
-      const arrival=useRoom?'inside-'+shortcut:scene.kind==='market'&&['counter','fishery','bridge','stalls'].includes(gate)?gate:
+      const arrival=useRoom?'inside-'+shortcut:scene.kind==='market'&&['counter','fishery','bridge','stalls','forge','tailor','furnisher'].includes(gate)?gate:
         scene.kind==='market'&&prev?.kind==='workshop'?'workshop':
         !prev&&scene.kind==='market'&&initial.plazaSpot?initial.plazaSpot:
         prev?.kind==='tavern'&&gate==='stairs'?'stairs':gate==='tavern'?'door':''
