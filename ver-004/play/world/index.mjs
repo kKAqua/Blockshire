@@ -1,9 +1,9 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=937e6549f51915aa'
-import {OUTLINES} from '../room-outlines.mjs?v=937e6549f51915aa'
-import {inside} from '../interior.mjs?v=937e6549f51915aa'
-import {ROOM_PLANS} from '../room-plans.mjs?v=937e6549f51915aa'
-import {roomId} from '../vitality.mjs?v=937e6549f51915aa'
-import {spriteChange} from './look.mjs?v=937e6549f51915aa'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=a0150906b67faab4'
+import {OUTLINES} from '../room-outlines.mjs?v=a0150906b67faab4'
+import {inside} from '../interior.mjs?v=a0150906b67faab4'
+import {ROOM_PLANS} from '../room-plans.mjs?v=a0150906b67faab4'
+import {roomId} from '../vitality.mjs?v=a0150906b67faab4'
+import {spriteChange} from './look.mjs?v=a0150906b67faab4'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -167,7 +167,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=937e6549f51915aa').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=a0150906b67faab4').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -244,7 +244,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=2f93f03796b00328',import.meta.url).href
+    frame.src=new URL('scene.html?v=21d6fe3c14654ed1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

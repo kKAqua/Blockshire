@@ -1,4 +1,4 @@
-import {foliage} from './world/foliage.mjs?v=937e6549f51915aa'
+import {foliage} from './world/foliage.mjs?v=a0150906b67faab4'
 
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.

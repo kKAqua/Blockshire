@@ -1,7 +1,7 @@
-import {hasBed} from './furniture.mjs?v=937e6549f51915aa'
-import {renderDrink} from './beer-ui.mjs?v=937e6549f51915aa'
-import {beerPlan} from './beer.mjs?v=937e6549f51915aa'
-import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs?v=937e6549f51915aa'
+import {hasBed} from './furniture.mjs?v=a0150906b67faab4'
+import {renderDrink} from './beer-ui.mjs?v=a0150906b67faab4'
+import {beerPlan} from './beer.mjs?v=a0150906b67faab4'
+import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs?v=a0150906b67faab4'
 
 const show=n=>String(Math.round(n*100)/100)
 const duration=seconds=>seconds>=3600?Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m':

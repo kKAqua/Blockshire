@@ -1,12 +1,12 @@
-import {activeMeal,effectText} from './tavern.mjs?v=937e6549f51915aa'
-import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=937e6549f51915aa'
-import {individual,effective} from './pet-profile.mjs?v=937e6549f51915aa'
-import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=937e6549f51915aa'
-import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=937e6549f51915aa'
+import {activeMeal,effectText} from './tavern.mjs?v=a0150906b67faab4'
+import {animalRecord,animalListing,supportsAnimals,planAnimal,voucherStep,lifetime} from './livestock.mjs?v=a0150906b67faab4'
+import {individual,effective} from './pet-profile.mjs?v=a0150906b67faab4'
+import {checkRules,readBreed,duration,feedingTerms,feeInSeed,checkedWear} from './balance.mjs?v=a0150906b67faab4'
+import {readFeeder,readFeedStock,planFeeder} from './feeding.mjs?v=a0150906b67faab4'
 export {planFeeder}
-import {realms,scoutReady} from './scout.mjs?v=937e6549f51915aa'
-import {renderExpansion} from './expansion.mjs?v=937e6549f51915aa'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=937e6549f51915aa'
+import {realms,scoutReady} from './scout.mjs?v=a0150906b67faab4'
+import {renderExpansion} from './expansion.mjs?v=a0150906b67faab4'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=a0150906b67faab4'
 // Positions in Wildlife are fixed. Position 0 remains empty if its occupant leaves.
 const breeds = ['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const slots = [0,1,2]
