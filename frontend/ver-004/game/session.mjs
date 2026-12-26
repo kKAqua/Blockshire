@@ -17,7 +17,8 @@ import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../onb
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs'
 import {bindPaidDraw,hasMail} from './release.mjs?v=multifarm1'
 import {readBoard} from './board.mjs?v=003rc5'
-import {readFarmRules,readGearRules} from './balance.mjs?v=003rc5'
+import {readFarmRules,disableRuleBatch} from './rule-batch.mjs'
+import {readGearRules} from './balance.mjs?v=003rc5'
 import {validSpeed} from './clock.mjs'
 import {readRanch} from './ranch.mjs?v=003rc5'
 import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc5'
@@ -125,6 +126,7 @@ async function verify(provider, m, c, abi, report) {
       catch(error){
         if(['wallet','temporary'].includes(readFailure(error)))throw error
         grouping=false
+        disableRuleBatch(provider)
       }
     }
     results??=await Promise.all(group.map(tx=>provider.call({...tx,blockTag})))
@@ -201,6 +203,7 @@ async function readAssets(c,a,account,at,active,mint,rows,selection){
 }
 
 export async function loadState(c,a,account,provider,rows,selection,pinnedAt) {
+  const clockReadAt=performance.now()
   const at=pinnedAt??{blockTag:Number(await provider.send('eth_blockNumber',[]))}
   const [active,playingNow,balance,mint] = await Promise.all([
     c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
@@ -221,30 +224,32 @@ export async function loadState(c,a,account,provider,rows,selection,pinnedAt) {
     return {account,active,playing,balance,mint,journey,beer,blockTag:at.blockTag,...setup,...(farmRoster?{farmRoster}:{})}
   }
   if(farmRoster)check(farmRoster.active!==undefined,'No equipped farm. Refresh your farms.')
-  const state=await readBoard(c,a,account,provider,()=>journey,at.blockTag)
+  const pinned=at
+  const farm=journey.draws[2].equipped
+  // The world and the board use the same pinned block. No inventory or
+  // catalogue dependency on the calendar, or extra unpinned latest read.
+  const [state,[calendar,weather],tick,rules,gearRules,speed,wellPeriod]=await Promise.all([
+    readBoard(c,a,account,provider,()=>journey,at.blockTag),
+    c.Homestead.currentWorld(farm,pinned),
+    c.Homestead.gameTick(pinned),readFarmRules(c,pinned,aggregate),readGearRules(c,pinned),
+    c.RoundPolicy.speed(pinned),c.Workshop.wellPeriod(account,pinned)
+  ])
   if(farmRoster)state.farmRoster=farmRoster
   state.account=account
   if(!state.playing)return state
-  const pinned={blockTag:state.blockTag}
-  const farm=state.journey.draws[2].equipped
-  const [tick,rules,gearRules,speed,wellPeriod]=await Promise.all([
-    c.Homestead.gameTick(pinned),readFarmRules(c,pinned),readGearRules(c,pinned),
-    c.RoundPolicy.speed(pinned),c.Workshop.wellPeriod(account,pinned)
-  ])
   state.speed=validSpeed(speed)
   check(wellPeriod>0n,'Invalid well schedule.')
   state.journey.garden.wellPeriod=wellPeriod
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods,mail,meal,vitals,beer]=await Promise.all([
-    c.Homestead.worldAt(farm,tick,pinned),
+  const [ranch,items,goods,mail,meal,vitals,beer]=await Promise.all([
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
     hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),readBeer(c,account,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
+  return Object.assign(state,{clockReadAt,calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
 const txKey=who=>'bs:84532:004-rc7:tx:'+who.toLowerCase()
@@ -512,9 +517,13 @@ export async function connect(wallet, assets, report, changed) {
     await identity()
     report('Checking game contracts…')
     const [mode]=await Promise.all([capability(reads,account),verify(provider,m,c,data.abi,report)])
-    m.monetary=await bindMonetary(c,a,provider,Contract,keccak256)
-    m.paidDraw=await bindPaidDraw(c,a,provider,Contract,keccak256)
-    m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
+    // These bindings have separate parents. Keep all checks and the
+    // shared wallet queue, but don't serialize independent lookups.
+    const [monetary,paidDraw,farmRoster]=await Promise.all([
+      bindMonetary(c,a,provider,Contract,keccak256),bindPaidDraw(c,a,provider,Contract,keccak256),
+      bindFarmRoster(c,a,provider,Contract,keccak256)
+    ])
+    Object.assign(m,{monetary,paidDraw,farmRoster})
     report('Loading your farm…')
     const state=await reload()
     opening=false

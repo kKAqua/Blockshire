@@ -1,17 +1,69 @@
 import {clockFrame,validSpeed} from './clock.mjs'
 
-// Only these two wallet reads are on the HUD's critical path. Pin weather
-// and calendar to the same block. Never infer a Base height from elapsed time.
-export async function sampleClock(c,s,after){
+// Notifications are hints only. Read the selected climate at that exact
+// block, never at "latest" and never from a wall-clock projection.
+export async function sampleClock(c,s,after,hint,checkHeader=false){
   const source=c.clockSource??{provider:c.provider,home:c.c.Homestead}
-  const blockTag=Number(await source.provider.send('eth_blockNumber',[]))
+  let blockTag=hint??Number(await source.provider.send('eth_blockNumber',[]))
+  // Some providers reuse an old block number. Only request the larger
+  // header after a gap, and always read currentWorld at its exact height.
+  if(checkHeader&&blockTag<=after&&c.state===s){
+    const header=await source.provider.send('eth_getBlockByNumber',['latest',false])
+    blockTag=Number(header?.number)
+  }
   if(!Number.isSafeInteger(blockTag)||blockTag<=after||c.state!==s)return null
   const [calendar,weather]=await source.home.currentWorld(s.journey.draws[2].equipped,{blockTag})
-  return clockFrame(s,blockTag,calendar,weather)
+  if(c.state!==s||!validWorld(calendar,weather))return null
+  const frame=clockFrame(s,blockTag,calendar,weather)
+  return frame.tick>=s.tick?frame:null
 }
 
-// Balance and item revision checks are still made on the same pinned head.
-// Neither these nor the character, mail or scout readers can delay painting it.
+// ethers returns a Result with named accessors, not enumerable fields.
+// Keep the tuple intact. Reject incomplete or inconsistent RPC replies.
+function validWorld(cal,weather){
+  if(!cal||typeof cal.dayIndex!=='bigint'||typeof cal.dayBlock!=='bigint')return false
+  const d=cal.dayIndex,t=cal.dayBlock
+  return d>=0n&&t>=0n&&t<900n&&cal.year===d/360n+1n&&cal.dayOfYear===d%360n+1n&&
+    cal.season===d/90n%4n&&cal.dayOfSeason===d%90n+1n&&cal.phase===t/75n&&
+    cal.night===(t>=450n)&&cal.minuteOfDay===(360n+t*1440n/900n)%1440n&&
+    [0,1,2,3].includes(Number(weather))&&weather!=null
+}
+
+// Some injected wallets do not implement subscriptions. The regular poll
+// stays active until notifications arrive, and resumes after any gap.
+export function watchHeads(wallet,notify){
+  if(!wallet?.request||!wallet.on||!wallet.removeListener)return
+  let stopped=false,id
+  function message(event){
+    const data=event?.data
+    if(stopped||!id||event?.type!=='eth_subscription'||data?.subscription!==id)return
+    const raw=data.result?.number
+    if(typeof raw!=='string'||!/^0x[0-9a-f]+$/i.test(raw))return
+    const n=Number(raw)
+    if(Number.isSafeInteger(n)&&n>0)notify(n)
+  }
+  async function release(){
+    if(!id)return
+    try{await wallet.request({method:'eth_unsubscribe',params:[id]})}catch{}
+  }
+  async function subscribe(){
+    try{
+      const key=await wallet.request({method:'eth_subscribe',params:['newHeads']})
+      if(typeof key!=='string'||!key)return
+      id=key
+      if(stopped)return void release()
+      wallet.on('message',message)
+    }catch{void release()}
+  }
+  void subscribe()
+  return ()=>{
+    if(stopped)return
+    stopped=true
+    try{wallet.removeListener('message',message)}catch{}
+    void release()
+  }
+}
+
 export async function auditClock(c,s,head){
   const at={blockTag:head.blockTag},contracts=c.c
   const [rate,balance,items]=await Promise.all([
@@ -22,67 +74,83 @@ export async function auditClock(c,s,head){
   return {...head,speed,changed:speed!==s.speed||balance!==s.rules.revision||items!==s.gearRules.revision}
 }
 
-// The contract starts the day at 06:00, at 900 ticks per day. Briefly
-// interpolate the display if the next read is late. Wait for the actual
-// next day before showing its weather. The result never goes to game logic.
-export function clockDisplay(anchor,elapsed,speed){
-  const calendar=anchor.calendar
-  if(elapsed>=12000)return {frame:anchor,quality:'stale'}
-  const extra=Math.floor(Math.max(0,elapsed)*validSpeed(speed)/2000)
-  if(!extra||(elapsed<2400&&Number(speed)===1))return {frame:anchor,quality:'live'}
-  const dayBlock=Number(calendar.dayBlock)+extra
-  if(dayBlock>=900)return {frame:anchor,quality:'stale'}
-  return {quality:'estimate',frame:{...anchor,calendar:{...calendar,
-    dayBlock:BigInt(dayBlock),minuteOfDay:BigInt((360+Math.floor(dayBlock*1440/900))%1440),
-    night:dayBlock>=450}}}
-}
-
-export function createHudClock({paint,confirmed,now=()=>performance.now(),read=sampleClock}){
-  let link
+export function createHudClock({paint,confirmed,now=()=>performance.now(),read=sampleClock,
+  getWallet=()=>null,visible=()=>true}){
+  let link,unwatch
   function draw(l,t,force=false){
-    const {frame,quality}=clockDisplay(l.anchor,t-l.at,l.state.speed)
-    const stamp=frame.blockTag+'/'+frame.calendar.dayBlock+'/'+quality
+    if(!l.entered||!visible())return
+    const quality=t-l.at>=5000?'stale':'live'
+    const stamp=l.anchor.blockTag+'/'+quality
     if(!force&&stamp===l.stamp)return
     l.stamp=stamp
-    paint(l.state,frame,quality)
+    paint(l.state,l.anchor,quality)
   }
-  function reset(){link=null}
-  function pulse(c,force=false){
+  function reset(){
+    link=null
+    unwatch?.()
+    unwatch=undefined
+  }
+  function pulse(c,force=false,preparing=false){
     const s=c?.state
     if(!s?.playing)return reset()
     const t=now(),base=s.live||s
-    if(link?.state!==s||link.owner!==c){
-      const farm=s.farmRoster?.active??s.journey.draws[2].equipped
-      const keep=link?.owner===c&&link.farm===farm&&link.anchor.blockTag>=base.blockTag
-      link={owner:c,state:s,farm,anchor:keep?link.anchor:base,at:keep?link.at:t,
-        due:keep?link.due:0,active:new Set()}
+    if(link?.owner!==c)reset()
+    const farm=s.farmRoster?.active??s.journey.draws[2].equipped
+    if(link?.state!==s||link.farm!==farm){
+      const keep=link&&link.farm===farm&&link.anchor.blockTag>=base.blockTag
+      link={owner:c,state:s,farm,anchor:keep?link.anchor:base,at:keep?link.at:(base.clockReadAt??t),
+        due:0,active:0,sent:-Infinity,checkAt:0,entered:false}
     }
     const l=link
+    if(!preparing&&!l.entered){
+      l.entered=true
+      unwatch??=watchHeads(getWallet(),n=>{
+        const current=link
+        if(!visible()||current?.owner!==c||!current.entered||current.state!==c.state||
+            n<=Math.max(current.anchor.blockTag,current.pending??0))return
+        current.pending=n
+        void pulse(c)
+      })??(()=>{})
+    }
     draw(l,t,force)
-    // Allow a single recovery probe if a provider callback stalls. Don't
-    // enqueue another request on every repaint or focus event.
-    if(l.active.size>=2||(l.active.size&&t-l.sent<8000)||(!force&&t<l.due)||t-l.sent<350)return
+    // Coalesce bursts; one extra probe can pass a stalled wallet callback.
+    // Neither an old subscription nor a late response can rewind the HUD.
+    if(l.active>=2||(l.active&&t-l.sent<2500))return
+    const hint=l.pending
+    if(!hint){
+      if(!force&&t<l.due)return
+      if(t-l.sent<350&&(t-l.at<5000||l.lastForced))return
+    }
+    l.lastForced=force
+    l.pending=undefined
     l.sent=t
-    l.due=t+2000
-    const token={}
-    l.active.add(token)
+    l.due=t+(hint?3000:1000)
+    l.active++
     const current=()=>link===l&&c.state===s
     async function poll(){
-      let result
-      try{result=await read(c,s,l.anchor.blockTag)}
-      catch{return} // A missed read automatically retries on the next pulse.
-      finally{l.active.delete(token)}
-      if(!current())return
-      if(result&&result.blockTag>l.anchor.blockTag){
-        l.anchor=result
-        l.at=now()
-        draw(l,l.at)
+      try{
+        const checkHeader=!hint&&t-l.at>=3500&&t>=l.checkAt
+        if(checkHeader)l.checkAt=t+4000
+        const result=await read(c,s,l.anchor.blockTag,hint,checkHeader)
+        if(!current())return
+        if(result&&result.blockTag>l.anchor.blockTag&&result.tick>=l.anchor.tick){
+          l.anchor=result
+          l.at=t
+          draw(l,now())
+        }
+        if(l.entered&&visible())confirmed(c,s,l.anchor)
+      }catch{
+        if(current())l.due=Math.min(l.due,now()+750)
+      }finally{
+        l.active--
+        if(current()&&l.pending){
+          if(l.pending<=l.anchor.blockTag)l.pending=undefined
+          else if(visible())void pulse(c)
+        }
       }
-      // Always pass the real sample, even if the HUD is between reads.
-      // The game's busy guards can defer maintenance to the next pulse.
-      confirmed(c,s,l.anchor)
     }
     return poll()
   }
-  return {pulse,reset}
+  return {pulse,reset,prime:c=>pulse(c,false,true),
+    latest:s=>link?.state===s?link.anchor:s.live||s}
 }
