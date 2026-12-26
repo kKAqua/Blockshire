@@ -1,8 +1,8 @@
 import {mealNames} from './tavern.mjs?v=3dbdbf28b02f0a67'
 import {presentOffer} from './rc7-admission.mjs?v=53d8a5661fdd'
-import {node,button,units} from './rc7-panels.mjs?v=0f85a2673a9a'
+import {node,button,units} from './rc7-panels.mjs?v=orchard-031a0ade'
 import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {paymentPlan} from './rc7-session.mjs?v=9d0e2cdd2398'
+import {paymentPlan} from './rc7-session.mjs?v=24fc3de346bf'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
@@ -83,7 +83,7 @@ export function message(error){
   if(Number(error?.code)===-32002)return 'A wallet window is already open. Check your wallet.'
   if(/insufficient funds|insufficient balance for/i.test(error?.message))return 'You need test ETH on Base Sepolia for network fees.'
   if(error?.code==='CALL_EXCEPTION')return 'This action is unavailable. Refresh and check your supplies and timing.'
-  if(error?.pending)return 'Check your previous request in the original wallet before continuing.'
+  if(error?.pending)return 'Checking Base Sepolia automatically. No need to sign again.'
   const text=error?.shortMessage||error?.message||''
   return text.length<160&&/^[A-Z]/.test(text)&&!/(round|manifest|preview|0x|qa-002|[{}<>])/i.test(text)?text:'Could not finish the request. Check Base Sepolia in your wallet and refresh.'
 }
@@ -109,14 +109,21 @@ export function renderAdmission(host,session,send,refresh){
 }
 
 // This dialog belongs to the top-level game, never to a scene or imported artwork.
-export async function checkout(session,plan,refresh,valid){
+export async function checkout(session,plan,refresh,valid,notify=()=>{}){
   const dialog=document.getElementById('review'),host=document.getElementById('reviewBody')
   const prior=session.pending(),unknown=prior&&prior.id===null
+  if(prior&&!unknown){
+    // Read-only continuation. Never treat recovery as approval of a new plan.
+    if(!prior.sync)await session.resume(()=>{})
+    const change=session.changes()
+    if(change&&valid())await refresh(undefined,change)
+    return false
+  }
   if(!prior&&!plan)return false
   const reviewed=prior?null:structuredClone(plan.steps)
   host.replaceChildren()
-  node(host,'h2',prior?'Previous request':plan.title).id='question'
-  node(host,'p',prior?(unknown?'The wallet did not return a receipt. Review its activity and check that no request is still pending before clearing this notice.':'Check the status of your last request. This does not submit it again.'):plan.summary)
+  node(host,'h2',unknown?'Wallet did not return an ID':plan.title).id='question'
+  node(host,'p',unknown?'Check wallet activity before clearing this notice. Nothing will be sent.':plan.summary)
   const roster=session.state?.farmRoster
   if(!prior&&roster?.active!==undefined&&reviewed.some(s=>
       ['Workshop','Homestead','Wildlife','Habitat','FarmBalance','NpcBoard'].includes(s.target)||
@@ -136,7 +143,12 @@ export async function checkout(session,plan,refresh,valid){
   const cancel=e=>e.preventDefault()
   dialog.oncancel=cancel
   dialog.showModal()
-  const show=text=>{if(valid())status.textContent=text}
+  const show=(text,submitted=false)=>{
+    if(!valid())return
+    if(submitted&&dialog.open)dialog.close()
+    if(dialog.open)status.textContent=text
+    else notify(text)
+  }
   const choose=options=>new Promise(resolve=>{
     const finish=value=>{dialog.oncancel=cancel;dialog.onclose=null;actions.replaceChildren();resolve(value)}
     dialog.oncancel=e=>{e.preventDefault();finish(null)}
@@ -147,7 +159,7 @@ export async function checkout(session,plan,refresh,valid){
   try{
     let mode=prior?null:plan.preference
     if(prior){
-      if(!await choose([[unknown?'I checked, nothing is pending':'Check status','check'],['Back',null]]))return false
+      if(!await choose([['I checked, nothing is pending','check'],['Back',null]]))return false
     }else if(plan.starter&&mode==='supported'){
       const list=node(host,'ol')
       for(const step of reviewed)node(list,'li',describe(step,session.a))
@@ -174,18 +186,12 @@ export async function checkout(session,plan,refresh,valid){
       await session.execute(reviewed,mode,show,plan.starter??false)
     }
     done=true
-  }catch(error){
-    if(valid()){
-      status.className='warn'
-      show(message(error))
-      await choose([['Back to game',null]])
-    }
   }finally{
-    if(started&&valid()){
-      show('Updating your game…')
-      await refresh(done&&!prior?plan.farm:undefined)
-    }
-    if(valid())dialog.close()
+    if(valid()&&dialog.open)dialog.close()
+    // Rejections and validation errors have nothing to reread. If a separate
+    // multi-call request stopped part way, refresh only its confirmed prefix.
+    const change=started&&valid()&&session.changes()
+    if(change)await refresh(done&&!prior?plan.farm:undefined,change)
   }
   return done&&!prior
 }

@@ -107,10 +107,10 @@ async function included(wallet, receipt) {
   if (mined.status !== '0x1' || mined.transactionHash?.toLowerCase() !== receipt.transactionHash.toLowerCase() ||
     mined.blockHash?.toLowerCase() !== receipt.blockHash.toLowerCase())
     throw error('The wallet receipt could not be matched to the chain.')
-  return true
+  return mined
 }
 
-async function track(wallet, account, id, {onStatus, timeoutMs=120000, pollMs=2100}) {
+async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, pollMs=2100}) {
   const deadline = Date.now() + timeoutMs
   let failure
   tell(onStatus,'Waiting for confirmation on Base Sepolia…')
@@ -135,6 +135,7 @@ async function track(wallet, account, id, {onStatus, timeoutMs=120000, pollMs=21
           throw error('Missing atomic confirmation. Check wallet activity before continuing.')
         const checks = await Promise.all(receipts.map(r => included(wallet,r)))
         if (checks.every(Boolean)) {
+          if(onMined)await onMined(checks)
           await verifyAccount(wallet,account)
           save(account,null)
           tell(onStatus,'Confirmed on Base Sepolia.')

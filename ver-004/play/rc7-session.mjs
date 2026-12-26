@@ -1,3 +1,5 @@
+import {verifyMinedCall} from './rc7-receipt.mjs?v=c1fa6180031a'
+import {refreshAction} from './rc7-refresh.mjs?v=673685dc88f2'
 import {sameKit} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {ids as toolIds} from './tool-actions.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -18,7 +20,7 @@ import {readBoard} from './board.mjs?v=3dbdbf28b02f0a67'
 import {readFarmRules,readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './rc7-batch.mjs?v=807778e5a3cc'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './rc7-batch.mjs?v=23f193411a56'
 
 const chain = '0x14a34'
 const pins = {
@@ -160,10 +162,7 @@ async function verify(provider, m, c, abi, report) {
   check(validGenesisReceipt(m,receipt),'The game deployment could not be verified.')
 }
 
-export async function loadState(c,a,account,provider,rows,selection) {
-  const at={blockTag:Number(await provider.send('eth_blockNumber',[]))}
-  const [active,playingNow,balance,mint] = await Promise.all([
-    c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
+async function readAssets(c,a,account,at,active,mint,rows,selection){
   const journey=await readOnboarding(c,a,account,at,active)
   // Individual rights may be zero until the founder is reserved in this batch.
   if(active&&!mint&&journey.adminSupply&&c.PaidDraw?.starterLeft&&journey.draws.every(e=>e.state===4))
@@ -198,6 +197,14 @@ export async function loadState(c,a,account,provider,rows,selection) {
     }
     journey.unclaimedFurniture=due
   }
+  return {journey,farmRoster}
+}
+
+export async function loadState(c,a,account,provider,rows,selection,pinnedAt) {
+  const at=pinnedAt??{blockTag:Number(await provider.send('eth_blockNumber',[]))}
+  const [active,playingNow,balance,mint] = await Promise.all([
+    c.Genesis.active(account,at),c.Homestead.canPlay(account,at),c.Seed.balanceOf(account,at),c.RoundPolicy.paused(2,at)])
+  const {journey,farmRoster}=await readAssets(c,a,account,at,active,mint,rows,selection)
   c=farmView(c,account,farmRoster?.active)
   const playing=farmRoster?.active!==undefined?await c.Homestead.canPlay(account,at):playingNow
   if(!playing) {
@@ -241,14 +248,29 @@ export async function loadState(c,a,account,provider,rows,selection) {
 }
 
 const txKey=who=>'bs:84532:004-rc7:tx:'+who.toLowerCase()
+// Persist only the hash, target and commitment to the reviewed calldata.
+// A request recovered after a reload is never used to submit further calls.
 const last=new Map()
-function rememberTx(account,hash) {
-  if(hash)last.set(account,hash)
+function rememberTx(account,hash,call){
+  const record=hash?{hash,expected:{to:call.to,digest:keccak256(call.data)}}:null
+  if(record)last.set(account,record)
   else last.delete(account)
-  try {hash?localStorage.setItem(txKey(account),hash):localStorage.removeItem(txKey(account))}catch{}
+  try{
+    if(record)localStorage.setItem(txKey(account),JSON.stringify(record))
+    else localStorage.removeItem(txKey(account))
+    last.delete(account)
+  }catch{}
 }
-function lastTx(account) {
-  try {return localStorage.getItem(txKey(account)) || last.get(account)}catch{return last.get(account)}
+function lastTx(account){
+  if(last.has(account))return last.get(account)
+  try{
+    const raw=localStorage.getItem(txKey(account))
+    if(/^0x[0-9a-f]{64}$/i.test(raw))return {hash:raw}
+    const record=JSON.parse(raw)
+    if(/^0x[0-9a-f]{64}$/i.test(record?.hash)&&/^0x[0-9a-f]{40}$/i.test(record.expected?.to)&&
+      /^0x[0-9a-f]{64}$/i.test(record.expected?.digest))return record
+  }catch{}
+  return null
 }
 
 export async function connect(wallet, assets, report, changed) {
@@ -281,25 +303,77 @@ export async function connect(wallet, assets, report, changed) {
     check(!closed && Number(id)===84532 && accounts?.[0] && getAddress(accounts[0])===account,
       'The account or network changed. Reconnect your wallet.')
   }
-  const pending=()=>pendingBatch(account) || (lastTx(account)?{hash:lastTx(account)}:null)
-  async function receipt(hash,expected) {
-    const receipt=await provider.waitForTransaction(hash,1,120000)
-    check(receipt,'Check the pending transaction in your wallet.')
-    if(expected){
-      const mined=await provider.getTransaction(hash)
-      check(mined?.hash===hash && receipt.hash===hash && mined.blockHash===receipt.blockHash &&
-        mined.from===account && mined.chainId===84532n && mined.to===expected.to && mined.data===expected.data &&
-        mined.value===0n,'Wallet activity differs from the reviewed transaction. Check your wallet.')
+  let flight,dirty
+  const pending=()=>pendingBatch(account)||lastTx(account)||(dirty?{sync:true}:null)
+  const changes=()=>dirty
+  const applied=change=>{if(dirty===change)dirty=undefined}
+  // Hold the affected reads until they succeed. A slow node neither unlocks
+  // a duplicate write nor turns an already confirmed call into a new request.
+  function confirmed(id,blockNumber){
+    const plan=flight?.id===id?flight:null
+    flight=undefined
+    if(!plan&&blockNumber<=session.state.blockTag)return
+    dirty={blockNumber:Math.max(dirty?.blockNumber??0,blockNumber),
+      steps:plan?[...(dirty?.steps??[]),...plan.steps]:[],farm:plan?.farm}
+  }
+  async function canonical(height,hash){
+    check(Number.isSafeInteger(height)&&height>0&&/^0x[0-9a-f]{64}$/i.test(hash)&&
+      (await provider.getBlock(height))?.hash?.toLowerCase()===hash.toLowerCase(),
+      'Waiting for a matching Base Sepolia block.')
+  }
+  async function receipt(record){
+    const {hash,expected}=record
+    for(let i=0;i<8&&!closed;i++){
+      if(i)await new Promise(r=>setTimeout(r,1050))
+      if(closed)break
+      const r=await provider.getTransactionReceipt(hash)
+      if(!r||r.hash.toLowerCase()!==hash.toLowerCase())continue
+      const [transaction]=await Promise.all([provider.getTransaction(hash),canonical(r.blockNumber,r.blockHash)])
+      if(!transaction||transaction.blockHash!==r.blockHash)continue
+      await identity()
+      if(r.status===0){
+        if(lastTx(account)?.hash===hash)rememberTx(account,null)
+        flight=undefined
+        throw Error('The transaction reverted. No game changes were applied.')
+      }
+      try{verifyMinedCall({transaction,receipt:r,hash,account,expected})}
+      catch(e){
+        // This hash has a definitive result, but does not prove the reviewed
+        // action. Do not credit it or keep polling it indefinitely.
+        if(e.code==='CALL_MISMATCH'&&lastTx(account)?.hash===hash)rememberTx(account,null)
+        flight=undefined
+        throw e
+      }
+      if(lastTx(account)?.hash===hash)rememberTx(account,null)
+      confirmed(hash,r.blockNumber)
+      return
     }
-    rememberTx(account,null)
-    check(receipt.status===1,'Transaction failed. Refresh before retrying.')
+    throw Object.assign(Error('Waiting for Base Sepolia.'),{pending:true})
+  }
+  function batchOptions(onStatus,steps){
+    let id=pendingBatch(account)?.id,blockNumber
+    return {onStatus,timeoutMs:10000,pollMs:1200,
+      onId:value=>{
+        id=value
+        flight={id,steps,farm:session.state.farmRoster?.active}
+        onStatus('Confirming on Base Sepolia…',true)
+      },
+      onMined:async receipts=>{
+        await Promise.all(receipts.map(r=>canonical(Number(r.blockNumber),r.blockHash)))
+        blockNumber=Math.max(...receipts.map(r=>Number(r.blockNumber)))
+        await identity()
+      },
+      finish:()=>confirmed(id,blockNumber)}
   }
   async function resume(onStatus){
     await identity()
     const p=pending()
-    if(p?.hash)return receipt(p.hash)
-    if(p?.id)return resumeBatch(wallet,account,p.id,{onStatus})
-    if(p)return acknowledgeUnknown(account)
+    if(p?.hash)return receipt(p)
+    if(p?.id){
+      const options=batchOptions(onStatus)
+      await resumeBatch(wallet,account,p.id,options)
+      options.finish()
+    }else if(p?.id===null)return acknowledgeUnknown(account)
   }
   async function execute(steps,mode,onStatus,starter=false) {
     await identity()
@@ -341,11 +415,13 @@ export async function connect(wallet, assets, report, changed) {
         for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }
-      await checkFarmIntent(c,account,selected,routed,provider)
-      await verifyTargets(a,m,steps,provider,keccak256)
+      await Promise.all([checkFarmIntent(c,account,selected,routed,provider),
+        verifyTargets(a,m,steps,provider,keccak256)])
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
-      return sendBatch(wallet,account,calls,{onStatus,expectedCapability:mode})
+      const options=batchOptions(onStatus,steps)
+      await sendBatch(wallet,account,calls,{...options,expectedCapability:mode})
+      return options.finish()
     }
     let expectedRoster=selected
     for(const [i,call] of calls.entries()){
@@ -357,8 +433,8 @@ export async function connect(wallet, assets, report, changed) {
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
-      await checkFarmIntent(c,account,expectedRoster,routed.slice(i),provider)
-      await verifyTargets(a,m,steps.slice(i),provider,keccak256)
+      await Promise.all([checkFarmIntent(c,account,expectedRoster,routed.slice(i),provider),
+        verifyTargets(a,m,steps.slice(i),provider,keccak256)])
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
       onStatus('Confirm action '+(i+1)+' of '+steps.length+' in your wallet.')
@@ -366,14 +442,15 @@ export async function connect(wallet, assets, report, changed) {
       if(relay)tx.gas='0x2625a0'
       const hash=await req('eth_sendTransaction',[tx])
       check(/^0x[0-9a-f]{64}$/i.test(hash),'Check your wallet activity before continuing.')
-      rememberTx(account,hash)
-      onStatus('Waiting for confirmation '+(i+1)+' of '+steps.length+'…')
-      await receipt(hash,call)
+      flight={id:hash,steps:[steps[i]],farm:selected?.active}
+      rememberTx(account,hash,call)
+      onStatus('Confirming on Base Sepolia…',i===calls.length-1)
+      await receipt({hash,expected:call})
       if(starter && target==='Homestead' && method==='equip' && expectedRoster)
         expectedRoster={...expectedRoster,character:Number(args[1])}
     }
   }
-  async function reload(key){
+  async function reload(key,change){
     await identity()
     const selected=session?.state?.farmRoster
     const selection={key:key??selected?.active,strict:key!==undefined,previous:session?.state?.journey?.draws}
@@ -384,7 +461,43 @@ export async function connect(wallet, assets, report, changed) {
       if(!c.Furniture)m.furniture=await bindFurniture({c,a,provider},data.furniture,Contract,keccak256,at)
       check(!!m.apparel===!!m.furniture,'The two inventory collections are not both installed.')
     }
-    const next=await loadState(c,a,account,provider,data.rows,selection)
+    let at,next
+    const state=session?.state
+    if(change&&state){
+      const lastHeight=Math.max(state.live?.blockTag??0,state.blockTag)
+      const blockTag=Math.max(Number(await provider.send('eth_blockNumber',[])),change.blockNumber??0,lastHeight)
+      check(Number.isSafeInteger(blockTag)&&blockTag>0,'Missing confirmation block.')
+      at={blockTag}
+      const header=await provider.getBlock(blockTag)
+      check(header?.hash,'Waiting for the confirmed block.')
+      if((key===undefined||key===selected?.active)&&
+        (change.farm===undefined||change.farm===selected?.active)){
+        async function refreshOwnership(prior){
+          const [active,mint]=await Promise.all([c.Genesis.active(account,at),c.RoundPolicy.paused(2,at)])
+          if(active!==prior.active)return null
+          const {journey,farmRoster}=await readAssets(c,a,account,at,active,mint,data.rows,selection)
+          const view=farmView(c,account,farmRoster?.active)
+          const playing=await view.Homestead.canPlay(account,at)
+          // A new world needs its own garden, rules, tools and livestock.
+          if(playing!==prior.playing||farmRoster?.active!==selected?.active||
+             journey.draws?.some((e,i)=>e.equipped!==prior.journey.draws?.[i].equipped||
+                e.equippedToken!==prior.journey.draws?.[i].equippedToken))return null
+          if(prior.journey.garden)journey.garden=prior.journey.garden
+          const updated={...prior,journey,farmRoster,mint,blockTag}
+          if(!playing&&active&&!mint&&farmRoster&&journey.draws?.every(e=>e.state===4)){
+            const [[,,categories,actions,enabled],...claimed]=await Promise.all([
+              c.NpcBoard.npcs(2n,at),...toolIds.map(id=>c.Workshop.claimed(account,id,at))])
+            updated.npcs=[{id:2n,categories,actions,enabled}]
+            updated.tools=toolIds.map((id,i)=>({id,claimed:claimed[i]}))
+          }
+          return updated
+        }
+        next=await refreshAction({refreshOwnership,c:farmView(c,account,selected?.active),a,account,state,
+          rows:data.rows,at,steps:change.steps,scope:change.scope,selection,provider})
+      }
+      if(!next)next=await loadState(c,a,account,provider,data.rows,selection,at)
+      await canonical(blockTag,header.hash)
+    }else next=await loadState(c,a,account,provider,data.rows,selection)
     await identity()
     return next
   }
@@ -397,18 +510,6 @@ export async function connect(wallet, assets, report, changed) {
     m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
     report('Loading your farm…')
     const state=await reload()
-    // A relay may have confirmed a previous single call before the old UI
-    // could match its outer sender. Only clear mined requests already
-    // covered by this account's freshly read snapshot. Never resend them.
-    const priorHash=lastTx(account)
-    if(priorHash&&/^0x[0-9a-f]{64}$/i.test(priorHash)){
-      try{
-        const prior=await provider.getTransactionReceipt(priorHash)
-        if(prior?.status===1&&prior.hash.toLowerCase()===priorHash.toLowerCase()&&
-          prior.blockNumber<=state.blockTag&&(await provider.getBlock(prior.blockNumber))?.hash===prior.blockHash&&
-          lastTx(account)===priorHash)rememberTx(account,null)
-      }catch{ /* Keep the existing explicit status check if the read fails. */ }
-    }
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
@@ -419,7 +520,7 @@ export async function connect(wallet, assets, report, changed) {
     }
     // 'ready' requires a wallet upgrade. Never propose changing account type.
     session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
-      a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish}
+      a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
     return session
   }catch(e){close();throw e}
 }
