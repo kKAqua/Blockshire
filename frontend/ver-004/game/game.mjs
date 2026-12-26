@@ -58,7 +58,22 @@ function toast(text){
   el.hidden=false
   toastTimer=setTimeout(()=>el.hidden=true,5600)
 }
+// Keep status visible inside an open sheet, without a second blocking dialog.
+function notice(text){
+  if(!panel.open)return toast(text)
+  let el=$('requestStatus')
+  if(!el){
+    el=node(panel,'p',null,'muted')
+    el.id='requestStatus'
+    el.setAttribute('role','status')
+    $('body').before(el)
+  }
+  clearTimeout(el.timer)
+  el.textContent=text
+  el.timer=setTimeout(()=>el.remove(),5400)
+}
 function close(){
+  $('requestStatus')?.remove()
   dialog=null
   if(panel.open)panel.close()
   $('body').replaceChildren()
@@ -212,6 +227,11 @@ function open(section,detail={}){
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
     send:plan=>valid()&&send(plan),perform,performMany}
+  if(section==='plot'&&current?.state.playing&&current.state.journey.garden.plots[detail.plot]?.used)
+    ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:{plot:detail.plot}})
+  if(section==='pen'&&current?.state.playing&&current.state.ranch.pens[detail.pen]?.locked===false)
+    ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:{pen:detail.pen}})
+  if(section==='camp'&&current?.state.playing)ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:'camp'})
   if(section==='release')page.onBack=()=>open('wish')
   if(section==='vitals'){
     if(!current?.state.playing||!current.state.vitals)return close()
@@ -262,6 +282,8 @@ async function repeatPack(pool){
   }catch(e){if(current===session)toast(message(e))}
 }
 function disconnect(){
+  clearTimeout(retryTimer)
+  retryCount=0
   showStarter(null)
   stopDecorating()
   pendingPool=false;lastMail=0
@@ -498,7 +520,7 @@ function render(){
       if(current.firstArrival){
         if(refreshing)return
         const prior=current.state
-        await refresh()
+        await refresh(false,undefined,{scope:'starter'})
         if(session!==current||submitting||current.state===prior)return
         if(!starterDelivered(current.state)){
           toast('Starter items are not verified yet. Check your bag and refresh. No new payment is needed.')
@@ -516,7 +538,7 @@ function render(){
   })
   showTrail()
 }
-async function refresh(force=false,key){
+async function refresh(force=false,key,change,source=dialog){
   const c=session
   if(!c||(!force&&submitting))return
   if(refreshing&&!force)return refreshing
@@ -524,18 +546,21 @@ async function refresh(force=false,key){
   $('sync').disabled=true
   refreshing=(async()=>{
     try{
-      const next=await c.reload(key)
+      const next=await c.reload(key,change)
       if(c!==session||ticket!==revision)return
+      if(next===c.state){if(change)c.applied(change);return}
       const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
       c.state=next
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&dialog===source&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      if(change){c.applied(change);showTrail()}
       if(notice)toast(notice)
       lastClock=waiting=Date.now()
     }catch(e){
+      if(change&&c.changes()===change)throw e
       if(c===session&&ticket===revision)toast(message(e))
     }finally{
       if(ticket===revision){refreshing=null;$('sync').disabled=false}
@@ -543,12 +568,30 @@ async function refresh(force=false,key){
   })()
   return refreshing
 }
+let retryTimer,retryCount=0
+function retryConfirmation(c){
+  clearTimeout(retryTimer)
+  const p=c.pending()
+  if(!p||p.id===null||session!==c){retryCount=0;return}
+  retryTimer=setTimeout(()=>{
+    if(session!==c||!c.pending()||c.pending().id===null)return
+    if(submitting||refreshing)retryConfirmation(c)
+    else void send()
+  },Math.min(12000,1200*2**Math.min(4,retryCount++)))
+}
 async function send(plan){
-  if(submitting||!session)return false
-  submitting=true
+  if(!session)return false
+  if(submitting){notice('Checking your wallet and Base Sepolia. No need to sign again.');return false}
   const c=session
+  if(refreshing)await refreshing
+  if(session!==c||submitting)return false
+  submitting=true
+  const recovering=c.pending(),source=dialog
   try{
-    const ok=await checkout(c,plan,key=>refresh(true,key),()=>session===c)
+    const ok=await checkout(c,plan,(key,change)=>refresh(true,key,change,source),()=>session===c,notice)
+    if(c!==session)return false
+    if(ok)notice('Confirmed on Base Sepolia.')
+    else if(recovering&&recovering.id!==null&&!c.pending())notice('Wallet activity checked. Your game is up to date.')
     if(ok&&session===c&&plan.steps?.some(t=>t.method==='scout')&&dialog?.detail?.trail){
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
         panel.animate([{opacity:0},{opacity:1}],{duration:520})
@@ -559,11 +602,17 @@ async function send(plan){
     if(ok&&c===session&&c.mode==='ready'&&selectedWallet)c.mode=await capability(selectedWallet,c.account)
     return ok
   }catch(e){
-    if(session===c){if(review.open)review.close();toast(message(e))}
+    if(session===c){
+      if(review.open)review.close()
+      const prior=c.pending()
+      notice(prior?.sync?'Confirmed. Retrying the affected game data…':
+        prior?.id||prior?.hash?'Still confirming automatically. No need to sign again.':message(e))
+    }
     return false
   }finally{
     if(session===c){
       submitting=false
+      retryConfirmation(c)
       if(!panel.open)world?.focus()
     }
   }
@@ -612,7 +661,7 @@ async function start(entry){
     selectedWallet=entry.provider
     lastClock=waiting=Date.now()
     render()
-    if(session.pending())await send()
+    if(session.pending()&&session.pending().id!==null)void send()
   }catch(error){
     disconnect()
     const host=sheet('Connect wallet')
@@ -715,7 +764,7 @@ async function tick(){
   if(!s.playing||packs){
     if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)||repeatTrio(s.journey.draws)?3500:9000)){
       waiting=now
-      await refresh()
+      await refresh(false,undefined,{scope:'draws'})
     }
     return
   }
@@ -734,7 +783,7 @@ async function tick(){
         if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
           // A passive debit is routine. Keep open panels, drafts and scroll
           // position intact. An increase can mean food or a meal was consumed.
-          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)return await refresh()
+          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)return await refresh(false,undefined,{scope:'vitals'})
         s.vitals=next
       }
       if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){
@@ -754,13 +803,13 @@ async function tick(){
           lastScout=now
           const changed=await scoutChanged(c,frame)
           if(c!==session||s!==c.state||submitting||refreshing||review.open)return
-          if(changed||boundary)return await refresh()
+          if(changed||boundary)return await refresh(false,undefined,{scope:'camp'})
         }
       }
       s.live=frame
       showTrail()
       showClock(s)
-      world?.update({night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather]})
+      world?.update(farmSky(frame))
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&
