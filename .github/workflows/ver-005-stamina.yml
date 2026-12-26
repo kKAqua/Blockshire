@@ -17,6 +17,8 @@ jobs:
         with:
           version: v1.11.0
           cache: false
+      - name: Verify repository links, version archives and deployment records
+        run: node scripts/check-repository.mjs
       - name: Check the contract, player, Editor and Dashboard together
         run: node scripts/ver-005/check.mjs
   watering:
