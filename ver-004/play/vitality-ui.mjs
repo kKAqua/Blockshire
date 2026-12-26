@@ -1,3 +1,4 @@
+import {panelTabs} from './panel-tabs.mjs?v=tabs-5eed6bd719'
 import {hasBed} from './furniture.mjs?v=975a01ec41daf4e2'
 import {renderDrink} from './beer-ui.mjs?v=975a01ec41daf4e2'
 import {beerPlan} from './beer.mjs?v=975a01ec41daf4e2'
@@ -74,7 +75,7 @@ export function awayPreview(v){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
+export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -85,6 +86,8 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   if(st.blocked)effects.push('Rest or eat before opening new plots or pens. You can always care for your farm.')
   make(host,'strong',(v.sleeping?'Sleeping · ':'')+st.energy+' · '+st.hunger)
   if(effects.length)make(host,'small',effects.join(' · '),st.blocked?'warn':'muted')
+  const {panes}=panelTabs(host,[['rest','Rest'],['food','Food'],['stats','Recovery']],{
+    label:'Character status',initial:detail.statusTab,onChange:key=>{detail.statusTab=key}})
   const home=roomId(house),name=roomName(house)
   const asleep=v.sleeping
   const natural=v.stamina>=100*r[0]?'Stamina full.':st.rate?show(3600*st.rate/(10000*(v.period??r[2])))+' stamina/hour at rest.':'Natural recovery paused. Sleep or eat to recover.'
@@ -92,9 +95,9 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   const left=duration(Math.max(0,v.fullAt-nowSeconds()))
   const note=asleep?roomName(v.house)+' · '+left+' remaining. Rest ends automatically.':
     natural+(bed?' '+name+' · '+speed+' stamina/hour in bed.':' Place a bed in this bedroom to sleep.')
-  const text=make(host,'p',note,'study-note')
-  const loss=make(host,'small',satietyNote(v),'muted')
-  const controls=make(host,'div',null,'actions study-controls')
+  const text=make(panes.rest,'p',note,'study-note')
+  const loss=make(panes.stats,'small',satietyNote(v),'muted')
+  const controls=make(panes.rest,'div',null,'actions study-controls')
   const valid=()=>host.isConnected
   let pending=false
   const run=async(method,index,n)=>{
@@ -111,11 +114,11 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   }
   if(sceneId!==home&&(!asleep||v.house===house))button(controls,bed?'Go to bed':'Go to bedroom',()=>travel(home),false)
   button(controls,'Visit tavern',()=>travel('tavern'))
-  make(host,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
+  make(panes.rest,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
     'Rest and hunger continue offline. Working or eating wakes you up.','muted')
-  make(host,'h3','Food in your bag')
-  const updateBeer=renderDrink(host,{rows,beer,paused,vitals:v,drink:()=>run('drinkBeer')})
-  const list=make(host,'div',null,'vital-food')
+  make(panes.food,'h3','Food in your bag')
+  const updateBeer=renderDrink(panes.food,{rows,beer,paused,vitals:v,drink:()=>run('drinkBeer')})
+  const list=make(panes.food,'div',null,'vital-food')
   const limits=[]
   for(const [i,id] of foodIds.entries()){
     const available=stock(i)
@@ -137,9 +140,9 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
     }
     button(item,'Eat',()=>run('eat',i,quantity),false)
   }
-  make(host,'small','Eating consumes each item. Extra points above your maximum are lost. Get produce at the market or milk in the tavern.','muted')
-  const learn=make(host,'details')
-  make(learn,'summary','Work and recovery')
+  make(panes.food,'small','Eating consumes each item. Extra points above your maximum are lost. Get produce at the market or milk in the tavern.','muted')
+  const learn=panes.stats
+  make(learn,'h3','Work and recovery')
   const forecast=make(learn,'p',awayPreview(v),'study-note')
   forecast.hidden=!forecast.textContent
   make(learn,'p','Your wallet shares both bars across all characters and farms. Swapping equipment never refills them. Only work costs stamina. It can also drain satiety to zero.','muted')
@@ -188,6 +191,6 @@ export function liveStatus(host,ctx,sceneId){
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
-  ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals')})
+  const update=statusPanel(host,{detail:ctx.detail,v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
+  ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals',ctx.detail)})
 }

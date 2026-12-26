@@ -51,7 +51,7 @@ export function view(e,seen,paused=false,repeatOwner=false){
   const operation=drawOp(e,paused)
   if(featured!=null){
     const equippedHere=equipped===featured
-    const status=state===3?'Claim card':equippedHere?'Equipped':e.managed?'Manage in Bag':'Equip '+label
+    const status=state===3?'Claim card':equippedHere?'Equipped':e.managed?'Manage in Wardrobe':'Equip '+label
     return {featured,status,operation:operation??equipOp(e,featured)}
   }
   if(state===2){

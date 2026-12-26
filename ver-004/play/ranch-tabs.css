@@ -1,0 +1,28 @@
+#body .camp-pets{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));align-items:start}
+#body .camp-pets article{text-align:center;gap:7px;padding:12px}
+#body .camp-pets img{height:75px;width:82px}
+.camp-pets strong,.camp-visit strong{color:var(--gold)}
+.camp-pets .ranch-notes[open]{text-align:left}
+.camp-pets .ranch-notes summary{text-align:center}
+.camp-pets button+button{margin-top:2px}
+.camp-visit .row:last-of-type{justify-content:space-between}
+#body .ranch-switch summary{padding:3px 0}
+#body .ranch-switch[open] summary{margin-bottom:8px}
+#body .care-pane .ranch-water{justify-content:start;min-height:34px;font-size:15px}
+#body .care-pane .breed-card{gap:5px;padding:9px}
+#body .care-pane .ranch-adopt{padding:3px 0}
+#body .ranch-adopt small{margin-right:auto}
+#body .ranch-adopt button{flex:1 1 160px}
+#body .ranch-animal{order:1;border-top:1px solid var(--line);margin-top:auto}
+#body .ranch-animal small{display:block}
+#body .ranch-animal button{width:100%;margin-top:8px;font-size:15px}
+#body .care-pane .pen-spots{align-items:start}
+#body .ranch-chicken{gap:7px}
+.ranch-chicken .study-controls:empty{display:none}
+.ranch-chicken .ranch-notes[open] .study-controls{margin-top:8px}
+@media(max-width:450px){
+  #body .camp-pets{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #body .camp-pets article{padding:9px;font-size:14px}
+  #body .camp-pets button{padding:8px 4px}
+  #body .care-pane .ranch-adopt button{flex-basis:100%}
+}

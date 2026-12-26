@@ -146,7 +146,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     bindings.delete(key)
   }
   function bind(key,token){
-    check(equipped.has(key),'Equip this farm in your bag first.')
+    check(equipped.has(key),'Equip this farm in Wardrobe first.')
     check(available(token,key),'Choose a house that is not already in use.')
     if(bindings.get(key)!==token)disconnectHouse(key)
     bindings.set(key,token)
@@ -185,8 +185,8 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     focus()
   }
   function select(key){
-    check(equipped.has(key),'Equip this farm in your bag first.')
-    check(bindings.has(key),'Assign a house to this farm in your bag first.')
+    check(equipped.has(key),'Equip this farm in Wardrobe first.')
+    check(bindings.has(key),'Assign a house to this farm in Wardrobe first.')
     check(character!=null,'Equip a character to play.')
     active=key
   }
@@ -222,7 +222,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   function buyRename(quote,name){
     const current=previewRename()
     check(current&&current.id===quote?.id,'Equip the quoted character before renaming.')
-    check(current.name,'Name this character for free in your profile first.')
+    check(current.name,'Name this character for free in Wardrobe first.')
     check(current.fee>0n,'Paid renaming is disabled.')
     check(quote.fee===current.fee&&quote.name===current.name,'The name or fee changed. Review the new terms.')
     validateName(name)

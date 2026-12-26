@@ -5,7 +5,7 @@ import {renderWardrobe} from './wardrobe.mjs?v=975a01ec41daf4e2'
 import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=975a01ec41daf4e2'
 import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=975a01ec41daf4e2'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=975a01ec41daf4e2'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=975a01ec41daf4e2'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=tabs-5eed6bd719'
 import {readVitals} from './vitality.mjs?v=975a01ec41daf4e2'
 import * as talents from '../ops/talents.mjs?v=975a01ec41daf4e2'
 import {formatEther} from '../ops/ethers.min.js'
@@ -15,15 +15,15 @@ import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGe
 import {createArrival} from './arrival.mjs?v=fit-a59b2107b9'
 import {discover} from './connect.mjs?v=975a01ec41daf4e2'
 import {readFailure} from './wallet-reads.mjs?v=975a01ec41daf4e2'
-import {activity,renderJournal} from './journal.mjs?v=975a01ec41daf4e2'
+import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
 import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=efc6b4ba643d1b43'
 import {capability} from './batch.mjs?v=975a01ec41daf4e2'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=975a01ec41daf4e2'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=975a01ec41daf4e2'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=975a01ec41daf4e2'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=975a01ec41daf4e2'
-import {scoutChanged} from './ranch.mjs?v=975a01ec41daf4e2'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=975a01ec41daf4e2'
+import {scoutChanged} from './ranch.mjs?v=tabs-5eed6bd719'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=tabs-5eed6bd719'
 import {checkout,message,renderAdmission} from './checkout.mjs?v=975a01ec41daf4e2'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=975a01ec41daf4e2'
 import {prepareStart} from '../ops/onboarding.mjs?v=975a01ec41daf4e2'
@@ -31,8 +31,8 @@ import {repeatOperation} from './repeat.mjs?v=975a01ec41daf4e2'
 
 import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=975a01ec41daf4e2'
-import {showWish} from './plaza-wish.mjs?v=975a01ec41daf4e2'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=975a01ec41daf4e2'
+import {showWish} from './plaza-wish.mjs?v=tabs-5eed6bd719'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=tabs-5eed6bd719'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -41,7 +41,7 @@ const playText=$('play').querySelector('span')
 const arrival=createArrival()
 const panel=$('panel')
 const review=$('review')
-let pendingPool=false,lastMail=0
+let pendingPool=false,lastMail=0,inspectCharacter
 let packs=false,lesson,editorVisible=true
 if(editorMode)window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent||parent===window)return
@@ -74,6 +74,7 @@ function sheet(name,section=""){
   const host=node($('body'),'div',null,'stack')
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
+  $('body').scrollTop=0
   return host
 }
 function travel(id,gate){
@@ -100,13 +101,13 @@ function farmActions(current,valid){
       summary:'Leave the world. Your farm and house assignments stay in place. Crops grow and animals keep aging. Equip a character again to manage them.',
       steps:[{target:'Homestead',method:'unequip',args:[0]}]}),
     equipFarm:(id,house)=>house==null?
-      edit('addFarm',[id],'Equip farm #'+id,'Assign a house in your bag to enter this farm.'):
+      edit('addFarm',[id],'Equip farm #'+id,'Assign a house in Wardrobe to enter this farm.'):
       edit('addWithHouse',[id,house],'Equip farm #'+id,'Assign house #'+house+' to this farm. Each farm needs its own house.'),
     replaceFarm:(id,house,key=current.state.farmRoster.active)=>edit('replaceWithHouse',[key,id,house],
       'Replace farm #'+key,'Equip farm #'+id+' with house #'+house+'. On the outgoing farm, the following changes take effect. '+release),
     removeFarm:key=>edit('dropFarm',[key],'Unequip farm #'+key,release),
     houseFarm:(key,house)=>edit('changeHouse',[key,house],'Assign house #'+house,
-      'Bind this house to farm #'+key+'. Its previous house returns to your bag. Crops and animals stay on this farm.'),
+      'Bind this house to farm #'+key+'. Its previous house becomes available in Wardrobe. Crops and animals stay on this farm.'),
     detachHouse:key=>edit('clearHouse',[key],'Unassign house',
       'Farm #'+key+' stays equipped. Crops continue growing and animals keep aging. Attach a house to resume management.'),
     async visitFarm(key,kind){
@@ -136,13 +137,14 @@ function open(section,detail={}){
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot','seeds'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
+  if(section==='profile'&&world&&current?.state.playing)return inspectCharacter?.()
   if(section==='seeds'){
     if(!current?.state.playing)return
     const host=sheet('Seed Cart',section)
     const page=dialog={section,detail}
     const valid=()=>session===current&&dialog===page&&host.isConnected&&sceneKind==='farm'&&panel.open
     return openSeedCart(host,{session:current,rows:design.rows,detail,
-      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag')})
+      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag',{bagTab:'seeds'})})
   }
   if(section==='decorate'){
     if(sceneKind!=='room'||!current?.state.playing)return
@@ -156,34 +158,6 @@ function open(section,detail={}){
         if(!valid())return false
         return await send(arrangePlan(home,words))&&valid()
       }})
-  }
-  if(section==='wardrobe'){
-    const gear=current?.state.journey.wardrobe
-    if(!gear)return open('profile')
-    if(!current.state.journey.hasWardrobe)return toast('Place a wardrobe in one of your houses first.')
-    const host=sheet('Dressing Room','wardrobe')
-    const onBack=()=>open('profile')
-    const page=dialog={section,detail,onBack}
-    const submit=async (character,draft)=>{
-      if(session!==current||dialog!==page||!panel.open)return false
-      const ok=await send(wardrobePlan(character,draft))
-      if(!ok||session!==current)return false
-      if(dialog===page){
-        if(draft){close();toast('Saved character #'+character.id+' on Base Sepolia')}
-        else open('wardrobe',{selected:character.id})
-      }
-      return true
-    }
-    const characters=gear.characters.filter(c=>c.issued).map(c=>({...c,
-      name:c.name||baseDesign.cast[c.hero]?.name}))
-    for(const c of gear.characters)if(!c.issued)
-      button(host,'Claim original set · #'+c.id,()=>submit(c),'secondary')
-    if(!characters.length){
-      node(host,'p','Claim your original set once to start styling. Your wallet must accept ERC-1155 items.','muted')
-      return button(host,'Back',onBack)
-    }
-    return renderWardrobe(node(host,'div',null,'stack'),{...gear,characters,selected:detail.selected??gear.selected,
-      onSave:submit,onBack})
   }
   if(section==='discard'){
     if(sceneKind!=='market'||!current?.state.playing)return
@@ -209,7 +183,7 @@ function open(section,detail={}){
     if(!current?.state.playing)return close()
     dialog={section,detail}
     const s=current.state
-    return renderJournal(host,{plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+    return renderJournal(host,{detail,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
       rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
   }
   const page=dialog={section,detail}
@@ -227,8 +201,36 @@ function open(section,detail={}){
     if(!current?.state.playing||!current.state.vitals)return close()
     return liveStatus(host,ctx,sceneId)
   }
-  if(section==='bag'&&!practiceOnly)ctx.starter=starterChoice(current)
-  if(section==='profile'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)
+  if(section==='wardrobe'){
+    ctx.starter=starterChoice(current)
+    ctx.outfits=host=>{
+      const gear=current.state.journey.wardrobe
+      if(!gear||!current.state.journey.hasWardrobe)
+        return node(host,'p','Place a wardrobe in one of your houses to change outfits.','muted')
+      const onBack=close
+      const submit=async (character,draft)=>{
+        if(session!==current||dialog!==page||!panel.open)return false
+        const ok=await send(wardrobePlan(character,draft))
+        if(!ok||session!==current)return false
+        if(dialog===page){
+          if(draft){close();toast('Saved character #'+character.id+' on Base Sepolia')}
+          else open('wardrobe',{wardrobeTab:'look',selected:character.id})
+        }
+        return true
+      }
+      const characters=gear.characters.filter(c=>c.issued).map(c=>({...c,
+        name:c.name||baseDesign.cast[c.hero]?.name}))
+      for(const c of gear.characters)if(!c.issued)
+        button(host,'Claim original set · #'+c.id,()=>submit(c),'secondary')
+      if(!characters.length){
+        node(host,'p','Claim your original set once to start styling. Your wallet must accept ERC-1155 items.','muted')
+        return button(host,'Back',onBack)
+      }
+      return renderWardrobe(node(host,'div',null,'stack'),{...gear,characters,selected:detail.selected??gear.selected,
+        onSave:submit,onBack})
+    }
+  }
+  if(section==='account'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)
   const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
     if(!valid())return
@@ -250,7 +252,7 @@ function redrawChoice(current){
   const plan=redrawKit(current.state)
   if(!plan||current.mode!=='supported')return null
   return {...plan,run:async()=>{
-    if(session!==current||submitting||review.open||dialog?.section!=='profile')return
+    if(session!==current||submitting||review.open||dialog?.section!=='account')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
     const ok=await send({...plan,starter:'redraw',preference:'supported',
       validate:()=>verifyRedraw(current.c,current.account,current.provider,plan)})
@@ -265,7 +267,7 @@ async function repeatPack(pool){
   const validate=()=>prepareStart(op,current.c,current.a,current.account)
   try{
     const step=await validate()
-    if(session!==current||submitting||dialog?.section!=='profile')return
+    if(session!==current||submitting||dialog?.section!=='account')return
     const ok=await send({title:op.heading,summary:op.summary,steps:[step],validate,
       preference:current.mode==='supported'?'supported':undefined})
     if(ok&&session===current)setPacks(true)
@@ -361,7 +363,7 @@ function renderWorld(s){
     options.plaza=createPlaza({
       sendShop:plan=>send(plan),
       sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
-      wish:()=>open('wish'),characterSettings:()=>open('profile'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
+      wish:()=>open('wish'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
       worldFocus:()=>world?.focus(),profile:()=>{
         const s=session.state
         const [hero,house,region]=worldGear(s)
@@ -372,6 +374,7 @@ function renderWorld(s){
           wallet:session.account,pets:petDetails.map(p=>p.species-1),petDetails}
       }
     })
+    inspectCharacter=options.plaza.inspectSelf
     world=arrival.attach($('world'),options,(action,detail)=>{
     if(action==='scene'){
       sceneId=detail.id
@@ -413,7 +416,7 @@ function starterChoice(current){
       toast('Check the latest inventory with Refresh. Do not resubmit.')
       return false
     }
-    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated. Check your house and bag.')
+    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated.')
     return true
   }}
 }
@@ -430,7 +433,7 @@ function showStarter(choice){
     $('game').append(host)
   }
   host.replaceChildren()
-  const action=button(host,choice.label,choice.run,'wood')
+  const action=button(host,'Wardrobe',()=>open('wardrobe',{wardrobeTab:'characters'}),'wood')
   action.style.cssText='width:100%;min-height:33px;font-size:17px;padding:3px 12px;margin:0 0 8px'
   node(host,'div',choice.items).style.cssText='font-size:14px;line-height:1.35;color:#ffdf8d'
   node(host,'div',choice.notice).style.cssText='font-size:12px;line-height:1.35'
@@ -442,7 +445,7 @@ function render(){
   farmMemory.save(s)
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
-  $('user').title='Account · '+account
+  $('user').title='Character · '+account
   if(!s.playing)packs=false
   const inGame=s.playing&&!packs
   const starter=starterChoice(session)
@@ -487,7 +490,8 @@ function render(){
     },
     account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
-    openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
+    openBag:tab=>open('wardrobe',{wardrobeTab:tab||(s.journey.draws[0]?.equipped==null?'characters':'farms')}),
+    openMarket:()=>open('market'),openProfile:()=>open('account'),
     onExit:s.playing?()=>setPacks(false):undefined
   })
   showTrail()
@@ -508,7 +512,8 @@ async function refresh(force=false,key){
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
-      else if(dialog&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      else if(dialog&&!['plaza','discard','decorate'].includes(dialog.section)&&
+        !(dialog.section==='wardrobe'&&dialog.detail.wardrobeTab==='look')&&panel.open)open(dialog.section,dialog.detail)
       if(notice)toast(notice)
       lastClock=waiting=Date.now()
     }catch(e){
@@ -719,7 +724,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=fit-a59b2107b9')
+    const {startPractice}=await import('./editor-training.mjs?v=tabs-5eed6bd719')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=975a01ec41daf4e2')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

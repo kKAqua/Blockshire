@@ -210,9 +210,9 @@ export async function renderRelease(host,ctx){
         const id=Number(BigInt(t.tokenId)&0xffffffffn)
         if(t.state>2)face(receipt,asset(rows,t.category,id))
         const text=add(receipt,'div')
-        add(text,'small','Release #'+t.batchId+' · '+(t.state===2?'Paid':t.state===3?'Reserved':practice?'Delivered to your practice bag':'Minted to your wallet'))
+        add(text,'small','Release #'+t.batchId+' · '+(t.state===2?'Paid':t.state===3?'Reserved':practice?'Added to your practice wardrobe':'Minted to your wallet'))
         add(text,'h3',t.state===2?'Drawing…':title(rows,t.category,id)+(t.state===4?' #'+t.tokenId:''))
-        if(t.state===4)button(receipt,'Bag',()=>ctx.open('bag'))
+        if(t.state===4)button(receipt,'Wardrobe',()=>ctx.open('wardrobe',{wardrobeTab:'farms'}))
       }
       const odds=add(root,'div',null,'release-designs')
       const weights=b.weights.map((w,i)=>eligible(b,i)?BigInt(w):0n)
@@ -361,8 +361,8 @@ export async function renderPaidRename(host,ctx){
       add(bar,'strong',q.name||'Unnamed')
       if(ctx.practice)add(root,'small','Practice · No wallet','muted')
       if(!q.name){
-        add(root,'p','First name free. Name this character in Account before using the paid service.')
-        button(root,'Open Account',()=>ctx.open('profile'))
+        add(root,'p','Choose your first name for free in Wardrobe under Characters.')
+        button(root,'Open Wardrobe',()=>ctx.open('wardrobe',{wardrobeTab:'characters'}))
         return
       }
       if(!q.fee){

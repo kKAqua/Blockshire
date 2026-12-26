@@ -85,7 +85,7 @@ function housePlan(roster,rows=[]){
     const design=asset.design??id%stride
     const row=rows.find(r=>r.collection==='Houses'&&Number(r.id)===design)
     const name=row?.name||asset.name||['Wooden Cottage','Country Manor','Mystic Treehouse'][design]||'House'
-    stock.set(id,{id,design,name:name+(asset.design==null?'':' #'+id),free:asset.quantity})
+    stock.set(id,{id,design,image:row?.image,name:name+(asset.design==null?'':' #'+id),free:asset.quantity})
   }
   for(const {key,house} of asList(roster.bindings)){
     const entry=stock.get(house)
@@ -160,7 +160,7 @@ export function atlasPlan({state,sceneKind,rows=[]}){
     const key=equipped?.includes(roster?.active)?roster.active:equipped?.[0]
     const home=homes?.assigned.get(key)
     const hint=access==='locked'?'Locked · '+p.hint:
-      access==='unbound'?'Locked · Assign a house in Bag':access==='held'?'Owned · Equip in Bag':
+      access==='unbound'?'Assign a house in Wardrobe':access==='held'?'Owned · Equip in Wardrobe':
         home?home.name+' · Farm or Ranch':'Choose Farm or Ranch'
     const current=atHome&&(roster?farm===selected:access==='equipped')
     return {...p,label,region,access,hint,current,farmId:id,equipped,layers:layersFor(region,slot(home?.design)??house)}
@@ -365,7 +365,7 @@ export function renderAtlas(host,ctx){
       const current=roster&&rosterFarms(roster).find(f=>f.id===p.farmId)
       const access=roster?current?.access:accessFor(ctx.state,p.region)
       if(access!==p.access||access==='locked')return
-      if(access==='held'||access==='unbound')return roster?ctx.open('bag',{farmId:p.farmId}):ctx.open('bag')
+      if(access==='held'||access==='unbound')return ctx.open('wardrobe',{wardrobeTab:'farms',farmId:p.farmId})
       if(kind!=='farm'&&kind!=='ranch')return
       if(roster){
         const key=target(p)
@@ -411,7 +411,7 @@ export function renderAtlas(host,ctx){
     action.hidden=!armed||armed.access==='locked'
     ranch.hidden=!estate
     footer.dataset.estate=estate?'yes':'no'
-    if(armed)action.textContent=estate?'Farm':p.access==='unbound'?'Assign house ›':p.access==='held'?'Bag ›':p.id==='trade'||p.id==='camp'?'Open ›':'Go ›'
+    if(armed)action.textContent=estate?'Farm':p.access==='unbound'?'Assign house ›':p.access==='held'?'Equip farm ›':p.id==='trade'||p.id==='camp'?'Open ›':'Go ›'
   }
   copy.onchange=()=>{
     if(!armed)return
@@ -540,24 +540,22 @@ export function renderAtlas(host,ctx){
   })
 }
 
-// The same bag section is used by practice and the wallet client. Only the
-// latter supplies transaction callbacks, and travel never invokes those.
+// Both clients manage farms and their houses in Wardrobe. Travel alone
+// never invokes a wallet transaction.
 export function renderFarmBag(host,ctx){
   const roster=ctx.state?.farmRoster
   if(!roster)return
   const homes=housePlan(roster,ctx.rows)
   const previews=farmFrames(ctx,homes)
   const farms=rosterFarms(roster,ctx.rows,homes).filter(f=>f.quantity)
-  if(!farms.length)return
-  const total=roster.equipped.length,limit=roster.limit??3,perType=roster.perType??1
+  const total=asList(roster.equipped).length,limit=roster.limit??3,perType=roster.perType??1
   const section=add(host,'section','farm-bag')
-  const title=add(section,'div','bar')
-  add(title,'h3','','Farms · '+total+' / '+limit+' equipped')
-  add(title,'small','muted',perType+' per type')
-  if(homes){
-    const free=homes.stock.reduce((n,h)=>n+h.free,0)
-    add(section,'small','muted','Equip a farm, then assign a house to enter · '+free+(free===1?' house free':' houses free'))
-  }
+  if(farms.length){
+    const title=add(section,'div','bar')
+    add(title,'h3','','Farms · '+total+' / '+limit+' equipped')
+    add(title,'small','muted',perType+' per type')
+    if(homes&&!homes.assigned.size)add(section,'small','muted','Equip a farm and assign a house to enter.')
+  }else add(section,'p','muted','No farms owned.')
   function control(host,label,act,style='secondary',reason){
     const button=add(host,'button',style,label)
     button.type='button'
@@ -677,5 +675,23 @@ export function renderFarmBag(host,ctx){
         pair(group,farm,'Replace selected farm',house=>ctx.replaceFarm(id,house),roster.active,true)
       }else if(!free)add(group,'small','muted','A free house is required to enter.')
     }
+  }
+  // Assigned houses are already shown on their farms. The remaining
+  // copies stay visible here even if the player has no farms yet.
+  const free=homes?.stock.filter(h=>h.free>0)
+  if(!free?.length)return
+  const list=add(section,'details','')
+  list.open=!farms.length
+  add(list,'summary','gold','Available houses · '+free.reduce((sum,h)=>sum+h.free,0))
+  const grid=add(list,'div','album')
+  for(const home of free){
+    const tile=add(grid,'div','tile')
+    if(home.image){
+      const img=add(tile,'img','')
+      img.alt=''
+      img.src=home.image
+    }
+    add(tile,'strong','',home.name)
+    if(home.free>1)add(tile,'small','muted','×'+home.free)
   }
 }

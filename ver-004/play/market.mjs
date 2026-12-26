@@ -1,6 +1,7 @@
+import {panelTabs} from './panel-tabs.mjs?v=tabs-5eed6bd719'
 import {bundleSummary} from './furniture.mjs?v=975a01ec41daf4e2'
 import {readInterior,showBundle} from './interior.mjs?v=975a01ec41daf4e2'
-import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=975a01ec41daf4e2'
+import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs?v=tabs-5eed6bd719'
 import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs?v=975a01ec41daf4e2'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
   supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=975a01ec41daf4e2'
@@ -419,7 +420,11 @@ async function shopForm(parent,ui,npc,key,id) {
     return
   }
   note(parent,q.owned+' in your wallet · '+q.stock+' for sale')
-  if(q.restocks)note(parent,'The shop puts produce sold by players straight back on sale.')
+  if(q.restocks){
+    const details=el(parent,'details',null,'npc-fold')
+    el(details,'summary','Shop stock')
+    note(details,'The shop puts produce sold by players straight back on sale.')
+  }
   const qty = field(parent,'Quantity',1)
   qty.disabled = unique(key)
   const grid = el(parent,'div',null,'grid')
@@ -599,7 +604,9 @@ async function livestock(parent,ui,tab,end,focus,npc){
   const bps=tab==='mine'?await ctx.c.Marketplace.FEE_BPS(frame.at):0n
   if(buyback){
     note(parent,'Sell a living animal from a pen or your bag. The shop retires it permanently. Unused adoption vouchers stay in your bag.')
-    note(parent,'Offers use remaining lifespan and care history. Collecting produce while healthy can improve the grade by one step. Prices round down to whole SEED.')
+    const details=el(parent,'details',null,'npc-fold')
+    el(details,'summary','How offers work')
+    note(details,'Offers use remaining lifespan and care history. Collecting produce while healthy can improve the grade by one step. Prices round down to whole SEED.')
     for(let i=0;i<animals.length;i+=4)await Promise.all(animals.slice(i,i+4).map(async x=>{
       x.quote=await animalBuybackQuote(ctx.c,x,frame.at)
     }))
@@ -731,14 +738,33 @@ export async function renderMarket(host,ctx) {
   if (!state.active) return note(host,'Activate your account to trade.')
   const npc = section==='market'? null : state.npcs?.find(n => n.enabled && String(n.id)===String(detail?.npcId??2))
   if (section!=='market' && !npc) return note(host,'This merchant is unavailable.')
-  const top = row(host)
-  el(top,'h3',npc ? npc.name+(section==='craft'?' · Crafting':' · Shop') : 'Player market')
-  note(top,price(state.balance))
   if (npc && state.trade) return note(host,'Official trading and crafting are paused.')
-  const nav = row(host)
-  const status = note(host,'')
+  const live=!npc&&supportsAnimals(ctx.c)
+  const buyback=!ctx.embedded&&npc&&section==='store'&&serves(npc,6,1)&&supportsAnimalBuyback(ctx.c)
+  const animalTab=name=>live?['animals','mine'].includes(name):buyback&&name==='buyback'
+  const routes=npc?(buyback?[['store','Shop goods'],['buyback','Sell animals']]:[]):
+    [['orders','Listings'],['sell','Sell'],...(live?[['animals','Animal listings'],['mine','My animals']]:[])]
+  const initial=animalTab(detail?.animalTab)?detail.animalTab:
+    buyback&&BigInt(npc.categories)===64n?'buyback':
+    routes.some(([id])=>detail?.marketPage===id)?detail.marketPage:
+    npc?section:detail?.sellBeer?'sell':'orders'
+  const tabs=routes.length?panelTabs(host,routes,{label:npc?.name||'Player market',initial,
+    onChange:name=>ui.view(name)}):null
+  const mount=tabs?.panes[initial]||host
+  const top = el(mount,'div',null,'kit-header npc-meta')
+  if(npc&&!ctx.embedded)el(top,'h3',npc.name+(section==='craft'?' · Crafting':' · Shop'))
+  note(top,price(state.balance))
+  const status = note(mount,'')
   status.setAttribute('role','status')
-  const content = el(host,'div',null,'stack')
+  const content = el(mount,'div',null,'stack')
+  function attach(name){
+    const pane=tabs?.panes[name]
+    if(pane&&pane!==top.parentNode){
+      pane.append(top)
+      pane.append(status)
+      pane.append(content)
+    }
+  }
   let busy = false
   const ui = {ctx}
   ui.run = async (fn,progress='Checking availability…')=>{
@@ -764,13 +790,12 @@ export async function renderMarket(host,ctx) {
   }
   ui.submit = build => ui.run(async()=>{
     const plan = await build()
-    if (host.contains(status) && host.isConnected!==false) await ctx.send(plan)
+    if (host.contains(status) && host.isConnected!==false && !host.closest?.('[hidden]')) await ctx.send(plan)
   })
-  const live=!npc&&supportsAnimals(ctx.c)
-  const buyback=npc&&section==='store'&&serves(npc,6,1)&&supportsAnimalBuyback(ctx.c)
-  const animalTab=name=>live?['animals','mine'].includes(name):buyback&&name==='buyback'
   ui.view = (name,end,focus)=>ui.run(async()=>{
+    attach(name)
     ctx.onClock?.(null)
+    if(detail)detail.marketPage=name
     if((live||buyback)&&detail){
       detail.animalTab=animalTab(name)?name:null
       detail.animalEnd=end
@@ -782,19 +807,6 @@ export async function renderMarket(host,ctx) {
     if (name==='craft') return workshop(content,ui,npc)
     return picker(tile(content),ui,npc)
   },'Loading goods…')
-  if(buyback){
-    button(nav,'Shop goods',()=>ui.view('store'))
-    button(nav,'Sell animals',()=>ui.view('buyback'))
-  }else if (!npc) {
-    button(nav,'Listings',()=>ui.view('orders'))
-    button(nav,'Sell',()=>ui.view('sell'))
-    if(live){
-      button(nav,'Animal listings',()=>ui.view('animals'))
-      button(nav,'My animals',()=>ui.view('mine'))
-    }
-  }
-  button(nav,'Refresh',()=>ui.run(()=>ctx.refresh()))
-  if(animalTab(detail?.animalTab))await ui.view(detail.animalTab,detail.animalEnd,detail.animalSerial)
-  else if(buyback&&BigInt(npc.categories)===64n)await ui.view('buyback')
-  else await ui.view(npc?section:detail?.sellBeer?'sell':'orders')
+  if(ctx.refresh)button(top,'Refresh',()=>ui.run(()=>ctx.refresh())).className='secondary'
+  await ui.view(initial,detail?.animalEnd,detail?.animalSerial)
 }

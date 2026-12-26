@@ -1,8 +1,9 @@
 import {renderBrew} from './beer-ui.mjs?v=975a01ec41daf4e2'
 import {beerPlan} from './beer.mjs?v=975a01ec41daf4e2'
 import {kitchenText} from './monetary.mjs?v=975a01ec41daf4e2'
-import {mealPlan} from './market.mjs?v=975a01ec41daf4e2'
-import {renderMenu} from './tavern.mjs?v=975a01ec41daf4e2'
+import {panelTabs} from './panel-tabs.mjs?v=tabs-5eed6bd719'
+import {mealPlan,renderMarket} from './market.mjs?v=tabs-5eed6bd719'
+import {renderMenu} from './tavern.mjs?v=tabs-5eed6bd719'
 import {readKitchen,menuSnapshot} from './commodity.mjs?v=975a01ec41daf4e2'
 import {toolGauge} from './balance.mjs?v=975a01ec41daf4e2'
 import {rainNow,dayLength} from './clock.mjs?v=975a01ec41daf4e2'
@@ -15,8 +16,6 @@ const money=value=>{
   return String(value/unit)+(fraction?'.'+fraction:'')+' SEED'
 }
 const bits=(n,mask)=>(Number(n)&mask)!==0
-const labels=['characters','houses','farms','pets','seeds','crops','livestock','animal products',
-  'fertilizer','items','feed','watering cans','buckets','hoes','hammers','sickles']
 const same=(a,b)=>String(a)===String(b)
 const matches=(t,u)=>t.day===u.day&&t.npcId===u.npcId
 export function toolStatus(t){
@@ -73,7 +72,7 @@ function meter(parent,kind,label,value,limit,caption){
   bar.setAttribute('aria-label',label)
   bar.setAttribute('aria-valuetext',caption)
 }
-function toolReadout(parent,s,t,name){
+export function toolReadout(parent,s,t,name){
   const {left,scale,full}=toolGauge(t)
   if(t.held){
     meter(parent,left*5n<=full?'kit-low':'kit-life',name+' durability',left,full,
@@ -188,9 +187,8 @@ export function renderErrands(host,ctx){
     art.alt=''
     art.src=url
   }
-  function top(title){
-    const bar=box(board,'row')
-    el(bar,'h3',title)
+  function top(parent){
+    const bar=box(parent,'kit-header npc-meta')
     note(bar,'Day '+(s.day+1n)+' · '+tasks.length+' / 5 in progress')
     if(ctx.refresh)button(bar,'Refresh',()=>ctx.refresh(),true)
   }
@@ -204,10 +202,10 @@ export function renderErrands(host,ctx){
     const ready=active&&t.progress>=t.units
     const paidToday=t.taken&&!tasks.some(u=>matches(t,u))
     const last='Deliver by the end of Day '+t.expiresDay+'.'
-    const spot=box(card,'row')
+    const spot=box(card,'row npc-request')
     image(spot,t.water?7002:t.item)
     const copy=box(spot,'')
-    note(copy,(npc?.name||'Former resident')+' · Day '+(t.day+1n))
+    if(section==='tasks')note(copy,(npc?.name||'Former resident')+' · Day '+(t.day+1n))
     el(copy,'h3',title)
     if(paidToday){
       note(card,'Completed today. Visit again next game day.')
@@ -215,16 +213,21 @@ export function renderErrands(host,ctx){
     }
     if(!t.reward){note(card,t.stockPause||'This request is paused. Check back another day.',true);return}
     el(card,'b','Reward · '+money(t.reward))
+    const rules=el(card,'details',null,'npc-fold')
+    el(rules,'summary',t.water?'Watering rules':'What counts?')
     if(t.water){
-      if(!active)note(card,'Water a growing crop or record rain. One task advances per game day. Days need not be consecutive. Collect at most one watering reward per UTC day.')
+      note(rules,'Water a growing crop or record rain. One task advances per game day. Days need not be consecutive. Collect at most one watering reward per UTC day.')
+      if(!active)note(card,'Water crops or record rain on separate days.')
       else {
         const watered=todayWatered(t,s.day)
         const possible=t.progress+remaining-(watered?1n:0n)>=t.units
         note(card,t.progress+' / '+t.units+' days · '+(ready?'Watering complete':watered?'Watered today':rainNow(s)?'Record today’s rain':'Water your crops today'))
         if(!possible)note(card,'There are too few days left to finish this task.',true)
       }
-      if(active)note(card,'One task advances per game day. Collect at most one watering reward per UTC day.')
-    }else note(card,(active?t.progress+' / '+t.units+' eligible · ':'')+'Only goods you harvest or craft after accepting count. Purchased goods and earlier inventory do not qualify. Delivery consumes the goods and their eligibility.')
+    }else{
+      note(card,active?t.progress+' / '+t.units+' eligible':'Harvest or craft after accepting.')
+      note(rules,'Purchased goods and earlier inventory do not qualify. Delivery consumes the goods and their eligibility.')
+    }
     if(active){
       const bar=el(card,'progress')
       bar.max=Number(t.units)
@@ -266,14 +269,17 @@ export function renderErrands(host,ctx){
   }
 
   function taskList(){
-    top('In progress')
+    const {panes}=panelTabs(board,[['active','In progress'],['offers','Today’s requests']],{
+      label:'Tasks',initial:detail?.taskPage||(tasks.length?'active':'offers'),onChange:key=>{if(detail)detail.taskPage=key}
+    })
+    top(panes.active)
+    top(panes.offers)
     if(tasks.length){
-      const grid=box(board,'grid')
+      const grid=box(panes.active,'grid')
       for(const t of tasks)request(grid,t,true)
-    }else el(board,'p','No tasks yet. Talk to a resident to get started.','muted')
-    el(board,'h3','Today’s requests')
-    note(board,'Each resident offers one task per game day. Accepted tasks last seven game days. One day is about '+dayLength(s.speed)+'.')
-    const offers=box(board,'grid')
+    }else el(panes.active,'p','No active tasks. Choose a request to get started.','muted')
+    note(panes.offers,'Requests last seven game days. One day is about '+dayLength(s.speed)+'.')
+    const offers=box(panes.offers,'grid')
     for(const npc of s.npcs.filter(n=>n.enabled)){
       const t=s.offers.find(o=>o.npcId===npc.id&&o.day===s.day)
       if(!t)continue
@@ -283,18 +289,18 @@ export function renderErrands(host,ctx){
       note(card,t.taken?(active?'In progress':'Completed today'):
         !t.reward?(t.water?'Watering':name(t.item))+' · '+(t.stockPause||'Requests paused.'):
         (t.water?'Water crops for '+t.units+(t.units===1n?' day':' days'):t.units+' × '+name(t.item))+' · '+money(t.reward))
-      button(box(card,'actions'),'Talk',()=>open('npc',{npcId:Number(npc.id)}),true)
+      button(box(card,'actions'),'Talk',()=>open('npc',{npcId:Number(npc.id),npcPage:'tasks'}),true)
     }
   }
 
-  function workshop(npc){
+  function workshop(parent,npc){
     const entries=s.tools.map(t=>{
       const providers=vendors(s.npcs,t.id)
       const seller=providers.find(n=>n.id===npc.id)
       return {t,seller}
     }).filter(({seller})=>seller)
     if(!entries.length)return
-    const top=box(board,'kit-header kit-offer')
+    const top=box(parent,'kit-header kit-offer')
     const copy=box(top,'kit-copy')
     el(copy,'h3','Starter tools')
     note(copy,'Each wallet gets one of each tool free. Network fees apply.')
@@ -304,16 +310,18 @@ export function renderErrands(host,ctx){
       summary:'Use one free claim for each of these tools · '+free.map(({t})=>name(t.id)).join(', ')+'.',
       steps:free.map(({t,seller})=>operation('claim',t,seller.id,a))
     }))
-    const list=box(board,'kit-offers')
+    const list=box(parent,'kit-offers')
     for(const {t,seller} of entries){
       const card=el(list,'article',null,'kit-offer-row')
       const icon=box(card,'kit-icon'),label=name(t.id)
       image(icon,t.id)
       const info=box(card,'kit-copy')
       el(info,'h3',label)
-      note(info,t.held+' owned · '+(t.claimed?'Free claim used':'Free claim unused'))
-      note(info,purpose(t.id))
-      const status=box(card,'kit-status')
+      note(info,t.held+' owned')
+      const more=el(card,'details',null,'npc-fold')
+      el(more,'summary','Tool details')
+      note(more,purpose(t.id))
+      const status=box(more,'kit-status')
       toolReadout(status,s,t,label)
       const actions=box(card,'kit-buy')
       const locked=!s.active?'Activate your wallet first.':s.mint?'Tool minting is paused.':''
@@ -338,9 +346,11 @@ export function renderErrands(host,ctx){
         steps:(approve?['approve','buy']:['buy']).map(action=>operation(action,t,seller.id,a))
       }))
     }
-    note(board,'A tool breaks at zero durability. Wear follows the tool when transferred. Buy a replacement here or from another player.')
-    const links=box(board,'actions')
-    if(s.tools.some(t=>t.id<7004&&t.held>0n))note(board,'Fill your watering can and bucket at your farm well.')
+    const notes=el(parent,'details',null,'npc-fold')
+    el(notes,'summary','Wear & replacement')
+    note(notes,'A tool breaks at zero durability. Wear follows the tool when transferred. Buy a replacement here or from another player.')
+    const links=box(parent,'actions')
+    if(s.tools.some(t=>t.id<7004&&t.held>0n))note(notes,'Fill your watering can and bucket at your farm well.')
     button(links,'Player market',()=>open('market'),true)
   }
 
@@ -355,28 +365,43 @@ export function renderErrands(host,ctx){
     button(box(board,'actions'),'My tasks',()=>open('tasks'))
     return
   }
-  top(npc.name)
   const npcId=Number(npc.id)
   const offer=s.offers.find(t=>t.npcId===npc.id&&t.day===s.day)
   const accepted=tasks.filter(t=>t.npcId===npc.id)
-  const trade=bits(npc.actions,3)&&Number(npc.categories)!==0
-  const craft=bits(npc.actions,4)&&bits(npc.categories,0x500)
-  const services=labels.filter((_,i)=>bits(npc.categories,1<<i))
-  const talk=el(board,'article')
-  const greeting=trade?'I handle '+services.join(', ')+'. ':''
-  el(talk,'p',greeting+(offer&&offer.reward&&!offer.taken?'Could you help me with something today?':
-    accepted.length?'How are those errands going?':'Thanks for stopping by.'))
-  const actions=box(talk,'actions')
   const tools=s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))
   const atWorkshop=detail?.site==='market'
-  if(trade&&(!tools||atWorkshop))button(actions,bits(npc.actions,1)?(bits(npc.actions,2)?'Buy & sell':'Shop'):'Sell goods',()=>open('store',{npcId}))
-  if(bits(npc.actions,2)&&bits(npc.categories,64)&&supportsAnimalBuyback(ctx.c))
-    button(actions,'Sell animals',()=>open('store',{npcId,animalTab:'buyback'}))
-  if(craft)button(actions,'Craft supplies',()=>open('craft',{npcId}))
-  button(actions,'My tasks',()=>open('tasks'),true)
-  if(npcId===1&&ctx.c?.Monetary?.kitchen){
-    if(ctx.c.Village){
-      const menu=el(board,'article')
+  const trade=bits(npc.actions,3)&&Number(npc.categories)!==0&&(!tools||atWorkshop)
+  const buyback=bits(npc.actions,2)&&bits(npc.categories,64)&&supportsAnimalBuyback(ctx.c)
+  const craft=bits(npc.actions,4)&&bits(npc.categories,0x500)
+  const kitchen=npcId===1&&ctx.c?.Monetary?.kitchen
+  const routes=[]
+  if(kitchen&&ctx.c.Village)routes.push(['menu','Menu'])
+  if(kitchen&&s.beer&&bits(npc.actions,1)&&bits(npc.categories,128))routes.push(['brew','Brew'])
+  if(tools)routes.push(['tools','Tools'])
+  if(trade||buyback)routes.push(['trade','Trade'])
+  if(craft)routes.push(['craft','Craft'])
+  routes.push(['tasks','Tasks'])
+  // Shop reads are deferred until the player visits that counter.
+  const initial=routes.some(([key])=>key===detail?.npcPage)?detail.npcPage:routes[0][0]
+  const {panes}=panelTabs(board,routes,{label:npc.name,initial,onChange:key=>{
+    if(detail)detail.npcPage=key
+    return showService(key)
+  }})
+  const service={}
+  function showService(key){
+    const outlet=service[key]
+    if(!outlet||outlet.firstChild||s.balance==null)return
+    const section=key==='trade'?'store':'craft'
+    return renderMarket(outlet,{...ctx,section,detail:detail?.npcId!=null?detail:{npcId},embedded:true})
+  }
+  if(panes.trade){
+    if(buyback)button(box(panes.trade,'actions'),'Sell animals',()=>open('store',{npcId,animalTab:'buyback'}),true)
+    if(trade&&(!buyback||Number(npc.categories)!==64))service.trade=box(panes.trade,'stack')
+  }
+  if(panes.craft)service.craft=box(panes.craft,'stack')
+  if(kitchen){
+    if(panes.menu){
+      const menu=box(panes.menu,'npc-menu')
       async function refresh(){
         menu.replaceChildren()
         const status=note(menu,'Checking ingredients and prices…')
@@ -385,12 +410,12 @@ export function renderErrands(host,ctx){
           if(board.parentNode!==host||status.parentNode!==menu)return
           menu.replaceChildren()
           renderMenu(menu,{...snapshot,available:s.playing!==false,refresh,
-            openBag:()=>open('vitals'),onBuy:async q=>{
+            openBag:()=>open('vitals',{statusTab:'food'}),onBuy:async q=>{
             if(busy||board.parentNode!==host)return
             busy=true
             try{
               const plan=await mealPlan(ctx,q,snapshot.vitals)
-              if(board.parentNode===host)await send(plan)
+              if(board.parentNode===host&&!panes.menu.hidden)await send(plan)
             }finally{busy=false}
           }})
         }catch{
@@ -400,19 +425,19 @@ export function renderErrands(host,ctx){
       }
       refresh()
     }
-    if(s.beer&&s.playing&&bits(npc.actions,1)&&bits(npc.categories,128))renderBrew(board,{
-      rows:ctx.rows,beer:s.beer,paused:s.trade,wheat:s.journey.garden.stock[16],bag:()=>open('bag'),
+    if(panes.brew)renderBrew(panes.brew,{
+      rows:ctx.rows,beer:s.beer,paused:s.trade,wheat:s.journey.garden.stock[16],bag:()=>open('bag',{bagTab:'goods',bagItem:'Farm:6100'}),
       brew:async n=>{
         if(busy||board.parentNode!==host)return
         busy=true
         try{
           const plan=await beerPlan(ctx,s.beer,'brew',n)
-          if(board.parentNode===host)await send(plan)
+          if(board.parentNode===host&&!panes.brew.hidden)await send(plan)
         }finally{busy=false}
       }
     })
-    const card=el(board,'article')
-    el(card,'h3','Tavern kitchen')
+    const card=el(panes.menu||panes.brew||panes.trade||panes.tasks,'details',null,'npc-fold')
+    el(card,'summary','Tavern kitchen')
     const status=note(card,'Reading the latest service…')
     note(card,'Each active farm brings one order. The kitchen uses surplus market goods before the village takes its share.')
     readKitchen(ctx.c.Monetary,s.blockTag).then(info=>{
@@ -420,16 +445,21 @@ export function renderErrands(host,ctx){
     }).catch(()=>{status.textContent='Kitchen records unavailable. Refresh to try again.'})
   }
   if(tools){
-    if(atWorkshop)workshop(npc)
-    else note(board,'Visit the Workshop in the Market to claim or buy tools.')
+    if(atWorkshop)workshop(panes.tools,npc)
+    else note(panes.tools,'Visit the Workshop in the Market to claim or buy tools.')
   }
+  const jobs=panes.tasks
+  top(jobs)
   if(offer&&!accepted.some(t=>matches(t,offer))){
-    el(board,'h3','Today’s request')
-    request(board,offer,false)
+    el(jobs,'h3','Today’s request')
+    request(jobs,offer,false)
   }
   if(accepted.length){
-    el(board,'h3','In progress')
-    const grid=box(board,'grid')
+    el(jobs,'h3','In progress')
+    const grid=box(jobs,'grid')
     for(const t of accepted)request(grid,t,true)
   }
+  if(!offer&&!accepted.length)note(jobs,'No requests here today.')
+  button(box(jobs,'actions'),'My tasks',()=>open('tasks'),true)
+  return showService(initial)
 }

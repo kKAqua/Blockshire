@@ -32,6 +32,10 @@
 <link rel="stylesheet" href="./decorate.css?v=975a01ec41daf4e2">
 <link rel="stylesheet" href="./grove.css?v=975a01ec41daf4e2">
 <link rel="stylesheet" href="./arrival.css?v=975a01ec41daf4e2">
+<link rel="stylesheet" href="./panel-tabs.css?v=tabs-5eed6bd719">
+<link rel="stylesheet" href="./field-tabs.css?v=tabs-5eed6bd719">
+<link rel="stylesheet" href="./ranch-tabs.css?v=tabs-5eed6bd719">
+<link rel="stylesheet" href="./npc-tabs.css?v=tabs-5eed6bd719">
 </head><body data-arrival="loading">
 <section id="splash" data-theme="day" aria-label="BlockShire">
   <div class="scene" aria-hidden="true">
@@ -117,7 +121,7 @@
   <button class="glass" id="vitals" data-open="vitals" aria-label="Character status" type="button" hidden></button>
   <button type="button" class="row glass" id="clock" data-open="forecast" disabled><img class="icon" alt="" src="./sprout.svg?v=3"><span>BlockShire</span><small class="forecast-label">Forecast</small></button>
   <div class="row">
-    <button class="glass" data-open="bag" id="money"></button>
+    <button class="glass" data-open="account" id="money" title="Account"></button>
     <button class="glass" id="sync" aria-label="Refresh" title="Refresh">↻</button>
     <button class="glass" data-open="profile" id="user"></button>
   </div>
@@ -135,5 +139,5 @@
 <dialog id="review" aria-labelledby="question"><div id="reviewBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>Please enable JavaScript to play BlockShire.</noscript>
-<script type="module" src="./editor-game.mjs?v=fit-a59b2107b9"></script>
+<script type="module" src="./editor-game.mjs?v=tabs-5eed6bd719"></script>
 </body></html>
