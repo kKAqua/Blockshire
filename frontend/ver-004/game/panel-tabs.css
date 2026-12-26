@@ -121,3 +121,12 @@
   #body .stack>.panel-tabs:first-child,#body .stack>div[style*="display: contents"]>.panel-tabs{position:static}
   #body .panel-tabs button{min-height:34px;padding-block:5px}
 }
+
+#body .wardrobe-card{display:grid;gap:8px;padding:12px}
+#body .wardrobe-card .bar{flex-wrap:wrap;gap:10px}
+#body .wardrobe-card .icon{width:56px;height:56px;object-fit:contain}
+#body .wardrobe-card strong{margin-right:auto}
+#body .wardrobe-card>button{justify-self:end}
+@media(max-width:480px){
+  #body .panel-tabs[aria-label="Bag categories"] button{font-size:13px;padding-inline:3px}
+}

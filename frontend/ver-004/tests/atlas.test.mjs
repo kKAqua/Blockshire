@@ -105,7 +105,7 @@ async function mount(t,farm){
   globalThis.document={createElement:element}
   const host=element('div')
   await renderAtlas(host,{sceneKind:'tavern',state:stateFor(farm),
-    travel:(...args)=>calls.push(['travel',...args]),open:id=>calls.push(['open',id])})
+    travel:(...args)=>calls.push(['travel',...args]),open:(...args)=>calls.push(['open',...args])})
   const [map,footer]=host.children
   const [canvas,...buttons]=map.children
   const pins=Object.fromEntries(buttons.map(p=>[p.dataset.place,p]))
@@ -138,12 +138,13 @@ test('locked estates can be previewed but never entered by keyboard, mouse or re
   }
 })
 
-test('a held but inactive farm opens equipment instead of silently switching land',async t=>{
+test('a held but inactive farm opens Wardrobe → Farms with its farm ID even without a roster',async t=>{
   const {pins,calls,click}=await mount(t,{equipped:2n,held:[1n,2n]})
+  const target=['open','wardrobe',{wardrobeTab:'farms',farmId:1}]
   pins.coast.click()
-  assert.deepEqual(calls,[['open','bag']])
+  assert.deepEqual(calls,[target])
   click(1383,560)
-  assert.deepEqual(calls,[['open','bag'],['open','bag']])
+  assert.deepEqual(calls,[target,target])
 })
 
 test('the equipped marker offers separate farm and ranch destinations after selection',async t=>{

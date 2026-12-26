@@ -172,7 +172,7 @@ export function farmSteps(c,a,roster,steps){
   if(!c.FarmRoster)return steps
   return steps.map(step=>{
     const {target,method,args}=step
-    if(target==='Homestead'&&method==='equip')ensure(args[0]===0,'Manage farms and houses in your bag.')
+    if(target==='Homestead'&&method==='equip')ensure(args[0]===0,'Manage farms and houses in Wardrobe.')
     const direct=target==='Farm'&&method==='safeTransferFrom'
     if(!direct&&!localWrites[target]?.split(' ').includes(method))return step
     const key=roster?.active

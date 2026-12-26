@@ -5,16 +5,16 @@ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',hea
 const context=await browser.newContext()
 const pages=[],errors=[]
 
-async function checkBoutiqueGrid(page,store,shop){
+async function checkBoutiqueGrid(page,store,shop,requireScroll=true){
   const original=page.viewportSize()
   try{
     for(const [width,height] of [[1156,790],[390,844],[320,568]]){
       await page.setViewportSize({width,height})
-      const report=await store.evaluate(async panel=>{
+      const report=await store.evaluate(async (panel,requireScroll)=>{
         await document.fonts.ready
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
         const grid=panel.querySelector('.bt-grid')
-        const cards=[...grid.querySelectorAll('.bt-card')]
+        const cards=[...grid.querySelectorAll('.bt-card:not([hidden])')]
         const issues=[]
         const rect=e=>e.getBoundingClientRect()
         const fits=(r,b)=>r.width>0&&r.height>0&&r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1
@@ -27,21 +27,24 @@ async function checkBoutiqueGrid(page,store,shop){
           if(last&&box.left<last.right-1&&box.top<last.bottom-1)issues.push([card.textContent,'overlapping rows'])
           last=box
         }
-        if(!grid.clientHeight||grid.scrollHeight<=grid.clientHeight||grid.scrollWidth>grid.clientWidth+1)
+        if(!grid.clientHeight||(requireScroll&&grid.scrollHeight<=grid.clientHeight)||grid.scrollWidth>grid.clientWidth+1)
           issues.push(['scroll area',grid.clientWidth,grid.scrollWidth,grid.clientHeight,grid.scrollHeight])
         return {issues,frame:innerWidth,rows:new Set(cards.map(c=>Math.round(rect(c).top))).size,cardHeight:rect(cards[0]).height}
-      })
+      },requireScroll)
       console.log(shop,width,height,report)
       assert.deepEqual(report.issues,[],shop+' at '+width+'×'+height)
     }
     const result=await store.evaluate(panel=>{
       const list=()=>panel.querySelector('.bt-grid')
-      const last=list().lastElementChild
-      const title=last.querySelector('span').textContent
+      // Furniture repaints the list. The fitting room keeps both categories
+      // mounted, and the last visible item can belong to the first group.
+      const last=()=>[...list().querySelectorAll('.bt-card:not([hidden])')].at(-1)
+      const title=last().querySelector('span').textContent
+      const overflow=list().scrollHeight>list().clientHeight
       list().scrollTop=list().scrollHeight
-      last.click()
-      return list().scrollTop>0&&list().lastElementChild.getAttribute('aria-pressed')==='true'&&
-        panel.querySelector('.bt-details strong').textContent===title
+      last().click()
+      return (!overflow||list().scrollTop>0)&&last().getAttribute('aria-pressed')==='true'&&
+        panel.querySelector('.bt-details strong,.fit-summary strong').textContent===title
     })
     assert(result,shop+' lost the last item when scrolling and selecting')
   }finally{if(original)await page.setViewportSize(original)}
@@ -497,7 +500,8 @@ try{
     await talk.evaluate(el=>el.click())
     const floor=scene.locator('body[data-interior="'+spot+'"][data-floor="ground"]')
     await floor.waitFor({state:'attached',timeout:20000})
-    const store=game.locator('#panel[open][data-section=boutique]')
+    const section=spot==='tailor'?'fitting':'boutique'
+    const store=game.locator('#panel[open][data-section="'+section+'"]')
     assert.equal(await store.count(),0,'Entering a shop must not start a purchase')
     if(spot==='tailor'){
       await scene.locator('[data-room-stop="stair"]').click()
@@ -509,8 +513,28 @@ try{
     await scene.locator('[data-room-stop="merchant"]').click()
     await store.locator('.bt-card').first().waitFor({timeout:20000})
     assert.equal(await store.locator('.bt-card').count(),spot==='tailor'?16:furnitureCount)
-    await checkBoutiqueGrid(editor,store,shop)
-    if(spot==='furnisher'){
+    if(spot==='tailor'){
+      const rack=store.getByRole('group',{name:'Clothing category'})
+      const mirror=store.locator('.fit-stage .wd-sprite')
+      await mirror.waitFor({state:'visible'})
+      assert.ok(await store.locator('.bt-buy').isHidden())
+      const picks=[]
+      for(const [label,count] of [['Outfits',11],['Headwear',5]]){
+        const tab=rack.getByRole('button',{name:label,exact:true})
+        if(label==='Headwear')await tab.click()
+        assert.equal(await tab.getAttribute('aria-pressed'),'true')
+        assert.equal(await store.locator('.bt-card:visible').count(),count)
+        // The smaller headwear category can fit without scrolling.
+        await checkBoutiqueGrid(editor,store,shop+' · '+label,label==='Outfits')
+        picks.push(await store.locator('.fit-summary strong').textContent())
+        const preview=await mirror.getAttribute('aria-label')
+        for(const name of picks)assert.ok(preview.includes(name),'Missing preview for '+name)
+      }
+      await store.getByRole('button',{name:'Original',exact:true}).click()
+      assert.match(await mirror.getAttribute('aria-label'),/^Original/)
+      assert.ok(await store.locator('.bt-buy').isHidden())
+    }else{
+      await checkBoutiqueGrid(editor,store,shop)
       const curtains=store.locator('.bt-card').filter({hasText:'Curtain wardrobe'})
       assert.match(await curtains.textContent(),/73 SEED/)
     }
@@ -520,6 +544,13 @@ try{
   const fitting=editor.frameLocator('iframe[src*="ver-004/play/editor.html"]').locator('#panel[open][data-section=wardrobe]')
   await fitting.locator('.wd-room').waitFor({timeout:30000})
   assert.equal(await fitting.locator('.wd-selector option').count(),13)
+  await fitting.getByRole('tab',{name:'Characters'}).click()
+  await fitting.getByRole('button',{name:'Unequip character'}).waitFor({state:'visible'})
+  assert.equal(await fitting.locator('.wd-room').isVisible(),false)
+  await fitting.getByRole('tab',{name:'Farms'}).click()
+  await fitting.locator('.farm-bag').waitFor({state:'visible'})
+  await fitting.getByRole('tab',{name:'Outfits'}).click()
+  await fitting.locator('.wd-room').waitFor({state:'visible'})
   // Compare one saved pool across all three tools before simulating a trade.
   await admin.goto(base+'/ver-004/?economy=1#treasury',{waitUntil:'domcontentloaded'})
   await assets.goto(base+'/toolbox/assets/?asset=Farm%2F1%2F4000',{waitUntil:'domcontentloaded'})
@@ -660,6 +691,7 @@ try{
   await tavern.locator('#dock [data-open=bag]').click()
   await tavern.locator('.bag-slot').first().waitFor({state:'visible'})
   assert.equal(await tavern.locator('.farm-bag:visible,.beer-card:visible,.kit-meter:visible').count(),0)
+  assert.deepEqual(await tabs.getByRole('tab').allTextContents(),['All','Seeds','Goods','Tools','Animals'])
   await checkPanel('Bag')
   await tabs.getByRole('tab',{name:'Goods'}).click()
   await tavern.locator('.bag-slot').filter({hasText:'Wheat Beer'}).click()
@@ -667,7 +699,11 @@ try{
   await tavern.locator('.bag-back').click()
   assert.equal(await cup.isVisible(),false)
   assert.equal(await tabs.getByRole('tab',{name:'Goods'}).getAttribute('aria-selected'),'true')
-  console.log('Tavern, bag categories, narrow layouts and item details verified')
+  await tavern.locator('#dismiss').click()
+  await tavern.locator('#user').click()
+  await tavern.locator('#panel[open][data-section=profile] .study-strip').waitFor({state:'visible'})
+  assert.equal(await tavern.locator('#panel #body :is(button,input,select,.farm-bag,.wd-room)').count(),0)
+  console.log('Tavern, bag, read-only profile and wardrobe verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   pages.push(kit)

@@ -48,12 +48,12 @@ test('the bag contains owned items only, preserving quantities, category and foc
   add('Farm',4001,8n)
   add('Farm',5000,2n)
   add('Wildlife',4,1,{badge:'#24'})
-  let meters=0,homes=0,back
+  let meters=0,back
   addEquipment(add,{tools:[{id:7002,held:2n},{id:7006,held:0n}]},()=>{meters++},()=> 'Fill at the well')
-  const tabs=renderInventory(host,{entries,detail,onBack:fn=>{back=fn},home:()=>{homes++}})
+  const tabs=renderInventory(host,{entries,detail,onBack:fn=>{back=fn}})
   const slots=()=>host.visible().filter(el=>el.className==='bag-slot')
   assert.equal(slots().length,5)
-  assert.equal(meters+homes,0)
+  assert.equal(meters,0)
   tabs.select('animals')
   assert.equal(slots().length,2)
   tabs.select('tools')
@@ -68,8 +68,20 @@ test('the bag contains owned items only, preserving quantities, category and foc
   assert.equal(detail.bagTab,'tools')
   assert.equal(detail.bagItem,undefined)
   assert.equal(slots()[0],selected)
-  tabs.select('home')
-  assert.equal(homes,1)
+  assert.deepEqual(Object.keys(tabs.buttons),['all','seeds','goods','tools','animals'])
+})
+
+test('properties and characters stay out of the bag, including on a stale link',t=>{
+  const host=fixture(t),{add,entries}=inventory([])
+  for(const kind of ['GenesisCharacters','Characters','Farms','Houses'])add(kind,1n,1n)
+  add('Farm',3000,2n)
+  const detail={farmId:2,bagTab:'home',bagItem:'Houses:1'}
+  const tabs=renderInventory(host,{entries,detail})
+  assert.equal(tabs.active,'all')
+  assert.equal(entries.length,1)
+  assert.equal(entries[0].id,3000)
+  assert.equal(detail.bagItem,undefined)
+  assert.equal(tabs.buttons.home,undefined)
 })
 
 test('opening a brewed item goes to its detail, a missing or consumed item falls back to the grid',t=>{

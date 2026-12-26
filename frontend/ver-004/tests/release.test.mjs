@@ -171,11 +171,11 @@ test('Editor rehearsal goes from house mail to the fountain to a separate releas
   const host=harness(t),s=funded(),farms=practiceFarms(s)
   const release=practiceRelease(s,farms,{query:new URLSearchParams('draw=house'),random:()=>0})
   const before=farms.roster().bindings
-  let page='mailbox'
+  let page='mailbox',destination
   const openRelease=()=>{
     page='release'
     host.replaceChildren()
-    return renderRelease(host,{...release,practice:true,rows,open:next=>{page=next}})
+    return renderRelease(host,{...release,practice:true,rows,open:(next,detail)=>{page=next;destination=detail}})
   }
   const goToPool=()=>{
     page='wish'
@@ -191,11 +191,12 @@ test('Editor rehearsal goes from house mail to the fountain to a separate releas
   assert.equal(page,'release')
   assert.match(host.text(),/3 \/ 3 left.*70%.*25%.*5%/)
   await host.click(/Practice draw/)
-  assert.match(host.text(),/2 \/ 3 left.*Delivered to your practice bag.*Cottage #/)
+  assert.match(host.text(),/2 \/ 3 left.*Added to your practice wardrobe.*Cottage #/)
   assert.equal(s.seed,900)
   assert.deepEqual(farms.roster().bindings,before)
-  await host.click(/^Bag$/)
-  assert.equal(page,'bag')
+  await host.click(/^Wardrobe$/)
+  assert.equal(page,'wardrobe')
+  assert.deepEqual(destination,{wardrobeTab:'farms'})
 })
 
 test('a farm view observes an optional Wishing Pool installed after the snapshot',()=>{
@@ -290,11 +291,11 @@ test('the board offers paid review for named tokens only, with a separate non-pa
   const display=async()=>{host.replaceChildren();await renderPaidRename(host,ctx)}
   let reviewed,opened
   ctx.send=plan=>{reviewed=plan;return true}
-  ctx.open=section=>{opened=section}
+  ctx.open=(section,detail)=>{opened={section,detail}}
   ctx.m.name=''
   await display()
-  await host.click(/Open Account/)
-  assert.equal(opened,'profile')
+  await host.click(/Open Wardrobe/)
+  assert.deepEqual(opened,{section:'wardrobe',detail:{wardrobeTab:'characters'}})
   assert.ok(!reviewed&&!host.all().some(el=>el.tag==='input'))
   ctx.m.name='Pip'
   for(const patch of [{fee:0n},{balance:0n}]){

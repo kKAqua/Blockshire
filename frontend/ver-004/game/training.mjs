@@ -23,7 +23,7 @@ import {FURNITURE,hasBed,bundleSummary} from './furniture.mjs'
 import {localHomes,showBundle} from './interior.mjs'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs'
-import {renderFarmBag,bagFarms} from './atlas.mjs?v=multifarm1'
+import {renderFarmBag} from './atlas.mjs?v=multifarm1'
 import {previewRules as petPreview} from './pet-profile.mjs'
 import {createPlaza,sharedProfile} from './plaza.mjs?v=multifarm1'
 import {showDiscard} from './discard.mjs'
@@ -41,7 +41,7 @@ const time=ticks=>{
   if(seconds>=3600)return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m'
   return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'
 }
-const names={wardrobe:'Dressing Room',vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Practice farm',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
+const names={wardrobe:'Wardrobe',vitals:'Character status',paidRename:'Rename character',confirmRename:'Confirm paid rename',confirmName:'Confirm character name',release:'Genesis draw',mailbox:'Mailbox',propertyReview:'Review property trade',releaseFarm:'Unequip farm',journal:'Farm journal',profile:'Profile',account:'Account',restock:'Shop restocking',feeder:'Automatic feeding',forecast:'Time & rain',tasks:'First harvest',market:'Player market',animalOrder:'List a chicken',animalReview:'Review animal trade',camp:'Camp'}
 const npc=['','The Blue Lantern','Workshop','Produce stall']
 const tools=['Watering can','Bucket','Hoe','Hammer','Sickle']
 const unit=10n**18n
@@ -217,7 +217,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   const guide=node($('game'),'button',null,'practice-tip')
   guide.type='button'
   guide.style.maxWidth='46vw'
-  guide.onclick=()=>open(farms.playable?'tasks':farms.character==null?'profile':'bag')
+  const resumeSetup=message=>open('wardrobe',{wardrobeTab:farms.character==null?'characters':'farms'},message)
+  guide.onclick=()=>farms.playable?open('tasks'):resumeSetup()
   const tasks=dock.querySelector('[data-open="tasks"]')
   const oldSync=sync.textContent
   const drawHud=()=>{
@@ -266,7 +267,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     last=now
   }
   const travel=(where,gate)=>{
-    if(!farms.playable)return open('bag')
+    if(!farms.playable)return resumeSetup()
     if(!world.travel(where,gate))return toast('This path is closed.')
     site=''
     close()
@@ -292,8 +293,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       try{
         action()
         applyFarm()
-        open('bag',{bagTab:'home'})
-      }catch(error){open('bag',{bagTab:'home'},error.message)}
+        open('wardrobe',{wardrobeTab:'farms'})
+      }catch(error){open('wardrobe',{wardrobeTab:'farms'},error.message)}
     }
     return {
       allowLastRemoval:true,renameCharacter,
@@ -360,7 +361,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   }
   function openPool(){
     if(ended||(farms.playable&&site!=='market'))return
-    back(farms.playable?null:()=>open('profile'))
+    back(farms.playable?null:()=>resumeSetup())
     const host=sheet('Wishing Pool','wish')
     currentPanel={section:'wish',host}
     showWish({host,practice:s,design,editorMode,repaint,toast,close,
@@ -369,10 +370,9 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   function open(section,detail={},notice=''){
     if(ended||arranging())return
     if(section==='wish')return openPool()
-    if(section==='wardrobe'&&!homes.hasWardrobe())return toast('Place a wardrobe in one of your houses first.')
     if(section==='decorate'&&site!=='room')return
-    if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
-      return open('bag',{bagTab:'home'},'Equip a character, a farm and a house to resume.')
+    if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','account','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
+      return resumeSetup('Equip a character, a farm and a house to resume.')
     if(section==='release'&&farms.playable&&site!=='market')return
     if(['paidRename','confirmRename'].includes(section)&&site!=='market')return
     if(['plot','well','seeds'].includes(section)&&site!=='farm'||section==='pen'&&site!=='ranch')return open('journal')
@@ -496,7 +496,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='confirmName'){
       const {id,name}=detail
-      back(()=>open('profile'))
+      back(()=>open('wardrobe',{wardrobeTab:'characters'}))
       line('Character #'+id+' · '+name,'study-note')
       line('This uses the free name and sets Name Status to Named and Renamed to Yes, even for the original name. Later changes cost SEED at the plaza noticeboard. Practice resets when you leave.')
       button(nav(),'Confirm name',()=>{
@@ -504,10 +504,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         try{
           farms.renameCharacter(id,name)
           repaint()
-          open('profile',{},'Character #'+id+' named '+name+'.')
-        }catch(error){open('profile',{},error.message)}
+          open('wardrobe',{wardrobeTab:'characters'},'Character #'+id+' named '+name+'.')
+        }catch(error){open('wardrobe',{wardrobeTab:'characters'},error.message)}
       })
-      see(nav(),'Cancel','profile')
+      see(nav(),'Cancel','wardrobe',{wardrobeTab:'characters'})
       return
     }
     if(section==='paidRename'){
@@ -565,9 +565,9 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='releaseFarm'){
       const {key,id,home}=detail
-      back(()=>open('bag'))
+      back(()=>open('wardrobe',{wardrobeTab:'farms'}))
       line(farms.label(key),'study-note')
-      line('The house and pets return to your bag. Crops keep growing at their base rate and still need water.')
+      line('The house and pets become available to assign again. Crops keep growing at their base rate and still need water.')
       line('All animals move to your bag. Finished eggs and unused feed are returned. Unfinished production ends.','warn')
       button(nav(),id==null?'Unequip farm':'Replace farm',()=>{
         if(!host.isConnected||ended)return
@@ -575,8 +575,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           if(id==null)farms.remove(key)
           else farms.equip(id,home,key)
           applyFarm()
-          open('bag')
-        }catch(error){open('bag',{},error.message)}
+          open('wardrobe',{wardrobeTab:'farms'})
+        }catch(error){open('wardrobe',{wardrobeTab:'farms'},error.message)}
       })
       return
     }
@@ -626,7 +626,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       }
     }
     if(section==='restock'){
-      back(()=>open('profile'))
+      back(()=>open('account'))
       line('Separate example · '+example.seed+' SEED · Your practice farm stays unchanged.','study-note')
       line('Sell wheat or eggs to stock the shop. Buy one back and watch the quantity drop.')
       produce(example,'wheat')
@@ -848,7 +848,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           node(row,'span',propertyName(category,token))
           see(row,other?'Buy back':'Sell','propertyReview',{category,token,other})
         }
-        if(!farms.playable)see(controls(panel),'Farm equipment','bag',{bagTab:'home'})
+        if(!farms.playable)see(controls(panel),'Farm equipment','wardrobe',{wardrobeTab:'farms'})
       }
       if(!neighbor.length&&s.neighbor)node(panes.animals,'small','No chicken offers from your neighbor.')
       for(const item of [...neighbor,...own]){
@@ -871,7 +871,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       return
     }
     if(section==='feeder'){
-      back(()=>open('profile'))
+      back(()=>open('account'))
       const pen=lesson.pens[0]
       line('Separate example · Default rules · '+lesson.seed+' SEED · '+lesson.wheat+' wheat · '+lesson.eggs+' egg'+(lesson.eggs===1?'':'s')+' in bag · '+time(lesson.tick)+' elapsed','study-note')
       if(!lesson.tick&&!pen.feeder)line('All 3 chickens just ate. Unlock the shared feeder, store 6 wheat and skip 10 hours. Your practice farm stays unchanged.')
@@ -893,36 +893,99 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       return
     }
     if(section==='wardrobe'){
-      const onBack=()=>open('profile')
+      const onBack=close
       back(onBack)
-      node(host,'div','Demo inventory · 16 styles plus starter gear. Changes reset when you leave practice.','wd-caption')
-      return renderWardrobe(node(host,'div',null,'stack'),{
-        characters:wardrobe.characters(farms.characterName),inventory:wardrobe.inventory,
-        selected:detail.id??farms.character,practice:true,onBack,
-        onSave(character,look){
-          if(ended||!host.isConnected)return false
-          design=wardrobe.save(character.id,look)
-          if(character.id===farms.character)world.update(equipment())
-          if(farms.playable&&character.id===farms.character)close()
-          else open('wardrobe',{id:character.id})
-          toast('Saved in practice · '+character.name)
+      const initial=detail.wardrobeTab||(farms.playable?'look':farms.character==null?'characters':'farms')
+      const tabs=panelTabs(host,[['look','Outfits'],['characters','Characters'],['farms','Farms']],{
+        initial,label:'Wardrobe',onChange:key=>{
+          detail.wardrobeTab=key
+          if(key==='farms')showFarms()
+          if(key==='look')showLook()
         }
       })
-    }
-    if(section==='profile'){
-      const {panes:{hero:character,settings,guide:practice}}=panelTabs(host,[
-        ['hero','Character'],['settings','Practice'],['guide','Guide']
-      ],{initial:detail.profileTab,label:'Practice farm',onChange:key=>{detail.profileTab=key}})
+      const {look,characters:character}=tabs.panes
       const controls=pane=>node(pane,'div',null,'study-controls')
       const note=(pane,text,cls='muted')=>node(pane,'p',text,cls)
-      const actions=controls(character)
-      if(homes.hasWardrobe())button(actions,'Dressing Room',()=>open('wardrobe'))
-      else note(character,'Place a wardrobe in one of your houses to open the Dressing Room.')
-      if(farms.playable)see(actions,'Food & rest','vitals')
+      function showLook(){
+        if(look.firstChild)return
+        if(!homes.hasWardrobe()){
+          note(look,'Place a wardrobe in one of your houses to change outfits.')
+          return
+        }
+        renderWardrobe(node(look,'div',null,'stack'),{
+          characters:wardrobe.characters(farms.characterName),inventory:wardrobe.inventory,
+          selected:detail.id??farms.character,practice:true,onBack,
+          onSave(character,draft){
+            if(ended||!host.isConnected||!homes.hasWardrobe())return false
+            design=wardrobe.save(character.id,draft)
+            if(character.id===farms.character)world.update(equipment())
+            if(farms.playable&&character.id===farms.character)close()
+            else open('wardrobe',{wardrobeTab:'look',id:character.id})
+            toast('Saved in practice · '+character.name)
+          }
+        })
+      }
+      function showFarms(){
+        const pane=tabs.panes.farms
+        if(pane.firstChild)return
+        const farmRoster=farms.roster()
+        const farmCtx={practice:true,art:design.art,state:{farmRoster,playing:farms.playable,calendar:{season:treeSeason()}},
+          detail,rows:design.rows,...farmControls(pane)}
+        if(!farms.playable){
+          const links=node(pane,'div',null,'study-controls')
+          if(s.neighbor)see(links,'Practice market','market')
+          button(links,'Wishing Pool',openPool)
+          if(farms.character==null)button(links,'Equip character',()=>tabs.select('characters',true))
+          node(pane,'small','Management paused. Crops and animals keep aging.','warn')
+        }
+        renderFarmBag(pane,farmCtx)
+        const missing=farmRoster.types.filter(t=>farms.issued(2,t.id)<(propertyCaps[2][t.id]??8)&&(farmRoster.owned.find(o=>o.id===t.id)?.quantity||0)<farmRoster.perType)
+        const homes=[0,1,2].filter(id=>farms.issued(1,id)<propertyCaps[1][id]&&farmRoster.houses.filter(o=>o.design===id).length<farmRoster.limit)
+        if(missing.length||homes.length){
+          const preview=node(pane,'details')
+          node(preview,'summary','Try other farms and houses')
+          node(preview,'p','Temporary copies for practice. Assign a house to enter each farm.','muted')
+          function copies(title,options,grant){
+            if(!options.length)return
+            node(preview,'small',title,'study-info')
+            const row=node(preview,'div',null,'study-controls')
+            for(const {id,name} of options)button(row,'+ '+name,()=>{
+              if(!pane.isConnected||ended)return
+              grant(id)
+              open('wardrobe',grant===farms.grant?{wardrobeTab:'farms',farmId:id}:{...detail,wardrobeTab:'farms'},name+' added for this practice session.')
+            },'secondary')
+          }
+          copies('Farms',missing,farms.grant)
+          copies('Houses',homes.map(id=>({id,name:farms.houseName(id)})),farms.grantHouse)
+        }
+      }
+      if(tabs.active==='farms')showFarms()
+      if(tabs.active==='look')showLook()
+      node(character,'h3','Choose a character')
+      const avatars=node(character,'div',null,'seed-tray')
+      for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
+        const b=button(avatars,'',()=>{
+          if(Number(r.id)===farms.character)return farms.playable?close():resumeSetup()
+          hero=Number(r.id)
+          farms.setCharacter(hero)
+          applyFarm()
+          farms.playable?close():resumeSetup()
+          toast(characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},hero))
+        })
+        const id=Number(r.id),custom=farms.characterName(id)
+        const label=(custom||r.name)+' · #'+id+' · '+characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},id)
+        b.setAttribute('aria-label',label);b.title=label
+        b.setAttribute('aria-pressed',String(farms.character===Number(r.id)))
+        const img=node(b,'img');img.alt='';img.src=r.image
+      }
+      if(farms.character!=null)button(controls(character),'Unequip character',()=>{farms.setCharacter(null);applyFarm();resumeSetup()},'secondary')
+      else note(character,'Choose a character to resume management. Crops and animals keep aging.')
+      if(farms.character!=null){
+        renderCharacterName(character,farms.character,farms.characterName(farms.character),renameCharacter)
+        note(character,characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},farms.character))
+      }
       if(editorMode&&farms.playable){
-        const group=controls(settings)
-        button(group,'Plaza',()=>travel('market'))
-        button(group,'Sculptures',()=>plaza.statues())
+        const group=controls(character)
         const assigned=farms.pets()
         button(group,assigned.length?'Remove preview pets':'Equip preview pets',()=>{
           if(assigned.length)for(const id of assigned)farms.assign(id,null)
@@ -933,21 +996,49 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
             for(const id of free.slice(0,Math.min(2,slots)))farms.assign(id,farms.active,petLimit())
           }
           repaint()
-          open('profile',detail)
+          open('wardrobe',{wardrobeTab:'characters'})
         },'secondary')
         see(group,'Assign pets','camp',{campTab:'pets'})
       }
-      note(settings,(editorMode?'Editor':'Local practice')+' · '+farms.label()+' · Progress resets when you leave or reload.','study-note')
-      if(!farms.playable){
-        button(controls(character),'Wishing Pool',openPool)
-        note(practice,'Genesis draws only require an active wallet. Use the Wishing Pool to review available releases.')
+      return
+    }
+    if(section==='profile'){
+      const id=farms.character,home=equippedHouse()
+      const row=design.rows.find(r=>r.collection==='GenesisCharacters'&&Number(r.id)===id)
+      const identity=node(host,'div',null,'study-strip')
+      if(row?.image){
+        const img=node(identity,'img')
+        img.src=row.image
+        img.alt=''
       }
-      if(farms.character!=null){
-        renderCharacterName(character,farms.character,farms.characterName(farms.character),renameCharacter)
-        note(character,characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},farms.character))
+      const copy=node(identity,'div')
+      node(copy,'h3',id==null?'No character equipped':(farms.characterName(id)||row?.name||'Character')+' #'+id)
+      node(copy,'small',s.seed+' SEED')
+      line(farms.label()+' · '+(home==null?'No house assigned':farms.houseName(home)+' #'+home))
+      const pets=farms.pets().map(species=>petRow(species)?.name||'Pet #'+(species+1))
+      if(pets.length)line('Pets · '+pets.join(', '))
+      if(farms.playable){
+        const v=projected(s.vitals)
+        line('Satiety '+v.satiety/100+'/'+v.rules[1]+' · Stamina '+v.stamina/100+'/'+v.rules[0])
       }
+      return
+    }
+    if(section==='account'){
+      const {panes:{settings,guide:practice}}=panelTabs(host,[['settings','Practice'],['guide','Guide']],{
+        initial:detail.accountTab,label:'Account',onChange:key=>{detail.accountTab=key}
+      })
+      const controls=pane=>node(pane,'div',null,'study-controls')
+      const note=(pane,text,cls='muted')=>node(pane,'p',text,cls)
+      node(settings,'strong',s.seed+' SEED')
+      const actions=controls(settings)
+      if(farms.playable)see(actions,'Food & rest','vitals')
+      else button(actions,'Wishing Pool',openPool)
+      if(editorMode&&farms.playable){
+        button(actions,'Plaza',()=>travel('market'))
+        button(actions,'Sculptures',()=>plaza.statues())
+      }
+      note(settings,(editorMode?'Editor':'Local practice')+' · Progress resets when you leave or reload.','study-note')
       note(practice,'Choose one farm on your first planting. Plains · '+s.starterCounts[0]+' wheat, Coast · '+s.starterCounts[1]+' sugarcane, Highlands · '+s.starterCounts[2]+' potatoes. If all fail before any harvest, replant once within 7 real days.')
-      see(controls(character),'Farm equipment','bag',{bagTab:'home'})
       note(practice,'Try wheat and chickens. This lesson uses fixed example yields. The Editor applies Dashboard growth and watering effects per farm.')
       if(editorMode){
         note(settings,s.operatingAt?'Dashboard preview · Published '+new Date(s.operatingAt).toLocaleString():'Using the default practice rules.','study-note')
@@ -959,25 +1050,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       see(examples,'Try automatic feeding','feeder')
       see(examples,'Try shop restocking','restock')
       see(examples,'Practice market','market')
-      const avatars=node(character,'div',null,'seed-tray')
-      for(const r of design.rows.filter(r=>r.collection==='GenesisCharacters')){
-        const b=button(avatars,'',()=>{
-          if(Number(r.id)===farms.character)return close()
-          hero=Number(r.id)
-          farms.setCharacter(hero)
-          applyFarm()
-          farms.playable?close():open('bag')
-          toast(characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},hero))
-        })
-        const id=Number(r.id),custom=farms.characterName(id)
-        const label=(custom||r.name)+' · #'+id+' · '+characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},id)
-        b.setAttribute('aria-label',label);b.title=label
-        b.setAttribute('aria-pressed',String(farms.character===Number(r.id)))
-        const img=node(b,'img');img.alt='';img.src=r.image
-      }
-      if(farms.character!=null)button(controls(character),'Unequip character',()=>{farms.setCharacter(null);applyFarm();open('profile')},'secondary')
-      else note(character,'Choose a character to resume management. Crops and animals keep aging.')
-      note(practice,'Switching characters keeps the same farms and houses. Change the house on each farm in your bag.')
+      note(practice,'Switching characters keeps the same farms and houses. Open Wardrobe and choose Farms to change houses.')
       const box=controls(practice)
       see(box,'Field guide','help');see(box,'Local goals','tasks')
       button(settings,'Exit practice',stop,'secondary')
@@ -1028,10 +1101,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       return
     }
     if(section==='bag'){
-      const {rows}=design,rack=practiceRack(s),farmRoster=farms.roster()
+      const {rows}=design,rack=practiceRack(s)
       const {add,entries}=inventory(rows)
-      if(!farms.playable&&!detail.bagTab)detail.bagTab='home'
-      const farmCtx={practice:true,art:design.art,state:{farmRoster,calendar:{season:treeSeason()}},detail,rows,...farmControls(host)}
       const owned=new Map()
       for(const {crop,name} of s.crops)add('Farm',3000+crop,s.seeds[crop],{name:name+' Seeds'})
       for(const [key,id] of Object.entries(produceIds))if(s[key])owned.set(id,s[key])
@@ -1054,49 +1125,9 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
             else go(buttons,'Go to ranch','ranch')
           }
         }})
-      if(farms.character!=null)add('GenesisCharacters',farms.character,1,{name:farms.characterName(farms.character),
-        badge:'#'+farms.character,render:view=>see(view,'Character','profile')})
-      for(const home of farmRoster.houses??[])add('Houses',home.design??home.id,home.quantity??1,
-        {name:home.name,key:'house:'+home.id,badge:'#'+home.id,render:view=>see(view,'Manage house','bag',{bagTab:'home'})})
-      bagFarms(add,farmCtx)
       return renderInventory(host,{entries,detail,onBack:back,
-        inspect:(view,item)=>inspectStock(view,item,{open,state:{playing:farms.playable,vitals:s.vitals},travel}),
-        extra:(pane,key)=>{
-          if(key==='goods'&&farms.playable)see(pane,'Food & rest','vitals',{statusTab:'food'})
-          if(key==='tools'&&farms.playable){
-            const links=node(pane,'div',null,'study-controls')
-            store(links)
-            see(links,'Journal','journal')
-          }
-        },home:pane=>{
-          if(!farms.playable){
-            const links=node(pane,'div',null,'study-controls')
-            if(s.neighbor)see(links,'Practice market','market')
-            button(links,'Wishing Pool',openPool)
-            if(farms.character==null)see(links,'Equip character','profile')
-            node(pane,'small','Management paused. Crops and animals keep aging.','warn')
-          }
-          renderFarmBag(pane,farmCtx)
-          const missing=farmRoster.types.filter(t=>farms.issued(2,t.id)<(propertyCaps[2][t.id]??8)&&(farmRoster.owned.find(o=>o.id===t.id)?.quantity||0)<farmRoster.perType)
-          const homes=[0,1,2].filter(id=>farms.issued(1,id)<propertyCaps[1][id]&&farmRoster.houses.filter(o=>o.design===id).length<farmRoster.limit)
-          if(missing.length||homes.length){
-            const preview=node(pane,'details')
-            node(preview,'summary','Try other farms and houses')
-            node(preview,'p','Temporary copies for practice. Assign a house to enter each farm.','muted')
-            function copies(title,options,grant){
-              if(!options.length)return
-              node(preview,'small',title,'study-info')
-              const row=node(preview,'div',null,'study-controls')
-              for(const {id,name} of options)button(row,'+ '+name,()=>{
-                if(!pane.isConnected||ended)return
-                grant(id)
-                open('bag',grant===farms.grant?{farmId:id}:detail,name+' added to your practice bag.')
-              },'secondary')
-            }
-            copies('Farms',missing,farms.grant)
-            copies('Houses',homes.map(id=>({id,name:farms.houseName(id)})),farms.grantHouse)
-          }
-        }})
+        inspect:(view,item)=>inspectStock(view,item,{open,state:{playing:farms.playable,vitals:s.vitals},travel})
+      })
     }
     if(section==='npc'&&detail.npcId===2){
       const {panes}=panelTabs(host,[['tools','Tools'],['tasks','Tasks']],{
@@ -1420,7 +1451,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   sync.onclick=()=>open('forecast')
   tasks.textContent='Goals'
   $('user').textContent='Practice'
-  $('user').title='Character, home and exit'
+  $('user').title='Profile'
   const plaza=createPlaza({shopDemo:{bridge,state:s,wardrobe,changed:()=>{updateBalance();repaint()}},editorMode,sheet,back,close,toast,getDesign:()=>design,worldFocus:()=>world?.focus(),
     discard:()=>{if(!farms.playable)return;back(null);showDiscard({host:sheet('Trash Bin','discard'),practice:s,design,editorMode,repaint,toast,close})},
     wish:openPool,
@@ -1433,7 +1464,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   if(!farms.playable){
     $('world').inert=true
     $('world').style.visibility='hidden'
-    open('profile')
+    resumeSetup()
   }else if(beerTrial||menuTrial)world.travel('tavern')
   else if(!startRoom&&!startPlaza&&start!=='farm')world.travel(start)
   drawHud()
@@ -1452,14 +1483,14 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(region!==farms.region)applyFarm()
     else repaint()
     const {section,detail,host}=currentPanel||{}
-    if(panel.open&&host?.isConnected&&['bag','map','camp','profile','seeds','plot'].includes(section))open(section,detail)
+    if(panel.open&&host?.isConnected&&['bag','map','camp','profile','account','seeds','plot','wardrobe'].includes(section))open(section,detail)
   })
   const stopPreview=watchPracticeRules(s,bridge,()=>{
     repaint()
     const {section,detail,host}=currentPanel||{}
     if(panel.open&&host?.isConnected&&['paidRename','confirmRename'].includes(section))return open('paidRename',{},'Review the latest name and fee.')
     if(panel.open&&host?.isConnected&&section==='album'&&detail?.collection==='Farm'&&detail.id==='6100')return open(section,detail)
-    if(panel.open&&host?.isConnected&&['vitals','profile','npc','plot','seeds','pen','market','animalOrder','animalReview','bag'].includes(section)){
+    if(panel.open&&host?.isConnected&&['vitals','profile','account','npc','plot','seeds','pen','market','animalOrder','animalReview','bag'].includes(section)){
       const message=s.operatingAt?'Dashboard settings updated. Review the new terms.':'Practice defaults restored.'
       // Replace an open confirmation so an old amount cannot be accepted.
       open(section,section==='npc'&&detail?.dish?{npcId:1}:detail,message)

@@ -92,6 +92,14 @@ test('a transfer invalidates equipment but a replacement remains usable, includi
   assert.equal(equipOp({...minted(0),equipped:0n},0n),null)
 })
 
+test('managed properties direct the player to Wardrobe without an equip operation',()=>{
+  for(const pool of [1,2]){
+    const card=view({...minted(pool),managed:true},true)
+    assert.equal(card.status,'Manage in Wardrobe')
+    assert.equal(card.operation,null)
+  }
+})
+
 test('reveal preferences are isolated by account, request and collection',()=>{
   const key=revealKey('ALICE',minted(0))
   assert.equal(key,revealKey('alice',minted(0)))

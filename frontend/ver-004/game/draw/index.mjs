@@ -115,7 +115,7 @@ function gallery(host,opts) {
   }
   const setup=()=>opts.starter&&all().every(({v})=>!v.pending&&!v.canOpen)?opts.starter:null
   const kitHint=kit=>kit.items+' · '+kit.notice
-  const kitAction=kit=>action('setup',kit.label==='Claim packs'?kit.label:'Equip &amp; enter')+(canVisit()?'<button data-op="visit" class="go-back">Skip for now</button>':'')
+  const kitAction=kit=>(opts.openBag&&kit.label!=='Claim packs'?action('characters','Open Wardrobe'):action('setup',kit.label==='Claim packs'?kit.label:'Equip &amp; enter'))+(canVisit()?'<button data-op="visit" class="go-back">Skip for now</button>':'')
   async function equipAll(){
     const kit=setup()
     if(!kit||busy)return
@@ -159,7 +159,7 @@ function gallery(host,opts) {
       '<button class="control" data-op="dismiss" aria-label="Close menu">'+icon('close')+'</button></div>'+
       '<p>'+escapeText(account)+'</p><div class="menu-choices">'+
       (opts.onExit&&(editor||canVisit()||!opts.bundle)?'<button class="control" data-op="exit">'+(editor?'Exit practice':'Back to game')+'</button>':'')+
-      (opts.openBag?'<button class="control" data-op="bag">Equipment &amp; bag</button>':'')+
+      (opts.openBag?'<button class="control" data-op="bag">Wardrobe</button>':'')+
       (opts.openProfile?'<button class="control" data-op="profile">Account</button>':'')+
       (opts.openWish?'<button class="control" data-op="wish">Wishing Pool</button>':'')+
       (opts.openMarket?'<button class="control" data-op="market">Player market</button>':'')+
@@ -282,7 +282,7 @@ function gallery(host,opts) {
     let text=opened?'Choose a remaining collection':'Open one pack from each collection'
     if(missing)text=missing.e.state===1?'Draws are paused.':'Trade for missing cards in the player market.'
     else if(pending)text=pendingText(pending.e)
-    else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect or equip it.'
+    else if(complete)text=ready?'Your homestead is ready.':'Select a card to inspect it.'
     else if(list.some(({v})=>v.canOpen&&v.operation?.action!=='draw'))text='Choose a pack to reveal your card.'
     if(kit){
       text=kitHint(kit)
@@ -292,9 +292,10 @@ function gallery(host,opts) {
         'Available · '+bundle.names+'. Other collections excluded.'
       actions.innerHTML=action('batch',bundle.heading)
     }else if(ready&&!opts.starter)actions.innerHTML=action('visit','Enter Game')
+    else if(many.length&&many[0].action==='equip'&&opts.openBag)text='Open Wardrobe to equip your cards.'
     else if(many.length)actions.innerHTML=action('batch',(many[0].action==='draw'?'Draw ':'Equip ')+many.length+(many[0].action==='draw'?' packs':' cards'))
     else if(pending&&opts.refresh)actions.innerHTML=action('refresh','Check delivery')
-    if(opts.openBag&&!ready&&!bundle&&!kit&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Equipment &amp; bag</button>'
+    if(opts.openBag&&!ready&&!bundle&&!kit&&list.some(({e})=>e.held.length))actions.innerHTML+='<button class="go-back" data-op="bag">Wardrobe</button>'
     if(missing&&opts.openMarket)actions.innerHTML+='<button class="go-back" data-op="market">Player market</button>'
     if(opts.openWish)actions.innerHTML+='<button class="go-back" data-op="wish" title="Genesis farm and house draws for active wallets">Wishing Pool</button>'
     hint.innerHTML=icon('hand')+'<span>'+escapeText(text)+'</span>'
@@ -522,6 +523,9 @@ function gallery(host,opts) {
     }else if(morePacks&&opts.starter){
       hint.textContent='Open all three packs to equip everything together.'
       actions.innerHTML=action('next','Next collection')
+    }else if(opts.openBag&&op?.action==='equip'){
+      hint.textContent='Manage this card in Wardrobe.'
+      actions.innerHTML=action(pool===0?'characters':'farms','Open Wardrobe')+'<button data-op="next" class="go-back">'+next+'</button>'
     }else if(op?.action==='equip'&&morePacks){
       hint.textContent='Open the remaining packs to equip your cards together.'
       actions.innerHTML=action('next','Next collection')+'<button data-op="equip" class="go-back">'+op.heading+'</button>'
@@ -530,8 +534,8 @@ function gallery(host,opts) {
     }else if(op){
       actions.innerHTML=action('equip',op.heading)+'<button data-op="next" class="go-back">'+next+'</button>'
     }else if(opts.openBag&&e.managed&&!morePacks&&!canVisit()){
-      hint.textContent='Equip a farm in your bag, then assign a house to that farm.'
-      actions.innerHTML=action('bag','Open bag')+'<button data-op="next" class="go-back">'+next+'</button>'
+      hint.textContent='Open Wardrobe to equip a farm and assign a house.'
+      actions.innerHTML=action('bag','Open Wardrobe')+'<button data-op="next" class="go-back">'+next+'</button>'
     }else actions.innerHTML=canVisit()&&!opts.starter?action('visit','Enter Game'):action('next',next)
   }
 
@@ -609,6 +613,7 @@ function gallery(host,opts) {
       case 'exit':album.close();opts.onExit?.();break
       case 'wish':album.close();opts.openWish?.();break
       case 'market':album.close();opts.openMarket?.();break
+      case 'characters':case 'farms':album.close();opts.openBag?.(b.dataset.op);break
       case 'bag':album.close();opts.openBag?.();break
       case 'profile':album.close();opts.openProfile?.();break
       case 'refresh':album.close();refresh();break

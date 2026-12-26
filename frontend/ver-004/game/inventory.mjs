@@ -1,9 +1,9 @@
 import {panelTabs} from './panel-tabs.mjs'
 
-const categories=[['all','All'],['seeds','Seeds'],['goods','Goods'],['tools','Tools'],['animals','Animals'],['home','Home']]
+const categories=[['all','All'],['seeds','Seeds'],['goods','Goods'],['tools','Tools'],['animals','Animals']]
 const category=(collection,id)=>collection==='Wildlife'?'animals':
   collection==='Items'?(id>=7002?'tools':'goods'):
-  collection!=='Farm'?'home':id<4000?'seeds':id>=5000&&id<6000?'animals':'goods'
+  id<4000?'seeds':id>=5000&&id<6000?'animals':'goods'
 
 function make(host,tag,cls,text){
   const el=document.createElement(tag)
@@ -19,7 +19,7 @@ function make(host,tag,cls,text){
 export function inventory(rows){
   const entries=[]
   function add(collection,id,amount,options={}){
-    if(!(amount>0))return
+    if(!(amount>0)||!['Farm','Items','Wildlife'].includes(collection))return
     const row=rows.find(r=>r.collection===collection&&String(r.id)===String(id))
     const name=options.name||row?.name||collection+' #'+id
     const item={collection,id,amount,group:category(collection,id),key:collection+':'+id,
@@ -30,12 +30,11 @@ export function inventory(rows){
   return {entries,add}
 }
 
-export function renderInventory(host,{entries,detail={},onBack,home,extra,inspect}){
-  const initial=detail.farmId!=null?'home':detail.bagTab
+export function renderInventory(host,{entries,detail={},onBack,inspect}){
+  const initial=detail.bagTab
   const tabs=panelTabs(host,categories,{initial,label:'Bag categories',onChange:key=>{
     detail.bagTab=key
     delete detail.bagItem
-    delete detail.farmId
     onBack?.(null)
     show(key)
   }})
@@ -46,35 +45,26 @@ export function renderInventory(host,{entries,detail={},onBack,home,extra,inspec
     const pane=tabs.panes[key]
     lastGrid=pane
     const grid=make(pane,'div','bag-grid')
-    const visible=entries.filter(item=>key==='all'||(item.group===key&&!item.managed))
+    const visible=entries.filter(item=>key==='all'||item.group===key)
     let chosen
     for(const item of visible){
       const tile=make(grid,'button','bag-slot')
       const qty=item.badge??'×'+item.amount
       tile.setAttribute('aria-label',item.name+' · '+qty)
-      if(item.picture||item.image){
+      if(item.image){
         const img=make(tile,'img','bag-icon')
         img.alt=''
-        if(item.picture)item.picture(img)
-        else img.src=item.image
+        img.src=item.image
         img.loading='lazy'
       }else make(tile,'span','bag-symbol',item.name.slice(0,1))
       make(tile,'span','bag-count',qty)
       make(tile,'span','bag-name',item.name)
-      tile.onclick=()=>{
-        if(item.managed){
-          tabs.select('home',true)
-          return
-        }
-        openItem(item,tile)
-      }
+      tile.onclick=()=>openItem(item,tile)
       if(item.key===detail.bagItem)chosen=tile
     }
-    if(!visible.length&&key!=='home'){
+    if(!visible.length){
       make(pane,'p','bag-empty',key==='all'?'Your bag is empty.':'Nothing in this category yet.')
     }
-    if(key==='home')home?.(pane)
-    extra?.(pane,key)
     function openItem(item,tile){
       const scroll=host.closest?.('#body')
       const offset=scroll?.scrollTop||0

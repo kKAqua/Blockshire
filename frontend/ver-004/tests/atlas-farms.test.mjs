@@ -104,13 +104,17 @@ test('map changes navigation only, and never travels after a farm leaves the ros
   assert.deepEqual(calls,[['visitFarm',2,'ranch'],['visitFarm',0,'farm']])
 })
 
-test('held landmarks point to the right card in Bag, and locked pins clear the action',t=>{
+test('held landmarks open their card in Wardrobe → Farms, and locked pins clear the action',t=>{
   const {pin,buttons,calls}=mount(t,{owned:owned(0,1),equipped:[1]})
-  pin('plains').click()
+  assert.match(pin('plains')['aria-description'],/Equip in Wardrobe/)
+  pin('plains').onclick({detail:1,pointerType:'touch'})
+  assert.equal(buttons[0].textContent,'Equip farm ›')
+  assert.deepEqual(calls,[])
+  buttons[0].click()
   pin('highlands').click()
   assert.ok(buttons.every(b=>b.hidden))
   buttons[0].click()
-  assert.deepEqual(calls,[['open','bag',{farmId:0}]])
+  assert.deepEqual(calls,[['open','wardrobe',{wardrobeTab:'farms',farmId:0}]])
 })
 
 test('shared landmark selects a specific copy and resets on another landmark',t=>{
@@ -129,7 +133,7 @@ test('shared landmark selects a specific copy and resets on another landmark',t=
   assert.deepEqual(calls,[['visitFarm',stride+1,'farm'],['visitFarm',1,'ranch'],['visitFarm',0,'ranch']])
 })
 
-test('Bag distinguishes management from travel and respects slot and per-type limits',t=>{
+test('Wardrobe distinguishes farm management from travel and respects slot and per-type limits',t=>{
   const {ctx,farmRoster,bag,calls}=mount(t,{owned:[{id:1,quantity:2},...owned(0,2)],equipped:[1,2]})
   ctx.lockedReason=key=>key===1?'Clear crops first':''
   const find=label=>bag().filter(b=>b.textContent===label)
@@ -165,7 +169,7 @@ test('only housed estates are open and each preview uses its own house',()=>{
   assert.equal(coast.layers[0],'estate/tree-coast.webp')
   assert.equal(layers[0],coast.layers[0])
   assert.equal(snow.access,'unbound')
-  assert.match(snow.hint,/Assign a house/)
+  assert.match(snow.hint,/Assign a house in Wardrobe/)
   assert.equal(snow.current,false)
 })
 
@@ -176,7 +180,7 @@ test('one house cannot cover two farms but a second copy can',t=>{
   assert.equal(buttons[0].textContent,'Assign house ›')
   assert.equal(buttons[1].hidden,true)
   buttons[0].click()
-  assert.deepEqual(calls,[['open','bag',{farmId:1}]])
+  assert.deepEqual(calls,[['open','wardrobe',{wardrobeTab:'farms',farmId:1}]])
   farmRoster.houses[0].quantity=2
   assert.deepEqual(rosterFarms(farmRoster).map(f=>f.ready),[[0],[1],[]])
 })
@@ -198,7 +202,27 @@ test('a bare farm can be equipped first, even without a character or free house'
   assert.deepEqual(calls.at(-1),['houseFarm',0,2])
 })
 
-test('Bag only offers available copies, can equip the pair or change one house',t=>{
+test('Wardrobe shows unassigned houses even without a farm and lists only spare copies',t=>{
+  const {ctx,farmRoster,bagElements}=mount(t,{equipped:[],active:undefined,owned:[],houses:[],bindings:[]})
+  ctx.rows=[{collection:'Houses',id:'2',name:'Treehouse',image:'tree.webp'}]
+  assert.ok(bagElements().some(el=>el.textContent==='No farms owned.'))
+  farmRoster.houses.push({id:2,design:2,quantity:1},{id:1,quantity:2})
+  let cards=bagElements()
+  assert.equal(cards.find(el=>el.tag==='details').open,true)
+  assert.ok(cards.some(el=>el.textContent==='Available houses · 3'))
+  assert.ok(cards.some(el=>el.textContent==='Treehouse #2'))
+  assert.ok(cards.some(el=>el.src==='tree.webp'))
+  assert.ok(cards.some(el=>el.textContent==='×2'))
+  Object.assign(farmRoster,{equipped:[0,1],active:0,owned:owned(0,1),bindings:[{key:0,house:2},{key:1,house:1}]})
+  cards=bagElements()
+  assert.ok(cards.some(el=>el.textContent==='Available houses · 1'))
+  assert.equal(cards.filter(el=>el.textContent==='Treehouse #2').length,1)
+  assert.equal(cards.filter(el=>el.className==='tile').length,1)
+  farmRoster.houses[1].quantity=1
+  assert.ok(!bagElements().some(el=>el.textContent?.startsWith('Available houses')))
+})
+
+test('Wardrobe only offers available copies, can equip the pair or change one house',t=>{
   const {bagElements,calls,ctx}=mount(t,{equipped:[0],active:0,owned:owned(0,1),
     houses:owned(0,1,2),bindings:[{key:0,house:0}]})
   ctx.state.playing=true
