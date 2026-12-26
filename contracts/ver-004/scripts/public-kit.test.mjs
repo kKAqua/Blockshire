@@ -11,7 +11,7 @@ import { artifactPath, catalog, json } from './rounds.mjs'
 import { kitData } from './browser-kit.mjs'
 import { publicCreations, publicActions, atomicGroups, circleUSDC, previousTags, releaseTag, checkStoreRuntime, checkFeederRuntime, checkBalanceBinding, balanceProxyRuntime } from './deploy-core.mjs'
 
-test('public Ver. 004 RC4 matches the base CLI and pins all three extensions before wallet access',async t=>{
+test('public Ver. 004 RC5 matches the base CLI and pins all three extensions before wallet access',async t=>{
   const base=mkdtempSync(join(tmpdir(),'blockshire-check-'))
   const dest=join(base,'deploy')
   t.after(()=>rmSync(base,{recursive:true,force:true}))
@@ -56,15 +56,15 @@ test('public Ver. 004 RC4 matches the base CLI and pins all three extensions bef
   const version=page('index.html').match(/page\.mjs\?v=([a-f0-9]{16}-[a-f0-9]{12})/)[1]
   assert.ok(version.startsWith(release.buildSha256.slice(0,16)+'-'))
   assert.ok(page('page.mjs').includes('./wallet.mjs?v='+version))
-  for(const p of ['extension.mjs','verify-extension.mjs','receipt-watch.mjs','recover-receipt.mjs']){
+  for(const p of ['atomic-deploy.mjs','extension.mjs','verify-extension.mjs','receipt-watch.mjs','recover-receipt.mjs']){
     assert.ok((page('page.mjs')+page('extension.mjs')).includes('./'+p+'?v='+version))
     assert.doesNotMatch(page(p),/from ['"](?:ethers|node:)/)
     await import(pathToFileURL(join(dest,p)))
   }
   assert.ok(page('index.html').includes('style.css?v='+version))
-  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC4<\/h1>/)
-  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[1235]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
-  assert.ok(page('page.mjs').includes('/Blockshire/ver-004/usdc-deploy/'))
+  assert.match(page('index.html'),/<h1>部署 Ver\. 004 RC5<\/h1>/)
+  assert.doesNotMatch(page('index.html')+page('page.mjs'),/ver-003|RC[12346]|\.\/rc\d+\/deploy|showPrevious|recover-links/)
+  assert.ok(page('page.mjs').includes('/Blockshire/ver-004/rc5/usdc-deploy/'))
   assert.ok(page('page.mjs').includes("['BlockShire','ver-004','usdc-deploy',plan.chainId,plan.tag,account]"))
   assert.match(page('index.html'),/<progress id="progress" max="25"/)
   assert.doesNotMatch(page('index.html')+page('page.mjs'),/USDT|MockUSDC/)
@@ -74,7 +74,7 @@ test('public Ver. 004 RC4 matches the base CLI and pins all three extensions bef
   for(const action of publicActions)assert.ok(actionLabels[action].trim())
   assert.deepEqual(atomicGroups[3],['fund','open USDC'])
   assert.equal(publicActions.length-atomicGroups.reduce((n,g)=>n+g.length-1,0),16)
-  assert.equal(release.tag,'ver-004-rc4')
+  assert.equal(release.tag,'ver-004-rc5')
   assert.equal(release.usdc,circleUSDC)
   assert.equal(data.abi.USDC.find(e=>e.name==='decimals').outputs[0].type,'uint8')
   assert.equal(data.abi.USDC.some(e=>['faucet','claimed','mint'].includes(e.name)),false)
@@ -154,9 +154,9 @@ test('public Ver. 004 RC4 matches the base CLI and pins all three extensions bef
       ['bytecode','compiler','contractName','evmVersion','optimizer','sourceKeccak256','sourceName','viaIR'])
   }
   await assert.rejects(decodeKit(release,data,name=>read(name)+' '))
-  for (const tag of [...previousTags,'ver-004-rc5','qa-002']){
+  for (const tag of [...previousTags,'ver-004-rc6','qa-002']){
     await assert.rejects(decodeKit({...release,tag},data,read))
-    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC4/)
+    assert.throws(()=>checkPrior({...kit.plan,tag},kit.plan,kit),/Ver\. 004 RC5/)
   }
   const abi={...data.abi,OfficialStore:data.abi.OfficialStore.filter(e=>e.name!=='burnProduce')}
   const abiSha256=createHash('sha256').update(JSON.stringify(abi,null,2)+'\n').digest('hex')

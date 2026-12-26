@@ -302,6 +302,23 @@ contract FarmRoster {
         _bind(msg.sender, _add(msg.sender, id), house);
     }
 
+    /// Prefer adding a new farm. At capacity replace just one slot, prioritizing
+    /// a matching design, otherwise slot zero. Existing release checks still run.
+    function redraw(address player, uint256 id, uint256 house) external onlyHome {
+        uint64[] storage owned = keys[player];
+        uint256 count;
+        uint256 index;
+        for (uint256 i; i < owned.length; ++i) {
+            if (uint32(owned[i]) == uint32(id)) {
+                index = i;
+                ++count;
+            }
+        }
+        if (count >= perType || owned.length >= total) _drop(player, index);
+        _bind(player, _add(player, id), house);
+        _show(player, id, false);
+    }
+
     function _add(address player, uint256 id) private returns (uint64 key) {
         if (!home.admission().active(player)) revert Unauthorized();
         uint64[] storage owned = keys[player];

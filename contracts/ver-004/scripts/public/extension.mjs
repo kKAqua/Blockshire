@@ -2,9 +2,10 @@
 // Only transaction hashes and their order can be imported. Every address used
 // for a signature is derived again from the verified base or on-chain receipts.
 import { ContractFactory, Interface, getAddress, getCreateAddress, isHexString, keccak256, toQuantity } from 'ethers'
-import { check, estimateCreation, publicActions } from '../deploy-core.mjs'
-import { verifyEmptyLinks, verifyExtension } from './verify-extension.mjs'
+import { check, estimateCreation, publicActions, releaseTag } from '../deploy-core.mjs'
+import { previewBinding, verifyEmptyLinks, verifyExtension } from './verify-extension.mjs'
 import { waitReceipt, waitFinal } from './receipt-watch.mjs'
+import { combined, recoverFinal } from './atomic-deploy.mjs'
 import { recoverReceipt } from './recover-receipt.mjs'
 
 export const extraActions=Object.freeze(['Furniture','WishingPool','bindWishingPool'])
@@ -17,6 +18,24 @@ export function baseOnly(record) {
   return base
 }
 export const allReceipts=m=>[...(m?.receipts||[]),...(m?.extension?.receipts||[])]
+// Keep the JSON schema unchanged. Never put import-supplied text in a filename.
+let lastDownload=0
+export function downloadName(file,m,now=Date.now()){
+  check(['progress.json','manifest.json','deployment.json','abi.json','extensions-abi.json','genesis.json'].includes(file),
+    '未知的下载类型')
+  const parts=['BlockShire',releaseTag,'BaseSepolia',file.slice(0,-5)]
+  if(isHexString(m?.roundId,32)){
+    parts.push('R'+m.roundId.slice(2,10).toLowerCase())
+    if(file==='manifest.json')parts.push('base-22')
+    if(file==='progress.json' || file==='deployment.json')
+      parts.push('step-'+String(allReceipts(m).length).padStart(2,'0')+'-of-25')
+  }
+  lastDownload=Math.max(lastDownload+1,now)
+  const stamp=new Date(lastDownload+8*3600000).toISOString().slice(0,-1)
+    .replace(/[-:]/g,'').replace('T','-').replace('.','-')
+  return parts.join('_')+'_'+stamp+'-SGT.json'
+}
+
 export function readExtension(m,digest) {
   const extra=m.extension
   if(extra===undefined) {
@@ -28,7 +47,7 @@ export function readExtension(m,digest) {
     extra?.digest===digest && Array.isArray(rows) && rows.length<=extraActions.length &&
     rows.every((r,i)=>r?.action===extraActions[i] && isHexString(r.hash,32)) &&
     new Set(allReceipts(m).map(r=>r.hash.toLowerCase())).size===
-      new Set(m.receipts.map(r=>r.hash.toLowerCase())).size+rows.length &&
+      new Set(m.receipts.map(r=>r.hash.toLowerCase())).size+(combined(m,rows)?0:rows.length) &&
     (!Object.hasOwn(m,'wishingPool') || rows.length===extraActions.length) &&
     (!Object.hasOwn(extra,'pending') || (rows.length<3 && extra.pending===extraActions[rows.length])),
     '扩展部署版本、步骤或交易不符。请使用同一轮次的最新记录。')
@@ -38,6 +57,9 @@ export function readExtension(m,digest) {
 export function compatibleProgress(previous,imported) {
   const prior=allReceipts(previous),next=allReceipts(imported)
   return imported.roundId===previous.roundId &&
+    (!previous.sending || (imported.sending?.index===previous.sending.index&&
+      imported.sending?.group===previous.sending.group&&imported.sending?.hash===previous.sending.hash) ||
+      (next.length>prior.length&&(!previous.sending.hash||next[prior.length].hash===previous.sending.hash))) &&
     (!previous.pendingBatch || imported.pendingBatch===previous.pendingBatch || next.length>prior.length) &&
     (!previous.extension?.pending || imported.extension?.pending===previous.extension.pending ||
       next.length>prior.length) && prior.every((r,i)=>r.hash===next[i]?.hash)
@@ -105,7 +127,7 @@ async function reconcile(ctx,base,rows,replacement) {
   return recoverReceipt(provider,base,rows,replacement,expected)
 }
 
-async function verifySaved(ctx,base,rows) {
+async function verifySaved(ctx,base,rows,onVerified) {
   const {provider,abi,artifacts,status}=ctx
   const n=publicActions.length+rows.length
   if(!rows.length) {
@@ -118,7 +140,15 @@ async function verifySaved(ctx,base,rows) {
   if(mined.status===0)throw Object.assign(Error('第 '+n+' 项执行失败。用原账户点击「检查已有连接」核验失败回执，页面不会自动重试。'),{code:'REVERT_RECEIPT'})
   check(mined.status===1,'交易回执状态未确定，禁止重发。')
   ctx.onMined?.(n,mined)
-  const final=rows.length>=2 ? await waitFinal(ctx,mined,n) : null
+  const onLag=rows.length===3 && ctx.onBound ? async()=>{
+    status('所有交易已上链。正在核对绑定事件、管理员和三个合约，无需签名。')
+    const view=await boundedRead(ctx,()=>previewBinding(provider,base,abi,artifacts,rows,mined))
+    await identity(ctx.wallet,base)
+    guard(ctx)
+    onVerified?.()
+    ctx.onBound(view,mined)
+  }:undefined
+  const final=rows.length>=2 ? await waitFinal(ctx,mined,n,onLag) : null
   guard(ctx)
   const prebindSafe=!!final?.prebindSafe
   check(!prebindSafe || (rows.length===2 && ctx.allowSafe?.()),'提前预演已取消，请重新核验。')
@@ -138,6 +168,11 @@ export async function runExtensions(ctx,record,readOnly=true) {
   const rows=readExtension(record,digest)
   const supplied=ctx.resumeHashes
   let hydrated=false
+  if(!rows.length&&!supplied&&!record.extension?.pending&&base.receipts.at(-1).hash===base.receipts.at(-2).hash){
+    rows.push(...await boundedRead(ctx,()=>recoverFinal(provider,base,abi)))
+    hydrated=rows.length===3
+    if(hydrated)status('最后一组已上链。正在核对同一笔交易的五项结果，无需再签名。')
+  }
   if(supplied) {
     check(supplied.length===2 && supplied.every((hash,i)=>isHexString(hash,32) &&
       (!rows[i] || rows[i].hash===hash)),'恢复链接与已保存的交易不一致，已停止。')
@@ -157,6 +192,9 @@ export async function runExtensions(ctx,record,readOnly=true) {
   check(Array.isArray(audit) && audit.every(x=>extraActions.includes(x?.action) &&
     isHexString(x.hash,32) && isHexString(x.checked,32) && typeof x.failed==='boolean'),'历史核验记录无效')
   let state,rollback=false
+  if(combined(base,rows)){
+    check(!ctx.recoverHash||ctx.recoverHash.toLowerCase()===rows[0].hash,'该批次已完成，不能替换其中单项。')
+  }
   async function recover(hash) {
     const old=rows.at(-1)
     const result=await boundedRead(ctx,()=>reconcile(ctx,base,rows,hash))
@@ -177,7 +215,9 @@ export async function runExtensions(ctx,record,readOnly=true) {
     } else await recover(replacement)
   }
   try {
-    state=await verifySaved(ctx,base,rows)
+    // If a binding hash was manually restored, retain the hash after its
+    // provisional check. No completion fields are added before finality.
+    state=await verifySaved(ctx,base,rows,()=>{if(pending || appended)checkpoint()})
   } catch(e) {
     if(!readOnly || pending || appended || rollback || e.code!=='REVERT_RECEIPT')throw e
     await recover()

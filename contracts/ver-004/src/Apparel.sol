@@ -95,6 +95,13 @@ contract Apparel is ShopCollection {
         _bind(address(0), to, value);
     }
 
+    /// Isolate the ERC-1155 receiver check inside the guarded mint hook.
+    /// A wallet accepting ERC-721 only keeps the original claim right.
+    function issueOriginal(address to, uint256 id) external {
+        if (msg.sender != address(this)) revert Unauthorized();
+        _issue(to, id);
+    }
+
     function save(uint256 id, Look calldata next, uint256 expectedRevision) external nonReentrant {
         if (characters.ownerOf(id) != msg.sender) revert Unauthorized();
         if (!issued[id]) revert Unavailable();
@@ -138,9 +145,11 @@ contract Apparel is ShopCollection {
     function transition(address from, address to, uint256 id) external nonReentrant {
         if (msg.sender != address(characters)) revert Unauthorized();
         if (from == address(0)) {
-            // Never add a new receiver requirement or an untrusted callback to
-            // the random delivery path. Contract wallets can claim separately.
             if (to.code.length == 0) _issue(to, id);
+            else {
+                try this.issueOriginal{gas: 240_000}(to, id) {}
+                catch { emit OriginalDeferred(id); }
+            }
             return;
         }
         ++revision[id];
@@ -152,6 +161,8 @@ contract Apparel is ShopCollection {
         saved[id] = value;
         _bind(from, to, value);
     }
+
+    event OriginalDeferred(uint256 indexed id);
 
     function _bind(address from, address to, Look memory value) private {
         uint256 n = value.outfit == 0 ? 0 : 1;

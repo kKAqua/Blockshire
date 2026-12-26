@@ -5,6 +5,23 @@ import {Treasury} from "./Admission.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "./ActionGuard.sol";
 
+interface IRoundWardrobe {
+    function game() external view returns (address);
+    function characters() external view returns (address);
+}
+
+interface IRoundFurniture {
+    function game() external view returns (address);
+    function houses() external view returns (address);
+}
+
+interface IWishReceiver {
+    function furniture() external view returns (address);
+    function wardrobe() external view returns (address);
+    function game() external view returns (address);
+    function fulfill(uint256 id, uint256 word) external;
+}
+
 interface IDrawRegistry {
     struct Supply {
         uint64[3] limits;
@@ -281,6 +298,21 @@ contract PaidDraw is ReentrancyGuard {
         if (s.pending != 0) revert Unavailable();
         odds[c] = weights;
         emit WeightsChanged(c, weights);
+    }
+
+    /// The immutable draw service checks the pool and both child collections.
+    /// Only Genesis can commit these links, after the full check succeeds.
+    function checkedCollections(address pool_, address actors, address homes)
+        external view onlyGame returns (address, address)
+    {
+        if (IWishReceiver(pool_).game() != address(game)) revert Unavailable();
+        IRoundWardrobe room = IRoundWardrobe(IWishReceiver(pool_).wardrobe());
+        // Only the pool's first child, linked to this round and character collection.
+        if (address(room) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"01")))))
+            || room.game() != address(game) || room.characters() != actors) revert Unavailable();
+        IRoundFurniture decor = IRoundFurniture(IWishReceiver(pool_).furniture());
+        if (address(decor) == address(room) || decor.game() != address(game) || decor.houses() != homes) revert Unavailable();
+        return (address(room), address(decor));
     }
 
     function starterLeft(uint8 c) public view returns (uint256) {

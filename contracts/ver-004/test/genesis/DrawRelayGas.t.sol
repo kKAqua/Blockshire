@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
+import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {Apparel} from "../../src/Apparel.sol";
 import {Furniture} from "../../src/Furniture.sol";
 import {Genesis} from "../../src/Genesis.sol";
@@ -14,6 +16,7 @@ import {LocalWrapper} from "../LocalWrapper.sol";
 import {Examples} from "../PlanFixture.sol";
 
 interface IDrawVm {
+    function expectRevert() external;
     function deal(address target, uint256 amount) external;
     function deployCode(string calldata artifact, bytes calldata args) external returns (address);
     function startPrank(address player) external;
@@ -23,17 +26,17 @@ interface IDrawVm {
 /// Exercise the production relay and receiver gas caps. Only the external
 /// wrapper and payment token are simulated, with the wrapper's job stipend
 /// enforced on every individual callback.
-contract DrawRelayGasTest {
+abstract contract RelayFixture {
     IDrawVm constant vm = IDrawVm(address(uint160(uint256(keccak256("hevm cheat code")))));
-    LocalWrapper private wrapper;
-    RoundRandomness private relay;
-    Genesis private game;
-    Homestead private home;
-    PaidDraw private draw;
-    MockDollar private usdc;
-    address private constant PLAYER = address(0xA100);
+    LocalWrapper internal wrapper;
+    RoundRandomness internal relay;
+    Genesis internal game;
+    Homestead internal home;
+    PaidDraw internal draw;
+    MockDollar internal usdc;
+    address internal constant PLAYER = address(0xA100);
 
-    function setUp() public {
+    function _deploy() internal {
         address estates = vm.deployCode("EstateFactory.sol:EstateFactory", "");
         address support = vm.deployCode("FarmSupport.sol:FarmSupport", abi.encode(estates));
         address balance = vm.deployCode("FarmBalance.sol:BalanceFactory", abi.encode(support));
@@ -61,6 +64,12 @@ contract DrawRelayGasTest {
         usdc = new MockDollar("MockUSDC");
         game.setPrice(usdc, 1e6);
         draw = game.paidDraw();
+    }
+}
+
+contract DrawRelayGasTest is RelayFixture {
+    function setUp() public {
+        _deploy();
         for (uint160 i; i < 13; ++i) {
             address wallet = address(uint160(PLAYER) + i);
             usdc.faucet(wallet, 1e6);
@@ -111,7 +120,7 @@ contract DrawRelayGasTest {
         assert(beds == 39 && closets == 39);
     }
 
-    function _exerciseDraws(bool houses) private {
+    function _exerciseDraws(bool houses) internal {
         for (uint256 key = 1; key <= 39; ++key) {
             (, uint32 budget) = wrapper.jobs(key);
             assert(budget == (key % 3 == 1 ? relay.FOUNDER_GAS() : relay.CALLBACK_GAS()));
@@ -148,5 +157,106 @@ contract DrawRelayGasTest {
         assert(left == 0 && (houses ? game.houses() : game.farms()).totalSupply() == 39);
         assert(usdc.balanceOf(address(game.treasury())) == 39e6 && usdc.balanceOf(PLAYER) == 0);
         assert(wrapper.count() == 65 && relay.outstanding() == 0 && draw.settled() == 26);
+    }
+}
+
+contract ReceiverWallet is ERC721Holder, ERC1155Holder {}
+
+/// One call from the activated account. The remaining calls come exclusively
+/// from the wrapper, at its production per-request gas limit.
+contract SingleRequestTest is RelayFixture {
+    Apparel internal wardrobe;
+    Furniture internal furniture;
+    function setUp() public {
+        _deploy();
+        furniture = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game))));
+        game.bindWishingPool(vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, furniture)));
+        wardrobe = Apparel(game.characters().wardrobe());
+    }
+
+    function _activate(address account) internal {
+        usdc.faucet(account, 1e6);
+        vm.startPrank(account);
+        usdc.approve(address(game), 1e6);
+        game.activate(usdc, 1e6, 1);
+        vm.stopPrank();
+    }
+
+    function _assertSet(address account, uint256 start) internal view {
+        (,,,,, uint256 character) = game.draws(start);
+        (,,,,, uint256 house) = game.draws(start + 1);
+        (,,,,, uint256 farm) = game.draws(start + 2);
+        for (uint8 category; category < 3; ++category)
+            assert(game.status(account, Genesis.Category(category)) == Genesis.State.Minted);
+        assert(game.characters().ownerOf(character) == account && wardrobe.issued(character));
+        Apparel.Look memory look = wardrobe.look(character);
+        if (look.outfit != 0) assert(look.bindOutfit && wardrobe.worn(account, look.outfit) > 0);
+        if (look.headwear != 0) assert(look.bindHeadwear && wardrobe.worn(account, 100 + look.headwear) > 0);
+        assert(game.houses().ownerOf(house) == account && furniture.issued(house));
+        assert(game.farms().ownerOf(farm) == account && home.farmKey(account) == farm);
+        assert(home.farmRoster().houseOf(account, farm) == house && furniture.hasBed(house));
+        (, uint32[] memory layout) = furniture.layout(house);
+        assert(layout.length == 2 && layout[0] >> 31 == 1 && layout[1] >> 31 == 1);
+        (bool active,uint256 hero,,,bool housed,bool managed) = home.equipped(account);
+        assert(active && hero == character && housed && managed && home.canPlay(account));
+        for (uint256 tool = 7002; tool <= 7006; ++tool) assert(home.items().balanceOf(account, tool) == 1);
+        assert(relay.outstanding() == 0);
+    }
+
+    function testFirstPlayerAndContractWallet() public {
+        for (uint256 i; i < 2; ++i) {
+            address who = i == 0 ? PLAYER : address(new ReceiverWallet());
+            _activate(who);
+            vm.startPrank(who);
+            vm.expectRevert();
+            game.requestAdminBundle();
+            game.drawGenesisBundle(7);
+            vm.stopPrank();
+            uint256 first = 3 * i + 1;
+            wrapper.answer(first + 1, 0);
+            wrapper.answer(first, i == 0 ? 12 : 3);
+            wrapper.answer(first + 2, 0);
+            _assertSet(who, first);
+        }
+        assert(wardrobe.look(12).outfit == 5 && wardrobe.look(12).bindOutfit);
+        assert(wardrobe.look(3).bindHeadwear);
+    }
+
+    function testFullOwnerRedrawAllOrdersNoExtraClaimsOrFreeTools() public {
+        address who = address(new ReceiverWallet());
+        _activate(who);
+        game.transferOwnership(who);
+        vm.startPrank(who);
+        game.acceptOwnership();
+        vm.expectRevert();
+        game.requestAdminBundle();
+        game.drawGenesisBundle(7);
+        vm.stopPrank();
+        for (uint256 n; n < 13; ++n) {
+            uint256 first = 3 * n + 1;
+            if (n != 0) {
+                vm.startPrank(who);
+                game.requestAdminBundle();
+                vm.expectRevert();
+                game.requestAdminBundle();
+                vm.stopPrank();
+            }
+            uint256 shift = n % 3;
+            wrapper.answer(first + shift, 0);
+            vm.startPrank(who);
+            vm.expectRevert();
+            if (n == 0) game.requestAdminBundle();
+            else game.requestAdminDraw(Genesis.Category(shift));
+            vm.stopPrank();
+            wrapper.answer(first + (shift + (n % 2 == 0 ? 1 : 2)) % 3, 0);
+            wrapper.answer(first + (shift + (n % 2 == 0 ? 2 : 1)) % 3, 0);
+            _assertSet(who, first);
+        }
+        assert(game.characters().balanceOf(who) == 13 && game.farms().balanceOf(who) == 13 && game.houses().balanceOf(who) == 13);
+        vm.startPrank(who);
+        vm.expectRevert();
+        game.requestAdminBundle();
+        vm.stopPrank();
+        assert(wrapper.count() == 39);
     }
 }

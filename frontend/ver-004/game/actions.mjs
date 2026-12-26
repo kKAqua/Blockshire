@@ -1,4 +1,4 @@
-import {isStarterBatch,isRedrawBatch} from './first-equip.mjs'
+import {isStarterBatch} from './first-equip.mjs'
 import {commodity} from './commodity.mjs'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
@@ -9,7 +9,7 @@ const actions={
   Monetary:'trade buyMeal',
   PaidDraw:'buyDraw claimPaid settlePaid renameCharacter paidRename',
   FarmRoster:'addFarm addWithHouse replaceWithHouse changeHouse clearHouse dropFarm',
-  Genesis:'activate drawGenesisBundle requestDraw requestAdminDraw claim',
+  Genesis:'activate drawGenesisBundle requestDraw requestAdminDraw requestAdminBundle claim',
   USDC:'approve',Seed:'approve',
   Workshop:'unlockChecked drawWater fillTrough craftAtCost buyToolAt claimToolAt',
   Homestead:'buyAtPrice plant water harvest fertilize equip unequip',NpcBoard:'acceptAtTerms deliver recordRain',
@@ -135,6 +135,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(method==='unequip')return !!a.FarmRoster&&args.length===1&&args[0]===0
   if(method==='equip')return args.length===2&&(a.FarmRoster?args[0]===0:[0,1,2].includes(args[0]))&&validId(args[1])
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
+  if(method==='requestAdminBundle')return target==='Genesis'&&args.length===0&&farmKey===undefined
   if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
   if(target==='RoundRandomness')return method==='deliver'&&args.length===1&&positive(who)
@@ -267,7 +268,7 @@ function paired(a,{target,method,args:[operator,value]},next){
 }
 export function validPlan(a,steps,account){
   if(!Array.isArray(steps)||!steps.length||!steps.every(step=>playerAction(a,step,account)))return false
-  if(steps.length>1&&steps.some(s=>s.method==='requestAdminDraw'))return isRedrawBatch(steps)
+  if(steps.length>1&&steps.some(s=>['requestAdminBundle','requestAdminDraw'].includes(s.method)))return false
   if(isStarterBatch(steps))return true
   if(steps.length!==1&&steps.some(s=>s.method==='sellAnimalAt'||s.target==='FarmRoster'||s.target==='Village'))return false
   if(steps.some(s=>shop(s.target))&&!(steps.length===1||steps.length===2&&

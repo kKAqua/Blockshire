@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {PaidDraw, PaidDrawFactory} from "./PaidDraw.sol";
+import {PaidDraw, PaidDrawFactory, IWishReceiver} from "./PaidDraw.sol";
 import {FarmRules} from "./FarmRules.sol";
 
 import {IBoard} from "./IRoundAccess.sol";
@@ -20,21 +20,8 @@ interface IRandomSource {
     function requestFounder(uint256 requestId) external;
 }
 
-interface IRoundWardrobe {
-    function game() external view returns (address);
-    function characters() external view returns (address);
-}
-
-interface IRoundFurniture {
-    function game() external view returns (address);
-    function houses() external view returns (address);
-}
-
-interface IWishReceiver {
-    function furniture() external view returns (address);
-    function wardrobe() external view returns (address);
-    function game() external view returns (address);
-    function fulfill(uint256 id, uint256 word) external;
+interface IStarterTools {
+    function issueStarterTools(address player) external;
 }
 
 contract Genesis is Admission, Metadata {
@@ -111,16 +98,11 @@ contract Genesis is Admission, Metadata {
     /// @dev One pool per round. The existing authenticated relay still has
     /// just two consumers. Two top bits separate wishes, paid and starter draws.
     function bindWishingPool(address pool_) external onlyOwner {
-        if (wishingPool != address(0) || IWishReceiver(pool_).game() != address(this)) revert Unavailable();
+        if (wishingPool != address(0)) revert Unavailable();
+        (address room, address decor) = paidDraw.checkedCollections(pool_, address(characters), address(houses));
         wishingPool = pool_;
-        IRoundWardrobe room = IRoundWardrobe(IWishReceiver(pool_).wardrobe());
-        // Only the pool's first child, linked to this round and character collection.
-        if (address(room) != address(uint160(uint256(keccak256(abi.encodePacked(hex"d694", pool_, hex"01")))))
-            || room.game() != address(this) || room.characters() != address(characters)) revert Unavailable();
-        IRoundFurniture decor = IRoundFurniture(IWishReceiver(pool_).furniture());
-        if (address(decor) == address(room) || decor.game() != address(this) || decor.houses() != address(houses)) revert Unavailable();
-        characters.bindWardrobe(address(room));
-        houses.bindFurniture(address(decor));
+        characters.bindWardrobe(room);
+        houses.bindFurniture(decor);
         emit WishingPoolBound(pool_);
     }
 
@@ -142,6 +124,8 @@ contract Genesis is Admission, Metadata {
     mapping(uint256 => Draw) public draws;
     // Key by request, never by owner. Admin repeats must not inherit a starter's intent.
     mapping(uint256 => bool) public bundled;
+    // While a full redraw is pending no single-pool request may supersede it.
+    mapping(address => uint256) private replacing;
     uint256 public requestCount;
     uint256 public assigned;
     uint256[13] private characterQueue;
@@ -243,14 +227,30 @@ contract Genesis is Admission, Metadata {
     /// @notice Submit the exact reviewed subset in one transaction. Bits 0/1/2 = character/house/farm.
     /// A stale selection reverts the entire transaction, including bookings and prepaid requests.
     function drawGenesisBundle(uint8 mask) external nonReentrant {
+        _bundle(mask, false);
+    }
+
+    /// @notice Request the whole next set and select it on delivery. An occupied
+    /// roster can release a conflicting farm under the normal roster rules.
+    function requestAdminBundle() external onlyOwner nonReentrant {
+        replacing[msg.sender] = requestCount + 1;
+        _bundle(7, true);
+    }
+
+    function _bundle(uint8 mask, bool repeat) private {
         if (mask == 0 || mask > 7 || address(homestead) == address(0)) revert Unavailable();
+        if (block.chainid == 84532 && wishingPool == address(0)) revert Unavailable();
         for (uint8 i; i < 3; ++i) {
             if ((mask & (1 << i)) == 0) continue;
             Category category = Category(i);
-            if (status(msg.sender, category) != State.Available) revert Unavailable();
-            uint256 id = _request(category);
-            bundled[id] = true;
+            if (repeat) {
+                if (status(msg.sender, category) != State.Minted) revert Unavailable();
+            } else if (requestOf[msg.sender][category] != 0 || !active[msg.sender]) revert Unavailable();
+            if (_availability(msg.sender, category) != State.Available) revert Unavailable();
+            bundled[_request(category)] = true;
         }
+        if (address(homestead.wildlife()) != address(0))
+            IStarterTools(address(homestead.wildlife().workshop())).issueStarterTools(msg.sender);
     }
 
     /// @dev Homestead checks live balances after the recipient hook, including token ID zero.
@@ -263,7 +263,7 @@ contract Genesis is Admission, Metadata {
     /// @notice Repeat a completed owner draw using the same finite player pool.
     /// @dev The first draw requires activation. Never replace an undelivered result.
     function requestAdminDraw(Category category) external onlyOwner nonReentrant returns (uint256 id) {
-        if (status(msg.sender, category) != State.Minted || _availability(msg.sender, category) != State.Available) {
+        if (replacing[msg.sender] != 0 || status(msg.sender, category) != State.Minted || _availability(msg.sender, category) != State.Available) {
             revert Unavailable();
         }
         return _request(category);
@@ -277,7 +277,7 @@ contract Genesis is Admission, Metadata {
         draws[id] = Draw(msg.sender, category, State.Pending, false, 0, 0);
         if (category == Category.Character) characterQueue[queued++] = id;
         emit Requested(msg.sender, category, id);
-        if (category == Category.Character) source.requestFounder(id);
+        if (category == Category.Character || replacing[msg.sender] != 0) source.requestFounder(id);
         else source.request(id);
     }
 
@@ -336,12 +336,8 @@ contract Genesis is Admission, Metadata {
         uint256 reserve = draw.category == Category.Character ? (queued - assigned) * 42_000 + 40_000 : 40_000;
         if (gasleft() > reserve + 140_000) {
             uint256 stipend = gasleft() - reserve - 8000;
-            uint256 cap = bundled[id] || draw.category != Category.Character ? 560_000 : 290_000;
-            // A starter outfit and hat can write six new slots. Use existing
-            // callback headroom without spending the queue's reserved gas.
-            if (wishingPool != address(0) && draw.category == Category.Character && draw.player.code.length == 0) {
-                cap += 180_000;
-            }
+            // A complete redraw may switch the active farm after minting.
+            uint256 cap = replacing[draw.player] != 0 ? 1_850_000 : 850_000;
             if (stipend > cap) stipend = cap;
             try this.deliverAutomatic{gas: stipend}(draw.player, draw.category) {
                 return;
@@ -380,6 +376,16 @@ contract Genesis is Admission, Metadata {
         emit Claimed(id, player, draw.tokenId);
         // Isolate optional first equip from minting, including late claim/owner delivery.
         if (bundled[id]) {
+            uint256 first = replacing[player];
+            if (first != 0) {
+                // The three reservations are consecutive and cannot be overwritten.
+                if (draws[first].state != State.Minted || draws[first + 1].state != State.Minted ||
+                    draws[first + 2].state != State.Minted) return;
+                delete replacing[player];
+                try homestead.equipTrio(player, draws[first].tokenId, draws[first + 1].tokenId,
+                    draws[first + 2].tokenId) {} catch { emit StarterSkipped(id, player); }
+                return;
+            }
             uint256 left = gasleft();
             if (left > 35_000) {
                 uint256 budget = left > 315_000 ? 295_000 : left - 20_000;

@@ -25,12 +25,12 @@ const networkName = m => m.profile === 'local' ? 'Local Anvil' : 'Base Sepolia'
 
 export function validateManifest(m, abi) {
   check(m?.schema === 1 && ['local','sepolia'].includes(m.profile) && m.chainId === chains[m.profile]
-    && m.speed === 1 && m.tag === 'ver-004-rc4' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
+    && m.speed === 1 && m.tag === 'ver-004-rc5' && m.addresses?.RoundPolicy && m.addresses.NpcBoard
     && m.addresses.USDC && (m.profile === 'local' || m.addresses.USDC === circleUSDC)
     && m.addresses.EstateFactory && m.addresses.FarmSupport && m.addresses.BalanceFactory && m.addresses.FarmBalance && m.addresses.RoundFactory && m.addresses.WorkshopFactory && m.codeHashes
     && Array.isArray(m.receipts) && m.receipts.length === publicActions.length + (m.profile === 'local' ? 1 : 0)
     && (m.profile === 'local' ? ['Wrapper',...publicActions] : publicActions).every((action,i)=>m.receipts[i]?.action===action && m.receipts[i]?.hash),
-    'Choose a completed Ver. 004 RC4 round manifest for Base Sepolia or local Anvil.')
+    'Choose a completed Ver. 004 RC5 round manifest for Base Sepolia or local Anvil.')
   const keys = Object.keys(abi)
   const addresses = keys.map(key => getAddress(m.addresses[key]))
   check(keys.length === Object.keys(m.addresses).length && !addresses.includes(ZeroAddress),
@@ -233,7 +233,7 @@ function mount(data) {
     $('connect').disabled = false
     $('connect').textContent = live ? short(live.account) : 'Connect wallet'
     $('account').textContent = live ? money(s.balance)+' SEED' : 'Player portal'
-    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 004 RC4'
+    $('round').textContent = live ? networkName(m)+' · '+m.tag : 'Ver. 004 RC5'
     $('intro').textContent = live ? 'Game day '+(s.day+1n)+'  ·  '+s.speed+'× speed  ·  '+money(s.balance)+' SEED'
       : 'Grow crops, help your neighbors and earn SEED.'
     $('day').textContent = !live ? 'Sample board · Connect to a verified round for live jobs and inventory.'

@@ -1,6 +1,6 @@
 import { Contract, ContractFactory, Interface, getCreateAddress, id, keccak256, ZeroAddress } from 'ethers'
 
-export const releaseTag = 'ver-004-rc4'
+export const releaseTag = 'ver-004-rc5'
 // The wallet creates only these eleven contracts. All other linked modules
 // are reached through their public interfaces, including the existing wrapper.
 export const publicCreations = Object.freeze({
@@ -20,15 +20,15 @@ export function deploymentCode(artifacts,tag) {
   return Object.fromEntries(Object.entries(artifacts).map(([name,artifact])=>
     [name,tag===releaseTag && !Object.hasOwn(publicCreations,name)?'0x':artifact.bytecode.object]))
 }
-export const previousTags = Object.freeze(['ver-004-rc3','ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
+export const previousTags = Object.freeze(['ver-004-rc4','ver-004-rc3','ver-004-rc2','ver-004-rc1','ver-003-rc5','ver-003-rc4','ver-003-rc3','ver-003-rc2','ver-003-rc1'])
 // Only local test worlds may use arbitrary labels. Browser signing, recovery
 // and Base Sepolia deployment must all target this exact candidate.
 export function checkDeploymentTag(tag,profile='sepolia') {
   if(tag===releaseTag) return
   if(previousTags.includes(tag)) throw Error('此记录属于 Ver. '+tag.slice(4,7)+' '+tag.slice(-3).toUpperCase()+
-    '，无法导入 Ver. 004 RC4。请保留原进度，勿重发已提交的交易。')
+    '，无法导入 Ver. 004 RC5。请保留原进度，勿重发已提交的交易。')
   check(profile==='local' && typeof tag==='string' && !/^(?:ver|qa)-/i.test(tag),
-    '此部署包仅支持 Ver. 004 RC4。请核对版本，勿重发已提交的交易。')
+    '此部署包仅支持 Ver. 004 RC5。请核对版本，勿重发已提交的交易。')
 }
 // This compiler emits both constants in the store runtime. Catch a mislabeled
 // earlier deployment even when its own code hashes agree with its manifest.
@@ -37,16 +37,16 @@ export function checkStoreRuntime(code) {
   const runtime=code.toLowerCase()
   check(runtime.includes(id('burnProduce(uint256,uint256,uint256,uint256)').slice(2,10)) &&
     runtime.includes(id('ProduceBurned(uint256,uint256,uint256)').slice(2)),
-    'OfficialStore runtime is incompatible with Ver. 004 RC4')
+    'OfficialStore runtime is incompatible with Ver. 004 RC5')
 }
 // The FarmBalance runtime must support both funding and recovering reserves.
 // Its linked address and complete runtime hash are verified separately.
 export function checkFeederRuntime(code) {
   const runtime=code.toLowerCase()
   check(runtime.includes(id('FeedStored(address,uint8,uint256)').slice(2)),
-    'FarmBalance runtime is missing the RC4 automatic feeding event')
+    'FarmBalance runtime is missing the RC5 automatic feeding event')
   for(const method of ['unlockFeeder(uint8,uint32)','withdrawFeed(uint8)','feedStock(address,uint8)','feederState(address,uint8,uint8)']) {
-    check(runtime.includes(id(method).slice(2,10)), 'FarmBalance runtime is incompatible with Ver. 004 RC4')
+    check(runtime.includes(id(method).slice(2,10)), 'FarmBalance runtime is incompatible with Ver. 004 RC5')
   }
 }
 // The first CREATE inside BalanceFactory's constructor is the locked logic.
@@ -54,9 +54,9 @@ export function checkFeederRuntime(code) {
 // logic contains no immutable substitutions, so its runtime is release-pinned.
 // Linux, Foundry v1.11.0, solc 0.8.30. Includes the natural lifetime cutoff.
 // Linked gameplay sources are included in the Solidity metadata, including IVitality.
-const currentLogicHash = '0x4b48dfbe4642cf91aadd0bc15383770a0871c727686fe4c7cf492e61824b5512'
-const appraisalHash = '0xbc12e54cd756f022b5aaee743d4ff467a56c01fb400535f77918361f2f299c8b'
-const talentHash = '0x87a83e18afcfd9d31a97860361ccb38a3399f0c795bfecb553553ef2cc228b91'
+const currentLogicHash = '0xa6faec9696eace813c9b8e74ccbd3bb8c33a984a8f83dbec2b5d67da64d970d2'
+const appraisalHash = '0xa71fb5029418a4ce5ffc06c2bc7a4ccc1a063c0b834740d461da7e81f97f0cc1'
+const talentHash = '0x6f9909ce16cdacde3b4bbefd891cc84a7e146d1aa481d42689ebb100fd4c617d'
 const fixedLogicHash = '0x51a4aa32bfa9ecb807f09e007983c03036d3e62df1691b4ce3a201822b19c849'
 const legacyLogicHash = '0x38fec1dac5be39a75f496b3a151a3c0ff1feefcaf9add27198b241d184547930'
 export function balanceProxyRuntime(factory) {
@@ -99,7 +99,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
     const abi=modules[name]?.abi ?? modules[name]
     const valid=abi?.some(e=>e.type==='function' && e.name===method &&
       e.stateMutability===mutability && types(e.inputs)===inputs && types(e.outputs)===outputs)
-    check(valid,'Ver. 004 RC4 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
+    check(valid,'Ver. 004 RC5 缺少或不兼容的接口 '+name+'.'+method+'，请重新构建部署包。')
   }
   requireMethod('OfficialStore','burnProduce','uint256,uint256,uint256,uint256')
   requireMethod('OfficialStore','animalTerms','uint8','uint16[4],uint16,uint32,uint64,uint256,uint256')
@@ -116,6 +116,7 @@ export function checkReleaseInterface(tag,modules,profile='sepolia') {
   const runtime=modules.OfficialStore.deployedBytecode?.object
   if(runtime) checkStoreRuntime(runtime)
   requireMethod('Genesis','drawGenesisBundle','uint8')
+  requireMethod('Genesis','requestAdminBundle','')
   requireMethod('Genesis','bundled','uint256','bool')
   requireMethod('Homestead','equipStarter','address,uint8,uint256')
   requireMethod('Genesis','activate','address,uint256,uint256')
@@ -357,7 +358,7 @@ export function roundSpeed(value = 1) {
 export function checkSpeed(m) {
   check(m.speed === roundSpeed(m.speed),'Invalid or missing round speed')
   if(m.profile==='sepolia' && m.tag===releaseTag)
-    check(m.speed===1,'Ver. 004 RC4 requires an initial Base Sepolia speed of 1×')
+    check(m.speed===1,'Ver. 004 RC5 requires an initial Base Sepolia speed of 1×')
 }
 export function fundingPlan(budget,cap) {
   check(cap > 0n && budget >= cap, 'Supply a positive per-request limit and sufficient VRF budget')
@@ -374,7 +375,7 @@ export function genesisInput(abi,genesis,tag) {
   check(Array.isArray(genesis.crops) && genesis.crops.length===16 &&
     genesis.crops.every(c=>c && Object.hasOwn(c,'waterDays')===legacy),'Crop configuration and contract version differ')
   if(tag===releaseTag) {
-    check(Number(genesis.can?.uses)>=3,'Ver. 004 RC4 水壶容量至少为 3 份，才能浇灌全部作物。')
+    check(Number(genesis.can?.uses)>=3,'Ver. 004 RC5 水壶容量至少为 3 份，才能浇灌全部作物。')
     // One normal production must fit before the first default hunger deadline.
     check(Array.isArray(genesis.breeds) && genesis.breeds.length===11 &&
       genesis.breeds.every(b=>b && Math.ceil(Number(b.blocks)*Math.max(b.plains,b.coast,b.highlands)/10)<9000),
@@ -675,7 +676,7 @@ export async function verifyLive(provider, profile, m, abis) {
     if (m.tag===releaseTag) {
       const {registered}=await reg.edition(9,1)
       check(registered===7n && (await contract('Items').traits(7006)).category===15n,
-        'Ver. 004 RC4 requires seven initial items including Sickle #7006')
+        'Ver. 004 RC5 requires seven initial items including Sickle #7006')
       // Operating prices can change after deployment. Compare both readers at
       // the same block and keep the signed Genesis digest immutable.
       const at={blockTag:await provider.getBlockNumber()}

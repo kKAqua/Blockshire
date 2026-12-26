@@ -1,6 +1,6 @@
-# Ver. 004 RC4 USDC 公开部署记录导入
+# Ver. 004 RC5 USDC 公开部署记录导入
 
-**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc4` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2、RC3 的文件和进度供原版核验。新部署仅接受 Base Sepolia 的 Circle 测试 USDC，旧版双币进度请用原包恢复。先安装锁定依赖并完成当前版本的 `npm run build`。[部署页](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)完成 25 项核验后，分别保存以下文件。禁止重复部署已确认的合约。
+**仅在本版部署完成后使用。** 在 `contracts/ver-004/` 执行，使用 `ver-004-rc5` 对应的编译产物、ABI 和公开清单。分别保留 RC1、RC2、RC3 的文件和进度供原版核验。新部署仅接受 Base Sepolia 的 Circle 测试 USDC，旧版双币进度请用原包恢复。先安装锁定依赖并完成当前版本的 `npm run build`。[部署页](https://kkaqua.github.io/Blockshire/ver-004/usdc-deploy/)完成 25 项核验后，分别保存以下文件。禁止重复部署已确认的合约。
 
 - `manifest.json` 和 `abi.json` 保留原有 22 项基础清单和接口格式，供下方离线命令使用。
 - `deployment.json` 在基础清单顶层增加 `extension` 和 `wishingPool`。前者包含扩展包摘要 `digest` 和 3 笔交易的 `receipts`，后者包含许愿池地址 `address` 和运行时代码摘要 `codeHash`。保存此完整记录和扩展 ABI，供跨设备恢复及复核。
@@ -27,4 +27,4 @@ node scripts/import-deployment.mjs --write ~/Downloads/manifest.json ~/Downloads
 node admin/build.mjs
 ```
 
-只向仓库根目录下的 `deployments/84532/ver-004-rc4/` 新增两个公开文件，内容相同则跳过。目标目录已有不同记录或不完整文件时会停止。保留 `current.json` 及所有历史部署目录。管理台构建会将部署记录和 ABI 绑定到本地输出的 Ver. 004 客户端，仍需单独测试并发布。
+只向仓库根目录下的 `deployments/84532/ver-004-rc5/` 新增两个公开文件，内容相同则跳过。目标目录已有不同记录或不完整文件时会停止。保留 `current.json` 及所有历史部署目录。管理台构建会将部署记录和 ABI 绑定到本地输出的 Ver. 004 客户端，仍需单独测试并发布。

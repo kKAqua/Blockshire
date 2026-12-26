@@ -225,7 +225,7 @@ test('starter eligibility is rechecked across pending draws and changed tool rig
   assert.equal(starterKit(state),null)
   assert.equal(sameKit(state,reviewed),false)
 })
-import {redrawKit,repeatTrio,isRedrawBatch,verifyRedraw} from '../game/first-equip.mjs'
+import {redrawKit,repeatTrio,verifyRedraw} from '../game/first-equip.mjs'
 function owner(){
   const s=starterState()
   s.journey.adminSupply=[12n,0n,0n]
@@ -233,21 +233,17 @@ function owner(){
   return s
 }
 const again=pool=>({target:'Genesis',method:'requestAdminDraw',args:[pool]})
-test('one atomic owner draw starts with outstanding grants, then founder, house and farm',()=>{
+test('owner redraw is a single call even without a batch-capable wallet',()=>{
   const s=owner(),plan=redrawKit(s)
-  const expected=[wardrobe,furnishings(0n),...toolIds.map(tool),...[0,1,2].map(again)]
+  const expected=[{target:'Genesis',method:'requestAdminBundle',args:[]}]
   assert.deepEqual(plan.steps,expected)
   assert.ok(validPlan(addresses,expected))
   assert.ok(sameKit(s,expected,true))
   assert.equal(sameKit(s,expected),false)
-  s.tools[0].claimed=true
-  assert.ok(!sameKit(s,expected,true))
-  for(const bad of [[again(1),again(0),again(2)], [...expected,again(1)], [equip,...expected.slice(-3)],
-     [tool(7002),tool(7002),...expected.slice(-3)],[{target:'Seed',method:'approve',args:['x',1n]},...expected.slice(-3)]]){
-    assert.ok(!isRedrawBatch(bad))
-    assert.ok(!validPlan(addresses,bad))
-  }
-  assert.ok(isRedrawBatch(expected.slice(-3)))
+  assert.ok(!validPlan(addresses,[again(0),again(1),again(2)]))
+  assert.ok(!validPlan(addresses,[wardrobe,...expected]))
+  assert.ok(!validPlan(addresses,[{...expected[0],args:[7]}]))
+  assert.ok(!validPlan(addresses,[{...expected[0],target:'Workshop'}]))
 })
 test('a fresh review is mandatory if owner, eligibility, previous draws, or supply change',async()=>{
   const s=owner(),plan=redrawKit(s)

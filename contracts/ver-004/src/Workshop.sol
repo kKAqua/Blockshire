@@ -208,11 +208,24 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function claimToolAt(uint256 npcId, uint256 id) public nonReentrant {
-        _toolAccess(npcId, id);
         if (claimed[msg.sender][id]) revert AlreadyClaimed();
-        claimed[msg.sender][id] = true;
-        home.makeSupply(msg.sender, id, 0, 0);
-        emit ToolClaimed(msg.sender, id);
+        _toolAccess(npcId, id);
+        _claimTool(msg.sender, id);
+    }
+
+    /// Genesis calls this in the draw transaction, before random delivery.
+    /// Use the same entitlements as individual grants, including after resale.
+    function issueStarterTools(address player) external nonReentrant {
+        if (msg.sender != address(roundGame)) revert Forbidden();
+        for (uint256 id = CAN; id < SICKLE + 1; ++id) {
+            if (!claimed[player][id]) _claimTool(player, id);
+        }
+    }
+
+    function _claimTool(address player, uint256 id) private {
+        claimed[player][id] = true;
+        home.makeSupply(player, id, 0, 0);
+        emit ToolClaimed(player, id);
     }
 
     function buyTool(uint256 id, uint256 maxPayment, uint64 version) external {

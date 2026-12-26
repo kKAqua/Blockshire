@@ -84,20 +84,32 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
         _equip(player, kind, id, true);
     }
 
+    /// Genesis calls only after all three serials of a reviewed redraw are known.
+    function equipTrio(address player, uint256 character, uint256 house, uint256 farm) external nonReentrant {
+        if (msg.sender != address(admission)) revert InvalidHook();
+        _character(player, character);
+        farmRoster.redraw(player, farm, house);
+    }
+
     function _equip(address player, Kind kind, uint256 id, bool starter) private {
-        if (!admission.ownsSlot(player, uint8(kind), id)) revert MissingAsset();
-        Loadout storage current = equipped[player];
-        if (kind == Kind.Character) farmRoster.checkpointCharacter(player);
-        if (kind == Kind.Character) {
-            current.hasCharacter = true;
-            current.character = id;
-            if (ICharacterSource(address(admission)).paidDraw().recordEquip(player, id)) {
-                characters.invalidateListing(player, id);
-            }
-        } else {
+        if (kind == Kind.Character) _character(player, id);
+        else {
+            if (!admission.ownsSlot(player, uint8(kind), id)) revert MissingAsset();
             farmRoster.edit(player, kind == Kind.Farm, id, starter);
+            emit SlotChanged(player, kind, true, id);
         }
-        emit SlotChanged(player, kind, true, id);
+    }
+
+    function _character(address player, uint256 id) private {
+        if (characters.ownerOf(id) != player) revert MissingAsset();
+        Loadout storage current = equipped[player];
+        farmRoster.checkpointCharacter(player);
+        current.hasCharacter = true;
+        current.character = id;
+        if (ICharacterSource(address(admission)).paidDraw().recordEquip(player, id)) {
+            characters.invalidateListing(player, id);
+        }
+        emit SlotChanged(player, Kind.Character, true, id);
     }
 
     function unequip(Kind kind) external onlyPlayer nonReentrant {

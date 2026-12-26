@@ -143,7 +143,7 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
       ['cottage-key','Activate your wallet','Connect on Base Sepolia. Keep some test ETH for fees. Check the test USDC price before activating. Activation opens paid Genesis draws at the Wishing Pool without a character. The first wallet to equip a character gets free planting for one farm. Open Account to name an unnamed character for free. For later changes, use the noticeboard beside the tavern.'],
       ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. A character lets you manage all equipped farms. Assign one house per farm in your bag to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
       ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
-      [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
+      [7002,'Your starter tools','Your first pack request adds a watering can, bucket, hoe, hammer and sickle to your bag. Replace broken or traded tools with SEED or trade with another player.'],
       [3000,'Start your farm','Select an open plot. Starter planting covers wheat on the plains, sugarcane on the coast or potatoes in the highlands. The first qualifying sowing chooses one crop and farm. Sell produce at the market for SEED. Check the Crops guide for watering and harvesting.']
     ]],
     ['Crops',[
@@ -246,7 +246,7 @@ export async function renderPanel(host,ctx){
       if(adminSupply){
         const box=node(host,'article')
         node(box,'h3','Genesis draw · Administrator')
-        node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        node(box,'p','Full redraws automatically switch your equipment. Individual draws only add to your collection.')
         if(ctx.redraw){
           button(box,ctx.redraw.title,ctx.redraw.run)
           node(box,'p','1 wallet request · '+ctx.redraw.notice,'muted')

@@ -175,13 +175,10 @@ export function redrawKit(state){
   if(!state?.active||state.mint!==false||!j?.adminSupply||stock?.length!==3||
      !stock.every(v=>typeof v==='bigint'&&v>0n)||draws?.length!==3||
      !draws.every((e,i)=>e.pool===i&&e.state===4&&e.request>0n))return null
-  const gifts=starterKit(state)?.steps.filter(s=>['Apparel','Furniture','Workshop'].includes(s.target))??[]
-  const steps=gifts.concat([0,1,2].map(pool=>({target:'Genesis',method:'requestAdminDraw',args:[pool]})))
-  const assets=gifts.map(s=>s.target==='Apparel'?'Outfit #'+s.args[0]:s.target==='Furniture'?'Furnish house #'+s.args[0]:null).filter(Boolean)
-  const tools=gifts.filter(s=>s.target==='Workshop').length
-  if(tools)assets.push(tools+' free tool'+(tools===1?'':'s'))
-  const notice='Uses 1 shared slot per pool. Gas only.'+(assets.length?' Includes '+assets.join(' · ')+'.':'')+
-    (gifts.some(s=>s.target!=='Workshop')?' Cancels affected NFT listings.':'')
+  // Only Genesis can reserve the founder rights, issue grants and switch
+  // to the resulting serials. The client never appends guessed token IDs.
+  const steps=[{target:'Genesis',method:'requestAdminBundle',args:[]}]
+  const notice='Uses 1 shared slot per pool. Auto-equips on delivery. At a farm limit, a farm may be removed from the roster. Its house and pets detach, animals return to your bag and unfinished production ends.'
   return {title:'Draw all 3 again',summary:'Character + house + farm. '+notice,steps,notice,
     requests:draws.map(e=>e.request),stock:stock.slice()}
 }
@@ -194,19 +191,6 @@ export async function verifyRedraw(c,account,provider,plan){
   if(owner!==account||!active||paused||pools.some(([request,status,left],i)=>
      status!==4n||request!==plan.requests[i]||!left||left!==plan.stock[i]))
     throw Error('Draw eligibility or supply changed. Refresh before requesting new packs.')
-}
-
-export function isRedrawBatch(steps){
-  if(!Array.isArray(steps)||steps.length<3||steps.length>10)return false
-  if(!steps.slice(-3).every((s,i)=>s?.target==='Genesis'&&s.method==='requestAdminDraw'&&
-    s.farmKey===undefined&&s.args?.length===1&&s.args[0]===i))return false
-  const prefix=steps.slice(0,-3)
-  if(!prefix.length)return true
-  if(!prefix.every(s=>['Apparel','Furniture','Workshop'].includes(s?.target)&&Array.isArray(s.args)&&s.farmKey===undefined))return false
-  if(prefix.length>1)return isStarterBatch(prefix)
-  const [{target,method,args}]=prefix
-  if(target==='Workshop')return method==='claimToolAt'&&args.length===2&&args[0]===2n&&Number.isInteger(args[1])&&args[1]>=7002&&args[1]<=7006
-  return method==='claim'&&args.length===1&&(target==='Apparel'?founder(args[0]):property(args[0]))
 }
 
 export function repeatTrio(draws){

@@ -4,6 +4,8 @@ import { Contract, ContractFactory, Interface, ZeroAddress, getAddress, getBytes
   hexlify, isHexString, keccak256, zeroPadValue } from 'ethers'
 import { check, publicActions, releaseTag } from '../deploy-core.mjs'
 
+import {combined,verifyFinal} from './atomic-deploy.mjs'
+
 const steps = ['Furniture','WishingPool','bindWishingPool']
 const primary = ['Genesis','GenesisCharacters','Houses','Homestead','Seed','OfficialStore','ItemVault']
 
@@ -88,12 +90,19 @@ async function checkSteps(provider,m,abi,artifacts,records,blockTag) {
   const a=m.addresses,receipts=[],addresses=new Set([ZeroAddress,m.deployer,...Object.values(a)].map(getAddress))
   const iface=new Interface(abi.Genesis)
   let previous=await anchor(provider,m,blockTag),nonce=-1
+  if(combined(m,records))return verifyFinal(provider,m,abi,artifacts,records,previous)
   let furniture,pool,apparel
   for(const [i,{action,hash}] of records.entries()){
     const [tx,r]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)])
-    check(tx?.hash===hash && tx.chainId===84532n && tx.from===m.deployer && tx.value===0n &&
-      Number.isSafeInteger(tx.nonce) && tx.nonce>nonce,'交易网络、来源、顺序或金额不符 · '+action)
-    check(r?.status===1 && r.hash===hash && r.from===m.deployer && tx.to===r.to &&
+    // A wallet can relay an onlyOwner call. Its outer transaction has a
+    // different signer, recipient and nonce sequence. Creations stay direct.
+    const relay=i===2 && tx?.from!==m.deployer && tx?.to!==a.Genesis
+    check(tx?.hash===hash && tx.chainId===84532n && tx.value===0n &&
+      Number.isSafeInteger(tx.nonce) && tx.nonce>=0 &&
+      (relay ? isHexString(tx.from,20) && tx.from!==ZeroAddress && isHexString(tx.to,20) &&
+        tx.to!==ZeroAddress && isHexString(tx.data,true) && tx.data!=='0x' :
+        tx.from===m.deployer && tx.nonce>nonce),'交易网络、来源、顺序或金额不符 · '+action)
+    check(r?.status===1 && r.hash===hash && r.from===tx.from && tx.to===r.to &&
       tx.blockNumber===r.blockNumber && tx.blockHash===r.blockHash && r.blockNumber<=blockTag &&
       (r.blockNumber>previous.blockNumber || (r.blockNumber===previous.blockNumber && r.index>previous.index)),
       '交易顺序或回执不符 · '+action)
@@ -116,10 +125,17 @@ async function checkSteps(provider,m,abi,artifacts,records,blockTag) {
       }
     } else {
       const event=iface.encodeEventLog(iface.getEvent('WishingPoolBound'),[pool])
-      check(tx.to===a.Genesis && r.contractAddress===null &&
-        tx.data===iface.encodeFunctionData('bindWishingPool',[pool]) &&
-        r.logs.some(log=>log.address===a.Genesis && log.data===event.data &&
-          log.topics.length===event.topics.length && event.topics.every((topic,j)=>log.topics[j]===topic)),
+      // Genesis emits this event once, after both collection bindings. Reject
+      // other Genesis events in the receipt, including ownership changes.
+      const emitted=r.logs.filter(log=>log.address===a.Genesis)
+      const log=emitted[0]
+      check(r.contractAddress===null && (relay || (tx.to===a.Genesis &&
+        tx.data===iface.encodeFunctionData('bindWishingPool',[pool]))) &&
+        emitted.length===1 && !log.removed && log.data===event.data &&
+        (log.transactionHash===undefined || log.transactionHash===hash) &&
+        (log.blockHash===undefined || log.blockHash===r.blockHash) &&
+        (log.blockNumber===undefined || log.blockNumber===r.blockNumber) &&
+        log.topics.length===event.topics.length && event.topics.every((topic,j)=>log.topics[j]===topic),
         '绑定交易或事件不符')
     }
     const fields={action,hash,block:r.blockNumber,blockHash:r.blockHash,sender:r.from,gas:r.gasUsed.toString()}
@@ -134,13 +150,28 @@ async function checkSteps(provider,m,abi,artifacts,records,blockTag) {
 }
 
 export async function verifyExtension(provider,m,abi,artifacts,records,{prebindSafe=false}={}) {
+  return verifyAt(provider,m,abi,artifacts,records,prebindSafe,false)
+}
+
+// A provisional snapshot can never produce a deployment manifest. It is
+// displayed separately, with its block number, until the finalized replay.
+export async function previewBinding(provider,m,abi,artifacts,records,mined) {
+  check(records?.length===3 && mined?.status===1,'需要绑定交易回执')
+  const {pool,apparel,furniture,blockTag,receipts}=await verifyAt(provider,m,abi,artifacts,records,false,true)
+  const last=receipts[2]
+  check(last.hash===mined.hash && last.blockHash===mined.blockHash && last.block===mined.blockNumber,
+    '绑定回执已改变，请重新核验。')
+  return {pool,apparel,furniture,blockTag}
+}
+
+async function verifyAt(provider,m,abi,artifacts,records,prebindSafe,preview) {
   check(Array.isArray(records) && records.length>=1 && records.length<=steps.length &&
     records.every((r,i)=>r?.action===steps[i] && isHexString(r.hash,32)) &&
-    new Set(records.map(r=>r.hash)).size===records.length,'扩展交易记录顺序或哈希不符')
+    (combined(m,records)||new Set(records.map(r=>r.hash)).size===records.length),'扩展交易记录顺序或哈希不符')
   // A faster preflight is opt-in on this test network. It can never produce a
   // completed record. All three transactions must pass again at finalized.
   check(!prebindSafe || records.length===2,'仅第 24 项可选择提前预演')
-  const tag=records.length===1?'latest':prebindSafe?'safe':'finalized'
+  const tag=preview || records.length===1?'latest':prebindSafe?'safe':'finalized'
   const snap=await snapshot(provider,m,tag)
   const {blockTag}=snap
   const last=await provider.getTransactionReceipt(records.at(-1).hash)
@@ -158,6 +189,8 @@ export async function verifyExtension(provider,m,abi,artifacts,records,{prebindS
     }))
   }
   const game=await checkLinks(provider,m,abi,blockTag,records.length===3?[pool,apparel,furniture]:null)
+  if(records.length===3 && verified.receipts[2].sender!==m.deployer && verified.receipts[2].block!==blockTag)
+    await checkLinks(provider,m,abi,verified.receipts[2].block,[pool,apparel,furniture])
   const decor=new Contract(furniture,artifacts.Furniture.abi,provider)
   const [fCode,fGame,fHouses]=await Promise.all([provider.getCode(furniture,blockTag),decor.game(at),decor.houses(at)])
   check(fCode===artifacts.Furniture.deployedBytecode.object && fGame===a.Genesis &&

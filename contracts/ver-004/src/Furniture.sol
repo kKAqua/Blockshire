@@ -75,8 +75,7 @@ contract Furniture is ShopCollection {
         props = scene.props;
     }
 
-    /// One-time delivery for a house minted before linking or to a contract
-    /// wallet. No ERC-1155 receiver callback on the random draw path.
+    /// Recovery for a house minted before linking or to an ERC-721-only wallet.
     function claim(uint256 house) external nonReentrant {
         if (!_linked() || houses.ownerOf(house) != msg.sender) revert Unauthorized();
         if (issued(house)) revert Unavailable();
@@ -91,6 +90,14 @@ contract Furniture is ShopCollection {
         scene.bed = true;
         _deliver(address(0), owner, words);
         emit Arranged(owner, house, 1);
+    }
+
+    event OriginalDeferred(uint256 indexed house);
+
+    /// Only the guarded mint hook can try issuing to a contract wallet.
+    function issueOriginal(address to, uint256 house) external {
+        if (msg.sender != address(this)) revert Unauthorized();
+        _issue(to, house);
     }
 
     function _deliver(address from, address to, uint32[] memory words) private {
@@ -152,7 +159,12 @@ contract Furniture is ShopCollection {
     function transition(address from, address to, uint256 house) external nonReentrant {
         if (msg.sender != address(houses)) revert Unauthorized();
         if (from == address(0)) {
-            if (to.code.length == 0 && uint32(house) <= 2) _issue(to, house);
+            if (uint32(house) > 2) return;
+            if (to.code.length == 0) _issue(to, house);
+            else {
+                try this.issueOriginal{gas: 240_000}(to, house) {}
+                catch { emit OriginalDeferred(house); }
+            }
             return;
         }
         (uint256 version, uint32[] memory props) = layout(house);

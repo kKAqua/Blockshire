@@ -32,7 +32,7 @@ contract RoundRandomness is EngineFactory, VRFV2PlusWrapperConsumerBase, IRandom
     }
 
     address public constant BASE_SEPOLIA_WRAPPER = 0x7a1BaC17Ccc5b313516C5E16fb24f7659aA5ebed;
-    uint32 public constant CALLBACK_GAS = 700_000;
+    uint32 public constant CALLBACK_GAS = 1_150_000;
     uint32 public constant FOUNDER_GAS = 2_250_000;
     uint32 public constant ENCOUNTER_GAS = 350_000;
     uint16 public constant CONFIRMATIONS = 3;

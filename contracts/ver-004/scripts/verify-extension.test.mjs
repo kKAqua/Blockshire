@@ -71,9 +71,10 @@ function fixture(n) {
       return r?{...r,blockNumber:r.block,status:1,contractAddress:a.Genesis,from:deployer}:
         receipts.find(r=>r.hash===hash)
     },
-    async getCode(addr,tag){assert.equal(tag,n<2?30:26);return codes[addr]},
+    async getCode(addr,tag){if(n===3)assert.ok([26,30].includes(tag));else assert.equal(tag,n<2?30:26);return codes[addr]},
     async call({to,data,from,blockTag}){
-      assert.equal(blockTag,n<2?30:26)
+      if(n===3)assert.ok([25,26,30].includes(blockTag))
+      else assert.equal(blockTag,n<2?30:26)
       if(data===binding){
         assert.equal(to,a.Genesis)
         assert.equal(from,deployer)
@@ -149,6 +150,56 @@ test('wrong source, chain, target, value, order, constructor, bytecode or receip
   await assert.rejects(f.run(),/部分绑定/)
   assert.equal(f.simulations.length,0)
   await assert.rejects(f.run(records.slice().reverse()),/顺序/)
+})
+
+function relayedBinding() {
+  const f=fixture(3)
+  const relay={from:address(81),to:address(82),nonce:1,data:'0x1234'}
+  Object.assign(f.txs[2],relay)
+  Object.assign(f.receipts[2],relay)
+  f.receipts[2].logs.push({address:relay.to,topics:[id('unrelated')],data:'0x'})
+  return f
+}
+
+test('a relayed binding uses the relay sender and its own nonce, with the same verified Genesis effect',async()=>{
+  const f=relayedBinding()
+  f.provider.final=24
+  await assert.rejects(f.run(),{code:'WAIT_FINALITY'})
+  f.provider.final=26
+  const result=await f.run()
+  assert.equal(result.receipts[2].sender,f.txs[2].from)
+  assert.equal(result.pool,pool)
+  assert.equal(result.apparel,apparel)
+  assert.equal(result.furniture,furniture)
+  assert.deepEqual(await f.run(result.receipts),result)
+  assert.deepEqual(f.simulations,[])
+})
+
+test('relay recognition is restricted to a successful, consistent final binding with a unique Genesis event',async()=>{
+  for(const mutate of [
+    f=>f.receipts[2].from=deployer,
+    f=>f.receipts[2].to=a.Genesis,
+    f=>f.txs[2].value=1n,
+    f=>f.txs[2].chainId=1n,
+    f=>f.receipts[2].status=0,
+    f=>f.receipts[2].contractAddress=address(81),
+    f=>f.receipts[2].logs=[],
+    f=>f.receipts[2].logs[0].address=f.txs[2].to,
+    f=>f.receipts[2].logs[0].data='0x01',
+    f=>f.receipts[2].logs[0].topics=[event.topics[0],zeroPadValue(furniture,32)],
+    f=>f.receipts[2].logs.push({address:a.Genesis,...event}),
+    f=>f.values[a.Genesis].wishingPool=furniture,
+    f=>f.values[a.Houses].furniture=ZeroAddress,
+    f=>f.values[a.GenesisCharacters].wardrobe=pool,
+    f=>f.values[a.Genesis].owner=f.txs[2].from,
+    f=>f.values[a.Genesis].pendingOwner=f.txs[2].from,
+    f=>f.txs[0].from=f.receipts[0].from=f.txs[2].from,
+    f=>f.txs[1].from=f.receipts[1].from=f.txs[2].from
+  ]){
+    const f=relayedBinding()
+    mutate(f)
+    await assert.rejects(f.run(),undefined,String(mutate))
+  }
 })
 
 test('recovery rejects stale progress, unknown versions, reused hashes and out-of-order operations',async()=>{
@@ -235,4 +286,63 @@ test('a safe snapshot is opt-in only for preflight and will never finalize the d
   assert.equal(result.prebindSafe,true)
   assert.deepEqual(f.simulations,[26])
   await assert.rejects(verifyExtension(f.provider,f.m,abi,artifacts,records,{prebindSafe:true}),/仅第 24 项/)
+})
+
+test('delayed finality shows a read-only snapshot and later verifies the relay without signing',async()=>{
+  const {runExtensions}=await import('./public/extension.mjs')
+  const {provider,m}=relayedBinding()
+  m.addresses.RoundPolicy=address(16)
+  provider.final=24
+  provider.getBlockNumber=()=>30
+  const digest='a'.repeat(64)
+  const input={...m,extension:{digest,receipts:records}}
+  const wallet={request:async({method})=>method==='eth_chainId'?'0x14a34':
+    method==='eth_accounts'?[m.deployer]:assert.fail('Must not request signatures')}
+  const saved=[],views=[]
+  const ctx={provider,wallet,abi,artifacts,digest,unchanged(){},save:v=>saved.push(v),intervalMs:1,
+    status(){},onBound:view=>{
+      assert.equal(saved.length,0)
+      assert.deepEqual(view,{pool,apparel,furniture,blockTag:30})
+      views.push(view)
+      provider.final=26
+    }}
+  const done=await runExtensions(ctx,input)
+  assert.equal(views.length,1)
+  assert.equal(saved.length,1)
+  assert.equal(done.wishingPool.address,pool)
+  assert.equal(done.extension.blockTag,26)
+  assert.equal(done.extension.receipts[2].sender,address(81))
+  const restored=await runExtensions(ctx,done)
+  assert.deepEqual(restored,done)
+  assert.equal(views.length,1)
+})
+
+test('aborted preview cannot mark the binding final or request a signature',async()=>{
+  const {runExtensions}=await import('./public/extension.mjs')
+  const {provider,m}=relayedBinding()
+  provider.final=24
+  provider.getBlockNumber=()=>30
+  const digest='a'.repeat(64)
+  const input={...m,extension:{digest,receipts:records}}
+  const control=new AbortController()
+  const wallet={request:async({method})=>method==='eth_chainId'?'0x14a34':
+    method==='eth_accounts'?[m.deployer]:assert.fail('Never sign')}
+  const ctx={provider,wallet,abi,artifacts,digest,unchanged(){},save:()=>assert.fail('Not final'),
+    signal:control.signal,status(){},onBound:()=>control.abort()}
+  await assert.rejects(runExtensions(ctx,input),{code:'WAIT_PAUSED'})
+  assert.equal(input.wishingPool,undefined)
+})
+
+test('versioned, sortable JSON downloads separate rounds, steps and immediate repeats',async()=>{
+  const {downloadName}=await import('./public/extension.mjs')
+  const now=Date.parse('2026-12-26T15:30:00Z')
+  const m={roundId:'0x'+'aa'.repeat(32),receipts:base,extension:{receipts:records}}
+  const first=downloadName('progress.json',m,now)
+  assert.equal(first,'BlockShire_ver-004-rc5_BaseSepolia_progress_Raaaaaaaa_step-25-of-25_20261226-233000-000-SGT.json')
+  assert.notEqual(downloadName('progress.json',m,now),first)
+  assert.match(downloadName('manifest.json',m,now),/manifest_Raaaaaaaa_base-22_/)
+  assert.match(downloadName('deployment.json',m,now),/deployment_Raaaaaaaa_step-25-of-25_/)
+  for(const file of ['genesis.json','abi.json','extensions-abi.json'])
+    assert.match(downloadName(file,null,now),/^BlockShire_ver-004-rc5_BaseSepolia_[a-z-]+_\d{8}-\d{6}-\d{3}-SGT\.json$/)
+  assert.throws(()=>downloadName('../test.json',m,now))
 })

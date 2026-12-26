@@ -107,7 +107,8 @@ export async function waitReceipt(ctx,row,n){
   })
 }
 
-export async function waitFinal(ctx,mined,n){
+export async function waitFinal(ctx,mined,n,onLag){
+  let reported=false
   // An explicit opt-in can advance only the pre-bind check. The final
   // binding and any reverted transaction always wait for finality.
   let canProbeSafe=n===24 && mined.status!==0
@@ -115,6 +116,10 @@ export async function waitFinal(ctx,mined,n){
     const final=await read(()=>ctx.provider.getBlock('finalized'))
     if(!height(final?.number))throw new NodeFailure()
     if(final.number>=mined.blockNumber)return final
+    if(n===25 && mined.status===1 && onLag && !reported){
+      await onLag()
+      reported=true
+    }
     if(canProbeSafe && ctx.allowSafe?.()===true){
       let safe
       try {
@@ -126,6 +131,7 @@ export async function waitFinal(ctx,mined,n){
       else if(safe.number>=mined.blockNumber && ctx.allowSafe?.()===true)
         return {...safe,prebindSafe:true}
     }
-    report('已上链，等待网络最终确认。当前区块 '+final.number+'，目标 '+mined.blockNumber)
+    if(reported)report('签名已完成。后台等待网络最终确认，已确认至 '+final.number+'，绑定区块 '+mined.blockNumber)
+    else report('已上链，等待网络最终确认。当前区块 '+final.number+'，目标 '+mined.blockNumber)
   })
 }

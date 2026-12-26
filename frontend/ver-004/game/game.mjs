@@ -238,11 +238,11 @@ function setPacks(value){
 
 function redrawChoice(current){
   const plan=redrawKit(current.state)
-  if(!plan||current.mode!=='supported')return null
+  if(!plan||!current.c.Genesis.interface.hasFunction('requestAdminBundle()'))return null
   return {...plan,run:async()=>{
     if(session!==current||submitting||review.open||dialog?.section!=='profile')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
-    const ok=await send({...plan,starter:'redraw',preference:'supported',
+    const ok=await send({...plan,starter:'redraw',preference:current.mode,
       validate:()=>verifyRedraw(current.c,current.account,current.provider,plan)})
     if(ok&&session===current)setPacks(true)
   }}
@@ -444,7 +444,10 @@ function render(){
   if(!session)return
   const {state:s,account}=session
   const look=activeOutfit(s)
-  if(baseDesign)design=look?applyLook(baseDesign,look.hero,look):baseDesign
+  if(baseDesign){
+    const verified=withGenesisCards(baseDesign,s.journey.wardrobe)
+    design=look?applyLook(verified,look.hero,look):verified
+  }
   $('money').textContent=units(s.balance)+' SEED'
   $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
   $('user').title='Account · '+account
@@ -490,7 +493,7 @@ function render(){
       await arrival.fadePacks()
       if(current===session)setPacks(false)
     },
-    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:baseDesign.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
     openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
     openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
     onExit:s.playing?()=>setPacks(false):undefined
@@ -587,7 +590,7 @@ async function start(entry){
     })
     session=connected
     const j=connected.state.journey
-    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
+    const ownerPacks=j.adminSupply&&(repeatTrio(j.draws)||j.draws.every(e=>e.bundled))
     packs=connected.state.playing&&(unopenedBundle(connected.account,j.draws,ownerPacks)||
       !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
     selectedWallet=entry.provider
@@ -792,7 +795,6 @@ async function boot(){
   try{
     assets=await resources()
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
-    if(!editorMode)baseDesign=design=withGenesisCards(baseDesign)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')

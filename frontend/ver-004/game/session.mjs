@@ -51,7 +51,7 @@ export async function resources() {
   if(practiceOnly)return {data:catalog(await load('data.json'))}
   check(Object.values(pins).every(hash=>/^[a-f0-9]{64}$/.test(hash)),'Ver. 004 is waiting for a verified deployment.')
   const [m,data] = await Promise.all([load('manifest.json'),load('data.json')])
-  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc4' && m.receipts.length===publicActions.length &&
+  check(m.chainId===84532 && m.speed===1 && m.tag==='ver-004-rc5' && m.receipts.length===publicActions.length &&
     m.addresses?.BalanceFactory && m.addresses.USDC===circleUSDC,'Unsupported game configuration.')
   return {m,data:catalog(data)}
 }
@@ -175,6 +175,11 @@ export async function loadState(c,a,account,provider,rows,selection) {
     journey.starters=Object.fromEntries(ids.map((id,i)=>[id,records[i]]))
   }
   if(c.Apparel)journey.wardrobe=await readWardrobe(c,account,journey,at)
+  // On the first snapshot of a completed bundle follow the on-chain focus.
+  // Subsequent manual visits keep their selected key.
+  if(!selection?.strict&&journey.draws?.every(e=>e.bundled&&e.state===4)&&
+      selection?.previous?.some((e,i)=>e.state!==4||e.request!==journey.draws[i].request))
+    selection=undefined
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   const equippedHome=journey.draws?.[1]?.equippedToken
   if(c.Furniture?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
@@ -235,7 +240,7 @@ export async function loadState(c,a,account,provider,rows,selection) {
   return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
-const txKey=who=>'bs:84532:004-rc4:tx:'+who.toLowerCase()
+const txKey=who=>'bs:84532:004-rc5:tx:'+who.toLowerCase()
 const last=new Map()
 function rememberTx(account,hash) {
   if(hash)last.set(account,hash)
@@ -247,7 +252,7 @@ function lastTx(account) {
 }
 
 export async function connect(wallet, assets, report, changed) {
-  check(!practiceOnly && assets?.m?.tag==='ver-004-rc4','Wallet play is unavailable in practice.')
+  check(!practiceOnly && assets?.m?.tag==='ver-004-rc5','Wallet play is unavailable in practice.')
   const {data}=assets, m={...assets.m}, a={...m.addresses}
   let session
   const req=(method,params=[])=>wallet.request({method,params})
@@ -301,8 +306,8 @@ export async function connect(wallet, assets, report, changed) {
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
-    const redraw=steps.length>1&&steps.some(s=>s.method==='requestAdminDraw')
-    if(redraw)check(starter==='redraw'&&mode==='supported','This redraw requires a grouped wallet request.')
+    const redraw=steps[0].method==='requestAdminBundle'
+    if(redraw)check(starter==='redraw'&&steps.length===1,'Review the full redraw first.')
     if(steps.length>1&&steps.some(s=>s.method==='replaceWithHouse'))check(starter===true,'Review the farm switch first.')
     if(starter)check(sameKit(session.state,steps,redraw),'Starter items changed. Refresh and review again.')
     const activation=steps.find(s=>s.method==='activate')
@@ -326,10 +331,7 @@ export async function connect(wallet, assets, report, changed) {
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(starter){
-        // A founder reservation creates both property rights. The wallet simulates
-        // those dependent calls together. Simulate the independent calls here.
-        const independent=redraw?routed.slice(0,-2):routed
-        for(let i=1;i<independent.length;i+=4)await Promise.all(independent.slice(i,i+4).map(step=>
+        for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }
       await checkFarmIntent(c,account,selected,routed,provider)
@@ -367,7 +369,7 @@ export async function connect(wallet, assets, report, changed) {
   async function reload(key){
     await identity()
     const selected=session?.state?.farmRoster
-    const selection={key:key??selected?.active,strict:key!==undefined}
+    const selection={key:key??selected?.active,strict:key!==undefined,previous:session?.state?.journey?.draws}
     if(selection.strict)check(c.FarmRoster&&Number.isSafeInteger(key)&&key>=0,'Unknown farm.')
     if((!c.Apparel||!c.Furniture)&&data.apparel&&data.furniture){
       const at={blockTag:await provider.getBlockNumber()}

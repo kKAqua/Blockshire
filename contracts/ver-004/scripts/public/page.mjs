@@ -2,8 +2,9 @@ import { formatEther } from '../ethers.min.js'
 import { check, checkDeploymentTag, circleUSDC, fundIndex, publicActions } from '../deploy-core.mjs'
 import { authorize, discover, timeout } from './connect.mjs'
 import { session, identity, supportsAtomic } from './wallet.mjs'
-import { allReceipts, baseOnly, compatibleProgress, extraActions, extraGas, readExtension, resumePair, runExtensions } from './extension.mjs'
+import { allReceipts, baseOnly, compatibleProgress, downloadName, extraActions, extraGas, readExtension, resumePair, runExtensions } from './extension.mjs'
 import { actionLabels, extensionLabels, bindPlan, decodeKit, checkPrior, checkedDigest, fees } from './release-check.mjs'
+import {prepareFinal,sendRecorded,recoverBase} from './atomic-deploy.mjs'
 import release from './release.mjs'
 import { publishRound, sharedDraft } from '../round-link.mjs'
 
@@ -47,10 +48,10 @@ function show(m,checking=false) {
     row.lastChild.replaceWith(el)
   })
 }
-function download(name,value) {
+function download(name,value,round) {
   const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)+'\n'],{type:'application/json'})
   const link=document.createElement('a')
-  link.download=name
+  link.download=downloadName(name,round)
   link.href=URL.createObjectURL(blob)
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
@@ -89,7 +90,7 @@ function review(action,tx,state) {
 async function main() {
   check(window.top===window.self && window.isSecureContext,'请在独立的 HTTPS 页面打开部署工具')
   const local=['localhost','127.0.0.1'].includes(location.hostname)
-  check(local || (location.origin==='https://kkaqua.github.io' && location.pathname.startsWith('/Blockshire/ver-004/usdc-deploy/')),'该页面只允许在项目发布位置运行')
+  check(local || (location.origin==='https://kkaqua.github.io' && (location.pathname.startsWith('/Blockshire/ver-004/rc5/usdc-deploy/')||location.pathname.startsWith('/Blockshire/ver-004/usdc-deploy/'))),'该页面只允许在项目发布位置运行')
   check(navigator.locks,'请使用支持 Web Locks 的新版 Chrome。')
   check(descriptions.every(Boolean) && publicActions.length===Object.keys(actionLabels).length && actions.length===$('progress').max,'部署步骤不一致')
   const readPublic=async path=>{
@@ -114,11 +115,11 @@ async function main() {
   $('extensionHash').textContent=release.extensionsSha256
   $('extraAbi').disabled=$('abi').disabled=$('exportPlan').disabled=false
   $('extraAbi').onclick=()=>download('extensions-abi.json',Object.fromEntries(
-    Object.entries(kit.extensions).map(([key,a])=>[key,a.abi])))
-  $('abi').onclick=()=>download('abi.json',kit.abiText)
+    Object.entries(kit.extensions).map(([key,a])=>[key,a.abi])),record)
+  $('abi').onclick=()=>download('abi.json',kit.abiText,record)
   const selectedPlan=account=>bindPlan(kit,account,$('preset').value,$('speed').value)
   const preview=()=>selectedPlan('0x0000000000000000000000000000000000000001')
-  $('exportPlan').onclick=()=>download('genesis.json',preview().genesis)
+  $('exportPlan').onclick=()=>download('genesis.json',preview().genesis,record)
   let atomicSupported=false,watcher
   $('stopWait').onclick=()=>{watcher?.abort();$('stopWait').disabled=true}
   $('earlyBind').onchange=()=>{
@@ -147,6 +148,21 @@ async function main() {
     $('proofText').textContent='已上链至区块 '+r.blockNumber+'。'+(n===25?'全部交易已发出，等待最终核验。':'无需再次发送这笔交易。')
     $('safeOptions').hidden=n!==24
   }
+  let bound=false
+  function onBound(view,minedReceipt) {
+    bound=true
+    for(const row of rows){
+      row.className='done'
+      if(row.lastChild.href)row.lastChild.textContent='已复核 ↗'
+    }
+    rows[24].lastChild.textContent='绑定成功 ↗'
+    $('stage').textContent='25 / 25 已执行 · 无需再签名'
+    $('proofText').textContent='绑定成功 · 区块 '+minedReceipt.blockNumber+'。已在区块 '+view.blockTag+
+      ' 核对许愿池、服装、家具。可以保存进度并关闭页面。网络最终确认后点「检查已有连接」下载完整记录。'
+    $('stopWait').textContent='暂停后台核验并保留进度'
+    $('start').textContent='全部交易已执行'
+    $('save').disabled=false
+  }
   async function extensions(m,readOnly) {
     watcher=new AbortController()
     const recoverHash=readOnly?$('recoverHash').value.trim():''
@@ -157,7 +173,7 @@ async function main() {
     try {
       return await runExtensions({provider:app.provider,wallet,abi:data.abi,artifacts:kit.extensions,
         digest:release.extensionsSha256,save:store,review,unchanged,status,
-        recoverHash,signal:watcher.signal,onMined:mined,resumeHashes,
+        recoverHash,signal:watcher.signal,onMined:mined,onBound,resumeHashes,
         allowSafe:()=>$('earlyBind').checked,
         waiting:on=>{$('stopWait').hidden=!on;$('stopWait').disabled=false}
       },m,readOnly)
@@ -175,22 +191,24 @@ async function main() {
     for(const id of ['budget','cap'])$(id).disabled=frozen || !!record
     $('atomic').disabled=frozen || !atomicSupported || record?.receipts.length===publicActions.length
     const last=record?.extension?.receipts?.at(-1)
-    $('recoverTx').hidden=record?.receipts.length!==publicActions.length || completed
-    $('recoverCaption').textContent=record?.extension?.pending?'原钱包中已提交的交易哈希':
+    $('recoverTx').hidden=(!record?.sending&&record?.receipts.length!==publicActions.length)||completed
+    $('recoverCaption').textContent=record?.sending?'请粘贴原钱包中第 '+(record.sending.index+1)+' 项的交易哈希':record?.extension?.pending?'原钱包中已提交的交易哈希':
       last&&!last.block?'仅在钱包已加速或取消时，填写替代交易哈希':'若下一项已经签过，请补录该交易哈希后点「检查已有连接」'
     $('recoverHash').disabled=frozen || $('recoverTx').hidden
     if(!$('recoverTx').hidden && $('recoverHash').value.trim())active=false
-    if(record?.extension?.pending && !busy)$('recovery').open=true
+    if((record?.extension?.pending||record?.sending)&&!busy)$('recovery').open=true
     $('save').disabled=!record
-    $('save').textContent=completed?'下载完整记录 deployment.json':'下载进度'
+    $('save').textContent=completed?'下载完整记录 · Ver. 004 RC5':'下载进度 · Ver. 004 RC5'
     $('accept').disabled=frozen || !active
     $('start').disabled=$('accept').disabled || !$('accept').checked
     if(!completed){
       const n=allReceipts(record).length
-      $('start').textContent=active&&n&&!busy?'从第 '+(n+1)+' 项继续':busy?'正在核对…':'开始核对'
+      $('start').textContent=bound?'全部交易已执行':active&&n&&!busy?'从第 '+(n+1)+' 项继续':busy?'正在核对…':'开始核对'
     }
   }
   function invalidate(){
+    bound=false
+    $('stopWait').textContent='暂停等待并保留进度'
     app?.provider.destroy()
     app=quote=record=account=null
     active=atomicSupported=false
@@ -237,11 +255,12 @@ async function main() {
       '所有合约完成绑定和核验后才可结束')
     store(m)
     completed=true
+    bound=false
     $('done').hidden=false
     $('start').textContent='全部合约已核验'
     const base=baseOnly(m)
     const shared=publishRound(base)
-    $('baseManifest').onclick=()=>download('manifest.json',base)
+    $('baseManifest').onclick=()=>download('manifest.json',base,base)
     $('results').hidden=false
     const a=m.addresses,e=m.extension
     const collections={角色:a.GenesisCharacters,房屋:a.Houses,农场:a.Farms,宠物:a.Wildlife,
@@ -260,7 +279,7 @@ async function main() {
       '请保存完整记录。玩家端发布和商品上架需另行操作。')
     controls()
   }
-  $('save').onclick=()=>record && download(completed?'deployment.json':'progress.json',record)
+  $('save').onclick=()=>record && download(completed?'deployment.json':'progress.json',record,record)
   $('accept').onchange=controls
   $('recoverHash').oninput=()=>{
     $('accept').checked=false
@@ -271,7 +290,7 @@ async function main() {
   $('atomic').onchange=()=>{
     $('accept').checked=false
     $('mode').textContent=$('atomic').checked
-      ? '整组提交配置、关联、发行、拨款与激活。每组失败时所有操作一并回退。'
+      ? '全新部署共 16 次请求。最后一次合并第 21–25 项，失败时整组回退。'
       : '逐笔提交。普通钱包完整部署共 '+actions.length+' 笔。'
     controls()
   }
@@ -388,17 +407,38 @@ async function main() {
       atomicSupported=!baseReady && await supportsAtomic(wallet,account)
       $('atomic').checked=atomicSupported
       $('mode').textContent=atomicSupported
-        ? '钱包支持原子批量。每组共用一笔交易，失败时整组回退。取消勾选可逐笔提交。'
+        ? '已启用批量模式。全新部署共 16 次钱包请求，最后一次合并第 21–25 项。'
         : '当前账户将逐笔提交。不会请求升级账户。'
       const reviewedWallet={async request(req){
         if(req.method==='eth_sendTransaction' || req.method==='wallet_sendCalls'){
           check(!resumeHashes,'恢复模式禁止发送基础交易。')
           const action=publicActions[app.m.receipts.length]
           unchanged()
-          check(await review(action,req.params[0]),'已停止。')
+          const atomic=atomicSupported && $('atomic').checked
+          if(atomic&&action==='fund'&&req.method==='wallet_sendCalls'){
+            status('正在核对本轮合约、部署工厂与第 21–25 项的批量绑定。')
+            const final=await prepareFinal(app.provider,app.m,data.abi,kit.extensions,req.params[0])
+            req={...req,params:[final]}
+          }
+          // The page has already shown the reviewed ordered plan. The wallet
+          // remains the only place the user can sign each atomic group.
+          if(!atomic)check(await review(action,req.params[0]),'已停止。')
           unchanged()
           await identity(wallet,account)
-          status('等待钱包确认第 '+(app.m.receipts.length+1)+' 项。签名后请等待两个区块。')
+          const start=app.m.receipts.length+1,n=req.params[0].calls?.length??1
+          const part=start+(n>1?'–'+(start+n-1):'')
+          const number=1+new Set(app.m.receipts.map(r=>r.hash)).size
+          const title=descriptions.slice(start-1,start-1+n).join('、')
+          status('钱包请求 '+number+' · 第 '+part+' 项 · '+title+(start===21?'。转入 '+formatEther(app.m.budgetWei)+' 测试 ETH。':'。')+'签名后自动核验。')
+          const old=record,stored=expected,oldImport=imported
+          return sendRecorded(wallet,req,app.m,store,()=>{
+            unchanged()
+            if(stored===null)localStorage.removeItem(key)
+            else localStorage.setItem(key,stored)
+            expected=stored
+            record=old;imported=oldImport
+            show(record)
+          })
         }
         // A timeout applies only to reads. A wallet signature or a sent
         // transaction is never retried by the UI.
@@ -409,7 +449,9 @@ async function main() {
       }}
       app=session(reviewedWallet,plan,{get atomic(){return atomicSupported && $('atomic').checked},save:store,beforeSend:unchanged,onCheck:(action,i)=>status('正在核对第 '+(i+1)+' 项…')})
       if(record){
-        const live=await timeout(app.review(kit.artifacts,baseOnly(record)),240000,'进度核验超时，请重新预检。')
+        const candidate=await recoverBase(app.provider,baseOnly(record),$('recoverHash').value)
+        const live=await timeout(app.review(kit.artifacts,candidate),240000,'进度核验超时，请重新预检。')
+        if(record.sending)$('recoverHash').value=''
         if(live.receipts.length===publicActions.length) {
           show({...live,extension:record.extension},true)
           const verified=await extensions(record.extension?{...live,extension:record.extension}:live,true)
@@ -433,7 +475,7 @@ async function main() {
       $('balance').textContent=formatEther(quote.balance)
       $('gas').textContent=formatEther(quote.indicativeGas)
       update()
-    } catch(e){status(errorText(e),true)}
+    } catch(e){status(errorText(e),e.code!=='WAIT_PAUSED' && !(bound && e.code==='WAIT_TIMEOUT'))}
     finally {busy=false;controls()}
   }
   $('connect').onclick=()=>connect(false)
@@ -462,9 +504,9 @@ async function main() {
       const invalidBatch=record?.receipts.length===fundIndex && !record.pendingBatch && $('atomic').checked &&
         (Number(e.code)===-32602 || /invalid params/i.test(message))
       if(invalidBatch){
-        status('钱包拒绝了最后一组参数。已保留前 '+fundIndex+' 项。请先核对钱包中没有待处理交易，点击「检查已有连接」。确认从第 '+(fundIndex+1)+' 项继续后，可取消勾选「合并关联操作和激活设置」逐笔确认。',true)
+        status('钱包拒绝了最后一组参数。已保留前 '+fundIndex+' 项。请先核对钱包中没有待处理交易，点击「检查已有连接」。确认从第 '+(fundIndex+1)+' 项继续后，可取消勾选「批量部署、绑定和激活」逐笔确认。',true)
       }else if(String(e.code).startsWith('WAIT_')){
-        status(message,e.code!=='WAIT_PAUSED')
+        status(message,e.code!=='WAIT_PAUSED' && !(bound && e.code==='WAIT_TIMEOUT'))
       }else{
         status(message+(record?' 请下载进度，先核对已发出的交易。':' 请先检查钱包历史，再重新预检。'),true)
       }
@@ -474,6 +516,6 @@ async function main() {
       controls()
     }
   }
-  window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue=true}})
+  window.addEventListener('beforeunload',event=>{if(busy && !bound){event.preventDefault();event.returnValue=true}})
 }
 main().catch(e=>status(errorText(e),true))

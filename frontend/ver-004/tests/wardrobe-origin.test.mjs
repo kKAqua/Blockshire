@@ -10,7 +10,7 @@ function frame(hero,look,dir='front',moving=false){
   return colors
 }
 
-test('unissued sets show the 13 published Genesis designs without inventing owned apparel',async()=>{
+test('unissued sets show no clothing, even when Studio has a native outfit',async()=>{
   const ids=Array.from({length:13},(_,i)=>BigInt(i))
   const c={
     GenesisCharacters:{identity:id=>[1n,id]},
@@ -30,9 +30,9 @@ test('unissued sets show the 13 published Genesis designs without inventing owne
     const hero=item.hero
     for(const dir of ['front','left','back','right']){
       const moving=dir!=='front'
-      const original=frame(hero,initialLook(hero),dir,moving)
+      const original=frame(hero,{...initialLook(hero),outfit:0,headwear:0},dir,moving)
       assert.deepEqual(frame(hero,item,dir,moving),original)
-      assert.deepEqual(frame(hero,{...initialLook(hero),issued:true},dir,moving),original)
+      if(initialLook(hero).outfit&&dir==='front')assert.notDeepEqual(frame(hero,{...initialLook(hero),issued:true},dir,moving),original)
     }
     assert.equal(item.outfit,0)
     assert.equal(item.headwear,0)
@@ -56,7 +56,7 @@ test('an issued character keeps customized clothing or deliberately cleared slot
   assert.equal(initialLook(10).headwear,0)
 })
 
-test('the first draw and album frame already use the complete published outfit and hat',async t=>{
+test('draw and album only show outfits read from issued tokens',async t=>{
   const {withGenesisCards,applyLook}=await import('../game/wardrobe-art.mjs')
   const {publishedDesign}=await import('../game/design.mjs')
   const {cardFor}=await import('../game/draw/pools.mjs')
@@ -74,7 +74,9 @@ test('the first draw and album frame already use the complete published outfit a
     return {getContext:()=>ctx,toDataURL:()=>digest.digest('hex')}
   }}
   const source=publishedDesign(published.catalog.map(r=>({...r,id:String(r.id)})))
-  const original=withGenesisCards(source)
+  const characters=Array.from({length:13},(_,hero)=>({id:BigInt(hero),hero,...initialLook(hero),issued:true}))
+  assert.equal(withGenesisCards(source),source)
+  const original=withGenesisCards(source,{characters})
   assert.equal(count,13)
   assert.equal(original.cast,source.cast)
   const first=new Set()
@@ -89,6 +91,9 @@ test('the first draw and album frame already use the complete published outfit a
     assert.notEqual(drawn.url,cardFor(source.rows,0,id).url)
     first.add(drawn.url)
   }
+  const empty=withGenesisCards(source,{characters:characters.map(c=>({...c,issued:false}))})
+  assert.equal(new Map(cardFor(empty.rows,0,12n).traits).get('Outfit'),'NULL')
+  assert.notEqual(cardFor(empty.rows,0,12n).url,cardFor(original.rows,0,12n).url)
   assert.equal(first.size,13)
   assert.equal(new Map(cardFor(original.rows,0,12n).traits).get('Outfit'),'Grand Robe')
   assert.equal(new Map(cardFor(original.rows,0,3n).traits).get('Headwear'),'Crescent')

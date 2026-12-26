@@ -1,4 +1,4 @@
-// Offline import of the public Ver. 004 RC4 wallet kit's completed manifest. Never sign or use RPC.
+// Offline import of the public Ver. 004 RC5 wallet kit's completed manifest. Never sign or use RPC.
 import {resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {parseArgs} from 'node:util'

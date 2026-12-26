@@ -107,7 +107,7 @@ export function checkPrior(m,plan,kit){
   checkDeploymentTag(m.tag)
   for(const k of ['schema','profile','chainId','tag','deployer','genesisDigest','speed','buildSha256','abiSha256','randomness'])check(m[k]===plan[k],'进度不匹配 · '+k)
   check(checkedDigest(kit,m.genesis)===plan.genesisDigest,'进度中的 Genesis 配置与原摘要不符')
-  checkUSDCProgress(m)
+  if(!(m.sending?.index===0&&m.sending.group===false&&m.receipts?.length===0))checkUSDCProgress(m)
   check(BigInt(m.budgetWei)<=parseEther('0.01'),'随机数预算超过上限')
   fundingPlan(BigInt(m.budgetWei),BigInt(m.maxFeeWei))
   return m
