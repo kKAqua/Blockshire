@@ -21,7 +21,7 @@ import {capability} from './rc7-batch.mjs?v=23f193411a56'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=b34ab2760b8d'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3dbdbf28b02f0a67'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=3dbdbf28b02f0a67'
 import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=orchard-031a0ade'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=797eb229f139'
@@ -403,7 +403,7 @@ function renderWorld(s){
         open('wish')
       }
       if(sceneKind==='farm'){
-        routeGate.sync()
+        routeGate.sceneReady()
         if(walkOnArrival)routeGate.walk()
       }
       walkOnArrival=false
