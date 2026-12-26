@@ -116,9 +116,9 @@ export function bedroomScene(scene,data){
   links.push({id:bedLink,source:bedLink,trigger:'click',to:'$stay'})
   return {...scene,layers,links,settings}
 }
-export function mountWorld(container,initial,interact) {
+export function mountWorld(container,initial,interact,onStageError) {
   let data={},frame,scene,pose,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
-  let editing=false,button,decorStamp,venue=''
+  let editing=false,button,decorStamp,venue='',retry
   function reportScene(){
     const tavern=venue==='tavern'
     interact('scene',{id:tavern?'tavern-0':scene.id,name:venueNames[venue]||title(scene),
@@ -204,13 +204,20 @@ export function mountWorld(container,initial,interact) {
   function fail(){
     clearTimeout(timer)
     if(closed)return
+    if(onStageError){
+      queueMicrotask(()=>{if(!closed)onStageError?.()})
+      return
+    }
     bulletin(false)
-    const retry=document.createElement('button')
+    retry=document.createElement('button')
     retry.type='button'
     retry.textContent='Reload scene'
     retry.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #eebb77;color:#fff6de;background:#462938;padding:12px 20px;border-radius:8px;font:bold 15px var(--pixel);cursor:pointer'
     retry.onclick=()=>travel(scene?.id||'farm')
-    container.replaceChildren(retry)
+    // Initial loading can fail while a verified farm is being prepared.
+    // A retry belongs only to its own frame, never to a newer sibling.
+    if(frame?.parentNode===container)frame.replaceWith(retry)
+    else container.replaceChildren(retry)
     frame=null;loaded=false
   }
   function travel(id,gate){
@@ -259,7 +266,11 @@ export function mountWorld(container,initial,interact) {
     },{once:true})
     frame.addEventListener('error',()=>{if(target===frame)fail()},{once:true})
     timer=setTimeout(fail,35000)
-    container.replaceChildren(frame)
+    if(onStageError){
+      // Keep the old picture visible until the new renderer has painted.
+      frame.style.opacity='0'
+      container.append(frame)
+    }else container.replaceChildren(frame)
     return true
   }
   function receive(event){
@@ -278,6 +289,7 @@ export function mountWorld(container,initial,interact) {
     if(m.type==='ready'&&!loaded){
       clearTimeout(timer)
       loaded=true;seen.add(scene.id)
+      if(onStageError){onStageError=null;frame.style.opacity='1'}
       if(pendingLook){send(pendingLook);pendingLook=null}
       reportScene()
       // Keep layout controls with the shell HUD and the existing room alive.
@@ -374,12 +386,13 @@ export function mountWorld(container,initial,interact) {
       if(!closed&&loaded&&frame===current)reportScene()
     })
   }
-  return {update,travel,focus,adopt,arrange,destroy(){
+  return {update,travel,focus,adopt,arrange,destroy(keepSiblings=false){
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)
     frame?.remove()
-    container.replaceChildren()
+    retry?.remove()
+    if(!keepSiblings)container.replaceChildren()
     frame=null
   }}
 }

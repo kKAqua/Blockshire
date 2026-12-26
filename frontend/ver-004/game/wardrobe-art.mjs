@@ -92,12 +92,18 @@ function cardImage(id,t,color){
 // Draw and Album read row.image before the wallet has any selected character.
 // Compose the native outfit and hat in the same pass as the Studio portrait.
 // Keep the pack and Studio aliases in sync without changing the owned items.
-export function withGenesisCards(design){
+export function withGenesisCards(design,wardrobe){
+  // Practice keeps the illustrated catalogue. For a wallet only a verified
+  // token of the correct race can provide clothing for the player's cards.
+  if(wardrobe&&!wardrobe.characters?.length)return design
   const art={...design.art}
   const rows=design.rows.map(row=>{
     const id=Number(row.id),base=genesis.get(id)
     if(row.collection!=='GenesisCharacters'||!base)return row
-    const t=recipe(id,null),image=cardImage(id,t,design.cast[id].color)
+    const token=wardrobe?.characters.find(c=>String(c.id)===String(row.id)&&c.hero===id)
+    if(wardrobe&&!token)return row
+    const look=token?.issued===false?{...token,issued:undefined,outfit:0,headwear:0}:token
+    const t=recipe(id,look),image=cardImage(id,t,design.cast[id].color)
     art[base.image]=art['studio/'+base.key+'/image']=image
     return dressedRow(row,id,t,image)
   })
