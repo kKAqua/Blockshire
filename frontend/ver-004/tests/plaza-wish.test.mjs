@@ -289,6 +289,7 @@ test('only a nonempty, mutually bound pool in this session may become a wallet t
     assert.equal(address,'pool')
     assert.equal(provider,s.provider)
     assert.ok(abi.includes('function claim(uint256)'))
+    assert.ok(abi.includes('function escrowedSeed() view returns (uint256)'))
     assert.ok(abi.some(method=>method.startsWith('function quota(address)')))
     return pool
   }
@@ -384,4 +385,121 @@ test('reversible repair escrow remains outside spendable treasury',()=>{
   syncPracticeRepair(s,0,charged)
   assert.equal(quote(),start+45n*unit)
   assert.equal(s.seed,955)
+})
+
+function fiscalFixture(){
+  const s=fixture(),{a,c}=s
+  Object.assign(a,{Monetary:'policy',MonetaryPolicy:'policy',Treasury:'vault'})
+  const values={cash:77000n*unit,escrow:0n,usdc:1000000n,custody:0n,liquidity:7300000n,
+    npc:200000n,strategy:150000n,ops:50000n,market:0n}
+  const reads=[]
+  const read=(key,at)=>{
+    assert.deepEqual(at,{blockTag:999})
+    reads.push(key)
+    return values[key]
+  }
+  c.MonetaryPolicy={target:a.MonetaryPolicy}
+  for(const key of ['liquidity','npc','strategy','ops','market'])c.MonetaryPolicy[key]=at=>read(key,at)
+  c.Seed.balanceOf=(who,at)=>{
+    if(who===s.account)return 10n*unit
+    assert.equal(who,a.MonetaryPolicy)
+    return read('cash',at)
+  }
+  c.USDC={balanceOf:(who,at)=>{assert.equal(who,a.Treasury);return read('usdc',at)}}
+  c.WishingPool.escrowedSeed=at=>read('escrow',at)
+  c.WishingPool.treasury=()=>[values.custody,0n,0n,0n]
+  return {session:s,values,reads}
+}
+async function vaultUI(t,options){
+  const Element=mockDocument(t),host=new Element()
+  await showWish({host,design:{rows:[]},send:()=>assert.fail('view-only'),...options})
+  const find=text=>host.flat().find(el=>el.textContent===text)
+  const click=text=>find(text).onclick()
+  const row=label=>host.flat().find(e=>e.children[0]?.textContent===label)?.children[1]?.textContent
+  return {find,click,row}
+}
+test('an empty prize pool still shows on-chain fiscal funds, market principal and test USDC at the quote block',async t=>{
+  const {session,reads}=fiscalFixture()
+  const {row,click,find}=await vaultUI(t,{session})
+  assert.equal(reads.length,0)
+  await click('Treasury')
+  assert.ok(find('Block 999'))
+  assert.equal(row('Total SEED'),'77,000')
+  assert.equal(row('Treasury funds'),'4,000 SEED')
+  assert.equal(row('Public budget'),'2,000')
+  assert.equal(row('Strategic reserve'),'1,500')
+  assert.equal(row('Operations'),'500')
+  assert.equal(row('Commodity pools'),'73,000 SEED')
+  assert.equal(row('Test USDC'),'1 USDC')
+  assert.equal(row('Treasury NFTs'),'0')
+  assert.equal(row('Available to win'),'0')
+  assert.equal(row('Treasury funds + NFTs at official prices'),'4,000 SEED')
+  const n=reads.length
+  await click('Rules')
+  await click('Treasury')
+  assert.equal(reads.length,n)
+})
+test('deduct escrow once, separate reserved stock, and keep six USDC decimals and sub-cent SEED exact',async t=>{
+  const {session,values}=fiscalFixture()
+  Object.assign(values,{usdc:1010001n,escrow:10n*unit,custody:13n*unit,cash:77001n*unit+1n,market:25n})
+  session.c.WishingPool.treasury=()=>[values.custody,9n,123n*unit,8n]
+  const {row,click}=await vaultUI(t,{session})
+  await click('Treasury')
+  assert.equal(row('Total SEED'),'77,004.000000000000000001')
+  assert.equal(row('Market budget'),'0.25')
+  assert.equal(row('Unallocated funds'),'3.750000000000000001')
+  assert.equal(row('Wish escrow · excluded'),'10 SEED')
+  assert.equal(row('Test USDC'),'1.010001 USDC')
+  assert.equal(row('Treasury NFTs'),'9')
+  assert.equal(row('Available to win'),'8')
+  assert.equal(row('NFT value · SEED'),'123')
+  assert.equal(row('Treasury funds + NFTs at official prices'),'4,127.000000000000000001 SEED')
+})
+test('isolated failures, missing bindings and underfunded accounts never substitute zero or hide prize inventory',async t=>{
+  const {session,values}=fiscalFixture()
+  session.c.USDC.balanceOf=()=>{throw Error('RPC busy')}
+  const {row,find,click}=await vaultUI(t,{session})
+  await click('Treasury')
+  assert.equal(row('Test USDC'),'Unavailable')
+  assert.equal(row('Treasury funds'),'4,000 SEED')
+  session.c.USDC.balanceOf=()=>0n
+  for(const fail of [()=>values.escrow=unit,()=>{values.escrow=0n;values.cash=0n},
+    ()=>{values.cash=77000n*unit;session.a.Monetary='unrelated'}]){
+    fail()
+    await click('Refresh treasury')
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.ok(find('SEED balances unavailable. Refresh to retry.'))
+    assert.equal(row('Total SEED'),undefined)
+    assert.equal(row('Treasury NFTs'),'0')
+    assert.equal(row('Test USDC'),'0 USDC')
+  }
+})
+test('late results from a previous refresh cannot replace a newer treasury',async t=>{
+  const {session,values}=fiscalFixture()
+  let finish
+  values.cash=new Promise(resolve=>{finish=resolve})
+  const {row,click}=await vaultUI(t,{session})
+  const old=click('Treasury')
+  values.cash=77000n*unit
+  await click('Refresh treasury')
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(row('Total SEED'),'77,000')
+  finish(79000n*unit)
+  await old
+  assert.equal(row('Total SEED'),'77,000')
+})
+test('Editor reads only the practice ledger, including local USDC receipts and actual commodity reserves',async t=>{
+  const practice=createPractice(true)
+  practice.drawReceipts.usdc=1250000
+  const {row,click,find}=await vaultUI(t,{practice,editorMode:true})
+  await click('Treasury')
+  assert.ok(find('Editor practice'))
+  assert.equal(row('Public budget'),'2,000')
+  assert.equal(row('Total SEED'),'77,000')
+  assert.equal(row('Test USDC'),'1.25 USDC')
+  assert.equal(row('Treasury funds'),'4,000 SEED')
+  assert.equal(row('Available to win'),'32')
+  practice.market.pools[4000].reserve+=1.05
+  await click('Refresh treasury')
+  assert.equal(row('Commodity pools'),'73,001.05 SEED')
 })

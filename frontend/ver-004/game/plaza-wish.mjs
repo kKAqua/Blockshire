@@ -10,9 +10,11 @@ const defaults={playerLimit:1n,globalLimit:13n}
 const ledgers=new WeakMap()
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const num=n=>n.toLocaleString('en-US')
-function seed(wei){
-  const part=String(wei%unit).padStart(18,'0').replace(/0+$/,'')
-  return num(wei/unit)+(part?'.'+part:'')
+const seed=wei=>decimal(wei,18)
+function decimal(wei,digits){
+  const scale=10n**BigInt(digits)
+  const part=String(wei%scale).padStart(digits,'0').replace(/0+$/,'')
+  return num(wei/scale)+(part?'.'+part:'')
 }
 function ledger(s){
   if(!ledgers.has(s))ledgers.set(s,{
@@ -84,6 +86,7 @@ const wishABI=[
   'function seed() view returns (address)',
   'function store() view returns (address)',
   'function treasury() view returns (uint256,uint256,uint256,uint256)',
+  'function escrowedSeed() view returns (uint256)',
   'function reserveBalance() view returns (uint256)',
   'function reserved() view returns (uint256)',
   'function requested() view returns (uint256)',
@@ -272,15 +275,101 @@ function button(parent,text,click,cls='secondary'){
   el.onclick=click
   return el
 }
+// The pool reports five custody addresses. The monetary ledger separately
+// holds both the fiscal budget and the principal backing commodity trades.
+// Only the Treasury tab needs these reads. Keep them off the donation path.
+async function readFiscal({a,c},q,at){
+  const policy=c.MonetaryPolicy
+  check(same(policy?.target,a.MonetaryPolicy)&&same(a.Monetary,a.MonetaryPolicy)&&
+    same(c.WishingPool.target,a.WishingPool),binding)
+  const [cash,escrow,...accounts]=await Promise.all([
+    c.Seed.balanceOf(a.MonetaryPolicy,at),c.WishingPool.escrowedSeed(at),
+    policy.liquidity(at),policy.npc(at),policy.strategy(at),policy.ops(at),policy.market(at)
+  ])
+  // Budget getters use hundredths of SEED. Token balances and wish escrow
+  // already use wei. The NPC figure includes commitments and village budgets.
+  const [liquidity,npc,strategy,ops,market]=accounts.map(n=>n*10n**16n)
+  const receipts=cash-liquidity-npc-strategy-ops-market
+  check(receipts>=0n&&escrow<=q.reserve,binding)
+  const fiscal=cash-liquidity+q.reserve-escrow
+  return {fiscal,liquidity,npc,strategy,ops,market,pending:receipts+q.reserve-escrow,escrow}
+}
+function localFiscal(s,q){
+  const m=s.market
+  return {fiscal:q.reserve,liquidity:Object.values(m.pools).reduce((n,p)=>n+seedWei(p.reserve),0n),
+    npc:seedWei(m.npc+m.livestock+m.events),strategy:seedWei(m.strategy),ops:seedWei(m.ops),
+    market:seedWei(m.market),pending:seedWei(m.unallocated??0),escrow:0n}
+}
+function renderFunds(box,funds,usdc,valuation,q){
+  box.replaceChildren()
+  box.removeAttribute('aria-busy')
+  const line=(parent,label,value,cls)=>{
+    const row=add(parent,'div',null,cls)
+    add(row,'span',label)
+    add(row,'strong',value)
+  }
+  if(funds){
+    const {fiscal,liquidity,npc,strategy,ops,market,pending,escrow}=funds
+    line(box,'Total SEED',seed(fiscal+liquidity),'wish-sum')
+    const budget=add(box,'div',null,'wish-budget')
+    line(budget,'Treasury funds',seed(fiscal)+' SEED','wish-subtotal')
+    line(budget,'Public budget',seed(npc))
+    line(budget,'Strategic reserve',seed(strategy))
+    line(budget,'Operations',seed(ops))
+    if(market)line(budget,'Market budget',seed(market))
+    if(pending)line(budget,'Unallocated funds',seed(pending))
+    line(box,'Commodity pools',seed(liquidity)+' SEED','wish-subtotal')
+    if(escrow)line(box,'Wish escrow · excluded',seed(escrow)+' SEED','wish-escrow')
+  }else add(box,'small','SEED balances unavailable. Refresh to retry.','warn')
+  line(box,'Test USDC',usdc==null?'Unavailable':decimal(usdc,6)+' USDC','wish-subtotal')
+  if(funds){
+    valuation.hidden=false
+    add(valuation,'span','Treasury funds + NFTs at official prices')
+    add(valuation,'strong',seed(funds.fiscal+q.value)+' SEED')
+  }
+}
+function renderVault(vault,q,practice,editorMode,session,load){
+  const header=add(vault,'div',null,'wish-line')
+  add(header,'h3','Game treasury')
+  add(header,'small',practice?(editorMode?'Editor practice':'Local practice'):'Block '+num(q.block))
+  const box=add(vault,'div',null,'wish-funds')
+  box.setAttribute('aria-live','polite')
+  const stats=add(vault,'dl',null,'wish-stats')
+  for(const [label,value] of [['Treasury NFTs',num(q.count)],['Available to win',num(q.available)],['NFT value · SEED',seed(q.value)]]){
+    const cell=add(stats,'div')
+    add(cell,'dt',label)
+    add(cell,'dd',value)
+  }
+  const valuation=add(vault,'div',null,'wish-total')
+  valuation.hidden=true
+  if(q.available<q.count)add(vault,'small',num(q.count-q.available)+' reserved for pending wishes')
+  button(vault,'Refresh treasury',load,'secondary')
+  if(practice){
+    renderFunds(box,localFiscal(practice,q),BigInt(practice.drawReceipts.usdc),valuation,q)
+    return
+  }
+  // Each refresh owns a new box. An older response can never overwrite it.
+  box.setAttribute('aria-busy','true')
+  add(box,'small','Reading balances…')
+  const at={blockTag:q.block}
+  const {a,c}=session
+  async function readUSDC(){
+    return c.USDC.balanceOf(a.Treasury,at)
+  }
+  return Promise.allSettled([readFiscal({a,c},q,at),readUSDC()])
+    .then(([funds,usdc])=>renderFunds(box,funds.value,usdc.value,valuation,q))
+}
 export function showWish({host,design,practice,session,editorMode,repaint,send,openRelease}){
-  const tabs=panelTabs(host,[['wish','Wish'],['vault','Treasury'],['rules','Rules']],{label:'Wishing Pool'})
+  let openVault
+  const tabs=panelTabs(host,[['wish','Wish'],['vault','Treasury'],['rules','Rules']],{label:'Wishing Pool',
+    onChange:key=>{if(key==='vault')return openVault?.()}})
   const {wish:root,vault,rules}=tabs.panes
   if(openRelease){
     const entry=button(host,'Genesis draw  ›',openRelease,'text wish-genesis')
     entry.setAttribute('aria-label','Open Genesis draw')
   }
   if(practice)ledger(practice).limits=editorMode?editorLimits():defaults
-  const clear=()=>{for(const pane of [root,vault,rules])pane.replaceChildren()}
+  const clear=()=>{openVault=null;for(const pane of [root,vault,rules])pane.replaceChildren()}
   function loading(text,failed=false){
     clear()
     for(const pane of [root,vault,rules]){
@@ -303,6 +392,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
     clearTimeout(timer)
     if(!alive()||busy)return
     busy=true
+    if(tabs.active==='vault')vault.setAttribute('aria-busy','true')
     root.setAttribute('aria-busy','true')
     try{
       const q=practice?practiceQuote(practice,amount):await walletQuote(session)
@@ -312,32 +402,23 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
     }finally{
       busy=false
       root.removeAttribute('aria-busy')
+      vault.removeAttribute('aria-busy')
     }
   }
   function render(q){
     clearTimeout(timer)
     clear()
-    const header=add(vault,'div',null,'wish-line')
-    add(header,'h3','Game treasury')
-    add(header,'small',practice?(editorMode?'Editor practice':'Local practice'):'Block '+num(q.block))
-    const stats=add(vault,'dl',null,'wish-stats')
-    for(const [label,value] of [['SEED balance',seed(q.reserve)],['Treasury NFTs',num(q.count)],['NFT value · SEED',seed(q.value)]]){
-      const cell=add(stats,'div')
-      add(cell,'dt',label)
-      add(cell,'dd',value)
+    openVault=()=>{
+      openVault=null
+      return renderVault(vault,q,practice,editorMode,session,load)
     }
-    const total=add(vault,'div',null,'wish-total')
-    add(total,'span','SEED + NFTs at official prices')
-    add(total,'strong',seed(q.reserve+q.value)+' SEED')
-    const info=add(vault,'div',null,'wish-line')
-    if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
-    button(vault,'Refresh treasury',load,'secondary')
+    if(practice||tabs.active==='vault')openVault()
     const usage=add(rules,'div',null,'wish-line wish-usage')
     add(usage,'small','Monthly wishes · '+num(q.playerUsed)+' / '+num(q.playerLimit)+' used')
     if(q.globalLimit)add(usage,'small','All players · '+num(q.globalUsed)+' / '+num(q.globalLimit))
     add(usage,'small','Next month in '+num(q.ticksLeft)+' ticks')
-    add(rules,'p','Each wish draws one NFT from the treasury. Dedicated commodity pools are excluded. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
-    if(!practice)add(rules,'small','Only available inventory can be awarded. Confirm the donation amount in your wallet.')
+    add(rules,'p','Each wish draws one available treasury NFT. Commodity pool funds and stock stay in the market. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
+    if(!practice)add(rules,'small','Confirm the donation amount in your wallet.')
     if(q.cancelled)add(root,'p','Wish #'+q.latest+' cancelled. No SEED charged. The original month’s wish was restored.','wish-lock')
     if(q.refunded)add(root,'p','Wish #'+q.latest+' refunded. '+q.refunded+' SEED returned and the original month’s wish restored.','wish-lock')
     if(q.reward){
