@@ -92,11 +92,21 @@ export function menuAdvice(menu,v,bag,balance=Infinity,now=currentSecond()){
   }
   return {full,snack:snack?'One '+snack+' from your bag can '+task+'.':''}
 }
-const roles=['Tool care','Well water','First watering','Taming']
-function role(buffs){
-  const list=roles.filter((_,i)=>buffs[i])
-  return list.length===4?'All four perks':list.join(' + ')
-}
+// Small, original 16-pixel menu glyphs. Their order follows mealNames.
+const dishIcons=[
+  ['.....#####','...##ywwyy##','..#ywoyyooyy#','.#ywyooyyaoyy#','#ywoyyaoyyyoyo#','#yyooyyaoyyyyoy#','#oyyaoyyyyyyooo#','#oyyyyyyoooooaa#','.#oooooooaaaaa#','..#aaaaaaabb##','...#########'],
+  ['......####','....##gggg##','..##wwyyyyww##','.#wwyyrrgyyyww#','#wwygryyyyyyyyw#','#woyyyyyyyooyyw#','#waoyyyoooyyoow#','.#waooooyyyoaw#','..#wwwwoooaww#','...#ssssssss#','....########'],
+  ['.....######','...##wwwwww##','..#wwyoowwwyw#','.#wwwyowwwwyyw#','.#wywwwwyowwyy#','#wwyyywwwwyyyyo#','#wyyyyyyyyyyooo#','#oyyyyyyoooooao#','#oooooooaaaaaaa#','.##aaaaaaabbb##','...##########'],
+  ['......#####','....##yyryy##','..##yypyypryy#','.#yyryypryypro#','#yryyrpoyyrryo#','#oyyooyyoyyooo#','#yoooooooaoaaa#','#arrrrrppprrpb#','.#pyppprrpppb#','..#aoyyyyyya#','...#########'],
+  ['..........##.##','.........#ww#ww#','.....####.#www#','...##yyyo##ww#','..#oywwyyoow#','..#oyyyyoora#','.#gooyyyooaa#g#','#ggrroooaaabggg#','#wwggbaabbggrrw#','#wswwwggggwwwsw#','.#wssssssssssw#','..#ssssssssss#','...##########']
+].map(lines=>{
+  const palette={'#':'3c2430',y:'ffd474',o:'e28a3e',a:'b45129',b:'763132',w:'fff4c9',s:'a3cfbf',r:'f95557',p:'ab2447',g:'76b955'}
+  let art=''
+  lines.forEach((row,y)=>[...row].forEach((key,x)=>{
+    if(palette[key])art+='<rect x="'+x+'" y="'+(y+Math.floor((16-lines.length)/2))+'" width="1" height="1" fill="#'+palette[key]+'"/>'
+  }))
+  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">'+art+'</svg>')
+})
 function add(parent,tag,text='',cls=''){
   const item=document.createElement(tag)
   item.className=cls
@@ -137,53 +147,62 @@ function bagCompare(host,v,bag,openBag){
 export function renderMenu(host,{menu,meal,vitals,bag,openBag,balance,available=true,onBuy,refresh}){
   const box=add(host,'section','','dish-menu')
   const title=add(box,'header')
-  add(title,'h3','Tavern menu')
+  const stats=add(title,'div','','meal-status')
+  if(vitals){
+    const {rules:r,satiety,stamina}=vitals
+    add(stats,'span','Satiety '+satiety/100+'/'+r[1])
+    add(stats,'span','Stamina '+stamina/100+'/'+r[0])
+  }
   if(balance!=null)add(title,'strong',balance+' SEED')
   const pick=available&&!meal&&relief(menu,vitals,balance)
   if(meal)add(box,'small',effectText(meal),'study-note')
-  if(vitals){
-    const {rules:r,satiety,stamina}=vitals
-    add(box,'small','Satiety '+satiety/100+'/'+r[1]+' · Stamina '+stamina/100+'/'+r[0])
-    if(available){
-      const {full,snack}=menuAdvice(menu,vitals,bag,balance)
-      if(snack)add(box,'small',snack,'dish-hint')
-      if(pick)add(box,'small',mealNames[pick.id]+' is the cheapest meal to clear '+
-        [satiety<r[10]*100&&'hunger',stamina<r[8]*100&&'fatigue'].filter(Boolean).join(' and ')+'.','dish-hint')
-      if(full&&!meal)add(box,'small','Lowest full refill in one meal · '+mealNames[full.id]+' · '+full.price+' SEED','dish-hint')
-    }
-  }
-  if(vitals&&!pick&&!meal&&vitals.satiety===vitals.rules[1]*100&&vitals.stamina===vitals.rules[0]*100)
-    add(box,'small','Already full. Order only for the timed effect.','dish-hint')
   const list=add(box,'div','','dish-list')
   const buttons=menu.map(q=>{
     const row=add(list,'button','','dish-row')
     row.type='button'
+    const icon=add(row,'img')
+    icon.alt=''
+    icon.src=dishIcons[q.id]
     add(row,'strong',mealNames[q.id])
     add(row,'b',q.price==null?'Unavailable':q.price+' SEED')
-    add(row,'small',role(q.buffs)+' · '+duration(q.seconds))
-    if(vitals){
-      const points=recovery(q,vitals)
-      add(row,'small',points.some(Boolean)?pair(points):'Effect only','dish-points')
-    }
     return row
   })
   const info=add(box,'div','','dish-info')
   info.setAttribute('aria-live','polite')
-  const stock=add(info,'small'),total=add(info,'small'),bonuses=add(info,'small')
+  const effect=add(info,'strong'),points=add(info,'small','','dish-points')
   const controls=add(box,'div','','actions study-controls')
   const order=add(controls,'button','Review order')
   const reload=add(controls,'button','Refresh','secondary')
   reload.type=order.type='button'
   reload.onclick=refresh
-  add(box,'small','One meal at a time. Times are real. Refresh to update recovery and prices.','muted')
+  const message=add(box,'small','','warn')
+  message.setAttribute('role','status')
+  message.hidden=true
+  const recipe=add(box,'details','','dish-bag')
+  add(recipe,'summary','Recipe & price')
+  const stock=add(recipe,'small'),total=add(recipe,'small'),bonuses=add(recipe,'small')
+  add(recipe,'small','One meal at a time. Effects use real time. Refresh for current prices and recovery.')
+  if(vitals&&available){
+    const {full,snack}=menuAdvice(menu,vitals,bag,balance)
+    if(snack)add(recipe,'small',snack,'dish-hint')
+    if(pick)add(recipe,'small',mealNames[pick.id]+' is the lowest-priced option for hunger or fatigue.','dish-hint')
+    if(full&&!meal)add(recipe,'small','Lowest full refill · '+mealNames[full.id]+' · '+full.price+' SEED','dish-hint')
+  }
   if(vitals&&bag)bagCompare(box,vitals,bag,openBag)
   let selected
   function show(q){
     selected=q
+    message.hidden=true
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(menu[i]===q)))
+    effect.textContent=[benefits(q.buffs),duration(q.seconds)].filter(Boolean).join(' · ')
+    if(vitals){
+      const [food,energy]=recovery(q,vitals)
+      points.textContent=([food&&'+'+food+' satiety',energy&&'+'+energy+' stamina'].filter(Boolean).join(' · ')||'No recovery. Effect only.')+
+        (vitals.sleeping?' Eating wakes you up.':'')
+    }else points.hidden=true
     stock.textContent=mealNames[q.id]+' · '+ingredients(q.units)
     total.textContent=priceText(q)
-    bonuses.textContent=orderText(q,vitals)+(q.buffs.every(Boolean)?' · All four perks for a long shift across farms.':'')
+    bonuses.textContent=orderText(q,vitals)
     const problem=meal?'Meal active':!available?'Equip a farm & house':q.price==null?'Unavailable':
       q.price>balance?'Not enough SEED':''
     order.disabled=!!problem
@@ -196,7 +215,7 @@ export function renderMenu(host,{menu,meal,vitals,bag,openBag,balance,available=
     const q=selected
     for(const control of [...buttons,order,reload])control.disabled=true
     try{await onBuy(q)}
-    catch{total.textContent='Order unavailable. Check your SEED balance and refresh the menu.'}
+    catch{message.hidden=false;message.textContent='Order unavailable. Check your SEED balance and refresh the menu.'}
     finally{for(const control of [...buttons,order,reload])control.disabled=false}
   }
 }

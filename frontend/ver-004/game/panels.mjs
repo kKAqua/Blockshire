@@ -1,3 +1,5 @@
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs'
+import {panelTabs} from './panel-tabs.mjs'
 import {claimHomePlan} from './interior.mjs'
 import {wardrobePlan} from './wardrobe-wallet.mjs'
 import {renderDrink} from './beer-ui.mjs'
@@ -6,11 +8,11 @@ import {formatEther} from '../ethers.min.js'
 import {supportsAnimals} from './livestock.mjs?v=buyback1'
 import {renderMarket} from './market.mjs?v=buyback1'
 import {renderRanch} from './ranch.mjs?v=003rc5'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=studio3'
+import {renderAtlas,renderFarmBag,bagFarms} from './atlas.mjs?v=studio3'
 import {renderAlbum} from './album.mjs?v=003rc5'
 import {renderForecast} from './forecast.mjs?v=studio3'
 import {renderField,renderFertilizer} from './field.mjs?v=003rc5'
-import {renderErrands,renderToolRack} from './errands.mjs?v=buyback1'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=buyback1'
 import {characterStarter,renderCharacterName} from './admission.mjs?v=genesis1'
 import {equipOp} from './draw/pools.mjs?v=003rc5'
 
@@ -33,53 +35,48 @@ const names={profile:'Your homestead',album:'Collection',help:'Field guide',bag:
 export const heading=(section,detail,s)=>section==='npc'?s?.npcs?.find(n=>Number(n.id)===Number(detail.npcId))?.name||'Town':
   section==='plot'?'Plot '+(detail.plot+1):section==='pen'?'Pen '+(detail.pen+1):names[section]||'BlockShire'
 const find=(rows,key,id)=>rows.find(r=>r.collection===key&&String(r.id)===String(id))
-function tile(host,asset,label){
-  if(!asset)return
-  const t=node(host,'div',null,'tile')
-  const img=node(t,'img')
-  img.alt=asset.name
-  img.src=asset.image
-  img.loading='lazy'
-  node(t,'strong',asset.name)
-  if(label)node(t,'span',label,'muted')
-  return t
-}
 function bag(host,ctx){
-  const {state:s,rows,open,perform,performMany,c}=ctx
-  node(host,'h3',units(s.balance)+' SEED')
-  if(!s.active)return
-  if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'),'secondary')
-  if(s.beer?.units){
-    const update=renderDrink(host,{rows,beer:s.beer,paused:s.trade,vitals:s.vitals,
-      drink:async()=>ctx.send(await beerPlan(ctx,s.beer,'drinkBeer')),
-      sell:()=>open('market',{sellBeer:true})})
-    ctx.onClock?.(()=>update(s.vitals))
-  }
-  if(ctx.starter){
-    button(host,ctx.starter.label,ctx.starter.run)
-    node(host,'p',ctx.starter.items+' · '+ctx.starter.notice,'muted')
-  }
-  for(const token of s.journey.unclaimedFurniture??[]){
-    button(host,'Claim bed + wardrobe · House #'+token,()=>ctx.send(claimHomePlan(token)),'secondary')
-  }
-  renderFarmBag(host,ctx)
-  if(s.playing)renderToolRack(host,{state:s,rows})
-  const gear=node(host,'div',null,'album')
+  const {state:s,rows,open,perform,performMany,c,detail={}}=ctx
+  if(!s.active)return node(host,'p','Activate your account to open your bag.','muted')
+  const {entries,add}=inventory(rows)
   const choices=[]
   const paired=s.farmRoster&&('houses' in s.farmRoster||'bindings' in s.farmRoster)
-  for(const e of s.journey.draws){
+  if(!s.playing&&!detail.bagTab)detail.bagTab='home'
+  if(s.playing){
+    function stock(key,amounts,first,second){
+      amounts.forEach((value,i)=>{
+        const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
+        const row=find(rows,key,id)
+        const voucher=key==='Farm'&&id>=5000&&id<=5010&&supportsAnimals(c)
+        add(key,id,value,voucher?{name:(row?.name||'Animal')+' voucher'}:{})
+      })
+    }
+    stock('Farm',s.journey.garden.stock,3000,4000)
+    stock('Farm',s.goods,5000,6000)
+    stock('Items',s.items.slice(0,2),7000)
+    addEquipment(add,s,toolReadout,purpose)
+    for(const p of s.ranch.pets)add('Wildlife',p.species,1,{badge:'#'+p.id,key:'pet:'+p.id,render:view=>{
+      node(view,'p',(p.active?'Equipped · ':'')+p.effects,'muted')
+      button(view,'Camp',()=>open('camp',{campTab:'pets'}))
+    }})
+  }
+  if(s.beer?.units)add('Farm',6100,s.beer.units,{name:'Wheat Beer',custom:true,render:view=>{
+    const update=renderDrink(view,{rows,beer:s.beer,paused:s.trade,vitals:s.vitals,
+      drink:async()=>ctx.send(await beerPlan(ctx,s.beer,'drinkBeer')),
+      sell:()=>open('market',{sellBeer:true})})
+    ctx.onClock?.(()=>{if(view.isConnected)update(s.vitals)})
+  }})
+  for(const e of s.journey.draws??[]){
     if(paired&&e.pool===1){
       for(const asset of s.farmRoster.houses??[]){
-        const count=s.farmRoster.bindings.filter(b=>b.house===asset.id).length
         const key=s.farmRoster.bindings.find(b=>b.house===asset.id)?.key
-        const label=asset.design==null?count+' assigned · '+(asset.quantity-count)+' free':
-          '#'+asset.id+(key==null?' · Free':' · Farm #'+key)
-        tile(gear,find(rows,'Houses',asset.design??asset.id)??{name:asset.name,image:''},label)
+        add('Houses',asset.design??asset.id,asset.quantity??1,{
+          key:'house:'+asset.id,name:asset.name,badge:asset.design==null?'×'+asset.quantity:'#'+asset.id,
+          render:view=>node(view,'p',key==null?'Unassigned':'Assigned to farm #'+key,'muted')})
       }
       continue
     }
     if(e.pool===2&&s.farmRoster){
-      // Preserve the optional first-time character + house + farm batch.
       if(!paired&&!s.farmRoster.equipped.length&&e.held.length===1&&e.equipped==null){
         const op=equipOp(e,e.held[0])
         if(op)choices.push(op)
@@ -88,53 +85,47 @@ function bag(host,ctx){
     }
     for(const id of e.held){
       const profile=e.pool===0?s.journey.characterProfiles?.[id]:null
-      const art=find(rows,groups[e.pool],profile?.race??id)
       const alias=e.pool===0?s.journey.characterNames?.[id]:null
-      const row=profile||alias?{...art,image:art?.image||'',name:alias||'Character #'+id}:art
       const equipped=e.equipped===id
-      const qty=e.quantities?.[Number(id)]
-      const el=tile(gear,row,(equipped?'Equipped · ':'')+'#'+id+(profile?' · Gen '+profile.generation:'')+(qty>1n?' · × '+qty:''))
-      if(el&&e.pool===0){
-        const status=characterStarter(s.journey,id)
-        if(status)node(el,'small',status,'muted')
-        if(alias!=null){
-          if(alias)node(el,'small','Name Status · Named · Renamed · Yes','muted')
-          else renderCharacterName(el,id,alias,equipped?ctx.renameCharacter:null)
-        }
-      }
-      if(el&&e.pool===0&&s.journey.wardrobe){
-        const item=s.journey.wardrobe.characters.find(c=>c.id===id)
-        if(item&&!item.issued)button(el,'Claim original outfit',()=>ctx.send(wardrobePlan(item)),'text')
-        if(s.journey.hasWardrobe)button(el,'Dressing Room',()=>ctx.open('wardrobe',{selected:id}),'text')
-      }
-      if(equipped&&el&&e.pool===0&&ctx.removeCharacter)button(el,'Unequip',ctx.removeCharacter,'text')
-      if(!equipped&&el){
-        const op=equipOp(e,id)
-        if(op){
-          button(el,'Equip',()=>perform(op))
-          if(e.held.length===1&&e.equipped==null)choices.push(op)
-        }
-      }
+      const qty=e.quantities?.[Number(id)]??1
+      const op=equipped?null:equipOp(e,id)
+      if(op&&e.held.length===1&&e.equipped==null)choices.push(op)
+      add(groups[e.pool],profile?.race??id,qty,{
+        name:alias||(profile?'Character #'+id:null),badge:qty>1?'×'+qty:'#'+id,key:groups[e.pool]+':'+id,
+        render:el=>{
+          if(equipped)node(el,'b','Equipped')
+          if(e.pool===0){
+            if(profile)node(el,'small','Generation '+profile.generation)
+            const status=characterStarter(s.journey,id)
+            if(status)node(el,'small',status,'muted')
+            if(alias==='')renderCharacterName(el,id,alias,equipped?ctx.renameCharacter:null)
+            const item=s.journey.wardrobe?.characters.find(c=>c.id===id)
+            if(item&&!item.issued)button(el,'Claim original outfit',()=>ctx.send(wardrobePlan(item)),'text')
+            if(item&&s.journey.hasWardrobe)button(el,'Dressing Room',()=>open('wardrobe',{selected:id}))
+            if(equipped&&ctx.removeCharacter)button(el,'Unequip',ctx.removeCharacter,'secondary')
+          }
+          if(op)button(el,'Equip',()=>perform(op))
+        }})
     }
   }
-  if(!gear.childElementCount&&!s.farmRoster?.owned?.length)node(host,'p','Your character, house and farm will appear here after they arrive.')
-  if(choices.length>1)button(host,'Equip together',()=>performMany(choices))
-  if(supportsAnimals(c))button(host,'My animals · Pens & bag',()=>open('market',{animalTab:'mine'}))
-  if(!s.playing)return
-  if(s.items[0]>0n)button(host,'Use fertilizer · '+s.items[0]+' in bag',()=>open('fertilizer'),'secondary')
-  const supplies=node(host,'div',null,'album')
-  function stock(key,amounts,first,second){
-    amounts.forEach((value,i)=>{
-      if(value<=0n)return
-      const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
-      tile(supplies,find(rows,key,id),(key==='Farm'&&id>=5000&&id<=5010&&supportsAnimals(c)?'Adoption voucher · ':'')+'× '+value)
-    })
-  }
-  stock('Farm',s.journey.garden.stock,3000,4000)
-  stock('Farm',s.goods,5000,6000)
-  stock('Items',s.items.slice(0,2),7000)
-  for(const p of s.ranch.pets)tile(supplies,find(rows,'Wildlife',p.species),'#'+p.id)
-  if(!supplies.childElementCount)supplies.remove()
+  if(s.farmRoster)bagFarms(add,ctx)
+  return renderInventory(host,{entries,detail,onBack:ctx.onBack,
+    inspect:(view,item)=>inspectStock(view,item,ctx),
+    extra:(pane,key)=>{
+      if(key==='animals'&&supportsAnimals(c))button(pane,'My animals · Pens & bag',()=>open('market',{animalTab:'mine'}),'secondary')
+      if(key==='goods'&&s.playing&&s.vitals)button(pane,'Food & rest',()=>open('vitals',{statusTab:'food'}),'secondary')
+    },
+    home:pane=>{
+      if(choices.length>1)button(pane,'Equip together',()=>performMany(choices))
+      renderFarmBag(pane,ctx)
+      if(ctx.starter){
+        button(pane,ctx.starter.label,ctx.starter.run)
+        node(pane,'small',ctx.starter.items+' · '+ctx.starter.notice,'muted')
+      }
+      for(const token of s.journey.unclaimedFurniture??[])
+        button(pane,'Claim bed + wardrobe · House #'+token,()=>ctx.send(claimHomePlan(token)),'secondary')
+      if(!entries.some(item=>item.group==='home'))node(pane,'p','No characters, farms or houses yet.','muted')
+    }})
 }
 function help(host,{open,state:s,rows=[],practice=false,c}){
   const lifecycle=practice||supportsAnimals(c)
@@ -222,29 +213,34 @@ export async function renderPanel(host,ctx){
   if(section==='help')return help(host,ctx)
   if(!s)return close()
   if(section==='profile'){
-    node(host,'h3','Base Sepolia · Ver. 004')
-    node(host,'code',ctx.account)
-    node(host,'p',units(s.balance)+' SEED')
-    node(host,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
-    if(ctx.pending())button(host,'Check previous request',()=>ctx.send())
+    const routes=[['hero','Character'],['wallet','Wallet']]
+    if(s.active&&s.journey?.draws&&s.journey.adminSupply)routes.push(['draw','Admin'])
+    const {panes}=panelTabs(host,routes,{label:'Account',initial:ctx.detail?.profileTab||(!s.active?'wallet':'hero'),
+      onChange:key=>{if(ctx.detail)ctx.detail.profileTab=key}})
+    const {hero,wallet}=panes
+    node(wallet,'h3','Base Sepolia · Ver. 004')
+    node(wallet,'code',ctx.account)
+    node(wallet,'p',units(s.balance)+' SEED')
+    node(wallet,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
+    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       const id=draws[0]?.equipped
-      if(s.journey.wardrobe&&s.journey.hasWardrobe)button(host,'Dressing Room',()=>open('wardrobe'),'primary')
-      else if(s.journey.wardrobe)node(host,'p','Place a wardrobe in one of your houses to open the Dressing Room. Check your bag for unclaimed furnishings.','muted')
-      if(id!=null)node(host,'p',characterStarter(s.journey,id),'muted')
+      if(s.journey.wardrobe&&s.journey.hasWardrobe)button(hero,'Dressing Room',()=>open('wardrobe'),'primary')
+      else if(s.journey.wardrobe)node(hero,'p','Place a wardrobe in one of your houses to open the Dressing Room. Check your bag for unclaimed furnishings.','muted')
+      if(id!=null)node(hero,'p',characterStarter(s.journey,id),'muted')
       if(id!=null&&s.journey.characterNames?.[id]!=null){
-        const card=node(host,'article')
-        const hero=s.journey.characterProfiles?.[id]
-        const display=hero?'Generation '+hero.generation:find(ctx.rows,'GenesisCharacters',id)?.name||'Genesis'
+        const card=node(hero,'article')
+        const profile=s.journey.characterProfiles?.[id]
+        const display=profile?'Generation '+profile.generation:find(ctx.rows,'GenesisCharacters',id)?.name||'Genesis'
         node(card,'strong',display+' · Character #'+id)
         renderCharacterName(card,id,s.journey.characterNames[id],ctx.renameCharacter)
       }
-      if(!s.playing&&ctx.c.PaidDraw)button(host,'Wishing Pool',()=>open('wish'),'secondary')
+      if(!s.playing&&ctx.c.PaidDraw)button(hero,'Wishing Pool',()=>open('wish'),'secondary')
       if(s.playing&&(adminSupply||draws.some(d=>d.state===2||d.state===3)))
-        button(host,'Open Genesis packs',ctx.openPacks)
+        button(hero,'Open Genesis packs',ctx.openPacks)
       if(adminSupply){
-        const box=node(host,'article')
+        const box=node(panes.draw,'article')
         node(box,'h3','Genesis draw · Administrator')
         node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
         if(ctx.redraw){
@@ -260,11 +256,11 @@ export async function renderPanel(host,ctx){
         }
       }
     }
-    if(s.playing&&s.vitals)button(host,'Food & rest',()=>open('vitals'))
-    if(s.active)button(host,'Equipment & bag',()=>open('bag'))
-    button(host,'Refresh',()=>ctx.refresh(),'secondary')
-    button(host,'Guide',()=>open('help'),'secondary')
-    button(host,'Disconnect from game',ctx.disconnect,'secondary')
+    if(s.playing&&s.vitals)button(hero,'Food & rest',()=>open('vitals'))
+    if(s.active)button(hero,'Farm equipment',()=>open('bag',{bagTab:'home'}),'secondary')
+    button(wallet,'Refresh',()=>ctx.refresh(),'secondary')
+    button(hero,'Guide',()=>open('help'),'secondary')
+    button(wallet,'Disconnect from game',ctx.disconnect,'secondary')
     return
   }
   if(section==='bag')return bag(host,ctx)

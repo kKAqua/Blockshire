@@ -542,6 +542,17 @@ export function renderAtlas(host,ctx){
 
 // The same bag section is used by practice and the wallet client. Only the
 // latter supplies transaction callbacks, and travel never invokes those.
+// Reuse the equipped farm preview in the inventory, including its own repairs.
+export function bagFarms(add,ctx){
+  const roster=ctx.state.farmRoster,homes=housePlan(roster,ctx.rows)
+  const previews=farmFrames(ctx,homes)
+  for(const f of rosterFarms(roster,ctx.rows,homes)){
+    const key=f.ready.includes(roster.active)?roster.active:f.ready[0]
+    const picture=key!=null&&f.region!=null?farmPicture(previews,{farm:f.region,key}):null
+    add('Farms',f.id,f.quantity,{name:f.label,picture,managed:true})
+  }
+}
+
 export function renderFarmBag(host,ctx){
   const roster=ctx.state?.farmRoster
   if(!roster)return

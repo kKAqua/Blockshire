@@ -627,6 +627,47 @@ try{
   await dishes.first().waitFor({state:'visible',timeout:25000})
   assert.equal(await dishes.count(),5)
   console.log('Tavern menu and dish-specific prices, restoration and duration verified')
+  const tabs=tavern.locator('#panel [role=tablist]')
+  const visiblePane=tavern.locator('#panel [role=tabpanel]:visible')
+  async function checkPanel(label){
+    const original=editor.viewportSize()
+    try{
+      for(const [width,height] of [[1156,790],[390,844],[320,568]]){
+        await editor.setViewportSize({width,height})
+        const size=await tavern.locator('#panel[open]').evaluate(async panel=>{
+          await document.fonts.ready
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+          const body=panel.querySelector('#body')
+          const visible=el=>el.getClientRects().length>0
+          const tabs=[...panel.querySelectorAll('[role=tab]')].filter(visible)
+          return {width:innerWidth,height:innerHeight,overflow:body.scrollWidth-body.clientWidth,
+            cutOff:tabs.filter(tab=>tab.scrollWidth>tab.clientWidth+1).map(tab=>tab.textContent)}
+        })
+        console.log(label,width,height,size)
+        assert(size.overflow<=1,label+' scrolls horizontally')
+        assert.deepEqual(size.cutOff,[])
+        assert.equal(await visiblePane.count(),1)
+      }
+    }finally{await editor.setViewportSize(original)}
+  }
+  await checkPanel('Tavern')
+  await dishes.nth(2).click()
+  await tabs.getByRole('tab',{name:'Brew'}).click()
+  assert.equal(await dishes.first().isVisible(),false)
+  await tabs.getByRole('tab',{name:'Menu'}).click()
+  assert.equal(await dishes.nth(2).getAttribute('aria-pressed'),'true')
+  await tavern.locator('#dismiss').click()
+  await tavern.locator('#dock [data-open=bag]').click()
+  await tavern.locator('.bag-slot').first().waitFor({state:'visible'})
+  assert.equal(await tavern.locator('.farm-bag:visible,.beer-card:visible,.kit-meter:visible').count(),0)
+  await checkPanel('Bag')
+  await tabs.getByRole('tab',{name:'Goods'}).click()
+  await tavern.locator('.bag-slot').filter({hasText:'Wheat Beer'}).click()
+  await cup.waitFor({state:'visible'})
+  await tavern.locator('.bag-back').click()
+  assert.equal(await cup.isVisible(),false)
+  assert.equal(await tabs.getByRole('tab',{name:'Goods'}).getAttribute('aria-selected'),'true')
+  console.log('Tavern, bag categories, narrow layouts and item details verified')
   const kit=await context.newPage()
   kit.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
   pages.push(kit)

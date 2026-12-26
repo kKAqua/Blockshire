@@ -74,6 +74,7 @@ function sheet(name,section=""){
   const host=node($('body'),'div',null,'stack')
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
+  $('body').scrollTop=0
   return host
 }
 function travel(id,gate){
@@ -142,7 +143,7 @@ function open(section,detail={}){
     const page=dialog={section,detail}
     const valid=()=>session===current&&dialog===page&&host.isConnected&&sceneKind==='farm'&&panel.open
     return openSeedCart(host,{session:current,rows:design.rows,detail,
-      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag')})
+      send:plan=>valid()&&send(plan),openBag:()=>valid()&&open('bag',{bagTab:'seeds'})})
   }
   if(section==='decorate'){
     if(sceneKind!=='room'||!current?.state.playing)return
@@ -209,7 +210,7 @@ function open(section,detail={}){
     if(!current?.state.playing)return close()
     dialog={section,detail}
     const s=current.state
-    return renderJournal(host,{plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+    return renderJournal(host,{detail,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
       rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
   }
   const page=dialog={section,detail}

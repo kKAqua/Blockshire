@@ -1,3 +1,4 @@
+import {panelTabs} from './panel-tabs.mjs'
 import {receipt,seedWei,treasuryBalance} from './practice.mjs'
 // The Editor has no signer and never reads wallet funds. Practice outcomes live
 // only as long as their training farm. The wallet build reads a single block.
@@ -272,13 +273,21 @@ function button(parent,text,click,cls='secondary'){
   return el
 }
 export function showWish({host,design,practice,session,editorMode,repaint,send,openRelease}){
+  const tabs=panelTabs(host,[['wish','Wish'],['vault','Treasury'],['rules','Rules']],{label:'Wishing Pool'})
+  const {wish:root,vault,rules}=tabs.panes
   if(openRelease){
-    const entry=button(host,'Genesis draw  ›',openRelease,'wish-release')
+    const entry=button(host,'Genesis draw  ›',openRelease,'text wish-genesis')
     entry.setAttribute('aria-label','Open Genesis draw')
-    add(entry,'small','Limited farm & house releases')
   }
   if(practice)ledger(practice).limits=editorMode?editorLimits():defaults
-  const root=add(host,'div',null,'wish-pool')
+  const clear=()=>{for(const pane of [root,vault,rules])pane.replaceChildren()}
+  function loading(text,failed=false){
+    clear()
+    for(const pane of [root,vault,rules]){
+      add(pane,'p',text,failed?'warn':'muted')
+      if(failed)button(pane,'Refresh',load)
+    }
+  }
   const art=(p,reward)=>{
     const row=design.rows.find(r=>r.collection===reward.collection&&String(r.id)===String(reward.id))
     if(row?.image){
@@ -299,9 +308,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
       const q=practice?practiceQuote(practice,amount):await walletQuote(session)
       if(alive())render(q)
     }catch(e){
-      root.replaceChildren()
-      add(root,'p',e.message===binding?binding:'Could not verify the treasury. Check your wallet and refresh.','warn')
-      button(root,'Refresh',load)
+      loading(e.message===binding?binding:'Could not verify the treasury. Check your wallet and refresh.',true)
     }finally{
       busy=false
       root.removeAttribute('aria-busy')
@@ -309,26 +316,28 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
   }
   function render(q){
     clearTimeout(timer)
-    root.replaceChildren()
-    const header=add(root,'div',null,'wish-line')
+    clear()
+    const header=add(vault,'div',null,'wish-line')
     add(header,'h3','Game treasury')
     add(header,'small',practice?(editorMode?'Editor practice':'Local practice'):'Block '+num(q.block))
-    const stats=add(root,'dl',null,'wish-stats')
+    const stats=add(vault,'dl',null,'wish-stats')
     for(const [label,value] of [['SEED balance',seed(q.reserve)],['Treasury NFTs',num(q.count)],['NFT value · SEED',seed(q.value)]]){
       const cell=add(stats,'div')
       add(cell,'dt',label)
       add(cell,'dd',value)
     }
-    const total=add(root,'div',null,'wish-total')
+    const total=add(vault,'div',null,'wish-total')
     add(total,'span','SEED + NFTs at official prices')
     add(total,'strong',seed(q.reserve+q.value)+' SEED')
-    const info=add(root,'div',null,'wish-line')
+    const info=add(vault,'div',null,'wish-line')
     if(q.available<q.count)add(info,'small',num(q.count-q.available)+' reserved for pending wishes')
-    add(info,'small','You have '+seed(q.wallet)+' SEED')
-    const usage=add(root,'div',null,'wish-line wish-usage')
+    button(vault,'Refresh treasury',load,'secondary')
+    const usage=add(rules,'div',null,'wish-line wish-usage')
     add(usage,'small','Monthly wishes · '+num(q.playerUsed)+' / '+num(q.playerLimit)+' used')
     if(q.globalLimit)add(usage,'small','All players · '+num(q.globalUsed)+' / '+num(q.globalLimit))
     add(usage,'small','Next month in '+num(q.ticksLeft)+' ticks')
+    add(rules,'p','Each wish draws one NFT from the treasury. Dedicated commodity pools are excluded. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
+    if(!practice)add(rules,'small','Only available inventory can be awarded. Confirm the donation amount in your wallet.')
     if(q.cancelled)add(root,'p','Wish #'+q.latest+' cancelled. No SEED charged. The original month’s wish was restored.','wish-lock')
     if(q.refunded)add(root,'p','Wish #'+q.latest+' refunded. '+q.refunded+' SEED returned and the original month’s wish restored.','wish-lock')
     if(q.reward){
@@ -354,7 +363,15 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
       button(root,'Refresh treasury',load,'text')
       return
     }
-    add(root,'p','Each wish draws one existing treasury NFT, excluding dedicated commodity pools. Higher-priced NFTs are rarer. Larger donations improve your odds. All amounts share the same limit.','wish-rule')
+    const balances=add(root,'div',null,'wish-balance')
+    add(balances,'span','Your balance')
+    add(balances,'b',seed(q.wallet)+' SEED')
+    const intro=add(root,'div',null,'wish-intro')
+    const mark=add(intro,'img')
+    mark.src='./sprout.svg'
+    mark.alt=''
+    add(intro,'h3','Choose a donation')
+    add(intro,'small','One random treasury NFT per wish.')
     const choose=add(root,'div',null,'wish-tiers')
     choose.setAttribute('role','group')
     choose.setAttribute('aria-label','Donation in SEED')
@@ -368,7 +385,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
       b.setAttribute('aria-pressed',String(amount===n))
     }
     if(practice&&q.available){
-      const odds=add(root,'div',null,'wish-odds')
+      const odds=add(rules,'div',null,'wish-odds')
       for(const entry of q.entries){
         const cell=add(odds,'div')
         const name=art(cell,entry)
@@ -376,12 +393,17 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
         add(cell,'strong',(Number(entry.weight)/Number(q.total)*100).toFixed(1)+'%')
         add(cell,'small',entry.price+' SEED · ×'+entry.count)
       }
-      add(root,'small','Practice inventory and odds. No wallet transaction.','wish-note')
+      add(rules,'small','Practice inventory and odds. No wallet transaction.','wish-note')
     }
     const reason=blocked(q,amount)
     if(reason)add(root,'p',reason,'wish-lock')
+    const main=button(root,'Make a wish · '+amount+' SEED',submit,'wish-go')
+    main.disabled=!!reason
+    add(root,'small',num(q.playerUsed)+' / '+num(q.playerLimit)+' wishes used this month','wish-quota')
     if(editorMode&&practice){
-      const controls=add(root,'div',null,'wish-controls')
+      const demo=add(root,'details',null,'wish-preview')
+      add(demo,'summary','Editor controls')
+      const controls=add(demo,'div',null,'wish-controls')
       if(q.age<=month||q.trial)button(controls,q.trial?'Use actual practice age':'Simulate an account over 30 days old',()=>{
         ledger(practice).mature=!q.trial
         load()
@@ -391,10 +413,7 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
         load()
       },'secondary wish-demo')
     }
-    const main=button(root,'Make a wish · '+amount+' SEED',submit,'wish-go')
-    main.disabled=!!reason
     if(!practice){
-      button(root,'Refresh treasury',load,'text')
       if(q.active&&(q.age<=month||monthlyLimit(q)))timer=setTimeout(load,15000)
     }
     async function submit(e){
@@ -413,6 +432,6 @@ export function showWish({host,design,practice,session,editorMode,repaint,send,o
       }
     }
   }
-  add(root,'p','Reading treasury…','muted')
+  loading('Reading treasury…')
   return load()
 }

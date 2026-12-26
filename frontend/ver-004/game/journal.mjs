@@ -1,3 +1,4 @@
+import {panelTabs} from './panel-tabs.mjs'
 // Navigation only. All game operations stay in the existing, location-checked panels.
 const make=(host,tag,value,cls)=>{
   const el=document.createElement(tag)
@@ -28,7 +29,7 @@ export function locationIntent(site,place,index){
   const target=place==='plot'?'farm':'ranch'
   return target===site?{section:place,detail:{site,[place]:index}}:{travel:target}
 }
-export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practice=false,refresh}){
+export function renderJournal(host,{detail={},plots,pens,rain,rows,open,travel,site,practice=false,refresh}){
   const a=activity(plots,pens)
   const icon=(parent,id)=>{
     const src=rows.find(r=>r.collection===(id>=7000?'Items':'Farm')&&Number(r.id)===id)?.image
@@ -40,16 +41,18 @@ export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practi
     a.lost&&a.lost+' to clear',
     a.feeding&&a.feeding+' hungry'
   ].filter(Boolean)
+  const tabs=panelTabs(host,[['fields','Fields'],['ranch','Ranch']],{
+    label:'Farm journal',initial:detail.journalTab||(site==='ranch'?'ranch':'fields'),
+    onChange:key=>{detail.journalTab=key}})
   const lead=make(host,'div',null,'log-lead')
-  make(lead,'strong',notices.join('  ·  ')||(a.growing||a.stock?'Check your crops and livestock':a.open>1||a.built?'Your homestead':'Start with one plot of land'))
-  make(lead,'small',rain?'Rain is watering crops and filling troughs. Feeding still uses food.':
-    'Select a plot or pen on location. From elsewhere, select it to travel there.')
-  const body=make(host,'div',null,'log-layout')
+  if(notices.length)make(lead,'strong',notices.join('  ·  '))
+  if(rain)make(lead,'small','Rain is watering crops and filling troughs.')
+
   for(const field of [true,false]){
     const slots=field?plots:pens,kind=field?'plot':'pen',name=field?'Plot':'Pen'
-    const pane=make(body,'section',null,'log-page')
+    const pane=make(field?tabs.panes.fields:tabs.panes.ranch,'section',null,'log-page')
     const head=make(pane,'div',null,'bar')
-    make(head,'h3',(field?'Fields':'Ranch'))
+    make(head,'h3',field?'Plots':'Pens')
     make(head,'small',field?a.open+' / 9 open':a.built+' / 3 open')
     const grid=make(pane,'div',null,field?'log-grid':'log-pens')
     const next=slots.findIndex(p=>p.locked)
@@ -81,7 +84,7 @@ export function renderJournal(host,{plots,pens,rain,rows,open,travel,site,practi
   const controls=make(host,'div',null,'actions')
   if(site!=='market')key(controls,'Go to market',()=>travel('market'))
   else make(controls,'small','Find the Workshop in the market to get tools.')
-  key(controls,'Check tools',()=>open('bag'))
+  key(controls,'Check tools',()=>open('bag',{bagTab:'tools'}))
   key(controls,practice?'Time & rain':'Forecast',()=>open('forecast'))
   if(!practice&&refresh)key(controls,'Refresh',refresh)
 }
