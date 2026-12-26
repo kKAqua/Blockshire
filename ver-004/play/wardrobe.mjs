@@ -8,7 +8,7 @@ const fields=['outfit','headwear','bindOutfit','bindHeadwear','hair','dye','iris
 const fixed=c=>Number(c.hero)===10
 const hex=value=>'#'+value.toString(16).padStart(6,'0').toUpperCase()
 const has=(items,id)=>items.some(i=>i.id===id)
-const nameOf=(items,id)=>items.find(i=>i.id===id)?.name??'NULL'
+const nameOf=(items,id)=>items.find(i=>i.id===id)?.name??'None'
 const key=(slot,id)=>slot==='headwear'?100+id:id
 
 export function wardrobeDraft(character){

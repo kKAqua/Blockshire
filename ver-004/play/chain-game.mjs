@@ -1,7 +1,7 @@
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {openSeedCart} from './seed-shop.mjs?v=seeds-2de8cc1d'
-import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
+import {renderWardrobe} from './wardrobe.mjs?v=tabs-v4-closet'
 import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
 import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
@@ -796,7 +796,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=tabs-5eed6bd719')
+    const {startPractice}=await import('./training.mjs?v=tabs-v4-closet')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
