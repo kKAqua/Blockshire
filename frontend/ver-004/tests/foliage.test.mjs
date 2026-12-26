@@ -141,3 +141,20 @@ test('native estate trees separate wood, leaves and scenery at the three exposed
   assemble(art,pen,0)
   for(const p of [[180,627],[199,659],[37,721],[151,639],[144,581]])assert.deepEqual(at(art,...p),[59,151,77,255])
 })
+
+test('isolating the cart-side tree never takes pixels from its neighbour below',()=>{
+  const {splitTrees,assemble}=makeFoliage()
+  const art=board(1536,1024,[42,132,67])
+  for(const kind of ['farm0','cabin0','hall0','tree0','ranch0']){
+    const grove=splitTrees(art,kind)
+    const tree=grove.trees.find(t=>t.id.endsWith('-west'))
+    const isolated={width:art.width,height:art.height,data:new Uint8ClampedArray(art.data.length)}
+    assemble(isolated,{trees:[tree],base:isolated.data},0)
+    assert.notEqual(at(isolated,65,622)[3],0)
+    assert.equal(at(isolated,48,825)[3],0)
+    assert.equal(grove.base[(825*1536+48)*4+3],0)
+    const copy={...art,data:art.data.slice()}
+    assemble(copy,grove,1)
+    assert.deepEqual(copy.data,art.data)
+  }
+})
