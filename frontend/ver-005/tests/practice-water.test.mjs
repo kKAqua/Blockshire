@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {act,advance,careTime,createPractice,watchPracticeRules} from '../game/practice.mjs'
+import {act,advance,careTime,createPractice,planting,watchPracticeRules} from '../game/practice.mjs'
 import {practiceWater,drawPracticeWater,cropCareSnapshot} from '../game/practice-water.mjs'
 
 function plant(repeat=false){
@@ -21,7 +21,7 @@ function blocked(s){
 function button(s){
   const p=s.plots[0],noop=()=>{}
   let result
-  drawPracticeWater({s,p,spec:s.crops[0],i:0,care:careTime(p),host:{},node:noop,
+  drawPracticeWater({s,p,spec:planting(s,p.crop),i:0,care:careTime(p),host:{},node:noop,
     line:noop,time:t=>t+' ticks',doIt:(_,label,action,i,j,disabled)=>{
       assert.equal(action,'water')
       result={label,disabled}
@@ -165,14 +165,15 @@ test('a legacy snapshot retains default care on regrowth and the next seed uses 
   advance(s,p.ready-s.tick)
   act(s,'harvest')
   act(s,'rain')
-  s.seeds[2]=1
+  s.climate=2
+  s.seed=12
   act(s,'plant',0,2)
-  assert.deepEqual(careTime(p),{reminder:451,damage:901,wither:1351})
-  advance(s,900)
+  assert.deepEqual(careTime(p),{reminder:361,damage:721,wither:1081})
+  advance(s,720)
   assert.equal(p.damaged,false)
   advance(s,1)
   assert.equal(p.damaged,true)
-  advance(s,450)
+  advance(s,360)
   assert.equal(p.dead,true)
 })
 

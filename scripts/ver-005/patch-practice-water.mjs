@@ -27,7 +27,7 @@ export function patchPracticeWater(root){
     ['harvestsLeft:0,regrowTicks:0,', 'careBps:null,harvestsLeft:0,regrowTicks:0,'],
     [oldCare,'  return practiceCareTime(p.duration||rules.period,p.careBps)'],
     ['regrowTicks,duration,crop=p.crop){','regrowTicks,duration,crop=p.crop,careBps=s.cropCare[crop]??null){'],
-    ['checkedAt:s.tick,duration,harvestsLeft,regrowTicks,','checkedAt:s.tick,duration,harvestsLeft,regrowTicks,careBps:careBps?.slice()??null,'],
+    ['checkedAt:s.tick,duration,harvestsLeft,regrowTicks','checkedAt:s.tick,duration,harvestsLeft,regrowTicks,careBps:careBps?.slice()??null'],
     ['p.harvestsLeft-1,p.regrowTicks,p.regrowTicks)', 'p.harvestsLeft-1,p.regrowTicks,p.regrowTicks,p.crop,p.careBps)']
   ])actions=replaceOnce(actions,before,after)
   const source=readFileSync(training,'utf8')
