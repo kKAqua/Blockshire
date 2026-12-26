@@ -1,7 +1,7 @@
 // The bin only stages selections. A practice transfer or a verified wallet
 // checkout is the sole point at which inventory can leave the player.
-import {practiceDiscards,discardPractice} from './discard-practice.mjs?v=f0d88a0eb841e687'
-import {walletDiscards,submitDiscards,discardRevocations} from './discard-wallet.mjs?v=f0d88a0eb841e687'
+import {practiceDiscards,discardPractice} from './discard-practice.mjs?v=975a01ec41daf4e2'
+import {walletDiscards,submitDiscards,discardRevocations} from './discard-wallet.mjs?v=975a01ec41daf4e2'
 
 const types=new Set(['Farm','Items','Wildlife'])
 const fmt=n=>n.toLocaleString('en-US')

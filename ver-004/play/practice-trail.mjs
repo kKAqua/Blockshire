@@ -1,4 +1,4 @@
-import {connectTrail,realms as names} from './scout.mjs?v=f0d88a0eb841e687'
+import {connectTrail,realms as names} from './scout.mjs?v=975a01ec41daf4e2'
 
 // This ledger belongs to one lesson. Editor previews supply their own separate store.
 export function practiceRoutes(){
@@ -69,7 +69,7 @@ export function mountPracticeGate({doc,frame,active,region,balance,debit,notice,
   const update=()=>sync()
   if(subscribeRules)win.addEventListener('storage',update)
   const unsubscribe=subscribeRules?.(update)
-  return {sync,walk:connection.walk,destroy(){
+  return {sync,sceneReady(){connection.sceneReady();changed?.()},walk:connection.walk,destroy(){
     connection.destroy()
     win.removeEventListener('storage',update)
     unsubscribe?.()

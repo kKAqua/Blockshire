@@ -1,11 +1,11 @@
-import {fitFront} from './outfit.mjs?v=f0d88a0eb841e687'
+import {fitFront} from './outfit.mjs?v=975a01ec41daf4e2'
 // Both forms and all haircuts use the same 32 x 42 grid.
 // The body ink is the reference silhouette. No overlay displaces the wrists,
 // jaw, hands or feet. The stationary pose ends on row 39.
-import {humanBody} from './body.mjs?v=f0d88a0eb841e687'
-import {malePalette as A} from './male.mjs?v=f0d88a0eb841e687'
-import {poses} from './idle-data.mjs?v=f0d88a0eb841e687'
-import {relax} from './idle.mjs?v=f0d88a0eb841e687'
+import {humanBody} from './body.mjs?v=975a01ec41daf4e2'
+import {malePalette as A} from './male.mjs?v=975a01ec41daf4e2'
+import {poses} from './idle-data.mjs?v=975a01ec41daf4e2'
+import {relax} from './idle.mjs?v=975a01ec41daf4e2'
 const blank=()=>Array(32*42)
 const at=(x,y)=>y*32+x
 const ink=c=>c&&parseInt(c.slice(1,3),16)<29
