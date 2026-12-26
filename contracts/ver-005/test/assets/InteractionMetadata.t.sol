@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {FarmScenario} from "../FarmScenario.sol";
+import {EconomyFixture} from "../economy/Economy.t.sol";
+import {AssetRegistry} from "../../src/AssetRegistry.sol";
+import {Inventory} from "../../src/GenesisAssets.sol";
+import {Genesis} from "../../src/Genesis.sol";
+import {Homestead} from "../../src/Homestead.sol";
+import {Furniture} from "../../src/Furniture.sol";
+import {Apparel} from "../../src/Apparel.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+
+interface InteractionVm {
+    struct Log { bytes32[] topics; bytes data; address emitter; }
+    function recordLogs() external;
+    function getRecordedLogs() external returns (Log[] memory);
+    function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);
+    function parseJsonUint(string calldata json, string calldata key) external pure returns (uint256);
+}
+
+abstract contract InteractionChecks {
+    InteractionVm internal constant logsVm = InteractionVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+    function _equal(string memory x, string memory y) internal pure returns (bool) {
+        return keccak256(bytes(x)) == keccak256(bytes(y));
+    }
+
+    function _updated(address nft, uint256 id) internal {
+        InteractionVm.Log[] memory logs = logsVm.getRecordedLogs();
+        for (uint256 i; i < logs.length; ++i) {
+            InteractionVm.Log memory entry = logs[i];
+            if (entry.emitter == nft && entry.topics.length == 1 &&
+                entry.topics[0] == keccak256("MetadataUpdate(uint256)") &&
+                abi.decode(entry.data, (uint256)) == id) return;
+        }
+        revert("wrong or missing token update");
+    }
+
+    // Decode the public entry point, so malformed JSON or a missing field fails the test.
+    function _decode(string memory uri) internal pure returns (string memory) {
+        bytes memory src = bytes(uri);
+        bytes memory prefix = bytes("data:application/json;base64,");
+        for (uint256 i; i < prefix.length; ++i) require(src[i] == prefix[i]);
+        uint256 n = src.length - prefix.length;
+        require(n > 0 && n % 4 == 0);
+        uint256 size = n / 4 * 3;
+        if (src[src.length-1] == "=") --size;
+        if (src[src.length-2] == "=") --size;
+        bytes memory out = new bytes(size);
+        uint256 acc;
+        uint256 bits;
+        uint256 pos;
+        for (uint256 i = prefix.length; i < src.length && src[i] != "="; ++i) {
+            uint256 c = uint8(src[i]);
+            if (c >= 65 && c <= 90) c -= 65;
+            else if (c >= 97 && c <= 122) c -= 71;
+            else if (c >= 48 && c <= 57) c += 4;
+            else if (c == 43) c = 62;
+            else if (c == 47) c = 63;
+            else revert("bad base64");
+            acc = (acc << 6) | c;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out[pos++] = bytes1(uint8(acc >> bits));
+            }
+        }
+        require(pos == size);
+        return string(out);
+    }
+
+    function _fieldPath(string memory json, string memory field) private pure returns (string memory) {
+        for (uint256 i; i < 80; ++i) {
+            string memory base = string.concat(".attributes[", Strings.toString(i), "].");
+            if (_equal(logsVm.parseJsonString(json, string.concat(base, "trait_type")), field)) {
+                return string.concat(base, "value");
+            }
+        }
+        revert("missing attribute");
+    }
+
+    function _number(string memory json, string memory name, uint256 value) internal pure {
+        require(logsVm.parseJsonUint(json, _fieldPath(json, name)) == value, name);
+    }
+
+    function _label(string memory json, string memory name, string memory value) internal pure {
+        require(_equal(logsVm.parseJsonString(json, _fieldPath(json, name)), value), name);
+    }
+
+    function _image(string memory json) internal pure returns (string memory) {
+        return logsVm.parseJsonString(json, ".image");
+    }
+}
+
+contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
+    function _fieldSnapshot(uint256 id, uint256 revision, uint256 planted, uint256 harvests, string memory image)
+        private view
+    {
+        string memory json = _decode(home.farms().tokenURI(id));
+        _number(json, "Farm Revision", revision);
+        _number(json, "Occupied Plots", planted);
+        _number(json, "Harvests", harvests);
+        require(_equal(_image(json), image), "season or crop changed cover");
+        require(home.farmRevision(id) == revision && home.plantedOn(id) == planted);
+        require(home.harvests(ALICE, id) == harvests);
+    }
+
+    function testSowWaterFertilizeAndHarvestRefreshJustThisFarm() public {
+        // The baseline alternates clear and rainy days. Start on a clear day.
+        vm.roll(home.epochBlock() + 2 * home.BLOCKS_PER_DAY());
+        uint256 id = home.farmKey(ALICE);
+        string memory cover = _image(_decode(home.farms().tokenURI(id)));
+        uint256 other = home.farmKey(BOB);
+        string memory untouched = home.farms().tokenURI(other);
+        vm.startPrank(address(home));
+        home.items().issue(ALICE, 7000, 1, Inventory.Route.Craft);
+        vm.stopPrank();
+        _fieldSnapshot(id, 0, 0, 0, cover);
+
+        logsVm.recordLogs();
+        _sow(ALICE, 0, 0);
+        _updated(address(home.farms()), id);
+        _fieldSnapshot(id, 1, 1, 0, cover);
+
+        vm.startPrank(ALICE);
+        logsVm.recordLogs();
+        home.water(0);
+        _updated(address(home.farms()), id);
+        _fieldSnapshot(id, 2, 1, 0, cover);
+        (Homestead.Bed memory bed,) = home.inspect(ALICE, 0);
+        require(bed.watered && !bed.fertilized);
+        string memory beforeRevert = home.farms().tokenURI(id);
+        vm.expectRevert(Homestead.AlreadyTended.selector);
+        home.water(0);
+        require(_equal(beforeRevert, home.farms().tokenURI(id)), "rejected care changed token");
+
+        logsVm.recordLogs();
+        home.fertilize(0);
+        _updated(address(home.farms()), id);
+        _fieldSnapshot(id, 3, 1, 0, cover);
+        (bed,) = home.inspect(ALICE, 0);
+        require(bed.fertilized && home.items().balanceOf(ALICE, 7000) == 0);
+        require(_equal(untouched, home.farms().tokenURI(other)), "different token affected");
+
+        vm.roll(vm.getBlockNumber() + bed.clock.duration);
+        logsVm.recordLogs();
+        home.harvest(0);
+        _updated(address(home.farms()), id);
+        _fieldSnapshot(id, 4, 0, 1, cover);
+        require(home.farmGoods().balanceOf(ALICE, 4000) > 0);
+        vm.stopPrank();
+    }
+}
+
+contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
+    Furniture private room;
+    Apparel private closet;
+
+    function _beforeOpen() internal override {
+        _configureRound(1);
+        room = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game))));
+        address pool = vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, room));
+        game.bindWishingPool(pool);
+        closet = Apparel(game.characters().wardrobe());
+    }
+
+    function testFirstEquipRenameAndClosetUpdateAttributesKeepCover() public {
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        address nft = address(game.characters());
+        string memory initial = _decode(game.characters().tokenURI(0));
+        _label(initial, "Ever Equipped", "No");
+        vm.startPrank(ALICE);
+        logsVm.recordLogs();
+        home.equip(AssetRegistry.Kind.Character, 0);
+        _updated(nft, 0);
+        _label(_decode(game.characters().tokenURI(0)), "Ever Equipped", "Yes");
+
+        logsVm.recordLogs();
+        game.paidDraw().renameCharacter(0, "Aqua42");
+        _updated(nft, 0);
+        string memory named = _decode(game.characters().tokenURI(0));
+        require(_equal(logsVm.parseJsonString(named, ".name"), "Aqua42"));
+        _label(named, "Character Name", "Aqua42");
+        _number(named, "Renames Remaining", 0);
+
+        Apparel.Look memory look = closet.look(0);
+        look.iris = look.iris == 3 ? 2 : 3;
+        logsVm.recordLogs();
+        closet.save(0, look, closet.revision(0));
+        _updated(nft, 0);
+        string memory changed = _decode(game.characters().tokenURI(0));
+        _label(changed, "Eye Color", look.iris == 3 ? "Sapphire" : "Olive");
+        require(_equal(_image(initial), _image(changed)), "outfit changed cover");
+        vm.stopPrank();
+    }
+
+    function testHouseFurnitureBindingAndTransferUpdateTheHouseOnly() public {
+        // A policy-bound world requires the founder reservation before its house.
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        uint256 id = home.houses().tokensOf(ALICE)[0];
+        address nft = address(home.houses());
+        string memory initial = _decode(home.houses().tokenURI(id));
+        _number(initial, "Interior Revision", 1);
+        _number(initial, "Furniture Count", 2);
+        _number(initial, "Bound Furniture", 2);
+        _label(initial, "Bed", "Yes");
+        string memory typeUri = room.uri(1002);
+
+        (uint256 version, uint32[] memory props) = room.layout(id);
+        props[1] &= 0x7fffffff;
+        vm.startPrank(ALICE);
+        logsVm.recordLogs();
+        room.arrange(id, props, version);
+        _updated(nft, id);
+        string memory changed = _decode(home.houses().tokenURI(id));
+        _number(changed, "Interior Revision", 2);
+        _number(changed, "Furniture Count", 2);
+        _number(changed, "Bound Furniture", 1);
+
+        logsVm.recordLogs();
+        home.houses().transferFrom(ALICE, BOB, id);
+        _updated(nft, id);
+        vm.stopPrank();
+        string memory sold = _decode(home.houses().tokenURI(id));
+        _number(sold, "Interior Revision", 3);
+        _number(sold, "Furniture Count", 1);
+        _number(sold, "Bound Furniture", 1);
+        require(_equal(_image(initial), _image(sold)), "interior changed cover");
+        require(room.balanceOf(ALICE, 1002) == 1 && room.balanceOf(BOB, 1002) == 0);
+        require(_equal(room.uri(1002), typeUri), "personal state leaked into shared SKU");
+    }
+}

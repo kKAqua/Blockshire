@@ -210,6 +210,13 @@ abstract contract Metadata is ITraitReader {
         }
     }
 
+    /// The home's immutable assessor authenticates the affected collection
+    /// and originating game module. This callback cannot alter any game state.
+    function publishMetadata(address token, uint256 id) external {
+        require(msg.sender == address(_registry().animalAppraisal()));
+        IMetadataNotifier(token).metadataChanged(id);
+    }
+
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
         return engine.renderURI(t, id, imageURI[collection][id], collection);

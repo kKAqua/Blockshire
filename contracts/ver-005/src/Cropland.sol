@@ -27,7 +27,7 @@ interface ISpawnRules {
 /// can change it. Ownership changes never rewind a roll, lifespan or harvest.
 contract Cropland {
     using SafeCast for uint256;
-    Homestead public immutable home;
+    Homestead public home; // Set only by the constructor.
     // Three storage words per plot. Keep the public Homestead.Bed view unchanged.
     // Death and weather outcomes are projected at inspection, never persisted.
     struct Row {
@@ -68,6 +68,11 @@ contract Cropland {
     modifier onlyHome() {
         if (msg.sender != address(home)) revert Homestead.InvalidModule();
         _;
+    }
+
+    function _changed(uint256 key) private {
+        ++revision[key];
+        home.animalAppraisal().refresh(2, key);
     }
 
     function expiration(uint256 key, uint8 plot) public view returns (uint256) {
@@ -140,7 +145,7 @@ contract Cropland {
         address desk = IVitalCurrency(address(home.currency())).monetary();
         if (desk != address(0)) IVitalLink(desk).village().work(player, 0, 0);
         ++planted[key];
-        ++revision[key];
+        _changed(key);
         covered = ICharacterSource(admission).paidDraw().usePlanting(player, key, plot, crop, uint8(climate));
     }
 
@@ -341,7 +346,7 @@ contract Cropland {
         bed.clock.progress += credit;
         if (bed.clock.progress == target) bed.matureAt = bed.clock.lastBlock;
         _update(beds[key][plot], bed);
-        ++revision[key];
+        _changed(key);
     }
 
     function reap(address player, uint8 plot) external onlyHome
@@ -354,7 +359,7 @@ contract Cropland {
         if (!mature && !bed.dead) revert Homestead.NotMature();
         dead = bed.dead || bed.weatherDead;
         crop = bed.crop;
-        ++revision[key];
+        _changed(key);
         ICharacterSource(address(home.admission())).paidDraw().resolvePlanting(player, key, plot, !dead && units > 0);
         if (!dead) {
             ++harvests[key];

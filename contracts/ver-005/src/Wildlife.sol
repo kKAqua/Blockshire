@@ -123,7 +123,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
 
     constructor(Homestead farm, IRandomSource randomSource)
         Ranch(farm)
-        ERC721("BlockShire Pets", "BSP")
+        ERC721("", "")
         ReadableAsset(address(farm.admission()))
     {
         if (address(randomSource).code.length == 0) revert WrongSource();
@@ -131,6 +131,9 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
         attributes = farm.attributes();
         habitat = new Habitat(attributes, farm);
     }
+
+    function name() public pure override returns (string memory) { return "BlockShire Pets"; }
+    function symbol() public pure override returns (string memory) { return "BSP"; }
 
     function supportsInterface(bytes4 key) public view override returns (bool) {
         return key == 0x49064906 || super.supportsInterface(key);
@@ -363,6 +366,10 @@ contract Habitat is FarmScope {
     event RepairPriceChanged(uint64 indexed revision, uint256 price);
     event RouteRepaired(address indexed player, uint8 indexed region, uint256 price);
 
+    function _notify(uint8 group, uint256 id) private {
+        farm.animalAppraisal().refresh(group, id);
+    }
+
     function _checkAdmin(uint64 expected) private view {
         if (msg.sender != farm.owner()) revert NotPetAdmin();
         if (expected != petRevision) revert StalePetRule();
@@ -387,6 +394,7 @@ contract Habitat is FarmScope {
         repairedFarm[home.farmKey(msg.sender)] = true;
         home.currency().safeTransferFrom(msg.sender, home.shop(), expectedPrice * 1 ether);
         emit RouteRepaired(msg.sender, region, expectedPrice);
+        _notify(2, home.farmKey(msg.sender));
     }
     AttributeRegistry public registry;
 
@@ -452,6 +460,7 @@ contract Habitat is FarmScope {
         ) revert InvalidPetRule();
         visitor[species] = Terms(food, window, chance, price);
         emit PetRuleChanged(species, ++petRevision, food, window, chance, price);
+        _notify(3, type(uint256).max);
     }
 
     function arrive(address player, uint8 species) public returns (uint16 window) {
@@ -533,6 +542,7 @@ contract Habitat is FarmScope {
         for (uint256 i = n; i < equipLimit; ++i) removedAt[i] = petRevision;
         equipLimit = n;
         emit EquipLimitChanged(petRevision, n);
+        _notify(3, type(uint256).max);
     }
 
     // A later expansion never silently re-equips a previously dropped pet.
@@ -601,6 +611,7 @@ contract Habitat is FarmScope {
             team.pop();
         }
         emit Equipped(player, id, enable);
+        _notify(3, id);
     }
 
     // 16 little-endian bps lanes. Last choice in each distribution takes the remainder.
@@ -713,6 +724,7 @@ contract Habitat is FarmScope {
             || rule.maxFeeds == 0 || rule.maxFeeds > 5) revert InvalidPetRule();
         rules[species] = rule;
         emit SpawnRuleChanged(species, ++petRevision, rule);
+        _notify(3, type(uint256).max);
     }
 
     function _pool(address player)

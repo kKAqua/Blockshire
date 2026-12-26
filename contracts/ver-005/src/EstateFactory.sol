@@ -86,7 +86,13 @@ contract EstateFactory {
             return string.concat(_number("Harvest limit", limit), _number("Regrowth duration (bps)", duration));
         }
         attrs = _number("Serial Number", (id >> 32) + 1);
-        if (category != Traits.Category.Farm) return attrs;
+        if (category == Traits.Category.House) {
+            address room = home.houses().furniture();
+            if (room != address(0)) attrs = string.concat(attrs, IAppearance(room).extraTraits(id));
+            return attrs;
+        }
+        attrs = string.concat(attrs, _number("Farm Revision", home.farmRevision(id)),
+            _number("Harvests", home.harvests(address(0), id)));
         uint8 plots = 1;
         uint8 pens;
         uint256 feeders;

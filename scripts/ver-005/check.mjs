@@ -27,7 +27,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata',
+  const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/InteractionMetadata',
     'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   try {
@@ -37,7 +37,8 @@ try{
     for (const [file,contract] of Object.entries({
       Genesis:'Genesis',EstateFactory:'EstateFactory',Wildlife:'Wildlife',RoundFactory:'RoundFactory',
       Homestead:'Homestead',FarmBalance:'FarmBalance',FarmSupport:'FarmSupport',VaultFactory:'VaultFactory',
-      Workshop:'WorkshopFactory',GameEngine:'GameEngine',AnimalLife:'AnimalNFT'
+      Workshop:'WorkshopFactory',GameEngine:'GameEngine',AnimalLife:'AnimalNFT',
+      RoundPolicy:'RoundPolicy',Ranch:'Ranch',TalentBook:'TalentBook',AnimalAppraisal:'AnimalAppraisal'
     })) {
       try {
         const json=JSON.parse(readFileSync(join(contracts,'out',file+'.sol',contract+'.json'),'utf8'))

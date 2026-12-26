@@ -26,7 +26,9 @@ interface ILifeRound {
     function checkOpen(uint8 module) external view;
     function imageURI(address,uint256) external view returns (string memory);
 }
-interface ILifeDuration { function validLife(uint256 tokenId,uint32 ticks) external view returns (bool); }
+interface ILifeDuration {
+    function refresh(uint8 group,uint256 id) external;
+    function validLife(uint256 tokenId,uint32 ticks) external view returns (bool); }
 interface ILifeHome {
     function farmRoster() external view returns (address);
     function farmKey(address player) external view returns (uint256);
@@ -59,7 +61,7 @@ interface IFeeReader { function FEE_BPS() external view returns (uint256); }
 abstract contract AnimalLife is FarmScope {
     function _focus(uint256 key) internal override { lifeHome.focusFarm(msg.sender, key); }
     using SafeERC20 for IERC20;
-    ILifeRound private lifeRound;
+    ILifeRound internal lifeRound;
     ILifeHome private lifeHome;
     AnimalRenderer private renderer;
     AnimalNFT public animalNFT;
@@ -122,7 +124,7 @@ abstract contract AnimalLife is FarmScope {
         lifeRound = ILifeRound(round);
         lifeHome = lifeRound.homestead();
         renderer = lifeHome.balanceRules().planner();
-        animalNFT = new AnimalNFT(renderer);
+        animalNFT = new AnimalNFT(renderer,address(lifeHome.animalAppraisal()));
     }
 
     function _authorizeAnimal() private {
@@ -155,6 +157,7 @@ abstract contract AnimalLife is FarmScope {
         if (!lifeHome.animalAppraisal().validLife(tokenId,ticks)) revert InvalidLife();
         limits[tokenId] = ticks;
         emit MaxLifespanChanged(tokenId, ++lifespanRevision, ticks);
+        lifeHome.animalAppraisal().refresh(4,tokenId);
     }
 
     /// Transfer one voucher directly from its holder. A bad quote, missing pen
@@ -385,7 +388,12 @@ contract AnimalNFT is ERC721 {
     AnimalLife public policy;
     error OnlyPolicy();
 
-    constructor(AnimalRenderer reader) ERC721("BlockShire Livestock","BSL") {
+    address private appraisal;
+    function name() public pure override returns (string memory) { return "BlockShire Livestock"; }
+    function symbol() public pure override returns (string memory) { return "BSL"; }
+
+    constructor(AnimalRenderer reader,address observer) ERC721("","") {
+        appraisal = observer;
         policy = AnimalLife(msg.sender);
         renderer = reader;
     }
@@ -399,7 +407,10 @@ contract AnimalNFT is ERC721 {
         return key == 0x49064906 || super.supportsInterface(key);
     }
     function breedChanged(uint256 through) external fromPolicy { emit BatchMetadataUpdate(1, through); }
-    function careChanged(uint256 id) external fromPolicy { emit MetadataUpdate(id); }
+    function careChanged(uint256 id) external {
+        if (msg.sender != appraisal && msg.sender != address(policy)) revert OnlyPolicy();
+        emit MetadataUpdate(id);
+    }
 
     function holder(uint256 id) external view returns (address) { return _ownerOf(id); }
     function issue(address owner,uint256 id) external fromPolicy { _safeMint(owner,id); }
@@ -438,7 +449,7 @@ abstract contract AnimalRenderer {
         return string.concat('{"trait_type":"',key,'","value":',v.toString(),'}');
     }
     function animalURI(AnimalLife policy,uint256 id) external view returns (string memory) {
-        (,uint8 breed,,,uint256 born,uint256 fed,uint256 end,uint8 stage,,) = policy.animalView(id);
+        (,uint8 breed,uint8 slot,uint8 position,uint256 born,uint256 fed,uint256 end,uint8 stage,uint256 ready,) = policy.animalView(id);
         AnimalLife.Care memory c = policy.animalCareTraits(id);
         string memory traits = string.concat(
             _number("Breed",breed),",",_number("Adopted at (tick)",born),",",
@@ -450,6 +461,8 @@ abstract contract AnimalRenderer {
         traits = string.concat(traits,",",_number("Water per tick",c.water),",",
             _number("Feed item ID",4000+uint256(c.food)),",",_number("Feed units",c.amount),",",
             _number("Production period (ticks)",c.period));
+        traits = string.concat(traits,",",_number("Production ready (tick)",ready),",",
+            _number("Pen",slot < 3 ? slot + 1 : 0),",",_number("Position",slot < 3 ? position + 1 : 0));
         ILifeRound round = ILifeRound(IPolicyIdentity(address(policy)).game());
         string memory art = round.imageURI(round.homestead().farmGoods(),5000+uint256(breed));
         if (bytes(art).length == 0) art = StudioArt.cover("Farm",5000+uint256(breed));
