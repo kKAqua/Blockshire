@@ -12,7 +12,7 @@ import {formatEther} from '../ops/ethers.min.js'
 import {clockLabels,readClock} from './clock.mjs?v=975a01ec41daf4e2'
 import {title} from './title.mjs?v=975a01ec41daf4e2'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=975a01ec41daf4e2'
-import {createArrival} from './arrival.mjs?v=975a01ec41daf4e2'
+import {createArrival} from './arrival.mjs?v=fit-a59b2107b9'
 import {discover} from './connect.mjs?v=975a01ec41daf4e2'
 import {readFailure} from './wallet-reads.mjs?v=975a01ec41daf4e2'
 import {activity,renderJournal} from './journal.mjs?v=975a01ec41daf4e2'
@@ -29,7 +29,7 @@ import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from '.
 import {prepareStart} from '../ops/onboarding.mjs?v=975a01ec41daf4e2'
 import {repeatOperation} from './repeat.mjs?v=975a01ec41daf4e2'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=975a01ec41daf4e2'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=975a01ec41daf4e2'
 import {showWish} from './plaza-wish.mjs?v=975a01ec41daf4e2'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=975a01ec41daf4e2'
@@ -719,7 +719,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=975a01ec41daf4e2')
+    const {startPractice}=await import('./editor-training.mjs?v=fit-a59b2107b9')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=975a01ec41daf4e2')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

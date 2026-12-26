@@ -57,3 +57,67 @@
   #panel[data-section=boutique][open]{display:block}
   #panel[data-section=boutique] #body>.bt-grid{flex:none}
 }
+
+/* Keep the mirror and the single-item checkout visible while the rack scrolls. */
+#panel[data-section=fitting]{
+  width:min(830px,96vw);max-width:96vw;max-height:96dvh;
+  --bt-art:clamp(48px,8dvh,68px)
+}
+#panel[data-section=fitting] #body{display:block;padding:16px 18px}
+.fit-room{
+  display:grid;grid-template-columns:minmax(238px,2fr) minmax(0,3fr);
+  grid-template-rows:clamp(270px,60dvh,490px) auto;gap:14px 18px
+}
+.fit-view,.fit-shelf{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fit-view{grid-template-rows:minmax(0,1fr) auto}
+.fit-shelf{grid-template-rows:auto minmax(0,1fr)}
+.fit-stage{
+  min-height:0;background:radial-gradient(ellipse at 50% 65%,#8eb4aa,#426c68 49%,#143c3d 87%);
+  border-color:#4e3734;box-shadow:0 0 0 2px #d29d54,0 3px 0 2px #0a2925;border-radius:7px
+}
+.fit-stage::after{border:2px solid #ffe9b34d}
+.fit-stage .wd-glints::before,.fit-stage .wd-glints::after{left:clamp(120px,19vw,205px)}
+.fit-stage .wd-turn{z-index:1}
+.fit-controls,.fit-room .bt-tabs{display:flex;gap:7px;padding:0 0 3px;overflow:visible}
+.fit-room :is(.fit-controls,.bt-tabs) button{flex:1;padding:6px 2px;min-width:0}
+.fit-controls button[aria-pressed=true]{background:#365b41;color:#ffe18a;border-color:#ffe18a}
+.fit-shelf .bt-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;max-height:none;
+  padding:1px 5px 5px 1px;scrollbar-width:thin
+}
+#body .fit-shelf .bt-card{padding:6px 3px;gap:3px;grid-template-rows:var(--bt-art) minmax(2.4em,1fr) auto}
+.fit-footer{
+  grid-column:1/-1;border-top:2px solid #46735c;padding-top:10px;
+  display:flex;gap:10px;align-items:center;min-height:62px
+}
+.fit-summary{display:grid;gap:2px;flex:1;line-height:1.28}
+.fit-summary strong{color:var(--gold);font-size:18px}
+.fit-footer button{padding:7px 12px}
+.fit-footer .bt-buy{width:auto}
+@media(max-width:650px),(max-height:580px){
+  #panel[data-section=fitting]>header{padding:4px 11px}
+  #panel[data-section=fitting] h2{font-size:21px}
+  #panel[data-section=fitting] #body{padding:10px 12px 12px}
+  .fit-room{grid-template-rows:clamp(196px,calc(91dvh - 143px),345px) auto;gap:10px 12px}
+  .fit-room button{font-size:14px;min-height:34px}
+  .fit-shelf .bt-grid{gap:6px}
+  .fit-view,.fit-shelf{gap:6px}
+  .fit-footer{min-height:48px;gap:6px;padding-top:6px}
+  .fit-footer button{padding:5px 8px}
+  .fit-summary strong{font-size:16px}
+}
+@media(max-width:650px) and (orientation:portrait){
+  .fit-room{grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(154px,31dvh,252px) minmax(145px,1fr) auto;height:clamp(405px,calc(93dvh - 82px),765px)}
+  .fit-view{grid-template-columns:minmax(0,1fr) minmax(80px,26%);grid-template-rows:1fr;gap:10px}
+  .fit-controls{flex-direction:column;justify-content:center;gap:10px}
+  .fit-controls button{max-height:45px}
+  .fit-footer{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .fit-footer .bt-buy{grid-column:1/-1;width:100%}
+  .fit-footer:has(.bt-buy[hidden]){padding-bottom:40px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .fit-room{grid-template-columns:minmax(200px,2fr) minmax(0,3fr);grid-template-rows:max(176px,calc(95dvh - 138px)) auto}
+  .fit-stage .wd-platform{bottom:40px;height:21px}
+  #body .fit-stage .wd-sprite{bottom:46px;height:calc(100% - 52px)}
+  .fit-room .bt-card{font-size:12px}
+}

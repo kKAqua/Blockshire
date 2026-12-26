@@ -1,4 +1,4 @@
-import {mountWorld} from './world/index.mjs?v=975a01ec41daf4e2'
+import {mountWorld} from './world/index.mjs?v=fit-a59b2107b9'
 import {connectTrail} from './scout.mjs?v=975a01ec41daf4e2'
 import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=975a01ec41daf4e2'
 import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=975a01ec41daf4e2'
@@ -308,9 +308,9 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
       const post=send,openedAt=venue
       const current=()=>active&&!visit&&send===post&&venue===openedAt
-      import('./boutiques.mjs?v=975a01ec41daf4e2').then(({showBoutique})=>{
+      import('./boutiques.mjs?v=fit-a59b2107b9').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
-          return showBoutique(m.cmd,{sheet,back,session,shopDemo,sendShop,toast,active:current})
+          return showBoutique(m.cmd,{sheet,back,profile,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})
       return
     }

@@ -13,7 +13,7 @@ import {createHudClock,auditClock} from './rc7-hud-clock.mjs?v=01d8436c9a32'
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=orchard-031a0ade'
+import {createArrival} from './chain-arrival.mjs?v=fit-a59b2107b9'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
 import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
@@ -30,7 +30,7 @@ import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from '.
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=orchard-031a0ade'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=fit-a59b2107b9'
 import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
 import {showWish} from './plaza-wish.mjs?v=3dbdbf28b02f0a67'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3dbdbf28b02f0a67'
@@ -791,7 +791,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=3dbdbf28b02f0a67')
+    const {startPractice}=await import('./training.mjs?v=fit-a59b2107b9')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

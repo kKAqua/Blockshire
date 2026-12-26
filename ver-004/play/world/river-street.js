@@ -7237,14 +7237,14 @@ function bindRiverMarket(map){
 function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,leave}){
   const $=id=>document.getElementById(id)
   const prompt=$('near'),talk=$('talk'),hint=$('hint'),stick=$('stick')
-  const keys=new Set(),touches=new Map(),markers=[]
+  const keys=new Set(),touches=new Map(),markers=[],stops=[]
   const labels={tavern:'Tavern Maid',forge:'Blacksmith',fishery:'Fishmonger',tailor:'Clothing Shop',furnisher:'Furniture Shop'}
   const directions=['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
   const actor=makeCanvas(1,1),ink=actor.getContext('2d')
   let site=null,v=null,pos,way=[],goal=null,face='back',moving=false,stride=0,flight=null
   let press=null,delta=null,pinch=0,zoom=1,fade=0,hover=null,arriving=true
   let width,height,k,left,top,focus,elapsed=0,manual=false,tapPoint,tapTarget
-  const near=()=>markers.find(({target})=>norm(pos,target)<18&&visibleStep(pos,target,v))
+  const near=()=>stops.find(({target})=>norm(pos,target)<18&&visibleStep(pos,target,v))
   const screen=([x,y])=>[left+k*x,top+k*y]
   const local=e=>[(e.clientX-left)/k,(e.clientY-top)/k]
   const actorPitch=()=>v.s*.77*clamp(scale(),.5,2)
@@ -7297,14 +7297,17 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
   }
   function resetMarkers(){
     for(const m of markers)m.button.remove()
-    markers.length=0
+    markers.length=stops.length=0
   }
   // Use the same world-space hit as clicking the scene. Accessible buttons
   // keep small targets operable on phones without opening a separate menu.
-  function marker(stop){
+  function marker(stop,show=true){
     const merchant=stop.kind==='merchant'||stop.kind==='maid'
     const kind=merchant?'merchant':stop.kind
-    const label=merchant?labels[site.id]:kind==='exit'?'Back to Plaza':v.upper?'Downstairs':'Upstairs'
+    const label=merchant?labels[site.id]:kind==='fitting'?'Fitting Room':kind==='exit'?'Back to Plaza':v.upper?'Downstairs':'Upstairs'
+    const m={...stop,kind,label}
+    stops.push(m)
+    if(!show)return
     const button=document.createElement('button'),icon=makeCanvas(21,18)
     button.type='button';button.dataset.roomStop=kind;button.title=label
     button.setAttribute('aria-label',label)
@@ -7319,6 +7322,12 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
       rect(1,3,19,9,shade);rect(3,1,15,13,shade);rect(8,13,5,2,shade);rect(9,15,3,2,shade)
       rect(3,4,15,7,'#fff0c8');rect(4,3,13,9,'#fff0c8');rect(9,11,3,3,'#fff0c8')
       for(const x of [5,9,13])rect(x,6,2,3,shade)
+    }else if(kind==='fitting'){
+      // Gold shirt with a dark collar, hem and sleeve outline.
+      rect(4,1,13,16,shade);rect(2,3,17,8,shade);rect(0,5,21,6,shade)
+      rect(4,5,13,4,gold);rect(2,7,17,2,gold);rect(6,3,9,12,gold)
+      rect(8,3,5,2,shade);rect(9,5,3,1,shade)
+      rect(6,3,2,2,'#fff0c8');rect(6,9,1,5,'#fff0c8');rect(7,14,8,1,'#ec9850')
     }else{
       const up=kind==='stair'&&!v.upper
       for(const [n,color] of [[2,shade],[0,gold]]){
@@ -7331,7 +7340,7 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
     const arrow=document.createElement('span')
     arrow.style.cssText='position:absolute;right:-5px;top:14px;border:5px solid transparent;border-left:7px solid #ffdf84;border-right:0'
     tip.append(arrow)
-    const m={...stop,kind,label,button,tip}
+    Object.assign(m,{button,tip})
     button.append(icon,tip);button.onclick=()=>{if(v&&!flight)select(m)}
     document.body.append(button);markers.push(m)
   }
@@ -7343,6 +7352,16 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
     arriving=true;fade=reduced?0:.24;flight=null
     document.body.dataset.floor=upper?'upper':'ground'
     focus=null;follow(0)
+    if(site.id==='tailor'&&!upper){
+      // Both props lead to the same preview. Use one sign above the curtain
+      // and leave a walkable gap in front of each solid footprint.
+      for(const [name,height,sign] of [['Velvet fitting booth',46,true],['Gold fitting mirror',39,false]]){
+        const part=v.parts.find(p=>p.name===name&&!p.hidden)
+        if(!part)continue
+        const {x,z,w,d}=part
+        marker({kind:'fitting',anchor:[x,height,z],target:[x,z+d/2+7],radius:w/2+1},sign)
+      }
+    }
     for(const m of roomStops(v))marker(m)
     resize()
   }
@@ -7372,8 +7391,9 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
     const m=goal
     goal=null
     if(m.kind==='exit')return exit()
-    if(m.kind==='merchant'){
-      face=heading(roomPoint(v,pos),roomPoint(v,v.host.pos))
+    if(m.kind==='merchant'||m.kind==='fitting'){
+      const [x,,z]=m.anchor
+      face=heading(roomPoint(v,pos),roomPoint(v,[x,z]))
       serve(site.id)
       return
     }
@@ -7403,8 +7423,14 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
     if(heroAt?.(u,b,x,y,actorPitch())&&
         !(v.host&&hostCovers(v,u,b,z+(y-b)/(v.s*Math.sqrt(3))+3.5)))return self
     if(v.host&&hostHit(v,point))return markers.find(m=>m.kind==='merchant')
-    for(const m of markers){
+    for(const m of stops){
       if(m.kind==='merchant')continue
+      if(m.kind==='fitting'){
+        const [x,,z]=m.anchor,[cx,top]=v.V(m.anchor)
+        const [,base]=v.V([x,0,z])
+        if(Math.abs(u-cx)<=v.s*m.radius&&b>=top-2*v.s&&b<=base+v.s*m.radius/2)return m
+        continue
+      }
       if(norm(point,v.V(m.anchor))<v.s*(m.kind==='stair'?19:12))return m
       if(m.kind==='stair'&&!v.upper){
         for(let i=0;i<16;i++)if(norm(point,v.V([143,4*i,-56-3.3*i]))<v.s*12)return m
