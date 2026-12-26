@@ -1,0 +1,772 @@
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
+import {renderWardrobe} from './wardrobe.mjs?v=3dbdbf28b02f0a67'
+import {applyLook} from './wardrobe-art.mjs?v=3dbdbf28b02f0a67'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=3dbdbf28b02f0a67'
+import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
+import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
+import {formatEther} from '../ops/ethers.min.js'
+import {clockLabels,readClock} from './clock.mjs?v=3dbdbf28b02f0a67'
+import {title} from './title.mjs?v=3dbdbf28b02f0a67'
+import {createArrival} from './arrival.mjs?v=3dbdbf28b02f0a67'
+import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
+import {readFailure} from './wallet-reads.mjs?v=3dbdbf28b02f0a67'
+import {activity,renderJournal} from './journal.mjs?v=3dbdbf28b02f0a67'
+import {resources,connect,practiceOnly,editorMode} from './chain-session.mjs?v=1b88ff918a103eab'
+import {capability} from './batch.mjs?v=3dbdbf28b02f0a67'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=3dbdbf28b02f0a67'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=3dbdbf28b02f0a67'
+import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=3dbdbf28b02f0a67'
+import {scoutChanged} from './ranch.mjs?v=3dbdbf28b02f0a67'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=3dbdbf28b02f0a67'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=3dbdbf28b02f0a67'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=3dbdbf28b02f0a67'
+import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
+import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
+
+import {createPlaza,sharedProfile} from './plaza.mjs?v=3dbdbf28b02f0a67'
+import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
+import {showWish} from './plaza-wish.mjs?v=3dbdbf28b02f0a67'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=3dbdbf28b02f0a67'
+
+const $=id=>document.getElementById(id)
+const weather=['Clear','Rain','Thunderstorm','Snow']
+const seasons=['Spring','Summer','Autumn','Winter']
+const playText=$('play').querySelector('span')
+const arrival=createArrival()
+const panel=$('panel')
+const review=$('review')
+let pendingPool=false,lastMail=0
+let packs=false,lesson,editorVisible=true
+if(editorMode)window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==parent||parent===window)return
+  if(e.data?.type==='blockshire:editor:visibility'&&typeof e.data.visible==='boolean'){
+    editorVisible=e.data.visible
+    if(arrival.phase()!=='leaving')lesson?.visible(editorVisible)
+  }
+})
+let baseDesign
+let entries=[],assets,design,session,world,dispose,dialog,connecting=false,submitting=false,revision=0
+let sceneKind,sceneId,lastVitals=0,toastTimer,refreshing,clockBusy=false,waiting=0,lastClock=0,selectedWallet
+function toast(text){
+  clearTimeout(toastTimer)
+  const el=$('toast')
+  el.textContent=text
+  el.hidden=false
+  toastTimer=setTimeout(()=>el.hidden=true,5600)
+}
+function close(){
+  dialog=null
+  if(panel.open)panel.close()
+  $('body').replaceChildren()
+  if(!review.open)world?.focus()
+  lesson?.focus()
+}
+function sheet(name,section=""){
+  panel.dataset.section=section
+  $('heading').textContent=name
+  $('body').replaceChildren()
+  const host=node($('body'),'div',null,'stack')
+  if(!panel.open)panel.showModal()
+  panel.scrollTop=0
+  return host
+}
+function travel(id,gate){
+  if(world?.travel(id,gate))close()
+  else {pendingPool=false;toast('This path is closed.')}
+}
+function farmActions(current,valid){
+  if(!current?.state.farmRoster)return {}
+  const edit=(method,args,title,summary)=>valid()&&send({title,summary,
+    steps:[{target:'FarmRoster',method,args:args.map(BigInt)}]})
+  const release='Crops stay on their plots and grow at base speed. The house and pets detach. Animals return to your bag and keep aging. Completed produce is settled, unfinished cycles end, and unused feed returns to you.'
+  return {
+    allowLastRemoval:true,
+    lockedReason:(key,kind)=>{
+      const visit=current.state.ranch?.camp?.visit
+      if(kind!=='house'&&visit?.origin===key&&visit.stage>0&&visit.stage<4)return 'Finish this farm’s pet encounter first.'
+    },
+    renameCharacter:(id,name)=>{
+      if(!valid()||!validCharacterName(name)||current.state.journey.draws[0].equipped!==id)return
+      return perform({action:'renameCharacter',id,name,heading:'Rename character #'+id,
+        summary:'Set the first name to '+name+' for free. Future changes cost SEED. This uses the free rename, even if it matches the current name. It cancels any open listing for this character. The name follows the NFT on sale.'})
+    },
+    removeCharacter:()=>valid()&&send({title:'Unequip character',
+      summary:'Leave the world. Your farm and house assignments stay in place. Crops grow and animals keep aging. Equip a character again to manage them.',
+      steps:[{target:'Homestead',method:'unequip',args:[0]}]}),
+    equipFarm:(id,house)=>house==null?
+      edit('addFarm',[id],'Equip farm #'+id,'Assign a house in your bag to enter this farm.'):
+      edit('addWithHouse',[id,house],'Equip farm #'+id,'Assign house #'+house+' to this farm. Each farm needs its own house.'),
+    replaceFarm:(id,house,key=current.state.farmRoster.active)=>edit('replaceWithHouse',[key,id,house],
+      'Replace farm #'+key,'Equip farm #'+id+' with house #'+house+'. On the outgoing farm, the following changes take effect. '+release),
+    removeFarm:key=>edit('dropFarm',[key],'Unequip farm #'+key,release),
+    houseFarm:(key,house)=>edit('changeHouse',[key,house],'Assign house #'+house,
+      'Bind this house to farm #'+key+'. Its previous house returns to your bag. Crops and animals stay on this farm.'),
+    detachHouse:key=>edit('clearHouse',[key],'Unassign house',
+      'Farm #'+key+' stays equipped. Crops continue growing and animals keep aging. Attach a house to resume management.'),
+    async visitFarm(key,kind){
+      if(!valid()||submitting||refreshing||!['farm','ranch'].includes(kind))return
+      if(key===current.state.farmRoster.active&&current.state.playing)return travel(kind)
+      const ticket=++revision
+      $('sync').disabled=true
+      refreshing=(async()=>{
+        try{
+          const next=await current.reload(key)
+          if(!valid()||ticket!==revision||submitting)return
+          if(!next.playing||next.farmRoster?.active!==key)throw Error('That farm needs a house and an equipped character.')
+          current.state=next
+          packs=false
+          render()
+          travel(kind)
+        }catch(e){if(valid()&&ticket===revision)toast(message(e))}
+        finally{if(ticket===revision){refreshing=null;$('sync').disabled=false}}
+      })()
+      return refreshing
+    }
+  }
+}
+function open(section,detail={}){
+  if(arranging())return
+  if(lesson)return lesson.open(section,detail)
+  if(!design||!session&&!['album','help'].includes(section))return
+  if(['well','plot'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
+  const current=session
+  if(section==='decorate'){
+    if(sceneKind!=='room'||!current?.state.playing)return
+    const home=current.state.journey.interior
+    if(!home)return toast('Furniture requires a round with the home collection enabled.')
+    if(!home.issued)return send(claimHomePlan(home.token))
+    const [,house]=worldGear(current.state),scene=sceneId,room=Number(scene.split('-').at(-1))
+    const valid=()=>session===current&&sceneId===scene&&current.state.journey.interior?.token===home.token
+    return decorate(world,{house,room,pose:detail.pose,decor:home.decor,inventory:furnitureBag(current,home),
+      mode:'wallet',valid,save:async words=>{
+        if(!valid())return false
+        return await send(arrangePlan(home,words))&&valid()
+      }})
+  }
+  if(section==='wardrobe'){
+    const gear=current?.state.journey.wardrobe
+    if(!gear)return open('profile')
+    if(!current.state.journey.hasWardrobe)return toast('Place a wardrobe in one of your houses first.')
+    const host=sheet('Dressing Room','wardrobe')
+    const onBack=()=>open('profile')
+    const page=dialog={section,detail,onBack}
+    const submit=async (character,draft)=>{
+      if(session!==current||dialog!==page||!panel.open)return false
+      const ok=await send(wardrobePlan(character,draft))
+      if(!ok||session!==current)return false
+      if(dialog===page){
+        if(draft){close();toast('Saved character #'+character.id+' on Base Sepolia')}
+        else open('wardrobe',{selected:character.id})
+      }
+      return true
+    }
+    const characters=gear.characters.filter(c=>c.issued).map(c=>({...c,
+      name:c.name||baseDesign.cast[c.hero]?.name}))
+    for(const c of gear.characters)if(!c.issued)
+      button(host,'Claim original set · #'+c.id,()=>submit(c),'secondary')
+    if(!characters.length){
+      node(host,'p','Claim your original set once to start styling. Your wallet must accept ERC-1155 items.','muted')
+      return button(host,'Back',onBack)
+    }
+    return renderWardrobe(node(host,'div',null,'stack'),{...gear,characters,selected:detail.selected??gear.selected,
+      onSave:submit,onBack})
+  }
+  if(section==='discard'){
+    if(sceneKind!=='market'||!current?.state.playing)return
+    const host=sheet('Trash Bin','discard')
+    const page=dialog={section,detail}
+    const valid=()=>session===current&&dialog===page&&panel.open&&host.isConnected&&sceneKind==='market'
+    return showDiscard({host,design,session:current,send:plan=>valid()&&send(plan),toast,close})
+  }
+  if(section==='wish'){
+    if(!canOpenPool(current?.state,sceneKind))return
+    const host=sheet('Wishing Pool','wish')
+    dialog={section,detail}
+    return showWish({host,design,session:current,send,toast,close,
+      openRelease:current.c.PaidDraw?()=>host.isConnected&&open('release'):undefined})
+  }
+  if(section==='release'&&(!canOpenPool(current?.state,sceneKind)||!current.c.PaidDraw||
+    !['wish','release'].includes(dialog?.section)))return close()
+  if(section==='paidRename'&&(!current?.state.playing||sceneKind!=='market'||!current.c.PaidDraw))return close()
+  if(section==='mailbox'&&(!current?.state.playing||sceneKind!=='farm'))return close()
+  const caption=section==='vitals'?'Character status':section==='paidRename'?'Rename character':section==='release'?'Genesis draw':section==='mailbox'?'Mailbox':section==='camp'&&detail.trail?realms[current?.state.ranch?.camp?.region]:null
+  const host=sheet(caption||(section==='journal'?'Farm journal':heading(section,detail,current?.state)),section)
+  if(section==='journal'){
+    if(!current?.state.playing)return close()
+    dialog={section,detail}
+    const s=current.state
+    return renderJournal(host,{plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+      rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
+  }
+  const page=dialog={section,detail}
+  const valid=()=>current===session&&dialog===page&&host.isConnected
+  const ctx={...current,...farmActions(current,valid),
+    goToPool:()=>{if(valid()){pendingPool=true;travel('market')}},
+    readMail:()=>{if(valid()){current.state.mail=false;world?.update({mail:false})}},
+    walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
+    onBack:fn=>{if(valid())page.onBack=fn},
+    onClock:fn=>{if(valid())page.onClock=fn},
+    openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
+    send:plan=>valid()&&send(plan),perform,performMany}
+  if(section==='release')page.onBack=()=>open('wish')
+  if(section==='vitals'){
+    if(!current?.state.playing||!current.state.vitals)return close()
+    return liveStatus(host,ctx,sceneId)
+  }
+  const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
+  display(host,ctx).catch(error=>{
+    if(!valid())return
+    host.replaceChildren()
+    node(host,'p',message(error),'warn')
+    button(host,'Refresh',()=>current?refresh():open(section,detail))
+  })
+}
+function setPacks(value){
+  if(submitting||!session?.state.active)return
+  close()
+  packs=value
+  dispose?.()
+  dispose=null
+  render()
+}
+
+async function repeatPack(pool){
+  const current=session
+  if(submitting||!current?.state.active)return
+  const op=repeatOperation(current.state,pool)
+  if(!op)return
+  const validate=()=>prepareStart(op,current.c,current.a,current.account)
+  try{
+    const step=await validate()
+    if(session!==current||submitting||dialog?.section!=='profile')return
+    const ok=await send({title:op.heading,summary:op.summary,steps:[step],validate})
+    if(ok&&session===current)setPacks(true)
+  }catch(e){if(current===session)toast(message(e))}
+}
+function disconnect(){
+  stopDecorating()
+  pendingPool=false;lastMail=0
+  packs=false
+  revision++
+  const old=session
+  if(baseDesign)design=baseDesign
+  statusHud(null)
+  sceneId=sceneKind=selectedWallet=session=null
+  badge?.remove()
+  routeGate?.destroy()
+  badge=routeGate=null;walkOnArrival=false
+  lastScout=0
+  submitting=false
+  refreshing=null
+  $('sync').disabled=false
+  old?.close()
+  dispose?.()
+  dispose=null
+  world?.destroy()
+  world=null
+  close()
+  if(review.open)review.close()
+  $('draw').replaceChildren()
+  arrival.home(design)
+  $('play').disabled=false
+  playText.textContent='Connect wallet'
+  $('user').textContent=''
+  $('money').textContent=''
+  $('toast').hidden=true
+  lastClock=waiting=0
+}
+function showClock(s){
+  statusHud(s.playing&&!packs?s.vitals:null)
+  const clock=$('clock').querySelector('span')
+  const control=$('clock'),pic=control.querySelector('img')
+  control.disabled=!s.playing
+  if(!s.playing){
+    clock.textContent=s.active?'Genesis':'BlockShire'
+    control.title=''
+    pic.src='./sprout.svg?v=3'
+    return
+  }
+  const frame=s.live||s
+  const src=weatherIcon(frame.weather,frame.calendar.night)
+  if(pic.src!==src)pic.src=src
+  const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
+  clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
+  node(clock,'span',' · '+weather[frame.weather],'subtime')
+  const labels=clockLabels(frame)
+  const line=node(clock,'span',null,'clock-progress')
+  node(line,'span',labels.day,'day-ticks')
+  node(line,'span',labels.chain,'base-height')
+  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
+}
+let routeGate,badge,lastScout=0,walkOnArrival=false
+function activeTrail(){
+  return !!session?.state.playing&&!packs&&!submitting&&!panel.open&&!review.open&&sceneKind==='farm'&&!session.pending()
+}
+function connectFarm(){
+  const current=()=>session?.state.ranch?.camp
+  return connectTrail({frame:()=>$('world').querySelector('iframe'),active:activeTrail,
+    region:()=>current()?.region,fixed:()=>current()?.repaired,
+    interact:type=>open('camp',type==='scout'?{trail:true}:{repair:true})})
+}
+function visitTrail(){
+  if(!session?.state.playing||packs||submitting||panel.open||review.open||session.pending())return
+  if(session.state.ranch?.camp?.visit.stage)return open('camp',{trail:true})
+  if(sceneKind!=='farm'){walkOnArrival=true;return travel('farm')}
+  routeGate?.walk()
+}
+function showTrail(){
+  const s=session?.state,r=s?.ranch
+  if(!s?.playing||!r?.camp||packs||!sceneKind||session.pending())return badge?.set('')
+  const label=trailNotice(r.camp,r.pets.length,(s.live||s).tick)
+  if(!label)return badge?.set('')
+  badge??=trailBadge($('game'),visitTrail)
+  badge.set(label,sceneKind==='farm'||r.camp.visit.stage?realms[r.camp.region]:'Go to farm')
+}
+function worldGear(s){
+  const [token,house,farm]=s.journey.draws.map(e=>Number(e.equipped))
+  const hero=activeOutfit(s)?.hero??s.journey.characterProfiles?.[token]?.race??token
+  const region=s.farmRoster?.types.find(t=>t.id===farm)?.region??farm
+  return [hero,house<3?house:0,region]
+}
+function renderWorld(s){
+  const stats=activity(s.journey.garden.plots,s.ranch.pens)
+  journalBadge(stats)
+  const [hero,house,region]=worldGear(s)
+  const frame=s.live||s
+  routeGate??=connectFarm()
+  const options={hero,house,region,decor:s.journey.interior?.decor??[],restAvailable:!!s.vitals,
+    sleeping:!!s.vitals?.sleeping&&s.vitals.house===Number(s.journey.draws[1].equippedToken),mail:s.mail,night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather],
+    plots:s.journey.garden.plots,hasSickle:s.items[6]>0n,pens:s.ranch.pens,followers:s.ranch.followers,
+    project:design.project,cast:design.cast,art:design.art}
+  if(world)world.update(options)
+  else {
+    options.plaza=createPlaza({
+      sendShop:plan=>send(plan),
+      sheet,close,toast,back:fn=>{dialog={section:'plaza',onBack:fn}},
+      wish:()=>open('wish'),characterSettings:()=>open('profile'),discard:()=>open('discard'),getDesign:()=>design,session,talents,
+      worldFocus:()=>world?.focus(),profile:()=>{
+        const s=session.state
+        const [hero,house,region]=worldGear(s)
+        const petDetails=s.ranch.pets.filter(p=>p.active&&!p.away).sort((a,b)=>a.slot-b.slot)
+        return {...sharedProfile({hero,house,region,plots:s.journey.garden.plots,pens:s.ranch.pens,repaired:s.ranch.camp?.repaired}),
+          name:s.journey.characterNames?.[s.journey.draws[0].equipped],
+          characterId:String(s.journey.draws[0].equipped),characterProfile:s.journey.characterProfiles?.[s.journey.draws[0].equipped],
+          wallet:session.account,pets:petDetails.map(p=>p.species-1),petDetails}
+      }
+    })
+    world=arrival.attach($('world'),options,(action,detail)=>{
+    if(action==='scene'){
+      sceneId=detail.id
+      sceneKind=detail.kind
+      if(pendingPool&&sceneKind==='market'){
+        pendingPool=false
+        open('wish')
+      }
+      if(sceneKind==='farm'){
+        routeGate.sync()
+        if(walkOnArrival)routeGate.walk()
+      }
+      walkOnArrival=false
+      showTrail()
+      $('world').setAttribute('aria-label',detail.name)
+      if(panel.open||review.open)(review.open?review:panel).focus()
+    }else if(!panel.open&&!review.open&&session?.state.playing)open(action,{...detail,site:sceneKind})
+    })
+  }
+  if(sceneKind==='farm')routeGate.sync(true)
+}
+function activeOutfit(s){
+  const id=s.journey.draws?.[0]?.equipped
+  return s.journey.wardrobe?.characters.find(c=>String(c.id)===String(id))
+}
+function render(){
+  if(!session)return
+  const {state:s,account}=session
+  const look=activeOutfit(s)
+  if(baseDesign)design=look?applyLook(baseDesign,look.hero,look):baseDesign
+  $('money').textContent=units(s.balance)+' SEED'
+  $('user').textContent=s.journey.characterNames?.[s.journey.draws?.[0]?.equipped]||account.slice(0,5)+'…'+account.slice(-4)
+  $('user').title='Account · '+account
+  if(!s.playing)packs=false
+  const inGame=s.playing&&!packs
+  $('dock').hidden=!inGame
+  showClock(s)
+  if(inGame){
+    dispose?.()
+    dispose=null
+    renderWorld(s)
+    arrival.enter(()=>{if(!panel.open&&!review.open)world?.focus()})
+    showTrail()
+    return
+  }
+  if(world){
+    stopDecorating()
+    routeGate?.destroy()
+    routeGate=null
+    world.destroy()
+    world=null
+    sceneKind=null
+    arrival.home(design)
+  }
+  arrival.show(s.active?'draw':'activation')
+  if(!s.active){
+    dispose?.()
+    dispose=null
+    renderAdmission($('admission'),session,send,refresh)
+    button($('admission').querySelector('.offer-controls'),'Back to menu',()=>{
+      if(!submitting&&!review.open)disconnect()
+    },'offer-alternative')
+    return
+  }
+  const current=session
+  dispose=renderDraw($('draw'),{
+    arrival:true,
+    bundle:session.c.Genesis.interface?.hasFunction('drawGenesisBundle(uint8)'),
+    onEnter:async()=>{
+      if(submitting||$('draw').inert||!current.state.playing)return
+      await arrival.fadePacks()
+      if(current===session)setPacks(false)
+    },
+    account,state:s,c:session.c,a:session.a,talents,formatEther,rows:design.rows,perform,performMany,refresh,project:design.project,art:design.art,
+    openWish:!s.playing&&s.active&&session.c.PaidDraw?()=>open('wish'):undefined,
+    openBag:()=>open('bag'),openMarket:()=>open('market'),openProfile:()=>open('profile'),
+    onExit:s.playing?()=>setPacks(false):undefined
+  })
+  showTrail()
+}
+async function refresh(force=false){
+  const c=session
+  if(!c||(!force&&submitting))return
+  if(refreshing&&!force)return refreshing
+  const ticket=++revision
+  $('sync').disabled=true
+  refreshing=(async()=>{
+    try{
+      const next=await c.reload()
+      if(c!==session||ticket!==revision)return
+      const notice=starterUpdate(c.state.journey,next.journey)
+      const entering=next.playing&&!c.state.playing
+      c.state=next
+      if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
+      render()
+      if(entering)close()
+      else if(dialog&&!['plaza','discard','wardrobe','decorate'].includes(dialog.section)&&panel.open)open(dialog.section,dialog.detail)
+      if(notice)toast(notice)
+      lastClock=waiting=Date.now()
+    }catch(e){
+      if(c===session&&ticket===revision)toast(message(e))
+    }finally{
+      if(ticket===revision){refreshing=null;$('sync').disabled=false}
+    }
+  })()
+  return refreshing
+}
+async function send(plan){
+  if(submitting||!session)return false
+  submitting=true
+  const c=session
+  try{
+    const ok=await checkout(c,plan,()=>refresh(true),()=>session===c)
+    if(ok&&session===c&&plan.steps?.some(t=>t.method==='scout')&&dialog?.detail?.trail){
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        panel.animate([{opacity:0},{opacity:1}],{duration:520})
+        $('game').animate([{filter:'brightness(1)'},{filter:'brightness(0)'},{filter:'brightness(1)'}],{duration:860})
+      }
+      open('camp',{trail:true})
+    }
+    if(ok&&c===session&&c.mode==='ready'&&selectedWallet)c.mode=await capability(selectedWallet,c.account)
+    return ok
+  }catch(e){
+    if(session===c){if(review.open)review.close();toast(message(e))}
+    return false
+  }finally{
+    if(session===c){
+      submitting=false
+      if(!panel.open)world?.focus()
+    }
+  }
+}
+async function performMany(entries){
+  const c=session
+  if(!c||submitting||!entries.length)return
+  const solo=entries.length===1,draw=entries[0].action==='draw'
+  try{
+    await c.identity()
+    if(solo&&['bundle','renameCharacter'].includes(entries[0].action)){
+      const intent=entries[0]
+      const validate=()=>prepareStart(intent,c.c,c.a,c.account)
+      const step=await validate()
+      if(session!==c)return
+      return await send({title:intent.heading,summary:intent.summary,steps:[step],validate})
+    }
+    const steps=await Promise.all(entries.map(e=>prepareStart(e,c.c,c.a,c.account)))
+    if(c!==session)return
+    const equip=entries.find(e=>e.action==='equip'&&e.pool===0)
+    const starter=equip&&characterStarter(c.state.journey,equip.id)
+    const summary=solo?entries[0].summary:draw?'Use one free draw in each selected collection. Open the packs after your cards arrive.':'Equip these cards on your homestead. They stay in your wallet.'
+    return await send({title:solo?entries[0].heading:draw?'Draw together':'Equip together',
+      summary:summary+(starter?' '+starter+'. First equip cancels open listings for this character.':''),steps})
+  }catch(e){if(c===session)toast(message(e))}
+}
+const perform=e=>performMany([e])
+async function start(entry){
+  if(connecting||session||!assets)return
+  connecting=true
+  close()
+  $('play').disabled=true
+  const report=value=>{playText.textContent=value}
+  report('Check your wallet…')
+  try{
+    const connected=await connect(entry.provider,assets,report,()=>{
+      disconnect()
+      toast('Wallet changed. Connect again to load your account.')
+    })
+    session=connected
+    packs=connected.state.playing&&unopenedBundle(connected.account,connected.state.journey.draws)
+    selectedWallet=entry.provider
+    lastClock=waiting=Date.now()
+    render()
+    if(session.pending())await send()
+  }catch(error){
+    disconnect()
+    const host=sheet('Connect wallet')
+    const busy=readFailure(error)==='temporary'
+    node(host,'p',busy?'Base Sepolia is slow to respond. No new transaction was sent. Wait a moment and reconnect.':message(error),'warn')
+    if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
+    button(host,'Back',close,'secondary')
+  }finally{connecting=false}
+}
+const scan=practiceOnly?null:discover(window,list=>{entries=list})
+function journalBadge(stats){
+  const link=document.querySelector('[data-open="journal"]')
+  const count=stats.harvested+stats.produce+stats.lost+stats.feeding
+  if(count)link.dataset.work=count
+  else delete link.dataset.work
+  link.title='Farm journal · '+stats.open+(stats.open===1?' plot':' plots')+' · '+stats.built+(stats.built===1?' pen':' pens')
+}
+function menuArt(){
+  if(editorMode)playText.textContent='Try activation'
+  for(const el of document.querySelectorAll('img[data-art]')){
+    const pic=design.rows.find(r=>Number(r.id)===Number(el.dataset.art))
+    if(pic?.image)el.src=pic.image
+  }
+}
+function welcome(){
+  lesson=null
+  close()
+  arrival.home(design)
+  $('play').disabled=false
+  $('play').focus({preventScroll:true})
+}
+function tryActivation(){
+  if(!practiceOnly||lesson||!design||connecting)return
+  const offer=$('admission')
+  rehearseOffer(offer,()=>{if(editorVisible)void enterPractice('draw')},welcome)
+  if(!editorMode){
+    offer.querySelector('.offer-label span').textContent='Local practice'
+    offer.querySelector('.offer-plan p').textContent='No wallet, fees or transactions. The three packs match this practice farm.'
+  }
+  arrival.show('activation')
+  offer.scrollTop=0
+  offer.querySelector('.offer-primary')?.focus({preventScroll:true})
+}
+async function enterPractice(mode='direct'){
+  if(!practiceOnly||lesson||!design||connecting)return
+  connecting=true
+  $('play').disabled=true
+  $('admission').inert=true
+  try{
+    if(editorMode&&parent!==window)await parent.BS?.ready
+    const {startPractice}=await import('./training.mjs?v=3dbdbf28b02f0a67')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
+    function enter(selection){
+      const direct=mode==='direct'
+      if(direct)arrival.direct()
+      lesson=startPractice({interior:direct?interior:null,previewRules,plan:assets.data.plan,startRegion,startPlaza,startWorkshop,plazaSpot,
+        attachWorld:direct?undefined:arrival.attach,design:selection?{...design,selection}:design,
+        editorMode,editorVisible:direct&&editorVisible,sheet,close,toast,journalBadge,
+        back:fn=>{dialog={onBack:fn}},leave:welcome})
+      if(direct&&startWardrobe)lesson.open('wardrobe')
+      if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
+    }
+    if(mode==='draw'){
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=3dbdbf28b02f0a67')
+      lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
+    }else enter()
+  }catch(e){
+    console.error(e)
+    welcome()
+    toast('Could not open the practice farm. Reload the game and try again.')
+  }finally{
+    connecting=false
+    $('admission').inert=false
+    $('play').disabled=false
+  }
+}
+function select(){
+  if(connecting||session)return
+  scan()
+  if(entries.length===1)return start(entries[0])
+  const host=sheet('Connect wallet')
+  if(entries.length){
+    node(host,'p','Choose your Base Sepolia wallet.','muted')
+    for(const e of entries)button(host,e.name,()=>start(e))
+  }else{
+    const url=new URL('./testnet.html',location.href).href
+    node(host,'p','Open this page in Chrome with a wallet extension, or paste the link into the browser inside your wallet.')
+    node(host,'code',url)
+    button(host,'Copy game link',async e=>{
+      const el=e.currentTarget
+      try{await navigator.clipboard.writeText(url);el.textContent='Copied'}catch{el.textContent='Select the link above to copy it'}
+    })
+    button(host,'Check again',select,'secondary')
+  }
+}
+async function tick(){
+  const c=session
+  if(!c||document.hidden||review.open||refreshing||clockBusy||submitting)return
+  const s=c.state,now=Date.now()
+  if(!s.playing||packs){
+    if(!panel.open&&s.journey.draws?.some(e=>e.state===2)&&now-waiting>=(s.journey.draws.some(e=>e.bundled&&e.state===2)?3500:9000)){
+      waiting=now
+      await refresh()
+    }
+    return
+  }
+  if(now-lastClock<1750)return
+  lastClock=now
+  clockBusy=true
+  try{
+    const frame=await readClock(c,s)
+    if(c!==session||s!==c.state||submitting||refreshing)return
+    if(frame?.changed){await refresh();return}
+    if(frame){
+      if(s.vitals&&(s.vitals.sleeping||dialog?.section==='vitals'||now-lastVitals>=12000)){
+        const next=await readVitals(c.c,c.account,{blockTag:frame.blockTag})
+        if(c!==session||s!==c.state||submitting||refreshing)return
+        lastVitals=now
+        if(!next||next.sleeping!==s.vitals.sleeping||next.house!==s.vitals.house||
+          // A passive debit is routine. Keep open panels, drafts and scroll
+          // position intact. An increase can mean food or a meal was consumed.
+          next.revision!==s.vitals.revision||next.satiety>s.vitals.satiety)return await refresh()
+        s.vitals=next
+      }
+      if(now-lastMail>=10000&&c.c.PaidDraw&&dialog?.section!=='mailbox'){
+        lastMail=now
+        const mail=await hasMail(c,s.journey.draws[1].equippedToken,{blockTag:frame.blockTag})
+        if(c!==session||s!==c.state||submitting||refreshing)return
+        if(mail!==s.mail&&dialog?.section!=='mailbox'){s.mail=mail;world?.update({mail})}
+      }
+      const before=s.live||s
+      const camp=s.ranch.camp
+      const waitingResult=camp.visit.stage===1||camp.visit.stage===3
+      const boundary=[camp.until,camp.visit.deadline].some(n=>n&&before.tick<n&&frame.tick>=n)
+      const phase=frame.calendar.phase!==before.calendar.phase
+      // Check the chain at every region time window and during VRF delivery. Keep idle farm polling light.
+      if(!panel.open||dialog?.section==='camp'||boundary||phase){
+        if(boundary||phase||now-lastScout>=(waitingResult?3300:9000)){
+          lastScout=now
+          const changed=await scoutChanged(c,frame)
+          if(c!==session||s!==c.state||submitting||refreshing||review.open)return
+          if(changed||boundary)return await refresh()
+        }
+      }
+      s.live=frame
+      showTrail()
+      showClock(s)
+      world?.update({night:frame.calendar.night,dayBlock:Number(frame.calendar.dayBlock),weather:['fair','rain','thunder','snow'][frame.weather]})
+    }
+    const live=s.live||s
+    if(live.calendar.dayIndex!==s.calendar.dayIndex&&
+      (!panel.open||['pen','tasks','npc','journal'].includes(dialog?.section)||dialog?.section==='plot'&&s.journey.garden.plots[dialog.detail.plot]?.used)){
+      await refresh()
+    }else if(frame)dialog?.onClock?.(frame)
+  }catch{
+    if(c===session){
+      badge?.set('')
+      lastClock=Date.now()+10000
+      toast('Time sync paused. Refresh to reconnect.')
+    }
+  }
+  finally{clockBusy=false}
+}
+$('sync').onclick=()=>refresh()
+$('dismiss').onclick=close
+panel.oncancel=e=>{e.preventDefault();if(dialog?.onBack)dialog.onBack();else close()}
+for(const el of document.querySelectorAll('[data-open]'))el.onclick=()=>{if(!review.open&&!connecting)open(el.dataset.open)}
+$('full').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{toast('Full screen is unavailable in this browser.')}
+}
+title({practiceOnly,editorMode})
+// A route link selects terrain only in practice. It never changes wallet equipment.
+const trail=practiceOnly?new URLSearchParams(location.search).get('trail'):null
+const previewLocation=new URLSearchParams(location.search)
+const interior=practiceOnly&&/^(0-0|1-[0-2]|2-[0-4])$/.test(previewLocation.get('interior'))?previewLocation.get('interior'):null
+const startWardrobe=practiceOnly&&previewLocation.get('wardrobe')==='1'
+const startWorkshop=practiceOnly&&previewLocation.get('workshop')==='1'
+const startPlaza=startWorkshop||practiceOnly&&previewLocation.get('plaza')==='1'||editorMode&&['beer','menu'].some(key=>previewLocation.get(key)==='1')
+const requestedSpot=previewLocation.get('spot')
+const inside=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.test(requestedSpot)
+const plazaSpot=startPlaza&&(inside||['forge','stalls','trade','benches','news','west','camp','south','north','east','bridge','fishery','riverfront','woodpath','tailor','furnisher'].includes(requestedSpot))?requestedSpot:''
+const startRegion=/^[012]$/.test(trail)?Number(trail):undefined
+function startingDesign(d){
+  if(!editorMode||startRegion===undefined)return d
+  const house=previewLocation.get('house')
+  const scene=previewLocation.get('district')==='ranch'?'ranch':'farm'
+  const selection={...d.selection,scene,region:startRegion}
+  if(/^[012]$/.test(house))selection.house=Number(house)
+  return {...d,selection}
+}
+async function boot(){
+  $('play').disabled=true
+  try{
+    assets=await resources()
+    baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
+    menuArt()
+    for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
+    const direct=practiceOnly&&(interior||startWardrobe||startPlaza||startRegion!==undefined||previewLocation.has('farms')||previewLocation.get('character')==='none')
+    if(!direct)arrival.home(design)
+    if(editorMode)watchDesign(assets.data.rows,next=>{
+      baseDesign=design=next=startingDesign(next)
+      menuArt()
+      if(!direct||!connecting){
+        if(['welcome','loading','activation','draw'].includes(arrival.phase()))arrival.paint(design)
+      }
+      if(lesson){lesson.art(next);return}
+      if(['album','map','forecast'].includes(dialog?.section)&&panel.open)open(dialog.section,dialog.detail)
+    },window,design)
+    if(practiceOnly){
+      if(!editorMode)playText.textContent='Practice Farm'
+      $('network').textContent=editorMode?'Editor · No wallet':'Local practice · No wallet'
+      $('play').onclick=tryActivation
+      if(editorMode){
+        // Keep the scene designer's shortcut independent of onboarding.
+        button($('grove-offer'),'Play scene',()=>{
+          if(design.selection.scene==='entry')return tryActivation()
+          void enterPractice(design.selection.scene==='draw'?'draw':'scene')
+        },'local-offer')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=3dbdbf28b02f0a67')
+        if(direct)await enterPractice()
+        else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
+      }else if(direct)await enterPractice()
+    }else{
+      playText.textContent='Connect wallet'
+      $('network').textContent='Base Sepolia'
+      $('play').onclick=select
+    }
+    if(!practiceOnly)setInterval(tick,2000)
+    if(!practiceOnly)document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick()})
+  }catch(e){
+    playText.textContent='Reload game'
+    $('play').onclick=()=>location.reload()
+    toast(message(e))
+  }
+  $('play').disabled=false
+}
+void boot()
