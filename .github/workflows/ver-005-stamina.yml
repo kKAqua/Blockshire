@@ -1,0 +1,25 @@
+name: Ver. 005 stamina tests
+on:
+  push:
+    branches: ['work/ver-005/stamina']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - name: Test wallet clocks, fatigue and sleep
+        working-directory: contracts/ver-005
+        run: |
+          npm ci --prefix ../ver-004 --ignore-scripts
+          ln -s ../ver-004/node_modules node_modules
+          forge test -vvv
