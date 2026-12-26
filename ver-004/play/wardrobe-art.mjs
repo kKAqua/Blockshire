@@ -1,12 +1,12 @@
 // Use the published Genesis recipes and Studio's own contact masks in every view.
 // Equipment IDs are local to each slot. Hair and iris are 1-based, dye is RGB24.
-import published from './design/published.mjs?v=417a669abef55449'
-import {markLook} from './world/look.mjs?v=417a669abef55449'
-import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=417a669abef55449'
-import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=417a669abef55449'
-import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=417a669abef55449'
+import published from './design/published.mjs?v=937e6549f51915aa'
+import {markLook} from './world/look.mjs?v=937e6549f51915aa'
+import {dyeHex,normalize,describe} from './wardrobe-studio/model.mjs?v=937e6549f51915aa'
+import {W,H,dirs,layers,pixels,paint} from './wardrobe-studio/human.mjs?v=937e6549f51915aa'
+import {fixedPixels} from './wardrobe-studio/fixed-races.mjs?v=937e6549f51915aa'
 
-import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=417a669abef55449'
+import {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem,colorOf} from './wardrobe-studio/wardrobe-catalog.mjs?v=937e6549f51915aa'
 export {outfits,headwear,hairStyles,hairColors,eyeColors,paintItem}
 
 const genesis=new Map(published.catalog.filter(r=>r.collection==='GenesisCharacters').map(r=>[r.id,r]))

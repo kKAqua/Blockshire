@@ -1,13 +1,13 @@
-import {renderBrew} from './beer-ui.mjs?v=417a669abef55449'
-import {beerPlan} from './beer.mjs?v=417a669abef55449'
-import {kitchenText} from './monetary.mjs?v=417a669abef55449'
-import {mealPlan} from './market.mjs?v=417a669abef55449'
-import {renderMenu} from './tavern.mjs?v=417a669abef55449'
-import {readKitchen,menuSnapshot} from './commodity.mjs?v=417a669abef55449'
-import {toolGauge} from './balance.mjs?v=417a669abef55449'
-import {rainNow,dayLength} from './clock.mjs?v=417a669abef55449'
-import {operation, vendors} from './tool-actions.mjs?v=417a669abef55449'
-import {supportsAnimalBuyback} from './livestock.mjs?v=417a669abef55449'
+import {renderBrew} from './beer-ui.mjs?v=937e6549f51915aa'
+import {beerPlan} from './beer.mjs?v=937e6549f51915aa'
+import {kitchenText} from './monetary.mjs?v=937e6549f51915aa'
+import {mealPlan} from './market.mjs?v=937e6549f51915aa'
+import {renderMenu} from './tavern.mjs?v=937e6549f51915aa'
+import {readKitchen,menuSnapshot} from './commodity.mjs?v=937e6549f51915aa'
+import {toolGauge} from './balance.mjs?v=937e6549f51915aa'
+import {rainNow,dayLength} from './clock.mjs?v=937e6549f51915aa'
+import {operation, vendors} from './tool-actions.mjs?v=937e6549f51915aa'
+import {supportsAnimalBuyback} from './livestock.mjs?v=937e6549f51915aa'
 
 const unit=10n**18n
 const money=value=>{

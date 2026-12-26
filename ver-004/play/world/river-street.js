@@ -6892,10 +6892,13 @@ function markFeature(c,s,invalid){
 syncObstacles()
 
 function streetCanopies(surface,layers,readable,world){
-  const plants=[]
+  // The smaller 'tree' is evergreen. Oaks sharing an atlas orientation
+  // also share the same canvas, including after a season change.
+  const oaks=new Map()
   for(const {s,lot} of layers){
-    const kind=s.kind==='oak'||s.kind==='tree'?'tree':s.kind==='shrub'||s.kind==='berry'?'bush':null
-    if(kind)plants.push({lot,kind,source:lot.canvas})
+    if(s.kind!=='oak')continue
+    if(!oaks.has(lot.canvas))oaks.set(lot.canvas,[])
+    oaks.get(lot.canvas).push(lot)
   }
   let season=1,ground=surface
   return function seasonalSurface(){
@@ -6903,7 +6906,10 @@ function streetCanopies(surface,layers,readable,world){
     if(next===season)return ground
     const tint=(source,kind)=>next===1?source:world.foliage(source,kind,next)
     if(readable)ground=tint(surface,'plaza')
-    for(const {lot,source,kind} of plants)lot.canvas=tint(source,kind)
+    for(const [source,lots] of oaks){
+      const canvas=tint(source,'tree')
+      for(const lot of lots)lot.canvas=canvas
+    }
     season=next
     return ground
   }
@@ -6929,7 +6935,7 @@ async function renderRiverStreet(draft){
   if(!preview)install(plan)
 
   // The frame has an opaque origin. Request readable woodland anonymously.
-  // A mirror without CORS still gets the original ground and seasonal props
+  // A mirror without CORS still gets the original ground and seasonal trees
   // from the inline atlas. The bridge rail never needs pixel access.
   let readable=false
   await Promise.all(Object.entries({ground:'ground.webp?v=2f572ecda29ebba2',rail:'rail.png?v=4558d475a537f75a',scenery:atlasURI}).map(async ([key,url])=>{

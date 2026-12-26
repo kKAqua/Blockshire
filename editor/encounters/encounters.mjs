@@ -1,5 +1,5 @@
 import {feedPercent} from '../../ver-004/play/tavern.mjs'
-import {encounterMap} from '../../ver-004/play/expedition/forest.mjs?v=leaves1'
+import {encounterMap} from '../../ver-004/play/expedition/forest.mjs?v=leaves2'
 import {paletteFor,effective,individual,tinted,samplePet,previewRules,sparkle} from '../../ver-004/play/pet-profile.mjs?v=tv1'
 import {study,decodeMotion,drawPose,cadence,flying,flightStep,altitude} from '../../toolbox/pet-motion.mjs?v=flight1'
 import {profile,encounterPlan,bonus,growth,sample} from './balance.mjs?v=estate4'

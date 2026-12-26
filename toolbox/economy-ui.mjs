@@ -1,5 +1,5 @@
-import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=f7e9a0fd0273'
-import {checkedDemand,demandForecast,treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=f7e9a0fd0273'
+import {mealItems, dishRole, dishEffect, defaultBeer, beerLabels, checkedBeer, beerSummary, defaultVitality, formGroups, displayRule, parseVitality, foodIds, nutrition, vitalitySummary, fullMinutes, satietyPreview} from './vitality-rules.mjs?v=387a49fe2b90'
+import {checkedDemand,demandForecast,treasuryForecast, economy, issuance, quote, kitchenForecast, tavernGoods,mealTitles,menuQuote,villageForecast,villageDefaults} from './economy.mjs?v=387a49fe2b90'
 
 const wheat = 'Farm/1/4000'
 const kitchenFields=['每日上限 · 餐','每餐小麦','每餐鸡蛋','每餐牛奶 · 0 可选']

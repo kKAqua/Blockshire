@@ -1,7 +1,7 @@
 // Shared by Dashboard and the standalone player. This module never signs,
 // requests a signature or changes wallet settings.
 import { getAddress, Interface, keccak256, MaxUint256, sha256, toUtf8Bytes, ZeroAddress } from './ethers.min.js'
-import { circleUSDC } from './deploy-core.mjs?v=f7e9a0fd0273'
+import { circleUSDC } from './deploy-core.mjs?v=387a49fe2b90'
 
 function requireMatch(ok, message) {
   if (!ok) throw Error(message)

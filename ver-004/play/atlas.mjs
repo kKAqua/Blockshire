@@ -1,3 +1,5 @@
+import {foliage} from './world/foliage.mjs?v=937e6549f51915aa'
+
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.
 const W=1536,H=1024
@@ -328,8 +330,17 @@ export function renderAtlas(host,ctx){
   const action=add(footer,'button','atlas-action')
   const ranch=add(footer,'button','atlas-action secondary','Ranch')
   action.type=ranch.type='button'
-  let img,active,armed
-  const previews=new Map()
+  let original,img,active,armed
+  let season=Number(ctx.state?.live?.calendar?.season??ctx.state?.calendar?.season??1)
+  const previews=new Map(),seals=[]
+  function estateArt(path){
+    if(!previews.has(path)){
+      const fallback=new URL(path,artRoot).href,src=ctx.art?.[path]
+      const custom=typeof src==='string'&&(src.startsWith(artRoot.href)||/^data:image\/(png|webp|jpeg);base64,/.test(src))
+      previews.set(path,custom&&src!==fallback?load(src).then(a=>a||load(fallback)):load(fallback))
+    }
+    return previews.get(path)
+  }
   const target=p=>p.equipped?.length>1&&p===armed?Number(copy.value):
     p.equipped?.includes(ctx.state.farmRoster?.active)?ctx.state.farmRoster.active:p.equipped?.[0]
   function preview(p,kind=ctx.sceneKind==='ranch'&&p.current?'ranch':'farm'){
@@ -344,15 +355,11 @@ export function renderAtlas(host,ctx){
     const path=house?layersFor(p.region,slot(house.design)??0)[i]:p.layers[i]
     if(!path)return
     thumb.dataset.kind=kind
-    if(!previews.has(path)){
-      const fallback=new URL(path,artRoot).href,src=ctx.art?.[path]
-      const custom=typeof src==='string'&&(src.startsWith(artRoot.href)||/^data:image\/(png|webp|jpeg);base64,/.test(src))
-      previews.set(path,custom&&src!==fallback?load(src).then(a=>a||load(fallback)):load(fallback))
-    }
-    previews.get(path).then(a=>{
+    estateArt(path).then(a=>{
       if(a&&thumb.isConnected&&(active||here)===p&&thumb.dataset.kind===kind&&house===homes?.assigned.get(target(p))){
         const selected=!p.equipped||target(p)===ctx.state.farmRoster?.active
-        inset(g,a,i===0&&selected?ctx.state?.journey?.garden?.plots:undefined)
+        const scene=p.region===0?foliage(a,kind+'0',season,house?slot(house.design):0):a
+        inset(g,scene,i===0&&selected?ctx.state?.journey?.garden?.plots:undefined)
       }
     })
   }
@@ -456,9 +463,17 @@ export function renderAtlas(host,ctx){
       if(p.y<275)pin.dataset.north='yes'
       if(p.x<330)pin.dataset.side='left'
       if(p.x>W-330)pin.dataset.side='right'
-      const seal=add(pin,'span','atlas-seal')
+      const seal=add(pin,p.region===0?'canvas':'span','atlas-seal')
       seal.setAttribute('aria-hidden','true')
-      if(p.layers[0])seal.style.backgroundImage='url("'+new URL(p.layers[0],artRoot).href+'")'
+      if(p.region===0&&c&&typeof Image!=='undefined'){
+        seal.width=240;seal.height=160;seal.style.objectFit='cover'
+        estateArt(p.layers[0]).then(a=>{
+          if(!a||!seal.isConnected)return
+          const paint=()=>inset(seal.getContext('2d'),foliage(a,'farm0',season))
+          seals.push(paint)
+          paint()
+        })
+      }else if(p.layers[0])seal.style.backgroundImage='url("'+new URL(p.layers[0],artRoot).href+'")'
     }
     if(p.current)pin.setAttribute('aria-current','location')
     if(closed(p)){
@@ -507,9 +522,22 @@ export function renderAtlas(host,ctx){
   show()
   // Keep native controls usable on slow connections and if the map is offline.
   if(!c||typeof Image==='undefined'){map.dataset.state='offline';return}
+  // A wallet clock can cross a season with the map open. Keep the user's
+  // selected copy, hovered route and Farm / Ranch shortcut intact.
+  ctx.onClock?.(frame=>{
+    const next=Number(frame.calendar.season)
+    if(next===season||!canvas.isConnected)return
+    season=next
+    for(const paint of seals)paint()
+    if(!original)return
+    img=foliage(original,'atlas',season)
+    highlight(highlighted)
+    if(active||here)preview(active||here,thumb.dataset.kind)
+  })
   return load(world).then(a=>{
     if(canvas.isConnected===false)return
-    img=a
+    original=a
+    img=foliage(a,'atlas',season)
     map.dataset.state=a?'ready':'offline'
     show(active,!!armed)
   })

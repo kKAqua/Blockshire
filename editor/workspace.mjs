@@ -9,7 +9,7 @@ const tick=url.searchParams.get('lightTick')
 const lighting=/^[0-8]?[0-9]{1,2}$/.test(tick)?'&lightTick='+tick:''
 const preview=/^[012]$/.test(route)
 const candidate=currentVersion(url)
-const editorGame='../ver-004/play/editor.html?v=f7e9a0fd0273'
+const editorGame='../ver-004/play/editor.html?v=387a49fe2b90'
 const other = new URL(url)
 other.hash=''
 for(const k of ['scene','layers','previewLayout','entry','house','district'])other.searchParams.delete(k)
@@ -322,13 +322,13 @@ async function mount(name, view) {
       const release = await res.json()
       project = release.project
       if (!project || !/^[a-f0-9]{16}$/.test(release.build)) throw Error('Invalid release')
-      const query = new URLSearchParams({v:candidate?'f7e9a0fd0273':release.build})
+      const query = new URLSearchParams({v:candidate?'387a49fe2b90':release.build})
       for (const key of ['asset', 'scene', 'project']) {
         if (url.searchParams.has(key) && !(key==='asset' && url.searchParams.get(key).startsWith('Wildlife/'))) query.set(key, url.searchParams.get(key))
       }
       frame.src = (candidate?'./app-004.html':'./app.html')+'?'+query
     } else if (name === 'encounters') {
-      const params = new URLSearchParams({v:'leaves1'})
+      const params = new URLSearchParams({v:'leaves2'})
       const season=url.searchParams.get('season')
       if(candidate&&/^(spring|summer|autumn|winter)$/i.test(season))params.set('season',season)
       const asset = url.searchParams.get('asset')

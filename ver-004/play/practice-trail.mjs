@@ -1,4 +1,4 @@
-import {connectTrail,realms as names} from './scout.mjs?v=417a669abef55449'
+import {connectTrail,realms as names} from './scout.mjs?v=937e6549f51915aa'
 
 // This ledger belongs to one lesson. Editor previews supply their own separate store.
 export function practiceRoutes(){
@@ -117,7 +117,7 @@ export function expedition({region,hero,house,meal,season,notice}){
     requestAnimationFrame(()=>{cover.style.opacity='1'})
     setTimeout(()=>{
       if(done)return
-      pane.src='./expedition/index.html?v=leaves1'
+      pane.src='./expedition/index.html?v=leaves2'
       cover.append(pane)
     },delay)
   })
