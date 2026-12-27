@@ -2850,7 +2850,7 @@ function ambient(ctx,view){
   ctx.restore()
 }
 
-return {flow,ambient}
+return {flow,particles,ambient}
 },
 "estate/ranch-animals.mjs":()=>{
 // Native pixel art. Each layer has its own timing so hooves stay on the
@@ -4870,6 +4870,22 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   const studio=globalThis.BS?.studio===true?globalThis.BS:null
   const editing=()=>studio&&!studio.active
   const scaleOf=n=>Number.isFinite(n)?clamp(n,.05,20):1
+  const {particles}=use('estate/ambient.mjs')
+  function drawMarketWeather(ctx,view,t,weather,particles){
+  if(weather==='thunder')weather='rain'
+  if(weather!=='rain'&&weather!=='snow')return
+  const pitch=Math.max(2,view.w/768,view.h/512)
+  const w=view.w/pitch,h=view.h/pitch,x=(768-w)/2,y=(512-h)/2
+  ctx.save()
+  ctx.translate(view.x-x*pitch,view.y-y*pitch)
+  ctx.scale(pitch,pitch)
+  if(weather==='rain'){
+    ctx.fillStyle='#608aba24'
+    ctx.fillRect(x-1,y-1,w+2,h+2)
+  }
+  particles(ctx,{x,y,w,h,t,weather,region:0})
+  ctx.restore()
+}
   const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.(BS.plazaDraft)
   const roads=river||streets
   const [board,people,woodland,smithy,merchants,quarter]=river?await Promise.all([
@@ -5257,6 +5273,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     else if(river)paintSky(c,sky,...river.bounds,'#10194d85')
     else paintSky(c,sky,-864,-640,5024,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)
+    drawMarketWeather(c,view,reduced?0:t,live.weather,particles)
     if(!ui.hidden){
       const active=pending||hover||near
       if(river){

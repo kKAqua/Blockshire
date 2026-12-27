@@ -1,7 +1,7 @@
 // Disposable lesson only. A token's low word identifies its artwork. The high
 // word is the mint serial and never changes on unequip, sale or repurchase.
-import {wakeUp} from './vitality.mjs?v=5bdc1557b8e06711'
-import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=5bdc1557b8e06711'
+import {wakeUp} from './vitality.mjs?v=686fe6a49706335a'
+import {receipt,seedWei,equipCharacter,practiceFields,vacateFarm,advance,animalFee} from './practice.mjs?v=686fe6a49706335a'
 
 const stride=2**32
 const seedUnit=10n**18n
@@ -34,13 +34,18 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   const first={plots:s.plots,pens:s.pens,rain:s.rain}
   const empty=practiceFields()
   const current=()=>equipped.get(active)??empty
+  // Practice controls simulate one sky per climate, including farms that
+  // aren't selected. The Market always shares the plains, even without a token.
+  const rainByRegion=[false,false,false]
+  const regionOf=key=>known.get(typeId(key))?.region??0
   const canPlay=()=>character!=null&&bindings.has(active)
   Object.defineProperties(s,{
     plots:{get:()=>current().plots,enumerable:true},
     pens:{get:()=>current().pens,enumerable:true},
-    rain:{get:()=>current().rain,set:value=>{current().rain=value},enumerable:true},
+    rain:{get:()=>rainByRegion[s.climate],set:value=>{rainByRegion[s.climate]=value},enumerable:true},
+    marketRain:{get:()=>rainByRegion[0],set:value=>{rainByRegion[0]=value}},
     effects:{get:()=>current().effects},
-    climate:{get:()=>known.get(typeId(active))?.region??0},
+    climate:{get:()=>regionOf(active)},
     activeFarm:{get:()=>active},
     canPlay:{get:canPlay}
   })
@@ -164,7 +169,11 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     // Validate the whole replacement before releasing animals, feed and pets.
     const old=active
     if(replacing)remove(replaceKey)
-    if(!stored.has(token))stored.set(token,{key:token,...(stored.size?practiceFields():first)})
+    if(!stored.has(token)){
+      if(!stored.size)rainByRegion[regionOf(token)]=first.rain
+      stored.set(token,{key:token,...(stored.size?practiceFields():first),
+        get rain(){return rainByRegion[regionOf(token)]}})
+    }
     equipped.set(token,stored.get(token))
     if(home!=null)bindings.set(token,home)
     if(old===replaceKey||active===undefined)active=token
@@ -304,6 +313,6 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
     get character(){return character},
     get playable(){return canPlay()},
     get house(){const token=bindings.get(active);return token==null?undefined:typeId(token)},
-    get region(){return known.get(typeId(active))?.region??0},
+    get region(){return regionOf(active)},
     assigned:species=>team.get(species)}
 }

@@ -1,9 +1,10 @@
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=5bdc1557b8e06711'
-import {OUTLINES} from '../room-outlines.mjs?v=5bdc1557b8e06711'
-import {inside} from '../interior.mjs?v=5bdc1557b8e06711'
-import {ROOM_PLANS} from '../room-plans.mjs?v=5bdc1557b8e06711'
-import {roomId} from '../vitality.mjs?v=5bdc1557b8e06711'
-import {spriteChange} from './look.mjs?v=5bdc1557b8e06711'
+import {inMarket} from '../market-weather.mjs?v=686fe6a49706335a'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=686fe6a49706335a'
+import {OUTLINES} from '../room-outlines.mjs?v=686fe6a49706335a'
+import {inside} from '../interior.mjs?v=686fe6a49706335a'
+import {ROOM_PLANS} from '../room-plans.mjs?v=686fe6a49706335a'
+import {roomId} from '../vitality.mjs?v=686fe6a49706335a'
+import {spriteChange} from './look.mjs?v=686fe6a49706335a'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -193,7 +194,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=5bdc1557b8e06711').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=686fe6a49706335a').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -215,13 +216,16 @@ export function mountWorld(container,initial,interact,onStageError) {
   const hand=()=>!data.visiting&&!data.sleeping&&hands.has(data.hand)?data.hand:undefined
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
+    // A pending Plains read must not carry a coastal storm or highland
+    // snow into the plaza. Soil indicators still belong to the farm.
+    const local=inMarket(scene.kind)&&data.region!==0?data.marketWeather:weather
     const rain=weather==='rain'||weather==='thunder'
     const selected=hand()
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
       season:treeSeason(),
       hand:selected,
-      visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather,hasSickle:!!data.hasSickle,
+      visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather:local,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
         percent:Number(p?.percent||0),watered:!!p?.watered,
@@ -283,7 +287,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=8bd8be39d197a6bb',import.meta.url).href
+    frame.src=new URL('scene.html?v=23a91757f9655e64',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

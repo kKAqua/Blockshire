@@ -1,7 +1,7 @@
 // HAIR-09 · Full Beard. The cropped crest, sideburns, moustache and
 // squared chin are one hair mask. The eye line and lip remain separate.
-import {stamp} from './features.mjs?v=5bdc1557b8e06711'
-import {frost} from './model.mjs?v=5bdc1557b8e06711'
+import {stamp} from './features.mjs?v=686fe6a49706335a'
+import {frost} from './model.mjs?v=686fe6a49706335a'
 const profile=[
  [13,'KKKKKK'],
  [12,'KDSMHMMK'],

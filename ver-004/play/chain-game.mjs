@@ -1,7 +1,8 @@
+import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=f2c5eb82e03d45bd'
+import {readPlot} from './rc7-field-refresh.mjs?v=b8cb3c1ea069eb25'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -19,18 +20,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=b9599dd7434a90e2'
+import {createArrival} from './chain-arrival.mjs?v=ce70b8961e2e6ddc'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=e471cdabc093b981'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=3f605067ff2ea0b8'
 import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=62fe6c20716e3585'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=c8ab1ed3d4b46437'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -353,7 +354,12 @@ function disconnect(){
   hudClock.reset()
   accountWatch.reset()
 }
-function showClock(s,frame=s.live||s,quality='live'){
+const marketWeather=createMarketWeather({
+  session:()=>session,scene:()=>sceneKind,region:s=>worldGear(s)[2],
+  paint:paintClock,update:patch=>world?.update(patch)
+})
+const {showClock}=marketWeather
+function paintClock(s,frame,quality,local){
   const clock=$('clock').querySelector('span')
   const control=$('clock'),pic=control.querySelector('img')
   control.disabled=!s.playing
@@ -371,11 +377,12 @@ function showClock(s,frame=s.live||s,quality='live'){
     control.disabled=true
     return
   }
-  const src=weatherIcon(frame.weather,frame.calendar.night)
+  const name=weather[local]??'Syncing…'
+  const src=local==null?'./sprout.svg?v=3':weatherIcon(local,frame.calendar.night)
   if(pic.src!==src)pic.src=src
   const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
   clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
-  node(clock,'span',' · '+weather[frame.weather],'subtime')
+  node(clock,'span',' · '+name,'subtime')
   const labels=clockLabels(frame)
   const line=node(clock,'span',null,'clock-progress')
   node(line,'span',labels.day,'day-ticks')
@@ -383,7 +390,7 @@ function showClock(s,frame=s.live||s,quality='live'){
   const height=node(line,'span',stale?'Syncing…':labels.chain,'base-height')
   if(stale)height.style.color='#ffcf82'
   const hint=stale?'Last verified time · Reconnecting · ':quality==='public'?'Base Sepolia · Public world read · ':''
-  control.title=hint+'Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
+  control.title=hint+'Farm forecast · Year '+c.year+' · '+name+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 let routeGate,badge,lastScout=0,walkOnArrival=false
 function activeTrail(){
@@ -413,7 +420,7 @@ function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   routeGate??=connectFarm()
-  const options={...farmOptions(s,design),...farmSky(hudClock.latest(s)),...hotbar.projection(),onSlot:hotbar.onSlot}
+  const options={...farmOptions(s,design),...farmSky(hudClock.latest(s)),marketWeather:marketWeather.sky,...hotbar.projection(),onSlot:hotbar.onSlot}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
@@ -435,6 +442,7 @@ function renderWorld(s){
     if(action==='scene'){
       sceneId=detail.id
       sceneKind=detail.kind
+      marketWeather.redraw()
       if(pendingPool&&sceneKind==='market'){
         pendingPool=false
         open('wish')
@@ -839,7 +847,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=02e870e3a37ff41b')
+    const {startPractice}=await import('./training.mjs?v=a6e4d19ffa89cd93')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
@@ -895,7 +903,7 @@ const hudClock=createHudClock({
     showClock(s,frame,quality)
     // Only visuals follow the fast read. Actions still use audited state.
     if(frame!==s&&frame!==s.live){
-      world?.update(farmSky(frame))
+      world?.update({...farmSky(frame),marketWeather:marketWeather.sky})
       if(dialog?.section==='forecast')dialog.onClock?.(frame)
     }
   },
