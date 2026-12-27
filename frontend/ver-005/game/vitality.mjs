@@ -37,7 +37,7 @@ export function condition(v){
     wear:e>=r[7]*100?r[11]:0,
     extra:e<r[8]*100?r[12]:0,
     blocked:e<r[9]*100,
-    rate:v.currentRate??(v.sleeping?v.speed??sleepRate(r,v.houseDesign):drainRate(v))
+    rate:v.currentRate??(v.sleeping?sleepRate(r,v.houseDesign):drainRate(v))
   }
 }
 export const sleepRate=(r,design)=>{
@@ -50,7 +50,7 @@ function clockTerms(r){
   return {perHour:r[40],floor:r[41],hungry:r[10]*100,hungryBps:r[13],empty:r[14]}
 }
 export function appetite(v){
-  return v.clock??clockTerms(v.rules)
+  return clockTerms(v.rules)
 }
 function drainRate(v){
   const {hungry,hungryBps,empty}=appetite(v)
@@ -66,7 +66,7 @@ function elapsedStatus(v,elapsed){
   const secondsAbove=limit=>food<limit?0:stop>=limit||!perHour?elapsed:
     Math.min(elapsed,Math.ceil(((food-limit+1)*3600-prior)/perHour))
   const fed=secondsAbove(hungry),notEmpty=secondsAbove(1)
-  const weighted=v.sleeping?elapsed*(v.speed??sleepRate(v.rules,v.houseDesign)):
+  const weighted=v.sleeping?elapsed*sleepRate(v.rules,v.houseDesign):
     fed*10000+(notEmpty-fed)*hungryBps+(elapsed-notEmpty)*empty
   return {satiety,foodCarry:satiety<=stop?0:loss%3600,weighted}
 }
@@ -77,28 +77,22 @@ function fillSeconds(shortfall,period,speed){
 }
 export function projected(v,now=nowSeconds()){
   if(v.fresh)return {...v,at:Math.max(now,v.at)}
-  const {rules:r}=v,elapsed=Math.max(0,now-v.at),cap=100*Math.min(r[0],v.ceiling??r[0])
+  const {rules:r}=v,elapsed=Math.max(0,now-v.at),cap=100*r[0]
   const {satiety,foodCarry,weighted}=elapsedStatus(v,elapsed)
-  const period=v.period??(v.sleeping?r[3]:r[2])
+  const period=r[v.sleeping?3:2]
   const delta=BigInt(weighted)*BigInt(precision)/BigInt(100*period)
   const before=v.stamina*precision+(v.carry||0)
   const sleeping=v.sleeping
   const value=Math.max(0,Math.min(cap*precision,before+(sleeping?1:-1)*Number(delta)))
-  const speed=v.speed??sleepRate(r,v.houseDesign)
+  const speed=sleepRate(r,v.houseDesign)
   // A full bed keeps the character asleep. A wake or another action ends protection.
   const fullAt=sleeping&&value<cap*precision?v.at+fillSeconds(cap*precision-before,period,speed):0
   return {...v,stamina:Math.floor(value/precision),carry:value%precision,satiety:Math.min(satiety,r[1]*100),
     foodCarry:satiety>r[1]*100?0:foodCarry,sleeping,house:sleeping?v.house:0,fullAt,at:Math.max(now,v.at)}
 }
-function snapshot(v){
-  v.clock=clockTerms(v.rules)
-  if(v.satiety<=v.clock.floor*100)v.foodCarry=0
-}
 function resume(v){
-  const r=v.rules
-  Object.assign(v,{sleeping:false,house:0,fullAt:0,period:r[2],ceiling:r[0],fresh:false})
-  snapshot(v)
-  v.speed=drainRate(v)
+  Object.assign(v,{sleeping:false,house:0,fullAt:0,fresh:false})
+  if(v.satiety<=v.rules[41]*100)v.foodCarry=0
 }
 export function wakeUp(v,now=nowSeconds()){
   Object.assign(v,projected(v,now))
@@ -109,21 +103,22 @@ export function rest(v,key,now=nowSeconds(),design=0){
   check(Number.isSafeInteger(key)&&key>=0&&!next.sleeping,'Choose an equipped house.')
   const missing=r[0]*100-next.stamina
   const speed=sleepRate(r,design)
-  Object.assign(v,next,{sleeping:true,house:key,houseDesign:design,speed,period:r[3],ceiling:r[0],fresh:false,
+  Object.assign(v,next,{sleeping:true,house:key,houseDesign:design,fresh:false,
     fullAt:missing>0?next.at+fillSeconds(missing*precision-(next.carry??0),r[3],speed):0})
-  snapshot(v)
 }
-export function refreshVitals(v,rules){
+// Only the Editor simulates revisions. Wallet balances and rates come from
+// the same chain block, including changes made while the player was away.
+export function refreshVitals(v,rules,at=nowSeconds()){
   const r=practiceRules(rules)
   if(v.rules.length===r.length&&v.rules.every((x,i)=>x===r[i]))return
-  if(!v.fresh){
-    v.clock??=clockTerms(v.rules)
-    v.period??=v.rules[v.sleeping?3:2]
-    v.ceiling??=v.rules[0]
-  }
-  v.rules=[...r]
+  const changedClock=[0,1,2,3,4,5,6,10,13,14,40,41].some(i=>v.rules[i]!==r[i])
+  if(!v.fresh&&changedClock)Object.assign(v,projected(v,at))
+  v.rules=r
   v.revision++
   if(v.fresh){v.stamina=r[0]*100;v.satiety=r[1]*100}
+  // A zero-second projection applies the new caps, clears any remainder
+  // at the floor and recomputes the bed deadline without waking the player.
+  else if(changedClock)Object.assign(v,projected(v,v.at))
 }
 export const labour={plant:15,water:16,harvest:17,feed:18,trough:19,unlockPlot:20,unlockPen:20}
 export function effort(v,action,now=nowSeconds()){
@@ -200,10 +195,10 @@ export async function readVitals(c,account,at){
   check(Number.isSafeInteger(Number(fullAt))&&fullAt>=0n)
   check(sleeping?Number.isSafeInteger(Number(house))&&house>=0n:fullAt===0n&&house===0n)
   const [started,perHour,floor,rate,period]=timer
-  check(typeof started==='boolean'&&perHour>=0n&&perHour<=10000n&&floor>=0n&&floor<=1000n)
-  check(rate>=(sleeping?1000n:10000n)&&rate<=50000n&&period>0n&&period<=86400n)
-  check(!sleeping||started)
-  const clock={...clockTerms(rules),perHour:Number(perHour),floor:Number(floor)}
+  check(typeof started==='boolean'&&(!sleeping||started))
+  const clock=clockTerms(rules)
+  check(perHour===BigInt(clock.perHour)&&floor===BigInt(clock.floor)&&period===BigInt(rules[sleeping?3:2]))
+  check(sleeping?rules.slice(4,7).includes(Number(rate)):rate===BigInt(drainRate({rules,satiety:Number(s)})))
   return {rules,clock,fresh:!started,currentRate:Number(rate),period:Number(period),
     stamina:Number(e),satiety:Number(s),sleeping,fullAt:Number(fullAt),
     house:sleeping?Number(house):0,speed:Number(rate),revision}

@@ -60,5 +60,19 @@ contract WalletClockTest {
         village.work(address(this),0,0);
         (energy, food,,,,) = village.vitals(address(this));
         require(energy==7850 && food==9885, "charge planting once");
+
+        // A real owner edit, without a roster callback or action by this wallet.
+        (uint32[42] memory r,uint64 rev)=village.vitalityRules();
+        vm.warp(start+3600);
+        r[2]=180;
+        r[40]=2000;
+        r[41]=40;
+        village.setVitalityRules(r,rev);
+        vm.warp(start+5400);
+        (energy,food,,,,)=village.vitals(address(this));
+        require(energy==4850 && food==8860, "split at the admin block");
+        village.work(address(this),0,0);
+        (energy,food,,,,)=village.vitals(address(this));
+        require(energy==4700 && food==8770, "do not replay old time");
     }
 }

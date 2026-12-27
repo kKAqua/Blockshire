@@ -31,8 +31,9 @@
 ## 开发与验收
 
 - [合约](../../contracts/ver-005/src/Vitality.sol)保留 42 个参数。下标 2 为清醒消耗一整点的秒数，3 为睡眠恢复一整点的基础秒数。13 和 14 是饥饿与空腹状态下的清醒消耗倍率，按基点计，要求 10,000 ≤ 饥饿倍率 ≤ 空腹倍率 ≤ 50,000。
-- 新旧版本参数长度相同。玩家端和管理台通过 `staminaVersion() == 5` 核对语义。[玩家端](../../frontend/ver-005/game/vitality.mjs)与 [Dashboard](../../tools/ver-005/toolbox/vitality-rules.mjs)使用同一套阈值，工具箱经济草稿分版本保存。调参不重算已过去的时间，新速率从下次有效结算起使用。
+- 新旧版本参数长度相同。玩家端和管理台通过 `staminaVersion() == 5` 核对语义。[玩家端](../../frontend/ver-005/game/vitality.mjs)与 [Dashboard](../../tools/ver-005/toolbox/vitality-rules.mjs)使用同一套阈值，工具箱经济草稿分版本保存。只有本轮货币政策合约的所有者可提交调参。以成功交易所在区块的时间为界，之前按旧值，之后立即按新值计算。离线、清醒或正在睡眠的钱包无需操作。未启动的钱包不补扣。
+- 只有计时相关参数改变才记录新时段。读取与写入按钱包上次结算后经历的变更逐段计算，保留未扣满 0.01 点的饱腹消耗。降低上限立即截断，调高上限或自然消耗下限不会凭空补点。睡眠沿用入睡时的房型，以新倍率更新回满时间。
 - 清醒时间按饱腹度分段，离线多久都不按秒循环。剩余耐力保留小数精度。睡满时 `sleeping=true` 且 `fullAt=0`。交易失败时整笔回滚，已睡时间、工具、耐力和饱腹度均不会被该操作改变。
 - 以 [Ver. 004 RC7 源码](https://github.com/kKAqua/Blockshire/tree/22c36e298df7237c8843afcfc8da5415af25ca4a)为基线。运行 `node scripts/ver-005/check.mjs` 在临时目录组装本次涉及的模块，比对 42 项默认值，运行玩家端、Editor、Dashboard 和 Foundry 测试。使用与仓库一致的 Node.js、npm、Foundry 和 Solidity 0.8.30。无需钱包或 RPC。
-- [自动测试](../../.github/workflows/ver-005-stamina.yml)另取[固定版浇水合约](https://github.com/kKAqua/Blockshire/blob/c56072f66dc275fec0050a25bc5b3ae371c0fbf4/contracts/ver-005/src/Cropland.sol)与本版耐力一起测试。覆盖重复浇水、同批重复地块、成功浇水的水量、耐力和唤醒状态。此项只在临时测试目录合并两个功能。
+- [自动测试](../../.github/workflows/ver-005-stamina.yml)在临时目录组装同一版 005 的浇水、装配与耐力合约。覆盖重复浇水、同批重复地块、成功浇水的水量、耐力和唤醒状态。同时验证离线跨多次调参、同秒修改、睡眠和下一次劳动的扣费。
 - 这些测试只覆盖当前改动。正式发布需生成新轮次的完整部署包、核验合约与地址后再绑定玩家端，旧轮次的清单和页面保持独立。

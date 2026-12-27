@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="nft-library"></a>
 ## Shared NFT designs and individual tokens
@@ -14,6 +14,19 @@ NFT Studio and Editor export the design template JSON and item PNG using the sam
 Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
 
 Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
+
+<a id="v005-vitality"></a>
+## Ver. 005 · When stamina and satiety changes take effect
+
+[中文](MECHANICS.zh-CN.md#v005-vitality) · [Defaults and tests in Chinese](ver-005/STAMINA.zh-CN.md)
+
+**Ver. 005 candidate, not yet deployed.** The timestamp of the block containing a successful admin update separates the two periods. Old rules apply before that instant and new rules apply from it onward. All wallets whose clocks have started switch together, including offline players and sleepers. Players need no work, meal, wake-up or signature. Unstarted wallets owe no past consumption. Live Ver. 004 keeps its existing settlement rules.
+
+For example, start at 100 satiety without working or eating. After half a real hour at 0.5 points per hour, the owner changes the rate to 20 per hour with a floor of 40. Half an hour later satiety is **89.75**. The two periods cost 0.25 and 10 points. This example illustrates timing only. Ver. 005 defaults stay unchanged.
+
+- Each interval uses its own rates, hunger thresholds and multipliers, carrying fractional consumption forward. Sleep continues and the time to full updates using the new speed for the original house design. A lower cap clips excess points. Raising a cap or the passive floor grants no points.
+- Only the owner of the round’s monetary policy contract can call `setVitalityRules` with the current revision and pay network gas. Failed transactions leave the rules unchanged. Work and food use the terms in effect at execution. Public reads require no signature and expose the queried wallet address to the RPC provider.
+- The player reads status and rates at the same block. Local Editor previews switch at the Dashboard save time. Drafts have no effect on chain. Activation requires new contracts and a compatible client.
 
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC task rewards

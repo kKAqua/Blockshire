@@ -33,25 +33,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Read the Ver. 005 moisture window candidate for integration only
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-          ref: c56072f66dc275fec0050a25bc5b3ae371c0fbf4
-          path: water-candidate
-          sparse-checkout: contracts/ver-005/src
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
         with:
           version: v1.11.0
           cache: false
       - name: Confirm rejected watering never wakes or charges the player
         run: |
-          stage="$(mktemp -d)"
-          cp -R contracts/ver-004/{src,test,scripts,package*.json,foundry.toml} "$stage/"
-          cp water-candidate/contracts/ver-005/src/Cropland.sol "$stage/src/"
-          cp contracts/ver-005/src/{IVitality,Vitality}.sol "$stage/src/"
-          cp contracts/ver-005/integration/watering/WaterStamina.t.sol "$stage/test/economy/"
-          cd "$stage"
+          # Use the same roster, house IDs, watering rules and clocks as the player.
+          stage="$(node scripts/ver-005/stage.mjs)"
+          cd "$stage/contracts/ver-005"
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/vrf-deps.mjs
           forge test --match-contract '^WaterStaminaTest$' -vvv

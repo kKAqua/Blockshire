@@ -36,6 +36,11 @@ abstract contract Vitality is IVitality {
     IVitalLedger private immutable ledger = IVitalLedger(msg.sender);
     IVitalHome private immutable residence;
     uint64 private revision = 1;
+    // Each closed interval preserves only the clock settings in their public
+    // positions. An unrelated edit (e.g. a recipe) needs no extra interval.
+    uint64 private clockId = 1;
+    struct Window { uint64 end; uint32[42] terms; }
+    mapping(uint64 => Window) private history;
     // [0..3] caps & real seconds per point (awake drain, bed gain), [4..6] house rates,
     // [7..10] thresholds, [11..14] wear discount, fatigue surcharge, hungry & empty drain bps,
     // [15..20] action costs (hundredths), [21] hunger bps,
@@ -49,17 +54,10 @@ abstract contract Vitality is IVitality {
         uint64 energy;
         uint32 food;
         uint64 timestamp;
-        uint32 factor;
-        uint32 secondsPerPoint;
-        uint32 ceiling;
+        uint64 clock; // zero until this wallet actually starts
+        uint16 remainder; // numerator modulo 3600, in hundredths of a point
+        uint8 bed; // zero awake, otherwise the house design's rule index (4..6)
         uint256 house;
-        uint32 loss;
-        uint32 floor;
-        uint32 hungry;
-        uint32 hungryRate;
-        uint32 empty;
-        uint32 remainder;
-        bool resting;
     }
     mapping(address => State) private players;
 
@@ -96,7 +94,10 @@ abstract contract Vitality is IVitality {
             hex"00070003001000080044000c0022000f00640014"
             hex"00320014";
         for(uint256 i;i<42;++i) {
-            rules[i]=uint32(uint8(initial[2*i]))*256+uint8(initial[2*i+1]);
+            // Read the word ending at this two-byte entry, including for i=0.
+            uint256 word;
+            assembly ("memory-safe") { word := mload(add(initial,mul(add(i,1),2))) }
+            rules[i]=uint16(word);
         }
     }
 
@@ -126,102 +127,105 @@ abstract contract Vitality is IVitality {
             uint256 k=30+2*i;
             if(v[k]!=rules[k] || v[k+1]!=rules[k+1]) _mealRevised(i);
         }
+        // Time-based terms: indices 0..6, 10, 13, 14, 40 and 41.
+        bytes12 keys=hex"000102030405060a0d0e2829";
+        for(uint256 i;i<keys.length;++i) {
+            uint8 k=uint8(keys[i]);
+            if(v[k]==rules[k]) continue;
+            Window storage old=history[clockId++];
+            old.end=uint64(block.timestamp);
+            for(uint256 j;j<keys.length;++j) {
+                uint8 key=uint8(keys[j]);
+                old.terms[key]=rules[key];
+            }
+            break;
+        }
         rules=v;
         emit VitalityChanged(++revision);
     }
 
-    // Snapshot each interval, including the threshold and drain rates. Frequent
-    // actions preserve the unbilled fraction of a hundredth (denominator 3600).
-    function _checkpoint(State memory s) private view {
-        // The administrator caps floor and hunger at 1000 whole points. Actual
-        // food is therefore bounded by 100,000 hundredths of a point.
-        unchecked {
-            s.timestamp=uint64(block.timestamp);
-            s.ceiling=rules[0];
-            s.loss=rules[40];
-            s.floor=rules[41]*100;
-            s.hungry=rules[10]*100;
-            s.hungryRate=rules[13];
-            s.empty=rules[14];
-            if(s.food<=s.floor) s.remainder=0;
-        }
-    }
-
-    // Integer real seconds spent at or above a threshold. The second completing
-    // a debit still drains stamina at its opening rate.
-    function _above(State memory s,uint256 threshold,uint256 elapsed) private pure returns(uint256) {
+    // Count seconds at the opening rate, including the second crossing a threshold.
+    function _above(State memory s,uint256 threshold,uint256 elapsed,uint256 loss,uint256 floor)
+        private pure returns(uint256)
+    {
         if(s.food<threshold) return 0;
-        if(s.loss==0 || s.floor>=threshold) return elapsed;
-        // Food is bounded by 100,000 and the carry is below 3600. At
-        // least one unit of numerator remains after subtracting it.
+        if(loss==0 || floor>=threshold) return elapsed;
         unchecked {
-            return Math.min(elapsed,Math.ceilDiv((s.food-threshold+1)*3600-s.remainder,s.loss));
+            return Math.min(elapsed,Math.ceilDiv((s.food-threshold+1)*3600-s.remainder,loss));
         }
     }
 
-    function _progress(State memory s,uint256 elapsed) private pure returns(uint256 weighted) {
-        if(s.resting) weighted=elapsed*s.factor;
-        else {
-            uint256 fed=_above(s,s.hungry,elapsed);
-            uint256 nonempty=_above(s,1,elapsed);
-            weighted=fed*10000+(nonempty-fed)*s.hungryRate+(elapsed-nonempty)*s.empty;
-        }
-        if(s.food>s.floor && s.loss!=0) {
-            uint256 accrued=elapsed*s.loss+s.remainder;
-            uint256 charge=accrued/3600;
-            if(charge>=s.food-s.floor) {
-                s.food=s.floor;
+    function _advance(State memory s,uint32[42] storage r,uint256 end) private view returns(uint256 fullAt) {
+        // Ordered block times, <=1000 points, <=50,000 bps and <3600 carry.
+        // Even uint64.max seconds * 50,000 * POINT fits in uint256.
+        unchecked {
+            uint256 elapsed=end-s.timestamp;
+            uint256 cap=uint256(r[0])*POINT;
+            uint32 maxFood=r[1]*100;
+            uint32 floor=r[41]*100;
+            uint256 loss=r[40];
+            // Apply caps at the start of each interval, even a zero-length one.
+            // A higher floor never feeds a wallet already below it.
+            if(s.food>maxFood) {
+                s.food=maxFood;
                 s.remainder=0;
-            } else {
-                s.food-=uint32(charge);
-                s.remainder=uint32(accrued%3600);
             }
+            if(s.food<=floor) s.remainder=0;
+            uint256 e=Math.min(s.energy,cap);
+            if(s.bed!=0) {
+                uint256 speed=POINT*r[s.bed];
+                uint256 interval=10000*uint256(r[3]);
+                uint256 gain=elapsed*speed/interval;
+                if(e+gain<cap) {
+                    fullAt=s.timestamp+Math.ceilDiv((cap-e)*interval,speed);
+                }
+                e=Math.min(cap,e+gain);
+            } else {
+                uint256 fed=_above(s,r[10]*100,elapsed,loss,floor);
+                uint256 nonempty=_above(s,1,elapsed,loss,floor);
+                uint256 weighted=fed*10000+(nonempty-fed)*r[13]+(elapsed-nonempty)*r[14];
+                uint256 delta=weighted*POINT/(10000*uint256(r[2]));
+                e=delta>=e ? 0 : e-delta;
+            }
+            s.energy=uint64(e);
+            if(s.food>floor) {
+                uint256 accrued=elapsed*loss+s.remainder;
+                if(accrued/3600>=s.food-floor) {
+                    s.food=floor;
+                    s.remainder=0;
+                } else {
+                    s.food-=uint32(accrued/3600);
+                    s.remainder=uint16(accrued%3600);
+                }
+            }
+            s.timestamp=uint64(end);
         }
     }
 
+    // Reads and writes run the same timeline. The last player action already
+    // settled all earlier windows. Never iterate over players or elapsed ticks.
     function _project(address player) private view returns(State memory s,uint256 fullAt) {
         s=players[player];
-        uint256 cap;
-        uint256 maxFood;
-        unchecked {
-            // 1000 points max.
-            cap=uint256(rules[0])*POINT;
-            maxFood=uint256(rules[1])*100;
-        }
-        if(s.secondsPerPoint==0) {
-            s.energy=uint64(cap);
-            s.food=uint32(maxFood);
+        if(s.clock==0) {
+            unchecked {
+                s.energy=uint64(uint256(rules[0])*POINT);
+                s.food=rules[1]*100;
+                s.timestamp=uint64(block.timestamp);
+            }
             return (s,0);
         }
-        // Changes never reprice elapsed time or award a retroactive increase in capacity.
-        uint256 ceiling=Math.min(cap,uint256(s.ceiling)*POINT);
-        uint256 interval=10000*uint256(s.secondsPerPoint);
-        uint256 weighted=_progress(s,block.timestamp-s.timestamp);
-        if(s.food>maxFood) {
-            s.food=uint32(maxFood);
-            s.remainder=0;
+        while(s.clock<clockId) {
+            Window storage old=history[s.clock++];
+            _advance(s,old.terms,old.end);
         }
-        // Never create a debt. Apply the old interval before a change in capacity.
-        uint256 delta=weighted*POINT/interval;
-        uint256 e=s.energy;
-        if(s.resting) {
-            // A full bed remains occupied until an explicit wake or an interrupt.
-            // Returning after a night away must not accrue a second, awake interval.
-            if(e+delta<ceiling) {
-                fullAt=s.timestamp+Math.ceilDiv((ceiling-e)*interval,POINT*s.factor);
-            }
-            e+=delta;
-        } else {
-            e=delta>=e ? 0 : e-delta;
-        }
-        s.energy=uint64(Math.min(ceiling,e));
+        fullAt=_advance(s,rules,block.timestamp);
     }
 
     function vitals(address player) external view returns(
         uint256 stamina,uint256 satiety,bool sleeping,uint256 fullAt,uint256 house,uint64 rulesRevision
     ) {
         (State memory s,uint256 end)=_project(player);
-        return (s.energy/SCALE,s.food,s.resting,end,s.house,revision);
+        return (s.energy/SCALE,s.food,s.bed!=0,end,s.house,revision);
     }
 
     // Kept for ABI compatibility. recoveryBps scales the active mode: awake
@@ -230,17 +234,16 @@ abstract contract Vitality is IVitality {
         bool started,uint32 perHour,uint32 floor,uint32 recoveryBps,uint32 secondsPerPoint
     ) {
         (State memory s,)=_project(player);
-        if(s.secondsPerPoint==0) return (false,rules[40],rules[41],10000,rules[2]);
-        uint32 rate=s.resting ? s.factor : s.food==0 ? s.empty : s.food<s.hungry ? s.hungryRate : 10000;
-        return (true,s.loss,s.floor/100,rate,s.secondsPerPoint);
+        uint32 rate=s.bed!=0 ? rules[s.bed] : s.food==0 ? rules[14] : s.food<rules[10]*100 ? rules[13] : 10000;
+        return (s.clock!=0,rules[40],rules[41],rate,s.bed!=0 ? rules[3] : rules[2]);
     }
 
     function _save(address player,State memory s) private {
-        if(s.resting) emit Rested(player,s.house,false);
+        if(s.bed!=0) emit Rested(player,s.house,false);
         s.house=0;
-        s.resting=false;
-        s.secondsPerPoint=rules[2];
-        _checkpoint(s);
+        s.bed=0;
+        s.clock=clockId;
+        if(s.food<=rules[41]*100) s.remainder=0;
         players[player]=s;
     }
 
@@ -253,20 +256,18 @@ abstract contract Vitality is IVitality {
         IVitalRoster roster=residence.farmRoster();
         (bool bound,)=roster.assignment(msg.sender,1,house);
         (State memory s,)=_project(msg.sender);
-        if(!bound || !roster.hasBed(house) || s.resting) revert InvalidRest();
-        _checkpoint(s);
-        s.resting=true;
+        if(!bound || !roster.hasBed(house) || s.bed!=0) revert InvalidRest();
+        s.clock=clockId;
         s.house=house;
         uint32 design=residence.houses().designOf(house);
-        s.factor=rules[design<3 ? 4+design : 4];
-        s.secondsPerPoint=rules[3];
+        s.bed=design<3 ? uint8(4+design) : 4;
         players[msg.sender]=s;
         emit Rested(msg.sender,house,true);
     }
 
     function wake() external {
         (State memory s,)=_project(msg.sender);
-        if(!s.resting) revert InvalidRest();
+        if(s.bed==0) revert InvalidRest();
         _save(msg.sender,s);
     }
 
@@ -276,7 +277,7 @@ abstract contract Vitality is IVitality {
         // Only FarmRoster.checkpointCharacter sends the sentinel. The first
         // equip starts both clocks in that transaction. Swapping is not a refill.
         bool character=house==type(uint256).max;
-        if((character && prior.secondsPerPoint==0) || (prior.resting && (character || house==prior.house))) {
+        if((character && prior.clock==0) || (prior.bed!=0 && (character || house==prior.house))) {
             (State memory s,)=_project(player);
             _save(player,s);
         }

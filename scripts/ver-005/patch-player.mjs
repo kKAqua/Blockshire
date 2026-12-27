@@ -82,10 +82,21 @@ export function patchPlayer(root){
     ["for(const line of plan.discardItems)","for(const line of plan.discardItems||plan.saleLines)"]
   ])
   edit('game/practice.mjs',[
+    // The bridge timestamps saves in milliseconds. A hidden Editor may get
+    // the notification later. Never advance a preview past the local clock.
+    ['const syncMarket=()=>{','const syncMarket=at=>{'],
+    ["if(event.topic==='economy')syncMarket()","if(event.topic==='economy')syncMarket(event.at)"],
+    ['refreshVitals(s.vitals,plan?.vitality)',
+     'refreshVitals(s.vitals,plan?.vitality,amount(at)?Math.floor(Math.min(at,Date.now())/1000):undefined)'],
     ['if(s.character!==id&&s.vitals.sleeping)wakeUp(s.vitals)',
      'if((id!=null&&s.vitals.fresh)||(s.character!==id&&s.vitals.sleeping))wakeUp(s.vitals)']
   ])
+  edit('tests/expansion.test.mjs',[
+    ['ctx.c.Village={vitalityRules:()=>','ctx.c.Village={staminaVersion:()=>5n,vitalityRules:()=>'],
+    ['satietyClock:()=>[true,50n,20n,10000n,360n]','satietyClock:()=>[true,50n,20n,10000n,90n]']
+  ])
   edit('tests/beer.test.mjs',[
+    ['satietyClock:()=>[true,50n,20n,10000n,360n]','satietyClock:()=>[true,50n,20n,10000n,90n]'],
     ['      vitalityRules:()=>','      staminaVersion:()=>5n,\n      vitalityRules:()=>']
   ])
   edit('tests/tavern.test.mjs',[

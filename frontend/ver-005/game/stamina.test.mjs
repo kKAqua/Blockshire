@@ -34,9 +34,9 @@ test('A full sleeper stays asleep for a week. Actions wake and restart the awake
   replenish(v,4,1,week)
   assert.deepEqual([v.sleeping,v.stamina,v.satiety],[false,10000,2700])
 })
-test('Sleep rounds up only the last fractional second. Revised terms apply after the next action.',()=>{
+test('Sleep rounds up only the last fractional second. New awake terms start at the revision.',()=>{
   const v=equipped()
-  refreshVitals(v,r.with(2,180))
+  refreshVitals(v,r.with(2,180),1800)
   assert.equal(projected(v,1800).stamina,8000)
   rest(v,0,1800)
   assert.equal(v.fullAt,2040)

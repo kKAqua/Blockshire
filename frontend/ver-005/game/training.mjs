@@ -447,7 +447,6 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         const v=s.vitals
         wakeUp(v)
         v.stamina=v.satiety=v.carry=v.foodCarry=0
-        v.speed=v.rules[14]
         repaint()
         open('vitals',{},'Editor preview · Rest or eat to recover.')
       }:null

@@ -178,18 +178,125 @@ contract AwakeDrainTest {
         _expect(796, 9780, false, 0);
     }
 
-    function testSnapshotRateAndCarryAcrossRevision() public {
+    function testChangeSplitsElapsedTimeAndCarriesFractionsThroughNextAction() public {
         game.work(address(this), 0, 100);
         (uint32[42] memory r, uint64 rev) = game.vitalityRules();
         vm.warp(T + 60);
         r[2] = 45;
         r[40] = 100;
         game.setVitalityRules(r, rev);
+        _expect(9783, 9910, false, 0);
+        (bool started,uint32 loss,,uint32 rate,uint32 period) = game.satietyClock(address(this));
+        require(started && loss == 100 && rate == 10000 && period == 45);
         vm.warp(T + 180);
-        _expect(9650, 9908, false, 0);
+        // Food debit is floor((60 * 50 + 120 * 100) / 3600) = 4, not 0 + 3.
+        _expect(9516, 9906, false, 0);
         game.work(address(this), 1, 100);
         vm.warp(T + 270);
-        _expect(9390, 9869, false, 0);
+        _expect(9256, 9868, false, 0);
+    }
+
+    function testOfflineWalletsSwitchTogetherWithoutStartingUnusedWallets() public {
+        address other = address(0xB0B);
+        address unused = address(0xCAFE);
+        game.interrupt(address(this), type(uint256).max);
+        vm.warp(T + 900);
+        game.interrupt(other, type(uint256).max);
+        vm.warp(T + 1800);
+        (uint32[42] memory r, uint64 rev) = game.vitalityRules();
+        r[2] = 180;
+        r[40] = 2000;
+        r[41] = 40;
+        game.setVitalityRules(r, rev);
+        vm.warp(T + 3600);
+        _expect(7000, 8975, false, 0);
+        vm.warp(T + 5400);
+        _expect(6000, 7975, false, 0);
+        (uint256 e,uint256 f,,,,uint64 current) = game.vitals(other);
+        require(e == 7000 && f == 7988 && current == rev + 1);
+        (bool started,uint32 loss,uint32 minimum,,uint32 period) = game.satietyClock(unused);
+        require(!started && loss == 2000 && minimum == 40 && period == 180);
+        vm.warp(T + 1 days);
+        _expect(0, 4000, false, 0);
+        game.interrupt(unused, type(uint256).max);
+        (e,f,,,,) = game.vitals(unused);
+        require(e == 10000 && f == 10000);
+    }
+
+    function testMultipleRevisionsAndZeroDurationInterval() public {
+        game.interrupt(address(this), type(uint256).max);
+        (uint32[42] memory r, uint64 rev) = game.vitalityRules();
+        vm.warp(T + 90);
+        r[2] = 30;
+        r[40] = 3600;
+        game.setVitalityRules(r, rev);
+        vm.warp(T + 150);
+        r[2] = 15;
+        r[40] = 7200;
+        game.setVitalityRules(r, rev + 1);
+        r[2] = 45;
+        r[40] = 1800;
+        game.setVitalityRules(r, rev + 2);
+        vm.warp(T + 240);
+        vm.expectRevert(Vitality.StaleVitality.selector);
+        game.setVitalityRules(r, rev + 2);
+        // 90/90 + 60/30 + 0/15 + 90/45 stamina, 1 + 60 + 0 + 45 food hundredths.
+        _expect(9500, 9894, false, 0);
+    }
+
+    function testSleepingWalletUsesNewDesignMultiplierAndFullTimeImmediately() public {
+        game.work(address(this), 0, 100);
+        game.sleep(5, 1); // Token 5 uses the treehouse multiplier.
+        (uint32[42] memory r, uint64 rev) = game.vitalityRules();
+        vm.warp(T + 6);
+        _expect(9925, 9910, true, T + 12);
+        r[3] = 24;
+        r[6] = 20000;
+        r[40] = 3600;
+        game.setVitalityRules(r, rev);
+        _expect(9925, 9910, true, T + 15);
+        (,,,uint32 rate,uint32 period) = game.satietyClock(address(this));
+        require(rate == 20000 && period == 24);
+        vm.warp(T + 9);
+        _expect(9950, 9907, true, T + 15);
+        vm.warp(T + 16);
+        _expect(10000, 9900, true, 0);
+        game.wake();
+        vm.warp(T + 106);
+        _expect(9900, 9810, false, 0);
+    }
+
+    function testThresholdChangeAffectsOnlyTheNewInterval() public {
+        game.work(address(this), 0, 100);
+        (uint32[42] memory r, uint64 rev) = game.vitalityRules();
+        vm.warp(T + 90);
+        r[10] = 100;
+        r[13] = 20000;
+        r[14] = 25000;
+        r[40] = 0;
+        game.setVitalityRules(r, rev);
+        (,,,uint32 rate,) = game.satietyClock(address(this));
+        require(rate == 20000);
+        vm.warp(T + 180);
+        r[10] = 90;
+        game.setVitalityRules(r, rev + 1);
+        vm.warp(T + 270);
+        _expect(9450, 9909, false, 0);
+    }
+
+    function testTemporaryLowerCapsApplyEvenIfOfflineUntilRaisedAgain() public {
+        game.interrupt(address(this), type(uint256).max);
+        (uint32[42] memory r, uint64 rev) = game.vitalityRules();
+        vm.warp(T + 90);
+        r[0] = 90;
+        r[1] = 80;
+        game.setVitalityRules(r, rev);
+        vm.warp(T + 180);
+        r[0] = 100;
+        r[1] = 100;
+        game.setVitalityRules(r, rev + 1);
+        vm.warp(T + 270);
+        _expect(8800, 7998, false, 0);
     }
 
     function testAWholeIntervalCrossesBothHungerThresholds() public {

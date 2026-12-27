@@ -76,7 +76,7 @@ export function staminaNote(v,house,bed,now=nowSeconds()){
     const time=v.fullAt?'Full in '+duration(Math.max(0,v.fullAt-now))+'.':'Fully rested.'
     return (v.houseDesign==null?'House #'+v.house:roomName(v.houseDesign))+' · '+time+' You stay asleep until you wake up or act.'
   }
-  const r=v.rules,base=3600*condition(v).rate/(10000*(v.period??r[2]))
+  const r=v.rules,base=3600*condition(v).rate/(10000*r[2])
   const awake=v.fresh?'Equip a character to start the clock.':v.stamina===0?
     'Exhausted. Sleep or eat to recover.':'Awake · −'+show(base)+' stamina per real hour.'
   if(!bed)return awake+' Place a bed in this bedroom to sleep.'
@@ -146,8 +146,6 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
   const forecast=make(learn,'p',awayPreview(v),'study-note')
   forecast.hidden=!forecast.textContent
   make(learn,'p','Your wallet shares both bars across all characters and farms. Swapping equipment never refills them. Work costs extra stamina and can drain satiety to zero. Sleeping stops stamina loss, even at full stamina.','muted')
-  const {floor,perHour}=appetite(v)
-  if(floor!==r[41]||perHour!==r[40])make(learn,'p','After your next action, satiety will drop by '+show(r[40]/100)+' per real hour down to '+r[41]+'.','muted')
   const acts=['Plant','Water each plot','Harvest or clear','Feed by hand','Fill a trough','Open a plot or pen']
   acts.forEach((label,i)=>{
     const cost=r[i+15]
@@ -163,7 +161,7 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
     forecast.textContent=awayPreview(next)
     forecast.hidden=!forecast.textContent
     if(text.className!=='warn')text.textContent=staminaNote(next,house,bed)
-    if(!pending&&(next.fresh!==v.fresh||appetite(next).perHour!==perHour||appetite(next).floor!==floor||
+    if(!pending&&(next.revision!==v.revision||next.fresh!==v.fresh||
       current.energy!==st.energy||current.hunger!==st.hunger||current.rate!==st.rate||next.sleeping!==asleep||
       limits.some((max,i)=>max!==Math.min(Number(stock(i)),usefulUnits(next,i)))||
       (next.stamina===100*r[0])!==(v.stamina===100*r[0])))return true

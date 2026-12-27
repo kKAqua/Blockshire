@@ -68,14 +68,17 @@ test('Real seconds drain stamina at the active hunger rate. Sleep continues at f
 test('Changing speed and caps never reprices an active interval or refills it retrospectively',()=>{
   const v=player(0,0)
   rest(v,1,100,1)
-  const next=[...rules]
-  next[0]=120;next[3]=1
-  refreshVitals(v,next)
-  assert.equal(projected(v,148).stamina,500)
-  assert.equal(projected(v,5000).stamina,10000)
-  wakeUp(v,5000)
-  rest(v,0,5000)
-  assert.equal(projected(v,5020).stamina,12000)
+  const next=rules.with(0,120).with(3,2).with(5,20000)
+  refreshVitals(v,next,148)
+  // 48 s under the old bed multiplier = 5 points. Then +1/s in this house.
+  assert.deepEqual([v.stamina,v.fullAt,v.sleeping,v.house],[500,263,true,1])
+  assert.equal(projected(v,149).stamina,600)
+  assert.equal(projected(v,263).stamina,12000)
+  refreshVitals(v,next.with(0,90),300)
+  assert.deepEqual([v.stamina,v.fullAt,v.sleeping],[9000,0,true])
+  refreshVitals(v,next,330)
+  assert.deepEqual([v.stamina,v.fullAt,v.sleeping],[9000,360,true])
+  assert.equal(projected(v,360).stamina,12000)
 })
 
 test('Food burns only positive useful units. No extra treasury transfers, grants, or market stock changes.',()=>{
@@ -136,7 +139,7 @@ test('Dashboard restoration changes invalidate pending meals. A new meal wakes, 
   assert.equal(s.vitals.rules[30],42)
   assert.throws(()=>purchaseMeal(s,shown,100),/changed/)
   s.vitals=player(0,0)
-  refreshVitals(s.vitals,plan.vitality)
+  refreshVitals(s.vitals,plan.vitality,100)
   rest(s.vitals,1,100)
   purchaseMeal(s,mealQuote(s.market,0,100),100)
   assert.deepEqual([s.vitals.satiety,s.vitals.stamina,s.vitals.sleeping,s.market.mealsSold],[4200,300,false,1])
@@ -160,13 +163,20 @@ test('Overlay is limited to the equipped bedroom. Original authored links and vi
 })
 
 test('Wallet reads at one height, checks the stamina version, and rejects a mixed or invalid status snapshot',async()=>{
-  const at={blockTag:17}
-  const v={staminaVersion:arg=>{assert.equal(arg,at);return 5n},vitalityRules:arg=>{assert.equal(arg,at);return [rules.map(BigInt),2n]},
+  const at={blockTag:17},latest=rules.with(40,42).with(41,12).with(3,60)
+  const v={staminaVersion:arg=>{assert.equal(arg,at);return 5n},vitalityRules:arg=>{assert.equal(arg,at);return [latest.map(BigInt),2n]},
     satietyClock:(account,arg)=>{assert.equal(arg,at);assert.equal(account,'me');return [true,42n,12n,12500n,60n]},
     vitals:(account,arg)=>{assert.equal(arg,at);return [500n,1000n,true,200n,0n,2n]}}
   const live=await readVitals({Village:v},'me',at)
   assert.equal(live.house,0)
   assert.deepEqual([live.clock.perHour,live.clock.floor,live.currentRate,live.period],[42,12,12500,60])
+  const active=v.satietyClock
+  for(const stale of [[true,50n,12n,12500n,60n],[true,42n,20n,12500n,60n],
+    [true,42n,12n,12500n,12n],[true,42n,12n,11000n,60n]]){
+    v.satietyClock=()=>stale
+    await assert.rejects(readVitals({Village:v},'me',at))
+  }
+  v.satietyClock=active
   assert.equal(await readVitals({},'me',at),null)
   v.vitals=()=>[500n,1000n,true,200n,0n,1n]
   await assert.rejects(readVitals({Village:v},'me',at))
@@ -287,25 +297,47 @@ test('Sleeping and waking preserve the food clock, including time after stamina 
   assert.equal(projected(v,7300).satiety,2910)
 })
 
-test('Admin changes apply at the next checkpoint. Existing rates, floors and drain bands remain intact.',()=>{
-  const prev=rules.with(40,50).with(41,20).with(21,0)
+test('Idle wallets switch awake drain, satiety loss, floor and hunger threshold at each revision',()=>{
   const v=player(10000,2500,0)
-  v.rules=prev
-  const next=prev.with(40,200).with(41,0).with(10,15).with(2,180)
-  refreshVitals(v,next)
-  assert.equal(projected(v,3600).satiety,2450)
-  assert.equal(projected(v,3600).stamina,5000)
-  assert.equal(projected(v,36000).satiety,2000)
-  const after=effort(v,'water',3600)
-  assert.equal(projected(after,7200).satiety,2250)
-  assert.equal(projected(after,7200).stamina,2940)
-  assert.match(satietyNote(v),/0.5 per real hour/)
-  assert.match(satietyNote(after),/2 per real hour/)
-  const capped=player(10,10000,0)
-  capped.rules=prev
-  refreshVitals(capped,next.with(1,50))
-  assert.equal(projected(capped,3601).satiety,5000)
-  assert.equal(projected(capped,3601).foodCarry,0)
+  const next=rules.with(40,200).with(41,0).with(10,15).with(2,180)
+  refreshVitals(v,next,3600)
+  assert.deepEqual([v.stamina,v.satiety,v.revision],[5000,2450,2])
+  assert.match(satietyNote(v),/2 per real hour/)
+  assert.deepEqual([projected(v,7200).stamina,projected(v,7200).satiety],[3000,2250])
+  refreshVitals(v,next.with(40,2000).with(41,40).with(10,30),7200)
+  // Raising the floor does not feed a hungry wallet.
+  assert.deepEqual([projected(v,10800).stamina,projected(v,10800).satiety],[500,2250])
+  const after=effort(v,'water',10800)
+  assert.deepEqual([after.stamina,after.satiety],[428,2214])
+  assert.equal(projected(after,10800).stamina,428)
+})
+
+test('A revision carries partial debits, clamps limits and never starts a new wallet',()=>{
+  const idle=newVitals(rules,0),next=rules.with(40,100).with(1,80)
+  refreshVitals(idle,next,3600)
+  const away=projected(idle,7200)
+  assert.deepEqual([away.fresh,away.stamina,away.satiety],[true,10000,8000])
+  const v=player(10000,7500,0)
+  refreshVitals(v,next,70)
+  assert.equal(v.foodCarry,3500)
+  assert.equal(projected(v,71).satiety,7499)
+  refreshVitals(v,next.with(1,50),72)
+  assert.deepEqual([v.satiety,v.foodCarry],[5000,0])
+  refreshVitals(v,next.with(40,200),72)
+  assert.equal(projected(v,90).satiety,4999)
+})
+
+test('Editor uses the Dashboard save time even when the change notification arrives later',async()=>{
+  const s=funded(true),plan={vitality:[...rules]}
+  s.vitals=player(10000,10000,0)
+  let event
+  const detach=watchPracticeRules(s,{read:topic=>topic==='economy'?plan:null,on:fn=>{event=fn}},()=>{})
+  await Promise.resolve()
+  plan.vitality[40]=2000
+  event({topic:'economy',at:1800_250})
+  assert.equal(s.vitals.at,1800)
+  assert.equal(projected(s.vitals,3600).satiety,8975)
+  detach()
 })
 
 test('Editor discards old recovery drafts. Old chain ABIs cannot supply new terms.',async()=>{
@@ -344,6 +376,14 @@ test('Character status shows losses, offers sleep even at full stamina and keeps
   globalThis.document={createElement:tag=>new Element(tag)}
   try{
     const v=player(10000),sent=[]
+    // A change to the period alone updates the open panel and replaces
+    // controls bound to the previous revision, even if both bars look full.
+    const host=new Element('main')
+    const update=statusPanel(host,{v,house:0,sceneId:roomId(0),rows:[],stock:()=>0})
+    const revised={...v,rules:rules.with(2,180),revision:v.revision+1}
+    assert.equal(update(revised),true)
+    assert.match(host.querySelector('.study-note').textContent,/−20 stamina/)
+    assert.ok(host.querySelectorAll('p').every(el=>!/next action/.test(el.textContent)))
     const render=bed=>{
       const host=new Element('main')
       statusPanel(host,{v,house:0,sceneId:roomId(0),rows:[],bed,stock:()=>0,submit:method=>sent.push(method)})
