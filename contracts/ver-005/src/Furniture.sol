@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {StudioPortrait} from "./StudioPortrait.sol";
+import {SaleZone} from "./SaleZone.sol";
 import {StudioArt} from "./StudioArt.sol";
+import {SaleBundle} from "./SaleBundle.sol";
 import {ShopCollection} from "./ShopCollection.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -11,17 +14,37 @@ interface IFurnishedHouses {
     function furniture() external view returns (address);
     function interiorChanged(uint256 id) external;
 }
-interface IRoomGame { function homestead() external view returns (IRoomHome); }
+interface IRoomActors { function wardrobe() external view returns (address); }
+interface IRoomGame {
+    function characters() external view returns (IRoomActors);
+    function homestead() external view returns (IRoomHome); }
 interface IRoomHome { function farmRoster() external view returns (IRoomRoster); }
 interface IRoomRoster { function bedRemoved(address owner, uint256 house) external; }
 
 /// A room belongs to a full house token, never to its design or the editor session.
 /// A placed copy remains in its owner's ERC-1155 balance. Only the house hook
-/// may move reserved copies and only the bound subset travels with the house.
-contract Furniture is ShopCollection {
+/// may move reserved copies and all saved placements travel with the house.
+contract Furniture is SaleBundle {
     string public constant name = "BlockShire Furniture";
     string public constant symbol = "BSFUR";
     IFurnishedHouses public houses;
+    // Split creation bytecode across the two existing deployment transactions.
+    StudioPortrait public portraits = new StudioPortrait();
+    SaleZone public saleZone;
+
+    function installAtlas(bytes calldata data) external {
+        if (!_linked() || msg.sender != IRoomGame(address(game)).characters().wardrobe()) revert Unauthorized();
+        portraits.install(data);
+    }
+
+    function _collection() internal view override returns (address) { return address(houses); }
+    function _notify(uint256 id) internal override { houses.interiorChanged(id); }
+
+    function saleDigest(uint256 id) public view override returns (bytes32) {
+        (, uint32[] memory props) = layout(id);
+        if (props.length == 0) return 0;
+        return keccak256(abi.encode(block.chainid, address(this), id, props));
+    }
 
     // Bits 0..7 design (token - 1000), 8..17 X, 18..25 Y, 26 rear,
     // 27..29 room, 30 side, 31 bound. Eight placements per storage word.
@@ -38,6 +61,7 @@ contract Furniture is ShopCollection {
 
     constructor(address collection, address round) ShopCollection(round) {
         houses = IFurnishedHouses(collection);
+        saleZone = new SaleZone(round);
     }
 
     function _linked() internal view override returns (bool) {
@@ -121,19 +145,23 @@ contract Furniture is ShopCollection {
         for (uint256 i; i < props.length; ++i) --worn[player][1000 + uint256(uint8(props[i]))];
     }
 
-    /// Replace every room atomically. Unbinding changes one bit, not custody.
+    /// Replace every room atomically. Every saved placement is bound, even for legacy callers.
     /// Clearing a room frees the units but never restores the initial grant.
     function arrange(uint256 house, uint32[] calldata props, uint256 expectedRevision) external nonReentrant {
         if (!_linked() || houses.ownerOf(house) != msg.sender) revert Unauthorized();
         (uint256 version, uint32[] memory prior) = layout(house);
         if (version != expectedRevision) revert Stale();
         if (version == 0) revert Unavailable();
+        (, uint256 until) = saleLock(house);
+        if (until != 0) revert SaleLockedUntil(until);
         if (props.length > 64) revert InvalidPlacement();
+        uint32[] memory next = props;
         _release(msg.sender, prior);
         uint256 rooms = 1 + uint256(uint32(house)) * 2;
         bool bed;
         for (uint256 i; i < props.length; ++i) {
             uint32 word = props[i];
+            next[i] = word | uint32(1 << 31);
             uint8 design = uint8(word);
             uint256 x = (word >> 8) & 1023;
             if (design == 0 || ((word >> 27) & 7) >= rooms || (x >= 768 && x < 800) || x >= 992) {
@@ -150,7 +178,7 @@ contract Furniture is ShopCollection {
         Interior storage scene = interiors[house];
         if (scene.bed && !bed) IRoomGame(address(game)).homestead().farmRoster().bedRemoved(msg.sender, house);
         scene.bed = bed;
-        scene.props = props;
+        scene.props = next;
         emit Arranged(msg.sender, house, ++scene.version);
         houses.interiorChanged(house);
     }
@@ -168,39 +196,56 @@ contract Furniture is ShopCollection {
             }
             return;
         }
+        _consumeLock(house);
         (uint256 version, uint32[] memory props) = layout(house);
         if (version == 0) return;
-        uint256 count;
-        bool bed;
-        for (uint256 i; i < props.length; ++i) {
-            uint32 word = props[i];
-            --worn[from][1000 + uint256(uint8(word))];
-            if (word >> 31 == 0) continue;
-            if (_bed(uint8(word))) bed = true;
-            props[count++] = word;
-        }
+        _release(from, props);
         Interior storage scene = interiors[house];
-        // Version one is a virtual starter layout. Materialize it on the
-        // first transfer, then only rewrite storage if something was removed.
-        if (version == 1 || count != props.length) {
-            assembly ("memory-safe") { mstore(props, count) }
-            scene.props = props;
-            scene.bed = bed;
-        }
+        // Materialize the virtual initial layout before bumping the version.
+        if (version == 1) scene.props = props;
         emit Arranged(to, house, ++scene.version);
-        if (count != 0) _deliver(from, to, props);
+        if (props.length != 0) _deliver(from, to, props);
     }
 
-    /// The default art stays immutable. Only the bound pieces travel with the house.
+    /// Aggregate repeated designs once. Reserved designs without a published
+    /// name are identified by their real ERC-1155 token number.
     function extraTraits(uint256 id) external view returns (string memory) {
         (uint256 version, uint32[] memory props) = layout(id);
-        uint256 attached;
-        for (uint256 i; i < props.length; ++i) attached += props[i] >> 31;
-        return string.concat(
+        string memory attrs = string.concat(
             ',{"trait_type":"Interior Revision","value":', Strings.toString(version),
-            '},{"trait_type":"Furniture Count","value":', Strings.toString(props.length),
-            '},{"trait_type":"Bound Furniture","value":', Strings.toString(attached),
-            '},{"trait_type":"Bed","value":"', interiors[id].bed ? "Yes" : "No", '"}');
+            '},{"trait_type":"Bound Furniture","value":', Strings.toString(props.length),
+            '},{"trait_type":"Bed","value":"', interiors[id].bed ? "Yes" : "No", '"}', _lockTraits(id));
+        uint8[256] memory counts;
+        for (uint256 i; i < props.length; ++i) ++counts[uint8(props[i])];
+        string[64] memory labels = _labels();
+        for (uint256 d = 1; d < counts.length; ++d) {
+            if (counts[d] == 0) continue;
+            attrs = string.concat(attrs, ',{"trait_type":"Included #', Strings.toString(1000 + d),
+                d > 64 ? "" : string.concat(" ", labels[d-1]), '","value":', Strings.toString(counts[d]), '}');
+        }
+        return attrs;
+    }
+
+    function _labels() private pure returns (string[64] memory) {
+        // Matches the Studio furniture catalogue in design order.
+        return [
+            "Hearth bed", "Curtain wardrobe", "Candle nightstand", "Sprout medallion",
+            "Harvest sink", "Kettle stove", unicode"Joiner’s bench", "Tea table",
+            "Oak stool", "Crimson rug", "Oak barrel", "Carrot basket",
+            "Knitting basket", "Market boots", "Drying herbs", "Fiddle leaf",
+            "Royal canopy", "Golden bud wardrobe", "Writing desk", "Ivy bookcase",
+            "Rose armchair", "Velvet footstool", "Dining chair", "Dining table",
+            "Emerald carpet", "Dining bench", "Brassbound chest", "Lute",
+            "House standard", "Pendulum clock", "Valley painting", "Hydrangea box",
+            "Forest bed", "Window seat", unicode"Alchemist’s bench", "Apothecary",
+            "Brass telescope", unicode"Stargazer’s desk", "Bread oven", "Potting bench",
+            "Moss circle", "Constellation rug", "Violet runner", "Amber lantern",
+            "Hanging blooms", "Lavender vase", "Potion crate", "Sky cabinet",
+            "End table", "Low sideboard", "Oak worktable", "Wall shelf",
+            "Porcelain set", "Candle", "Meadow jug", "Stack of books",
+            "Armillary sphere", "Amethyst", "Orchard basket", "Candelabrum",
+            "Moon garland", "Festival flags", "Watering can", "Seedling"
+        ];
     }
 
     function uri(uint256 item) public pure override returns (string memory) {
@@ -214,7 +259,7 @@ contract Furniture is ShopCollection {
             : string.concat("https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/", Strings.toString(item), ".png");
         bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture #', Strings.toString(item),
             '","image":"', art,
-            '","description":"Place in a house and choose whether it travels with the house.",',
+            '","description":"Save to bind this piece to its house. Store and save to release it.",',
             '"attributes":[{"trait_type":"Collection","value":"Furniture"},{"trait_type":"Design","value":',
             Strings.toString(item - 1000), '},{"trait_type":"Design ID","value":"', Strings.toString(item), '"}]}');
         return string.concat("data:application/json;base64,", Base64.encode(json));

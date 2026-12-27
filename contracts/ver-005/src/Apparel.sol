@@ -3,13 +3,18 @@ pragma solidity 0.8.30;
 
 import {StudioPortrait} from "./StudioPortrait.sol";
 import {StudioArt} from "./StudioArt.sol";
+import {SaleBundle} from "./SaleBundle.sol";
 import {ShopCollection} from "./ShopCollection.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 
 interface IClosetGame { function houses() external view returns (IClosetHouses); }
 interface IClosetHouses { function furniture() external view returns (IClosetDecor); }
-interface IClosetDecor { function hasWardrobe(address player) external view returns (bool); }
+interface IClosetDecor {
+    function hasWardrobe(address player) external view returns (bool);
+    function portraits() external view returns (StudioPortrait);
+    function installAtlas(bytes calldata data) external;
+}
 
 interface IWearer {
     function identity(uint256 id) external view returns (uint256 generation, uint256 raceId);
@@ -21,7 +26,7 @@ interface IWearer {
 /// Visual inventory only. Neither Traits nor any game calculation reads a Look.
 /// One copy is reserved per equipped slot. Only the ERC721 itself can move a
 /// reserved copy, and only to the new owner as part of that character transfer.
-contract Apparel is ShopCollection {
+contract Apparel is SaleBundle {
     struct Look {
         uint8 outfit;
         uint8 headwear;
@@ -34,7 +39,6 @@ contract Apparel is ShopCollection {
 
     // Set once in the constructor. Every round has the same verifiable runtime.
     IWearer public characters;
-    StudioPortrait public portraits;
     mapping(uint256 => Look) private saved;
     mapping(uint256 => bool) public issued;
     mapping(uint256 => uint256) public revision;
@@ -44,7 +48,6 @@ contract Apparel is ShopCollection {
 
     constructor(address collection, address round) ShopCollection(round) {
         characters = IWearer(collection);
-        portraits = new StudioPortrait();
     }
 
     function _linked() internal view override returns (bool) {
@@ -106,18 +109,23 @@ contract Apparel is ShopCollection {
         _issue(to, id);
     }
 
-    function save(uint256 id, Look calldata next, uint256 expectedRevision) external nonReentrant {
+    function save(uint256 id, Look calldata draft, uint256 expectedRevision) external nonReentrant {
         if (characters.ownerOf(id) != msg.sender) revert Unauthorized();
         if (!issued[id]) revert Unavailable();
         if (!IClosetGame(address(game)).houses().furniture().hasWardrobe(msg.sender)) revert Unavailable();
         if (expectedRevision != revision[id]) revert Stale();
+        (, uint256 until) = saleLock(id);
+        if (until != 0) revert SaleLockedUntil(until);
+        // Keep the ABI for older clients, but never trust client binding flags.
+        Look memory next = draft;
+        next.bindOutfit = next.outfit != 0;
+        next.bindHeadwear = next.headwear != 0;
         (, uint256 race) = characters.identity(id);
-        if (next.outfit > 11 || next.headwear > 5 || (next.outfit == 0 && next.bindOutfit)
-            || (next.headwear == 0 && next.bindHeadwear)) revert InvalidLook();
+        if (next.outfit > 11 || next.headwear > 5) revert InvalidLook();
         if (race == 10) {
             if (next.hair != 0 || next.dye != 0 || next.iris != 0) revert InvalidLook();
         } else if (next.hair == 0 || next.hair > 11 || next.iris == 0 || next.iris > 8) revert InvalidLook();
-        // A palette or binding change keeps the same copy reserved. Only
+        // A palette change keeps the same copy reserved. Only
         // adjust slots whose item changed, still invalidating old listings.
         Look memory prior = saved[id];
         if (prior.outfit != next.outfit) {
@@ -150,7 +158,7 @@ contract Apparel is ShopCollection {
         if (msg.sender != address(characters)) revert Unauthorized();
         if (from == address(0)) {
             // A live Base round must have its pinned artwork before the first draw.
-            if ((block.chainid == 84532 || block.chainid == 8453) && !portraits.ready()) revert Unavailable();
+            if ((block.chainid == 84532 || block.chainid == 8453) && !portraits().ready()) revert Unavailable();
             if (to.code.length == 0) _issue(to, id);
             else {
                 try this.issueOriginal{gas: 240_000}(to, id) {}
@@ -158,13 +166,11 @@ contract Apparel is ShopCollection {
             }
             return;
         }
+        _consumeLock(id);
         ++revision[id];
         if (!issued[id]) return;
         Look memory value = saved[id];
         _release(from, value);
-        if (!value.bindOutfit) value.outfit = 0;
-        if (!value.bindHeadwear) value.headwear = 0;
-        saved[id] = value;
         _bind(from, to, value);
     }
 
@@ -213,14 +219,34 @@ contract Apparel is ShopCollection {
     /// Install the release's byte-for-byte Studio atlas once, before opening the round.
     function installPortraits(bytes calldata packed) external {
         if (msg.sender != game.owner()) revert Unauthorized();
-        portraits.install(packed);
+        IClosetGame(address(game)).houses().furniture().installAtlas(packed);
     }
 
-    function portrait(uint256 id) external view returns (string memory) {
-        if (!portraits.ready()) return "";
+    function portrait(uint256 id) public view returns (string memory) {
+        if (!portraits().ready()) return "";
         (, uint256 rig) = characters.identity(id);
         Look memory v = look(id);
-        return portraits.image(rig, v.outfit, v.headwear, v.hair, v.dye, v.iris);
+        return portraits().image(rig, v.outfit, v.headwear, v.hair, v.dye, v.iris);
+    }
+
+    // The earlier Furniture deployment creates the round's renderer. The pool
+    // still creates Apparel at the same address and exposes the same interface.
+    function portraits() public view returns (StudioPortrait) {
+        return IClosetGame(address(game)).houses().furniture().portraits();
+    }
+
+    function _collection() internal view override returns (address) { return address(characters); }
+    function _notify(uint256 id) internal override { characters.appearanceChanged(id); }
+
+    /// Every saved worn item travels with the NFT, so the two images coincide.
+    function salePortrait(uint256 id) external view returns (string memory) {
+        return portrait(id);
+    }
+
+    function saleDigest(uint256 id) public view override returns (bytes32) {
+        Look memory v = look(id);
+        if (v.outfit == 0 && v.headwear == 0) return 0;
+        return keccak256(abi.encode(block.chainid, address(this), id, v));
     }
 
     function _field(string memory key, string memory value) private pure returns (string memory) {
@@ -236,7 +262,11 @@ contract Apparel is ShopCollection {
         rgb[0] = "#";
         for (uint256 i = 1; i < 7; ++i) rgb[i] = rgb[i + 1];
         assembly ("memory-safe") { mstore(rgb, 7) }
-        return string.concat(_field("Outfit", _name(v.outfit)),
+        string memory delivery = string.concat(
+            _field("Included Outfit", v.bindOutfit ? _name(v.outfit) : "None"),
+            _field("Included Headwear", v.bindHeadwear ? _name(100 + v.headwear) : "None"),
+            _lockTraits(id));
+        return string.concat(delivery, _field("Outfit", _name(v.outfit)),
             _field("Headwear", _name(v.headwear == 0 ? 0 : 100 + v.headwear)),
             _field("Outfit Bound", v.bindOutfit ? "Yes" : "No"),
             _field("Headwear Bound", v.bindHeadwear ? "Yes" : "No"),

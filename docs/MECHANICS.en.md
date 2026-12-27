@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC task rewards
@@ -83,11 +83,43 @@ For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bi
 
 **Pet portraits publish separately.** After minting, the contract can return the pet’s attributes and intended image URL immediately. The supplied GitHub Actions template requires separate activation after verification of the new round. Once enabled, the job reads a finalized block, generates each pet’s PNG and publishes it to Pages. The default schedule checks every 10 minutes. Finality, queueing, publication and caching can add delays. A missing picture during this interval calls for no further taming, minting or signature. The job publishes images only and has no role in setting a player’s attributes. Later generations can reuse the artwork for known species. An administrator must supply and assign a PNG for a new species.
 
+<a id="v005-sale-contents"></a>
+## Ver. 005 · Decorating, dressing and items included in a sale
+
+[简体中文](MECHANICS.zh-CN.md#v005-sale-contents) · [Contract and preview checks](ver-005/METADATA.zh-CN.md#sale-checks)
+
+**In development, pending deployment.** A buyer receives every piece in the saved house layout or the outfit and headwear worn in the saved character look. Spare inventory stays with the sender. Gifts follow the same transfer rules. Ver. 004 is unchanged.
+
+### Saving binds the items
+
+1. **Edit a draft.** Moving, rotating, placing, storing, trying on and removing items only change a draft. Discarding edits requires no signature. The decorator and wardrobe have no separate binding switch.
+2. **Save once.** The house owner submits the whole layout in one transaction, up to 64 pieces. A character owner submits one transaction for the entire look at the wardrobe. Both saves cost network gas and no SEED. The contract checks ownership, revision, available inventory and placement or clothing rules. A rejected signature, failed transaction or stale draft leaves confirmed state intact.
+3. **Update the contents.** Every placed or worn item binds on a successful save. Legacy client flags cannot exclude an item. Store, take off or replace an item and save to release it. Reserved copies remain in the owner's ERC-1155 balance and cannot be reused or transferred separately. The contract delivers the items in the same transaction as the house or character. A rejected delivery reverts the entire transfer.
+
+For example, a house contains one bed and two identical chairs. Putting one chair away in a draft still leaves both chairs in the sale. Once the transaction succeeds, the list, preview and delivery all include one bed and one chair.
+
+### What the buyer can check
+
+| Asset | On-chain attributes for the full ID | Wallet-free preview |
+| --- | --- | --- |
+| House | Layout revision, total pieces, bed status and a count per design with its item ID and published name. Reserved designs use their ID | Switch floors and rooms and select individual pieces. The transfer preserves room, coordinates, orientation and order |
+| Character | `Included Outfit` and `Included Headwear` identify the two slots. An empty slot reads `None` | View the current on-chain SVG with item IDs and names |
+
+The contract returns on-chain JSON through `tokenURI` and emits `MetadataUpdate` on a successful save. Houses retain their design covers. Characters use their saved appearance. The public interactive page appears in `animation_url` and, unless another link is configured, `external_url`. Buyers can check the full ID, collection and inventory addresses, contents and lock deadline at one block. The page only reads confirmed public state. The RPC sees the queries and the static host sees asset requests. Platforms may cache stale attributes or omit embedded pages. Verify the addresses against the round.
+
+### Optional sale lock
+
+The owner can open **Sale details** for a house or character in the bag, review the contents and choose 1 hour, 1 day, 7 days or 30 days. The default is 1 day. Locking requires a separate transaction with network gas and no SEED charge. Ordinary saves need no lock. An empty list cannot be locked. The contract accepts future deadlines up to 30 days from the block timestamp. Only the owner can lock, even if an operator has transfer approval.
+
+The lock prevents layout and appearance saves, early release and renewal. A successful transfer clears the lock. Editing resumes at expiry. Ownership can change and character names remain editable. Saving or locking invalidates the old in-game listing, so lock before listing. Check `Sale Locked` and `Locked Until` at the latest block. Expiry alone emits no refresh event.
+
+**Settlement.** The game market checks the listing version. The transfer hook checks the contents against any active lock. A compatible Seaport restricted order can commit to the delivery digest and use the project's zone to verify it before and after transfer. An ordinary OpenSea listing does not automatically use this check or cancel when the game changes. An old preview cannot guarantee delivery after expiry, a change of owner or without a lock. Ver. 005 has not been tested on OpenSea.
+
 <a id="v005-nft-sync"></a>
 ### Ver. 005 · From a wardrobe transaction to the wallet display
 
-1. **Try on and save.** The initial grant and later wardrobe changes update the same equipment record. Equipping a design manually requires owning and reserving a copy. The player’s saved binding choices apply. `Discard edits` drops the unsaved preview without requesting a signature or granting items. A character whose starter set was never issued can claim it once.
-2. **Confirm the transaction.** A normal wardrobe save takes one signature and costs network gas with no SEED fee. A successful save invalidates existing listings for that character. In Yuki’s case, the character contract emits the ERC-4906 event `MetadataUpdate(11)`. A revert rolls back both the events and state. A name, binding or ownership change alone leaves the portrait intact. Removing unbound clothing during a transfer changes the visible outfit.
+1. **Try on and save.** The initial grant and later wardrobe changes update the same equipment record. Equipping a design manually requires owning and reserving a copy. Saving binds all worn items. `Discard edits` drops the unsaved preview without requesting a signature or granting items. A character whose starter set was never issued can claim it once.
+2. **Confirm the transaction.** A normal wardrobe save takes one signature and costs network gas with no SEED fee. A successful save invalidates existing in-game listings for that character. In Yuki’s case, the character contract emits the ERC-4906 event `MetadataUpdate(11)`. A revert rolls back both the events and state. Changing the name or owner alone leaves the portrait intact. Worn items transfer with the character.
 3. **Read back in the game.** The client reads equipment and inventory at the receipt block or later and draws the character itself. Routine refreshes also check block height and hash. A lagging node causes a read retry while the existing view stays visible. The client does not resubmit the transaction. An outfit change requires no file publication, URI update or second signature. The deployer pays the one-time cost of installing the artwork. Wallets pay no on-chain gas for read-only image and attribute queries.
 4. **Refresh external displays.** Indexers can query the contract again after a notification. Changes to multiple ERC-721s can emit `BatchMetadataUpdate`. Replacing a house, for instance, affects the farm and both houses. ERC-1155 type changes use the `URI` event. The passage of time triggers no transaction by itself. MetaMask, OpenSea and BaseScan each control network support, SVG display and caching. Their refresh times may differ from the game’s.
 

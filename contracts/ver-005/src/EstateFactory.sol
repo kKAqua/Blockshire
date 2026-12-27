@@ -10,7 +10,13 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
+interface IPropertyLink {
+    function furniture() external view returns (address);
+    function wardrobe() external view returns (address);
+}
+
 interface IAppearance {
+    function saleLinks(uint256 id, bool house, bool includeExternal) external view returns (string memory);
     function portrait(uint256 id) external view returns (string memory);
     function extraTraits(uint256 tokenId) external view returns (string memory);
 }
@@ -54,6 +60,12 @@ contract EstateFactory {
         IEstateGame g = IEstateGame(address(home.admission()));
         string memory base = g.baseURI(collection);
         string memory link = StudioArt.referenceLink(base, group, id);
+        address room;
+        if (group <= Traits.Category.House) {
+            bool house = group == Traits.Category.House;
+            room = house ? IPropertyLink(collection).furniture() : IPropertyLink(collection).wardrobe();
+            if (room != address(0)) link = string.concat(link, IAppearance(room).saleLinks(id, house, bytes(base).length == 0));
+        }
         string memory number = Strings.toString(id);
         if (group <= Traits.Category.Pet) {
             // Decimal strings preserve uint256 IDs in clients that use double-precision JSON numbers.
@@ -81,7 +93,6 @@ contract EstateFactory {
                 ',{"trait_type":"Renamed","value":"', changed ? "Yes" : "No", '"}',
                 ',{"trait_type":"Name Status","value":"', changed ? "Named" : "Unnamed", '"}',
                 _number("Renames Remaining", changed ? 0 : 1));
-            address room = home.characters().wardrobe();
             if (room != address(0)) {
                 attrs = string.concat(attrs, IAppearance(room).extraTraits(id));
                 art = IAppearance(room).portrait(id);

@@ -1,3 +1,6 @@
+import {patchDecorTests} from './patch-decor-tests.mjs'
+import {patchPlacements} from './patch-placements.mjs'
+import {patchWorn} from './patch-worn.mjs'
 import {patchQuestEconomy} from './patch-quest-economy.mjs'
 import {patchSealed} from './patch-sealed.mjs'
 import {patchMail} from './patch-mail.mjs'
@@ -36,11 +39,14 @@ export function stage(){
   for(const p of overlays)copy(join(repo,p),file(p.replace('tools/ver-005/','tools/').replace('/ver-005/','/ver-004/')))
   copy(join(repo,'contracts/ver-005/integration/WalletClock.t.sol'),file('contracts/ver-004/test/WalletClock.t.sol'))
   copy(join(repo,'contracts/ver-005/integration/watering/WaterStamina.t.sol'),file('contracts/ver-004/test/economy/WaterStamina.t.sol'))
+  patchDecorTests(root)
   patchWaterTests(root)
   patchWaterAdmin(root)
   patchPracticeWater(root)
   patchAdmin(root)
   patchPlayer(root)
+  patchPlacements(root)
+  patchWorn(root)
   patchMail(root)
   patchFriends(root)
   patchMailAdmin(root)
@@ -64,6 +70,17 @@ export function stage(){
     }
   }
   for(const area of ['contracts','frontend'])renameSync(file(area+'/ver-004'),file(area+'/ver-005'))
+
+  copy(join(repo,'frontend/ver-005/sale'),file('frontend/ver-005/sale'))
+  // The NFT links point to /sale/ beside /play/. Publish only the public
+  // preview files, never the test fixtures or the rest of the source folder.
+  const builder=file('contracts/ver-005/admin/build.mjs')
+  const client="const client = '../../frontend/ver-004/game'"
+  if(text(builder).split(client).length!==2)throw Error('Review the buyer preview output path')
+  writeFileSync(builder,text(builder).replace(client,client+`
+for (const name of ['index.html','sale.css','sale.mjs','snapshot.mjs']) {
+  write('sale/'+name,readFileSync(join(client,'../sale',name)))
+}`))
 
   // Practice previously read an RC4 snapshot. All Ver. 005 operating
   // records must now use the same key as the Dashboard and toolbox bridge.
@@ -97,6 +114,12 @@ export function stage(){
       const after=before.replaceAll('004-rc7','005-dev').replaceAll('Ver. 004 RC7','Ver. 005')
         .replaceAll('Ver. 004 Dashboard','Ver. 005 Dashboard')
         .replaceAll('frontend/ver-004/','frontend/ver-005/')
+        .replaceAll('../../ver-004/#wardrobe','../../ver-005/#wardrobe')
+        .replaceAll('../../ver-004/?goods=','../../ver-005/?goods=')
+        .replaceAll('Base Sepolia · Ver. 004','Base Sepolia · Ver. 005')
+        .replaceAll(/cancels any (?:(?:open|existing) )?((?:character )?listing)/g,'cancels any in-game $1')
+        .replaceAll('cancels open listings for this','cancels in-game listings for this')
+        .replaceAll('Cancels affected NFT listings','Cancels affected in-game NFT listings')
         .replaceAll('BlockShire · Ver. 004','BlockShire · Ver. 005')
         .replaceAll('Ver. 004 is waiting','Ver. 005 is waiting')
         .replaceAll("admin:'../ver-004/'","admin:'../ver-005/'")

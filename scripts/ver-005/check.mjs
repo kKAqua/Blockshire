@@ -51,6 +51,8 @@ try{
     'contracts/ver-005/admin/service/server.test.mjs','contracts/ver-005/admin/service/portrait.test.mjs',
     'contracts/ver-005/admin/service/pet-portrait.test.mjs',
     'frontend/ver-005/tests/confirmed-refresh.test.mjs',
+    'frontend/ver-005/sale/snapshot.test.mjs','frontend/ver-005/tests/sale-lock.test.mjs',
+    'frontend/ver-005/tests/placements.test.mjs','frontend/ver-005/tests/worn.test.mjs',
     'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
     'frontend/ver-005/tests/sealed-crypto.test.mjs','frontend/ver-005/tests/sealed-wallet.test.mjs','frontend/ver-005/tests/sealed-ui.test.mjs',
     'frontend/ver-005/tests/mailbox.test.mjs','frontend/ver-005/tests/release.test.mjs',
@@ -62,7 +64,7 @@ try{
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
   const suites=['SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
-    'assets/TokenIdentity','assets/InteractionMetadata',
+    'assets/TokenIdentity','assets/InteractionMetadata','assets/SaleZone',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
     'economy/NpcBoard','economy/QuestDefaults','farming/*','genesis/Generations','ranch/RanchBalance',
@@ -71,7 +73,7 @@ try{
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['StudioPortrait','Apparel','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
+    for (const contract of ['StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',

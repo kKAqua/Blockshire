@@ -22,6 +22,65 @@ export function patchPlayer(root){
     ["title:'Claim original outfit',summary:'Receive the original set for character #",
      "title:'Claim starter outfit',summary:'Receive the starter set for character #"]
   ])
+  // Only held ERC-721 copies in the connected bag have a seller action.
+  // House designs are shared by many copies. Never use e.held for houses.
+  edit('game/panels.mjs',[
+    ["        tile(gear,find(rows,'Houses',asset.design??asset.id)??{name:asset.name,image:''},label)",
+     `        const el=tile(gear,find(rows,'Houses',asset.design??asset.id)??{name:asset.name,image:''},label)
+        if(asset.design!=null&&ctx.saleDetails&&c.Furniture)
+          button(el,'Sale details',()=>ctx.saleDetails('house',asset.id),'text')`],
+    ["      if(el&&e.pool===0&&s.journey.wardrobe){",
+     `      if(el&&e.pool===0&&ctx.saleDetails&&c.Apparel)
+        button(el,'Sale details',()=>ctx.saleDetails('character',id),'text')
+      if(el&&e.pool===0&&s.journey.wardrobe){`]
+  ])
+  edit('game/game.mjs',[
+    ["import {wardrobePlan}","import {showSaleLock,checkSaleEdit} from './sale-lock.mjs'\nimport {wardrobePlan}"],
+    ["    const ok=await checkout(c,plan,",
+     `    if(!recovering&&plan?.steps?.some(step=>step.method==='save'||step.method==='arrange')){
+      await checkSaleEdit(c,plan.steps)
+      if(c!==session||dialog!==source)return false
+    }
+    const ok=await checkout(c,plan,`],
+    ["  if(section==='wardrobe'){",
+     `  if(section==='saleDetails'){
+    if(practiceOnly||!current||!['bag','saleDetails'].includes(dialog?.section))return
+    const host=sheet('Sale details',section)
+    const onBack=()=>open('bag')
+    const page=dialog={section,detail,onBack}
+    const valid=()=>session===current&&dialog===page&&panel.open&&host.isConnected
+    return showSaleLock({host,node,button,session:current,kind:detail.kind,id:detail.id,valid,send,onBack})
+  }
+  if(section==='wardrobe'){`],
+    ["  if(section==='bag'&&!practiceOnly)ctx.starter=starterChoice(current)",
+     `  if(section==='bag'&&!practiceOnly){
+    ctx.starter=starterChoice(current)
+    ctx.saleDetails=(kind,id)=>valid()&&open('saleDetails',{kind,id})
+  }`]
+  ])
+  edit('game/actions.mjs',[
+    ["Apparel:'claim save buy'","Apparel:'claim save buy lockSale'"],
+    ["Furniture:'claim buy arrange'","Furniture:'claim buy arrange lockSale'"],
+    ["    if(method==='arrange'){",
+     `    if(method==='lockSale'){
+      const [id,digest,until]=args
+      const parent=a[target==='Furniture'?'Houses':'GenesisCharacters']
+      const address=value=>typeof value==='string'&&/^0x[0-9a-f]{40}$/i.test(value)&&BigInt(value)!==0n
+      const now=BigInt(Math.floor(Date.now()/1000))
+      return args.length===3&&[parent,a[target],account].every(address)&&BigInt(parent)!==BigInt(a[target])&&
+        (target!=='Furniture'||(id&0xffffffffn)<=2n)&&typeof digest==='string'&&
+        /^0x[0-9a-f]{64}$/i.test(digest)&&BigInt(digest)!==0n&&positive(until)&&until>now&&until<=now+2592000n
+    }
+    if(method==='arrange'){`]
+  ])
+  edit('game/checkout.mjs',[
+    ["  if(target==='Furniture'&&method==='arrange')",
+     `  if(method==='lockSale')return 'Lock '+(target==='Furniture'?'house':'character')+' #'+args[0]+
+    ' until '+new Date(Number(args[2])*1000).toUTCString()+' · Network gas only'
+  if(target==='Furniture'&&method==='arrange')`],
+    ["  if(!prior&&plan.discardItems){","  if(!prior&&(plan.discardItems||plan.saleLines)){"],
+    ["for(const line of plan.discardItems)","for(const line of plan.discardItems||plan.saleLines)"]
+  ])
   edit('game/practice.mjs',[
     ['if(s.character!==id&&s.vitals.sleeping)wakeUp(s.vitals)',
      'if((id!=null&&s.vitals.fresh)||(s.character!==id&&s.vitals.sleeping))wakeUp(s.vitals)']

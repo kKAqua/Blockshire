@@ -4,10 +4,11 @@ pragma solidity 0.8.30;
 import {FarmScenario} from "../FarmScenario.sol";
 import {EconomyFixture} from "../economy/Economy.t.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
-import {Inventory} from "../../src/GenesisAssets.sol";
+import {GenesisCharacters, Inventory, PropertyCollection} from "../../src/GenesisAssets.sol";
 import {Genesis} from "../../src/Genesis.sol";
 import {AnimalAppraisal} from "../../src/AnimalAppraisal.sol";
 import {Homestead} from "../../src/Homestead.sol";
+import {SaleBundle} from "../../src/SaleBundle.sol";
 import {Furniture} from "../../src/Furniture.sol";
 import {Apparel} from "../../src/Apparel.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
@@ -16,6 +17,7 @@ interface PortraitPool { function wardrobe() external view returns (Apparel); }
 
 interface InteractionVm {
     function readFileBinary(string calldata path) external view returns (bytes memory);
+    function warp(uint256 timestamp) external;
     struct Log { bytes32[] topics; bytes data; address emitter; }
     function recordLogs() external;
     function mockCall(address callee, bytes calldata data, bytes calldata result) external;
@@ -249,10 +251,10 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
     }
 }
 
-contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
-    Furniture private room;
-    Apparel private closet;
-    uint256 private setupGas;
+abstract contract HomeMetadataFixture is EconomyFixture, InteractionChecks {
+    Furniture internal room;
+    Apparel internal closet;
+    uint256 internal setupGas;
     event log_named_uint(string key, uint256 value);
 
     function _beforeOpen() internal override {
@@ -260,6 +262,8 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         room = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game))));
         address pool = vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, room));
         closet = PortraitPool(pool).wardrobe();
+        game.bindWishingPool(pool);
+        require(game.characters().wardrobe() == address(closet));
         bytes memory packed = logsVm.readFileBinary("test/portrait-data/atlas.bin");
         vm.startPrank(ALICE);
         vm.expectRevert();
@@ -271,10 +275,32 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         closet.installPortraits(packed);
         setupGas = gasBefore - gasleft();
         require(closet.portraits().ready());
-        game.bindWishingPool(pool);
-        require(game.characters().wardrobe() == address(closet));
     }
 
+    function _preview(string memory json, uint256 id, bool house) internal view {
+        string memory url = string.concat(
+            "https://kkaqua.github.io/Blockshire/ver-005/sale/?chain=", Strings.toString(block.chainid),
+            "&collection=", Strings.toHexString(house ? address(home.houses()) : address(home.characters())),
+            "&id=", Strings.toString(id), house ? "&kind=house" : "&kind=character",
+            "&source=", Strings.toHexString(house ? address(room) : address(closet))
+        );
+        require(_equal(logsVm.parseJsonString(json, ".animation_url"), url), "wrong preview");
+        require(_equal(logsVm.parseJsonString(json, ".external_url"), url), "wrong external link");
+    }
+
+    function _absent(string memory json, string memory label) internal pure {
+        bytes memory haystack = bytes(json);
+        bytes memory needle = bytes(string.concat('"trait_type":"', label, '"'));
+        for (uint256 i; i + needle.length <= haystack.length; ++i) {
+            if (haystack[i] != needle[0]) continue;
+            uint256 k = 1;
+            while (k < needle.length && haystack[i + k] == needle[k]) ++k;
+            require(k < needle.length, label);
+        }
+    }
+}
+
+contract HomeInteractionMetadataTest is HomeMetadataFixture {
     function testFirstEquipAndRenameKeepThePortraitWhileEyeColorChangesIt() public {
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(ALICE, Genesis.Category.House, 0);
@@ -356,7 +382,12 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         vm.expectRevert();
         game.setImageURI(nft, 0, "https://kkaqua.github.io/Blockshire/static.png");
         require(_equal(home.characters().tokenURI(0), game.metadataURI(nft,0)));
-        string memory first = _image(_decode(home.characters().tokenURI(0)));
+        string memory original = _decode(home.characters().tokenURI(0));
+        _preview(original, 0, false);
+        _label(original, "Included Outfit", "Farmer");
+        _label(original, "Included Headwear", "None");
+        string memory first = _image(original);
+        require(_equal(first, closet.salePortrait(0)));
         require(sha256(bytes(first)) == 0x55546ebee4a371922692cb910da604352b90446fa102708f96d3d4e870d3ab68);
         uint256 starterCopies = closet.balanceOf(ALICE, 3);
         closet.mint(ALICE, 2, 1);
@@ -368,13 +399,24 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         _updated(nft, 0);
         string memory changed = _decode(home.characters().tokenURI(0));
         _label(changed,"Outfit","Overalls");
+        _label(changed,"Included Outfit","Overalls");
         string memory overalls = _image(changed);
         require(sha256(bytes(overalls)) == 0x912d36efaa5c30dc109562b0def3745349709bffb4a34077a4e91bf46f6918be);
+        // A legacy payload that clears the outfit bit and sets the empty hat bit
+        // cannot hide an equipped piece or claim an empty one.
+        bytes32 digest = closet.saleDigest(0);
         look.bindOutfit = false;
+        look.bindHeadwear = true;
         closet.save(0, look, closet.revision(0));
-        string memory unbound = _decode(home.characters().tokenURI(0));
-        _label(unbound, "Outfit Bound", "No");
-        require(_equal(_image(unbound), overalls));
+        require(closet.look(0).bindOutfit && !closet.look(0).bindHeadwear);
+        require(closet.saleDigest(0) == digest && _equal(closet.salePortrait(0), overalls));
+        string memory normalized = _decode(home.characters().tokenURI(0));
+        _label(normalized, "Outfit Bound", "Yes");
+        _label(normalized, "Headwear Bound", "No");
+        _label(normalized, "Outfit", "Overalls");
+        _label(normalized, "Included Outfit", "Overalls");
+        _label(normalized, "Included Headwear", "None");
+        require(_equal(_image(normalized), overalls));
         look.dye = 0x43ed12;
         closet.save(0, look, closet.revision(0));
         string memory dyed = _decode(home.characters().tokenURI(0));
@@ -385,8 +427,10 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         closet.save(0, look, closet.revision(0));
         string memory same = _decode(home.characters().tokenURI(0));
         _label(same, "Outfit", "Farmer");
-        _label(same, "Outfit Bound", "No");
+        _label(same, "Outfit Bound", "Yes");
+        _label(same, "Included Outfit", "Farmer");
         require(_equal(_image(same), first));
+        require(closet.worn(ALICE, 2) == 0 && closet.balanceOf(ALICE, 2) == 1);
         require(closet.balanceOf(ALICE, 3) == starterCopies && closet.worn(ALICE, 3) == 1);
         vm.stopPrank();
     }
@@ -421,22 +465,35 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         uint256 id = home.houses().tokensOf(ALICE)[0];
         address nft = address(home.houses());
         string memory initial = _decode(home.houses().tokenURI(id));
+        _preview(initial, id, true);
         _number(initial, "Interior Revision", 1);
-        _number(initial, "Furniture Count", 2);
+        _absent(initial, "Furniture Count");
         _number(initial, "Bound Furniture", 2);
+        _number(initial, "Included #1001 Hearth bed", 1);
+        _number(initial, "Included #1002 Curtain wardrobe", 1);
+        _label(initial, "Sale Locked", "No");
+        _absent(initial, "Locked Until");
         _label(initial, "Bed", "Yes");
         string memory typeUri = room.uri(1002);
 
         (uint256 version, uint32[] memory props) = room.layout(id);
-        props[1] &= 0x7fffffff;
+        // Remove the wardrobe from the room. The legacy bound flag is no longer a toggle.
+        uint32[] memory onlyBed = new uint32[](1);
+        onlyBed[0] = props[0] & 0x7fffffff;
         vm.startPrank(ALICE);
         logsVm.recordLogs();
-        room.arrange(id, props, version);
+        room.arrange(id, onlyBed, version);
         _updated(nft, id);
+        (, uint32[] memory saved) = room.layout(id);
+        require(saved.length == 1 && saved[0] == props[0]);
+        require(room.hasBed(id) && !room.hasWardrobe(ALICE));
+        require(room.balanceOf(ALICE, 1002) == 1 && room.worn(ALICE, 1002) == 0);
         string memory changed = _decode(home.houses().tokenURI(id));
         _number(changed, "Interior Revision", 2);
-        _number(changed, "Furniture Count", 2);
+        _absent(changed, "Furniture Count");
         _number(changed, "Bound Furniture", 1);
+        _number(changed, "Included #1001 Hearth bed", 1);
+        _absent(changed, "Included #1002 Curtain wardrobe");
 
         logsVm.recordLogs();
         home.houses().transferFrom(ALICE, BOB, id);
@@ -444,10 +501,279 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         vm.stopPrank();
         string memory sold = _decode(home.houses().tokenURI(id));
         _number(sold, "Interior Revision", 3);
-        _number(sold, "Furniture Count", 1);
+        _absent(sold, "Furniture Count");
         _number(sold, "Bound Furniture", 1);
+        _number(sold, "Included #1001 Hearth bed", 1);
+        _absent(sold, "Included #1002 Curtain wardrobe");
         require(_equal(_image(initial), _image(sold)), "interior changed cover");
         require(room.balanceOf(ALICE, 1002) == 1 && room.balanceOf(BOB, 1002) == 0);
         require(_equal(room.uri(1002), typeUri), "personal state leaked into shared SKU");
+    }
+}
+
+contract DeliveryLockTest is HomeMetadataFixture {
+    uint32 private constant BOUND = 1 << 31;
+
+    function _afterOpen() internal override {
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        require(home.characters().ownerOf(0) == ALICE && home.houses().ownerOf(0) == ALICE);
+    }
+
+    function _checkLock(SaleBundle source, bytes32 expected, uint256 end) private view {
+        (bytes32 digest, uint256 until) = source.saleLock(0);
+        require(digest == expected && until == end, "wrong lock");
+        if (end != 0) require(source.saleDigest(0) == expected, "delivery changed");
+    }
+
+    function _lockBounds(SaleBundle source, uint256 end) private {
+        bytes32 digest = source.saleDigest(0);
+        require(digest != 0);
+        _checkLock(source, 0, 0);
+        vm.startPrank(BOB);
+        vm.expectRevert();
+        source.lockSale(0, digest, end);
+        vm.stopPrank();
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        source.lockSale(0, digest, block.timestamp);
+        vm.expectRevert();
+        source.lockSale(0, digest, end + 1);
+        vm.expectRevert();
+        source.lockSale(0, bytes32(0), end);
+        vm.expectRevert();
+        source.lockSale(0, digest ^ bytes32(uint256(1)), end);
+        source.lockSale(0, digest, end);
+        vm.expectRevert();
+        source.lockSale(0, digest, end - 1);
+        vm.stopPrank();
+        _checkLock(source, digest, end);
+    }
+
+    function testLocksRequireOwnerAndMatchingTermsAndExpireAtTheExactSecond() public {
+        // Even an operator authorized to sell the token cannot set the seller's terms.
+        vm.startPrank(ALICE);
+        home.houses().approve(BOB, 0);
+        home.characters().approve(BOB, 0);
+        vm.stopPrank();
+        // Keep the original expiry constant across simulated blocks. The
+        // optimizer can otherwise re-evaluate block.timestamp after vm.warp.
+        logsVm.warp(100);
+        uint256 end = 100 + 30 days;
+        _lockBounds(room, end);
+        _lockBounds(closet, end);
+        logsVm.warp(end - 1);
+        _checkLock(room, room.saleDigest(0), end);
+        _checkLock(closet, closet.saleDigest(0), end);
+        logsVm.warp(end);
+        _checkLock(room, 0, 0);
+        _checkLock(closet, 0, 0);
+        vm.startPrank(ALICE);
+        (uint256 version, uint32[] memory props) = room.layout(0);
+        props[0] ^= 1 << 8;
+        room.arrange(0, props, version);
+        Apparel.Look memory look = closet.look(0);
+        look.iris = 2;
+        closet.save(0, look, closet.revision(0));
+        room.lockSale(0, room.saleDigest(0), end + 1 days);
+        closet.lockSale(0, closet.saleDigest(0), end + 1 days);
+        vm.stopPrank();
+    }
+
+    function testEmptyRoomAndEmptyOutfitCannotBeLocked() public {
+        bytes32 house = room.saleDigest(0);
+        bytes32 character = closet.saleDigest(0);
+        uint256 end = block.timestamp + 1 days;
+        vm.startPrank(ALICE);
+        Apparel.Look memory look = closet.look(0);
+        look.outfit = 0;
+        look.bindOutfit = true;
+        look.bindHeadwear = true;
+        closet.save(0, look, closet.revision(0));
+        room.arrange(0, new uint32[](0), 1);
+        require(room.saleDigest(0) == 0 && closet.saleDigest(0) == 0);
+        require(!room.hasBed(0) && !room.hasWardrobe(ALICE));
+        require(closet.look(0).outfit == 0 && !closet.look(0).bindOutfit && !closet.look(0).bindHeadwear);
+        require(closet.balanceOf(ALICE, 3) == 1 && closet.worn(ALICE, 3) == 0);
+        string memory undressed = _decode(home.characters().tokenURI(0));
+        _label(undressed, "Included Outfit", "None");
+        _label(undressed, "Included Headwear", "None");
+        require(_equal(_image(undressed), closet.salePortrait(0)));
+        string memory json = _decode(home.houses().tokenURI(0));
+        _number(json, "Bound Furniture", 0);
+        _label(json, "Bed", "No");
+        _absent(json, "Included #1001 Hearth bed");
+        _absent(json, "Included #1002 Curtain wardrobe");
+        vm.expectRevert();
+        room.lockSale(0, 0, end);
+        vm.expectRevert();
+        closet.lockSale(0, 0, end);
+        vm.expectRevert();
+        room.lockSale(0, house, end);
+        vm.expectRevert();
+        closet.lockSale(0, character, end);
+        vm.stopPrank();
+        _checkLock(room, 0, 0);
+        _checkLock(closet, 0, 0);
+    }
+
+    function testEveryPlacementBindsAndMatchesDeliveryEvenWhenSoldByOperator() public {
+        room.mint(ALICE, 1002, 2);
+        uint32[] memory props = new uint32[](2);
+        (, uint32[] memory starter) = room.layout(0);
+        props[0] = starter[1] ^ BOUND; // Even a legacy client sending a clear bit must bind it.
+        props[1] = starter[1] + 512;
+        bytes32 old = room.saleDigest(0);
+        vm.startPrank(ALICE);
+        room.arrange(0, props, 1);
+        string memory json = _decode(home.houses().tokenURI(0));
+        _number(json, "Bound Furniture", 2);
+        _number(json, "Included #1002 Curtain wardrobe", 2);
+        _absent(json, "Included #1001 Hearth bed");
+        _label(json, "Bed", "No");
+        require(!room.hasBed(0) && room.hasWardrobe(ALICE));
+        require(room.balanceOf(ALICE, 1002) == 3 && room.worn(ALICE, 1002) == 2);
+
+        uint256 end = block.timestamp + 1 days;
+        bytes32 digest = room.saleDigest(0);
+        require(old != digest, "same count, different bundle");
+        vm.expectRevert();
+        room.lockSale(0, old, end);
+        logsVm.recordLogs();
+        room.lockSale(0, digest, end);
+        _updated(address(home.houses()), 0);
+        string memory locked = _decode(home.houses().tokenURI(0));
+        _label(locked, "Sale Locked", "Yes");
+        _number(locked, "Locked Until", end);
+        (uint256 version, uint32[] memory saved) = room.layout(0);
+        require(saved[0] == starter[1] && saved[1] == props[1]);
+        uint32[] memory reduced = new uint32[](1);
+        reduced[0] = props[1];
+        vm.expectRevert();
+        room.arrange(0, reduced, version);
+        props[1] ^= 1 << 8;
+        vm.expectRevert();
+        room.arrange(0, props, version);
+        props[1] ^= 1 << 8;
+        props[0] = starter[0];
+        vm.expectRevert();
+        room.arrange(0, props, version);
+        uint32[] memory expanded = new uint32[](3);
+        expanded[0] = saved[0];
+        expanded[1] = saved[1];
+        expanded[2] = starter[0] ^ BOUND;
+        vm.expectRevert();
+        room.arrange(0, expanded, version);
+        _checkLock(room, digest, end);
+
+        home.houses().approve(BOB, 0);
+        vm.stopPrank();
+        vm.startPrank(BOB);
+        home.houses().safeTransferFrom(ALICE, BOB, 0);
+        vm.stopPrank();
+        _checkLock(room, 0, 0);
+        (, uint32[] memory received) = room.layout(0);
+        require(received.length == 2 && received[0] == saved[0] && received[1] == saved[1]);
+        _label(_decode(home.houses().tokenURI(0)), "Sale Locked", "No");
+        require(!room.hasBed(0) && room.balanceOf(ALICE, 1001) == 1 && room.worn(ALICE, 1001) == 0);
+        require(room.balanceOf(ALICE, 1002) == 1 && room.worn(ALICE, 1002) == 0);
+        require(room.balanceOf(BOB, 1002) == 2 && room.worn(BOB, 1002) == 2);
+    }
+
+    function testEveryWornPieceTravelsAndSaleLockRejectsAllSaves() public {
+        closet.mint(ALICE, 101, 1);
+        closet.mint(ALICE, 2, 1);
+        vm.startPrank(ALICE);
+        Apparel.Look memory look = closet.look(0);
+        look.outfit = 2;
+        look.headwear = 1;
+        look.bindOutfit = false;
+        look.bindHeadwear = false;
+        closet.save(0, look, closet.revision(0));
+        require(closet.look(0).bindOutfit && closet.look(0).bindHeadwear);
+        require(closet.worn(ALICE, 3) == 0 && closet.worn(ALICE, 2) == 1 && closet.worn(ALICE, 101) == 1);
+        bytes32 digest = closet.saleDigest(0);
+        uint256 end = block.timestamp + 1 days;
+        logsVm.recordLogs();
+        closet.lockSale(0, digest, end);
+        _updated(address(home.characters()), 0);
+        string memory expected = closet.salePortrait(0);
+        uint256 version = closet.revision(0);
+        // No-op saves are blocked too. An old client cannot use the legacy flags
+        // to free an item while the token is advertised with a locked delivery.
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.headwear = 0;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.headwear = 1;
+        look.outfit = 0;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.outfit = 2;
+        look.dye ^= 1;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.dye ^= 1;
+        look.hair = 4;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.hair = 3;
+        look.iris = 2;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        look.iris = 1;
+        look.outfit = 3;
+        vm.expectRevert();
+        closet.save(0, look, version);
+        require(closet.revision(0) == version && closet.worn(ALICE, 3) == 0);
+        _checkLock(closet, digest, end);
+        string memory json = _decode(home.characters().tokenURI(0));
+        _label(json, "Sale Locked", "Yes");
+        _number(json, "Locked Until", end);
+        _label(json, "Outfit", "Overalls");
+        _label(json, "Headwear", "Golden Eggshell");
+        _label(json, "Included Outfit", "Overalls");
+        _label(json, "Included Headwear", "Golden Eggshell");
+        require(_equal(expected, closet.salePortrait(0)) && _equal(expected, _image(json)));
+        home.characters().transferFrom(ALICE, BOB, 0);
+        vm.stopPrank();
+        _checkLock(closet, 0, 0);
+        string memory delivered = _decode(home.characters().tokenURI(0));
+        _label(delivered, "Sale Locked", "No");
+        require(_equal(expected, _image(delivered)), "delivery differs from preview");
+        require(closet.look(0).outfit == 2 && closet.look(0).headwear == 1);
+        require(closet.balanceOf(ALICE, 3) == 1 && closet.worn(ALICE, 3) == 0);
+        require(closet.balanceOf(ALICE, 2) == 0 && closet.balanceOf(ALICE, 101) == 0);
+        require(closet.balanceOf(BOB, 2) == 1 && closet.worn(BOB, 2) == 1);
+        require(closet.balanceOf(BOB, 101) == 1 && closet.worn(BOB, 101) == 1);
+    }
+
+    function testRejectedDeliveryKeepsOwnerLocksAndReservedItems() public {
+        uint256 end = block.timestamp + 1 days;
+        bytes32 house = room.saleDigest(0);
+        bytes32 character = closet.saleDigest(0);
+        PropertyCollection houses = game.houses();
+        GenesisCharacters characters = game.characters();
+        vm.startPrank(ALICE);
+        room.lockSale(0, house, end);
+        closet.lockSale(0, character, end);
+        Apparel.Look memory look = closet.look(0);
+        look.bindOutfit = false;
+        uint256 version = closet.revision(0);
+        vm.expectRevert();
+        closet.save(0, look, version);
+        // transferFrom deliberately bypasses ERC-721 receiver checks. This test contract
+        // cannot accept the attached ERC-1155s, so the entire delivery must roll back.
+        vm.expectRevert();
+        houses.transferFrom(ALICE, address(this), 0);
+        vm.expectRevert();
+        characters.transferFrom(ALICE, address(this), 0);
+        vm.stopPrank();
+        require(home.houses().ownerOf(0) == ALICE && home.characters().ownerOf(0) == ALICE);
+        require(room.worn(ALICE, 1001) == 1 && room.worn(ALICE, 1002) == 1);
+        require(closet.worn(ALICE, 3) == 1 && closet.revision(0) == version);
+        _checkLock(room, house, end);
+        _checkLock(closet, character, end);
     }
 }
