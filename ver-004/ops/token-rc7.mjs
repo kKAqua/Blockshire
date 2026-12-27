@@ -212,16 +212,26 @@ async function openAt(catalog, send, progress, signal) {
     return row
   }
   const manage = admin(catalog, {height,hash,owner}, signal)
-  return {
-    tag:catalog.round, chainId:catalog.chainId, block, owner, addresses:a, rows,
-    async read(selected) {
-      const row = resolve(selected), {collection:c, id, standard} = row
-      const calls = [[c,standard === 'ERC-721' ? 'tokenURI' : 'uri',id]]
+  async function readMany(selected) {
+    const items = selected.map(resolve)
+    const calls = []
+    const positions = items.map(({collection:c, id, standard})=>{
+      const at = calls.length
+      calls.push([c,standard === 'ERC-721' ? 'tokenURI' : 'uri',id])
       if (controlled.includes(c)) calls.push(['Genesis','imageURI',a[c],id])
-      const [[uri],override] = await batch(calls)
-      check(await header() === hash, '区块已变化，请重新读取')
-      return {...row, uri, imageOverride:override?.[0] ?? null}
-    },
+      return at
+    })
+    const values = await batch(calls)
+    check(await header() === hash, '区块已变化，请重新读取')
+    return items.map((row,i)=>{
+      const at = positions[i]
+      const imageOverride = controlled.includes(row.collection) ? values[at+1][0] : null
+      return {...row,uri:values[at][0],imageOverride}
+    })
+  }
+  return {
+    tag:catalog.round, chainId:catalog.chainId, block, owner, addresses:a, rows, readMany,
+    async read(selected) { return (await readMany([selected]))[0] },
     async prepare(selected, ...args) { return manage(resolve(selected), ...args) },
   }
 }

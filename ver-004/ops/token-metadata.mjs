@@ -1,4 +1,4 @@
-import {openSession} from './token-session.mjs?v=273f801935cd'
+import {openSession} from './token-session.mjs?v=03b5d506a089'
 
 const labels = {
   GenesisCharacters:'角色', Houses:'房屋', Farms:'农场', Wildlife:'宠物', Livestock:'活体动物',
@@ -82,6 +82,49 @@ export function filterRows(rows,{collection,query,design}) {
     (!q || (number ? q===r.id : [r.name,labels[r.collection],r.collection].join(' ').toLowerCase().includes(q))))
 }
 
+export function displayName(row,doc) {
+  const name = String(doc?.name || row.name || labels[row.collection]).trim()
+  const suffix = ' #'+row.id
+  return name.endsWith(suffix) ? name.slice(0,-suffix.length) : name
+}
+
+// All chain reads use the selected block. Remote files are captured separately
+// and marked with their retrieval time. Never fill failed reads from a template.
+export async function collectMetadata(session,selected,signal,onProgress=()=>{}) {
+  const {tag,chainId,block,addresses} = session
+  const entries = []
+  for (let i=0;i<selected.length;i+=6) {
+    signal.throwIfAborted()
+    const part = selected.slice(i,i+6)
+    let results
+    if (session.readMany) results = await session.readMany(part)
+    else results = await Promise.all(part.map(row=>session.read(row)))
+    const batch = await Promise.all(part.map(async (row,n)=>{
+      const {uri,base,imageOverride,holder,design,template,art} = {...row,...results[n]}
+      const record = {contract:addresses[row.collection],collection:row.collection,standard:row.standard,
+        token_id:row.id,design,holder,uri,baseURI:base,imageOverride,template,defaultImage:art,exportPath:exportPath(row)}
+      try {
+        const resolved = resolveURI(row,uri)
+        const inline = isData(uri)
+        record.storage = inline ? 'inline' : 'external'
+        record.jsonURL = inline ? null : resolved
+        const {doc,raw} = await readJSON(resolved,signal)
+        if (!inline) record.retrievedAt = new Date().toISOString()
+        record.image = doc.image ?? null
+        record.external_url = doc.external_url ?? null
+        record.rawJSON = raw
+      } catch (error) {
+        signal.throwIfAborted()
+        record.error = error.message
+      }
+      return record
+    }))
+    entries.push(...batch)
+    onProgress(entries.length,selected.length)
+  }
+  return {tag,chainId,block,failed:entries.filter(r=>r.error).length,entries}
+}
+
 let sequence, previous = {}
 export function closeTokens() { sequence?.abort() }
 export async function mountTokens(root,options) {
@@ -134,11 +177,11 @@ export async function mountTokens(root,options) {
     collections.map(c=>'<option value="'+c+'">'+labels[c]+' · '+c+' ('+rows.filter(x=>x.collection===c).length+')</option>').join('')+
     '</select><input type="search" id="tm-query" aria-label="查找 Token" placeholder="完整 Token ID 或名称" autocomplete="off">'+
     '<div class="tm-bar"><small id="tm-total"></small>'+action('clear','清除筛选','flat')+'</div>'+
-    '<div id="tm-list" aria-label="Token 列表"></div><div class="tm-actions">'+action('index','导出筛选清单')+'</div></aside>'+
+    '<div id="tm-list" aria-label="Token 列表"></div><div class="tm-actions">'+action('index','导出筛选清单')+action('bundle','批量导出 JSON 与路径')+'</div><small id="tm-export" role="status"></small></aside>'+
     '<div id="tm-detail" aria-live="polite"></div></div></section>'
   $('#tm-collection').value = filter.collection
   $('#tm-query').value = filter.query
-  let current, matches, request=0, send, locked=false
+  let current, matches, request=0, send, locked=false, exporting=false
   const detail = $('#tm-detail')
   function drawList() {
     $('#tm-total').textContent = (filter.design==null?'':'款式 #'+filter.design+' · ')+matches.length+' 条'
@@ -198,7 +241,7 @@ export async function mountTokens(root,options) {
     ]
     detail.innerHTML = '<div class="tm-head"><div class="tm-art">'+(artPreview || '<span>暂无预览</span>')+'</div><div>'+
       '<small>'+esc(row.collection)+' · '+row.standard+(design!=null?' · 款式 #'+esc(design):'')+'</small>'+
-      '<h2>'+esc(doc?.name || row.name || labels[row.collection])+' <span>#'+row.id+'</span></h2>'+
+      '<h2>'+esc(displayName(row,doc))+' <span>#'+row.id+'</span></h2>'+
       '<div class="tm-actions"><b class="tm-pill">'+(inline?'链上内联':'外部文档')+'</b>'+
       (scan?link(scan+'token/'+addr+'?a='+row.id,'BaseScan ↗'):'')+'</div></div></div>'+
       (error?hint('未读取 JSON · '+error,true)+action('retry','重试'):'')+
@@ -287,6 +330,22 @@ export async function mountTokens(root,options) {
       }
       if (code==='select') return await select(ids.get(el.dataset.key))
       if (code==='retry') return await select(ids.get(filter.selected))
+      if (code==='bundle') {
+        if (!matches.length || exporting) return
+        const selected = matches.slice()
+        const status = $('#tm-export')
+        const progress = (n,total) => { status.textContent='正在导出所选记录 · '+n+' / '+total }
+        exporting = el.disabled = true
+        try {
+          progress(0,selected.length)
+          const out = await collectMetadata(session,selected,signal,progress)
+          if (!active()) return
+          save(tag+'-'+block+'-metadata.json',JSON.stringify(out,null,2))
+          status.textContent='已导出 '+out.entries.length+' 条'+(out.failed?'，其中 '+out.failed+' 份 JSON 无法读取，详见 error 字段。':'，包括原文与路径。')
+        } catch(e) { if (active()) status.textContent='导出中断，请刷新重试 · '+e.message }
+        finally { exporting = el.disabled = false }
+        return
+      }
       if (code==='index') {
         const entries = matches.map(row=>({contract:addresses[row.collection],collection:row.collection,standard:row.standard,
           token_id:row.id,design:row.design,name:row.name,template:row.template,defaultImage:row.art,exportPath:exportPath(row)}))
