@@ -1,28 +1,28 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=45780e4fb143'
-import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=45780e4fb143'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=45780e4fb143'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=45780e4fb143'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=45780e4fb143'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=45780e4fb143'
-import { searchable, search, renderRows } from './directory.mjs?v=45780e4fb143'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=81c9c6460f4c'
+import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=81c9c6460f4c'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=81c9c6460f4c'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=81c9c6460f4c'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=81c9c6460f4c'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=81c9c6460f4c'
+import { searchable, search, renderRows } from './directory.mjs?v=81c9c6460f4c'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=45780e4fb143'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=45780e4fb143'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=45780e4fb143'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=45780e4fb143'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=45780e4fb143'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=81c9c6460f4c'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=81c9c6460f4c'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=81c9c6460f4c'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=81c9c6460f4c'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=81c9c6460f4c'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import {mountTokens,closeTokens} from './token-metadata.mjs?v=45780e4fb143'
-import {mountQuest} from './quest-rc7.mjs?v=45780e4fb143'
+import {mountTokens,closeTokens} from './token-metadata.mjs?v=81c9c6460f4c'
+import {mountQuest} from './quest-rc7.mjs?v=81c9c6460f4c'
 let closeQuest
-import {openPublic} from './token-rc7.mjs?v=45780e4fb143'
+import {openPublic} from './token-rc7.mjs?v=81c9c6460f4c'
 const publicSource = new URL(import.meta.url).pathname.endsWith('/ver-004/ops/app.mjs') ? openPublic : null
 let tokenFocus = null
-import { imageChange, imageIds } from './image-uri.mjs?v=45780e4fb143'
-import { icon } from './icons.mjs?v=45780e4fb143'
-import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=45780e4fb143'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=45780e4fb143'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=45780e4fb143'
+import { imageChange, imageIds } from './image-uri.mjs?v=81c9c6460f4c'
+import { icon } from './icons.mjs?v=81c9c6460f4c'
+import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=81c9c6460f4c'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=81c9c6460f4c'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=81c9c6460f4c'
 import {
   key as designHash,
   groups,
@@ -67,7 +67,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=45780e4fb143'
+} from './model.mjs?v=81c9c6460f4c'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -803,7 +803,7 @@ async function readOffer(id){
 async function paintWardrobe(){
   const current=stillInspecting()
   const [{paintItem},{FURNITURE}]=await Promise.all([
-    import('../play/wardrobe-art.mjs?v=45780e4fb143'),import('../play/furniture.mjs?v=45780e4fb143'),window.BS?.ready])
+    import('../play/wardrobe-art.mjs?v=81c9c6460f4c'),import('../play/furniture.mjs?v=81c9c6460f4c'),window.BS?.ready])
   if(!current())return
   for(const tile of $$('canvas[data-garment]')){
     const id=Number(tile.dataset.garment)
@@ -1274,7 +1274,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=45780e4fb143')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=81c9c6460f4c')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1534,7 +1534,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=45780e4fb143')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=81c9c6460f4c')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -3936,7 +3936,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=45780e4fb143')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=81c9c6460f4c')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -4242,7 +4242,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=45780e4fb143')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=81c9c6460f4c')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

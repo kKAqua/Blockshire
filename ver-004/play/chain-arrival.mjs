@@ -1,6 +1,6 @@
 // The welcome layer borrows the original farm renderer. No inventory, clock,
 // wallet session or multiplayer connection is created to populate the title.
-import {mountWorld} from './world/chain-index.mjs?v=db168e840d959aa9'
+import {mountWorld} from './world/chain-index.mjs?v=a844fbe4c78358bf'
 
 export function createArrival(){
   const $=id=>document.getElementById(id)

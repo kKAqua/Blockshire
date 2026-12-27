@@ -1,4 +1,4 @@
-import {estimateGrowth} from './growth.mjs?v=20a45d0130faede1'
+import {estimateGrowth} from './growth.mjs?v=607fb9ead19a3841'
 
 export function cropCare(duration,rule) {
   if(!(duration>0n))throw Error('Missing crop duration.')

@@ -1,9 +1,9 @@
 // OUTFIT-11 · Snow Robe. Yuki's blue coat, ivory wool and gold clasp.
 // The collar and cuffs belong entirely to the garment.
-import {frontHands} from './body.mjs?v=20a45d0130faede1'
-import {steps} from './side.mjs?v=20a45d0130faede1'
-import {palm,fringe} from './wardrobe.mjs?v=20a45d0130faede1'
-import {malePalette} from './male.mjs?v=20a45d0130faede1'
+import {frontHands} from './body.mjs?v=607fb9ead19a3841'
+import {steps} from './side.mjs?v=607fb9ead19a3841'
+import {palm,fringe} from './wardrobe.mjs?v=607fb9ead19a3841'
+import {malePalette} from './male.mjs?v=607fb9ead19a3841'
 const cloth={
  K:malePalette.K,D:'#303451',N:'#365989',B:'#6488c1',L:'#96cbeb',
  W:'#fff2dc',I:'#e2ecff',V:'#acbddd',S:'#829cce',

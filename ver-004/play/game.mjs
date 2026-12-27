@@ -1,40 +1,40 @@
-import {createMarketWeather} from './market-weather.mjs?v=20a45d0130faede1'
-import {mountHotbar,walletStock} from './hotbar.mjs?v=20a45d0130faede1'
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=20a45d0130faede1'
-import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=20a45d0130faede1'
-import {openSeedCart} from './seed-shop.mjs?v=20a45d0130faede1'
-import {renderWardrobe} from './wardrobe.mjs?v=20a45d0130faede1'
-import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=20a45d0130faede1'
-import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=20a45d0130faede1'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=20a45d0130faede1'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=20a45d0130faede1'
-import {readVitals} from './vitality.mjs?v=20a45d0130faede1'
-import * as talents from '../ops/talents.mjs?v=20a45d0130faede1'
+import {createMarketWeather} from './market-weather.mjs?v=607fb9ead19a3841'
+import {mountHotbar,walletStock} from './hotbar.mjs?v=607fb9ead19a3841'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=607fb9ead19a3841'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=607fb9ead19a3841'
+import {openSeedCart} from './seed-shop.mjs?v=607fb9ead19a3841'
+import {renderWardrobe} from './wardrobe.mjs?v=607fb9ead19a3841'
+import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=607fb9ead19a3841'
+import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=607fb9ead19a3841'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=607fb9ead19a3841'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=607fb9ead19a3841'
+import {readVitals} from './vitality.mjs?v=607fb9ead19a3841'
+import * as talents from '../ops/talents.mjs?v=607fb9ead19a3841'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=20a45d0130faede1'
-import {title} from './title.mjs?v=20a45d0130faede1'
-import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=20a45d0130faede1'
-import {createArrival} from './arrival.mjs?v=20a45d0130faede1'
-import {discover} from './connect.mjs?v=20a45d0130faede1'
-import {readFailure} from './wallet-reads.mjs?v=20a45d0130faede1'
-import {activity,renderJournal} from './journal.mjs?v=20a45d0130faede1'
-import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=b2923d329e0ffa1d'
-import {capability} from './batch.mjs?v=20a45d0130faede1'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=20a45d0130faede1'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=20a45d0130faede1'
-import {weatherIcon} from './forecast.mjs?v=20a45d0130faede1'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=20a45d0130faede1'
-import {scoutChanged} from './ranch.mjs?v=20a45d0130faede1'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=20a45d0130faede1'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=20a45d0130faede1'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=20a45d0130faede1'
-import {prepareStart} from '../ops/onboarding.mjs?v=20a45d0130faede1'
-import {repeatOperation} from './repeat.mjs?v=20a45d0130faede1'
+import {clockLabels,readClock} from './clock.mjs?v=607fb9ead19a3841'
+import {title} from './title.mjs?v=607fb9ead19a3841'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=607fb9ead19a3841'
+import {createArrival} from './arrival.mjs?v=607fb9ead19a3841'
+import {discover} from './connect.mjs?v=607fb9ead19a3841'
+import {readFailure} from './wallet-reads.mjs?v=607fb9ead19a3841'
+import {activity,renderJournal} from './journal.mjs?v=607fb9ead19a3841'
+import {resources,connect,practiceOnly,editorMode} from './session.mjs?v=e9320ccf185a3b6f'
+import {capability} from './batch.mjs?v=607fb9ead19a3841'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=607fb9ead19a3841'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=607fb9ead19a3841'
+import {weatherIcon} from './forecast.mjs?v=607fb9ead19a3841'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=607fb9ead19a3841'
+import {scoutChanged} from './ranch.mjs?v=607fb9ead19a3841'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=607fb9ead19a3841'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=607fb9ead19a3841'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=607fb9ead19a3841'
+import {prepareStart} from '../ops/onboarding.mjs?v=607fb9ead19a3841'
+import {repeatOperation} from './repeat.mjs?v=607fb9ead19a3841'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=20a45d0130faede1'
-import {showDiscard} from './discard.mjs?v=20a45d0130faede1'
-import {showWish} from './plaza-wish.mjs?v=20a45d0130faede1'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=20a45d0130faede1'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=607fb9ead19a3841'
+import {showDiscard} from './discard.mjs?v=607fb9ead19a3841'
+import {showWish} from './plaza-wish.mjs?v=607fb9ead19a3841'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=607fb9ead19a3841'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -292,6 +292,7 @@ function disconnect(){
   packs=false
   revision++
   const old=session??waitingWallet?.wallet
+  waitingWallet?.stop?.()
   waitingWallet=paintedState=cardBook=null
   if(baseDesign)design=baseDesign
   statusHud(null)
@@ -647,20 +648,101 @@ function connectionError(entry,error){
   if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
   button(host,'Back',close,'secondary')
 }
-async function syncWelcome(ticket){
-  const {wallet}=ticket,s=wallet.state
+async function syncWelcome(ticket,renew=false){
+  const {wallet}=ticket
   if(waitingWallet!==ticket)return false
-  playLabel('Syncing farm…',true)
+  if(!renew)playLabel('Syncing farm…',true)
+  // reload verifies the account and network at both ends of the read.
+  const s=renew?await wallet.reload():wallet.state
+  if(waitingWallet!==ticket||ticket.stopped)return false
   const ready=equippedFarm(s)
   if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
   design=walletDesign(s)
+  wallet.state=s
   const options=ready?farmOptions(s,design):arrival.defaults(baseDesign)
-  if(!await arrival.stage(options)||waitingWallet!==ticket)return false
-  await wallet.identity()
-  if(waitingWallet!==ticket)return false
+  const same=ticket.scene&&ready===ticket.ready&&
+    ['hero','house','region','project','cast','art'].every(k=>ticket.scene[k]===options[k])
+  if(same){
+    // Only the live fields changed. Keep the frame that Enter will adopt.
+    arrival.paint(design,options)
+  }else{
+    if(renew)playLabel('Syncing farm…',true)
+    if(!await arrival.stage(options)||waitingWallet!==ticket)return false
+    await wallet.identity()
+    if(waitingWallet!==ticket)return false
+  }
   farmMemory.save(s)
+  ticket.scene=options
+  ticket.ready=ready
   ticket.synced=Date.now()
   return true
+}
+
+// Keep a verified frame available during a slow read, but only until its
+// original deadline. Never restart a timer for an old wallet or a live game.
+function watchWelcome(ticket){
+  const expiresAt=45000,renewAt=expiresAt-10000
+  const age=()=>Date.now()-ticket.synced
+  let refreshTimer,deadline,busy=false,recheck=false
+  function clear(){
+    clearTimeout(refreshTimer)
+    clearTimeout(deadline)
+  }
+  function hold(){
+    if(waitingWallet===ticket)playLabel('Syncing farm…',true)
+  }
+  function pause(){
+    clear()
+    recheck=true
+    hold()
+  }
+  function schedule(){
+    clear()
+    if(document.hidden)return pause()
+    playLabel('Enter')
+    refreshTimer=setTimeout(check,renewAt-age())
+    deadline=setTimeout(hold,expiresAt-age())
+  }
+  async function check(){
+    if(waitingWallet!==ticket||document.hidden||busy)return
+    busy=true
+    recheck=false
+    try{
+      if(age()>=renewAt){
+        if(!await syncWelcome(ticket,true))return
+      }else await ticket.wallet.identity()
+    }catch(error){
+      if(waitingWallet===ticket&&!ticket.stopped){
+        farmMemory.clear()
+        connectionError(ticket.entry,error)
+      }
+      return
+    }finally{busy=false}
+    if(waitingWallet!==ticket||ticket.stopped||document.hidden)return
+    if(recheck||age()>=expiresAt)return check()
+    schedule()
+  }
+  function resume(){
+    if(document.hidden)return pause()
+    if(recheck||age()>=expiresAt)hold()
+    if(recheck||age()>=renewAt)void check()
+  }
+  ticket.canEnter=()=>{
+    // Timers may have been frozen by the mobile browser.
+    if(document.hidden||age()>=expiresAt){resume();return false}
+    return !play.disabled
+  }
+  ticket.stop=()=>{
+    ticket.stopped=true
+    clear()
+    document.removeEventListener('visibilitychange',resume)
+    window.removeEventListener('pagehide',pause)
+    window.removeEventListener('pageshow',resume)
+  }
+  document.addEventListener('visibilitychange',resume)
+  window.addEventListener('pagehide',pause)
+  window.addEventListener('pageshow',resume)
+  schedule()
 }
 async function start(entry){
   if(connecting||session||waitingWallet||!assets)return
@@ -679,25 +761,22 @@ async function start(entry){
     })
     if(waitingWallet!==ticket){wallet.close();return}
     ticket.wallet=wallet
-    if(await syncWelcome(ticket)&&waitingWallet===ticket)playLabel('Enter')
+    if(await syncWelcome(ticket)&&waitingWallet===ticket)watchWelcome(ticket)
   }catch(error){
     if(waitingWallet===ticket)connectionError(entry,error)
   }finally{connecting=false}
 }
 async function enterWallet(){
   const ticket=waitingWallet
-  if(!ticket?.synced||connecting||play.disabled||session)return
+  if(!ticket?.synced||connecting||session||!ticket.canEnter())return
   const {wallet,entry}=ticket
   connecting=true
   play.disabled=true
   try{
-    // A tab can be left on the title for hours. Recheck the session without
-    // requesting permission or a signature, and renew an old snapshot.
-    if(Date.now()-ticket.synced>45000){
-      playLabel('Syncing farm…',true)
-      wallet.state=await wallet.reload()
-      if(!await syncWelcome(ticket))return
-    }else await wallet.identity()
+    ticket.stop()
+    // Event-capable wallets invalidate the ticket on account, chain or
+    // connection changes. Legacy providers still require a final check.
+    if(typeof entry.provider?.on!=='function')await wallet.identity()
     if(waitingWallet!==ticket)return
     waitingWallet=null
     session=wallet
@@ -755,8 +834,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=20a45d0130faede1')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=20a45d0130faede1')).editorRoutes:undefined
+    const {startPractice}=await import('./training.mjs?v=607fb9ead19a3841')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=607fb9ead19a3841')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -768,7 +847,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=20a45d0130faede1')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=607fb9ead19a3841')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -938,7 +1017,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=20a45d0130faede1')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=607fb9ead19a3841')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
       }else if(direct)await enterPractice()
