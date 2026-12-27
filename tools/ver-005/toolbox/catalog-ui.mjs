@@ -1,4 +1,4 @@
-import {kinds,keyOf,shopId,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,draftKey,
+import {kinds,keyOf,shopId,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,shareConfirmed,draftKey,
   validate,validateRegistration} from './catalog-codec.mjs'
 
 const templates={7:'Houses',8:'Farms',9:'Wildlife',10:'Farm',11:'Items',12:'Farm'}
@@ -126,7 +126,10 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
   const recipe=()=>({blank:el('blank').checked,pairs:[...pairs],edits:[...edits]})
   const row=()=>validate({kind:kind(),id:id(),base:base(),name:el('name').value,pixels:encode(recipe())})
   function optionsList(selected){
-    const drafts=readDrafts()
+    let drafts=[]
+    try{drafts=readDrafts()}catch{
+      el('mode').textContent='本机草稿无法读取。仍可浏览已登记的设计和导出文件。'
+    }
     options=[...published,...drafts]
     el('saved').replaceChildren(option('','＋ 新设计'),...options.map((r,i)=>
       option(i,(i<published.length?'本轮已登记':'本机')+' · '+kinds[r.kind].label.split(' ')[0]+' #'+r.id+' '+r.name)))
@@ -207,7 +210,7 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
   function load(source,fromDraft=false){
     prior=fromDraft?source:undefined
     if(source)el('kind').value=String(source.kind)
-    success(source&&!fromDraft?'复制为草稿时请使用新编号。已登记的设计无法覆盖。':'')
+    success(source&&!fromDraft?'保存本机草稿即可同步预览。修改后请用新编号登记。':'')
     return changeKind(source)
   }
   el('mode').textContent=live?'本轮目录 '+published.length+' 项后续设计。草稿不会更改链上显示。':
@@ -284,7 +287,14 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
   })
   el('save').onclick=guard(async()=>{
     const record=row(),expected=prior&&keyOf(record)===keyOf(prior)?prior:undefined
-    if(published.some(r=>keyOf(record)===keyOf(r)))throw Error('此设计已登记，请另选编号')
+    const known=published.find(r=>keyOf(record)===keyOf(r))
+    if(known){
+      if(JSON.stringify(record)!==JSON.stringify(known))throw Error('此设计已登记，请另选编号')
+      await shareConfirmed(known)
+      optionsList(record)
+      success('已将本轮设计复制到本机，供 NFT Studio 和 Editor 预览。')
+      return
+    }
     const save=()=>saveDraft(record,expected)
     if(navigator.locks)await navigator.locks.request(draftKey,save)
     else save()

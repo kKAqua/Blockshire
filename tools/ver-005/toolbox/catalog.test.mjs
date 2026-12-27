@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {draftKey,decode,encode,keyId,unpack,validate,validateRegistration,
-  shopId,withGoods,readDrafts,saveDraft,editionRow,kinds} from './catalog-codec.mjs'
+  shopId,withGoods,readDrafts,saveDraft,shareConfirmed,editionRow,kinds} from './catalog-codec.mjs'
 import {confirmed,registration,readCatalog,requiredEdition,labelEditions} from './catalog-read.mjs'
 
 const ink=encode({edits:[[0,'#010203']]})
@@ -72,7 +72,7 @@ test('Early and later Apparel and Furniture share the existing lists and native 
   assert.equal(withGoods(merged,records).length,6)
 })
 
-test('The draft store keeps later edits and rejects stale replacements',()=>{
+test('The draft store keeps later edits and rejects stale replacements',async()=>{
   const memory=new Map()
   const store={getItem:key=>memory.get(key),setItem:(k,v)=>memory.set(k,v)}
   assert.deepEqual(readDrafts(store),[])
@@ -83,7 +83,11 @@ test('The draft store keeps later edits and rejects stale replacements',()=>{
   assert.throws(()=>saveDraft(outfit,undefined,store))
   saveDraft({...outfit,name:'Updated'},outfit,store)
   assert.throws(()=>saveDraft(outfit,outfit,store))
+  await assert.rejects(shareConfirmed(outfit,store))
+  await shareConfirmed(records[1],store)
+  await shareConfirmed(records[2],store)
   assert.equal(readDrafts(store)[1].name,'Updated')
+  assert.deepEqual(readDrafts(store)[2],records[2])
 })
 
 test('Dashboard reads only on-chain additions at the selected block and verifies the complete receipt state',async()=>{

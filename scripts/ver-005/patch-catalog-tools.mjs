@@ -52,7 +52,7 @@ export function patchCatalogTools(root){
     ["      const next = await session.reload()\n      if (session !== live) return\n      if(isBoutique(action.target)",
       "      const next = await session.reload()\n      if (session !== live) return\n      if(action.target==='DesignCatalog')confirmed(action.args,next.designCatalog)\n      if(isBoutique(action.target)"],
     ["    let synced=''\n    if(isBoutique(action.target)",
-      "    let synced=action.target==='DesignCatalog'?catalogNext(action.args[0]):''\n    if(isBoutique(action.target)"],
+      "    let synced=action.target==='DesignCatalog'?catalogNext(action.args[0]):''\n    if(session&&action.target==='DesignCatalog'){\n      const [kind,id,base,name,pixels]=action.args\n      try{await shareConfirmed({kind,id,base,name,pixels})}catch{synced+=' · 本机预览未覆盖，请核对草稿。'}\n    }\n    if(isBoutique(action.target)"],
     ["      case 'register':","      case 'catalog':\n        return launchCatalog()\n      case 'register':"],
     ["    html += grid(\n      field('id', c === 0 ? '款式 ID'",
       "    html += notice('先在设计目录登记相应编号和模板，再在此配置加成。后续发行沿用本系列铸造设置。')\n    html += grid(\n      field('id', c === 0 ? '款式 ID'"],
@@ -64,7 +64,7 @@ export function patchCatalogTools(root){
     ["(x.key || races[x.race])","(x.key || raceLabel(x.race))"],
     ["    const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0 })",
       "    const definition=requiredEdition(catalogRows(),c,g,id,variant)\n        const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0, name:definition.name, zh:definition.name, raceLabel:c===0?raceLabel(variant):undefined })"]
-  ],"import {openCatalog} from './catalog-ui.mjs'\nimport {draftKey,editionKinds,kinds as designKinds,readDrafts,shopId,withGoods} from './catalog-codec.mjs'\nimport {confirmed,requiredEdition} from './catalog-read.mjs'\n")
+  ],"import {openCatalog} from './catalog-ui.mjs'\nimport {draftKey,editionKinds,kinds as designKinds,readDrafts,shareConfirmed,shopId,withGoods} from './catalog-codec.mjs'\nimport {confirmed,requiredEdition} from './catalog-read.mjs'\n")
   edit(tool+'bridge.js',[
     ["  if(script.dataset.bar==='off')return",launchHook],
     ["  const shopId=key=>/^(?:[1-9]|1[01]|10[1-5]|1[012]\\d\\d)$/.test(key)&&Number(key)<=1255&&key!=='1000'",
@@ -165,7 +165,11 @@ window.addEventListener('storage',event=>{
 })
 `
 const launchHook=`  if(!legacy&&(tool==='editor'||tool==='studio')){
-    const attach=()=>import(url('catalog-ui.mjs')).then(m=>m.launchButton(tool))
+    const attach=()=>{
+      if(!document.querySelector?.(tool==='editor'?'#routes':'.studioNav'))return
+      import(url('catalog-ui.mjs')).then(m=>m.launchButton(tool))
+        .catch(error=>console.error('Cannot open design catalog',error))
+    }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach,{once:true})
     else attach()
   }

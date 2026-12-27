@@ -119,6 +119,21 @@ export function saveDraft(row,previous,storage=globalThis.localStorage){
   storage.setItem(draftKey,JSON.stringify([...keep,next]))
   globalThis.dispatchEvent?.(new CustomEvent('blockshire:catalog'))
 }
+// Sharing a receipt with practice tools never changes a later edit or the
+// connected round. Only identical records may reuse an existing draft key.
+export async function shareConfirmed(input,storage=globalThis.localStorage){
+  const row=validate(input)
+  const save=()=>{
+    const old=readDrafts(storage).find(r=>keyOf(r)===keyOf(row))
+    if(old){
+      check(JSON.stringify(old)===JSON.stringify(row),'本机有不同的草稿，请先导出并核对版本')
+      return
+    }
+    saveDraft(row,undefined,storage)
+  }
+  if(globalThis.window?.navigator?.locks)await navigator.locks.request(draftKey,save)
+  else save()
+}
 export function withGoods(goods,rows){
   const all=[...goods]
   for(const row of rows){

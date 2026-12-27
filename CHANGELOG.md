@@ -8,6 +8,7 @@
 - 已有 005 角色可以穿后来登记的服装和头饰。沿用同一个 Apparel 合集、销售与发放入口、保存绑定、链上 SVG、出售锁和过户交付。新增发型、瞳色和骨架定义。首发款不可覆盖。
 - 家具继承床和衣柜等用途。房屋、农场、宠物、角色和 Items 继续按原世代流程发行。Farm 物品和领养券可等量转换，入栏后保留动物款式和独立编号。
 - Dashboard、NFT Studio 和 Editor 共用设计草稿，管理员核对后登记。玩家端按本轮目录加载。新增款式封面需发布到 Pages，宠物出图和九个集合的备份脚本也会读取目录。
+- 登记确认后，同一浏览器的 Studio 和 Editor 可读取已核对的设计。保留内容不同的同号草稿。仅在工具栏存在时加载设计面板，避免影响后台参数同步。
 - [中文白皮书](docs/MECHANICS.zh-CN.md#v005-design-catalog) · [English](docs/MECHANICS.en.md#v005-design-catalog) · [登记与验收](docs/ver-005/METADATA.zh-CN.md#catalog)
 
 ## 2026-12-27 · Ver. 005 房屋和角色仅展示一张封面

@@ -100,6 +100,8 @@ Suppose Yuki #11 was minted before outfit 12 and headwear 6 came out.
 4. One transaction verifies ownership, a placed wardrobe, available copies, sale lock and revision. It releases removed items, binds the new ones and signals a metadata update. A failed save preserves the entire previous look. Saving costs network gas only. Registering a design leaves Yuki's outfit, image and locked contents unchanged.
 5. Reading `tokenURI(11)` now returns JSON containing the saved names, included items and on-chain SVG. The game redraws from the catalog and look. GitHub backups and marketplace caches may update later. Transferring Yuki delivers her saved coat and headpiece together. Removed items stay with the previous owner.
 
+After confirmation, Dashboard shares the verified design with preview tools in the same browser. A conflicting local draft is preserved for review. The design panel loads only on Editor and NFT Studio pages with a toolbar.
+
 ### Other collections
 
 | Category | Rules for later designs |
