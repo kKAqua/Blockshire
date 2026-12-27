@@ -78,6 +78,51 @@ contract GameEngine is IGameEngine {
         return string.concat(',{"trait_type":"', key, '","value":', value.toString(), "}");
     }
 
+    function _effectAttributes(Traits.Data calldata t) private pure returns (string memory attrs) {
+        string[18] memory effects = [
+            "None",
+            "Growth",
+            "First watering",
+            "Fertilizing",
+            "Coastal growth",
+            "Taming",
+            "Pet amplifier",
+            "Fertilizer credit",
+            "Feed credit",
+            "Tropical growth",
+            "Lucky harvest",
+            "Encounter",
+            "Night growth",
+            "Flower growth",
+            "Wear reduction",
+            "Cold growth", "Plains growth", "Highlands growth"
+        ];
+        if (t.effect != Traits.Effect.None) {
+            attrs = string.concat(",", _attribute("Effect", effects[uint8(t.effect)]), _number("Bonus (bps)", t.bonusBps));
+        }
+        Traits.Bonuses memory b = t.bonuses;
+        uint16[13] memory modifiers = [
+            b.growth,
+            b.firstWater,
+            b.fertilize,
+            b.coastGrowth,
+            b.taming,
+            b.petAmplifier,
+            t.special[0],
+            t.special[1],
+            t.special[2],
+            t.special[3],
+            t.special[4],
+            t.special[5],
+            t.special[6]
+        ];
+        for (uint256 i; i < modifiers.length; ++i) {
+            if (modifiers[i] != 0) {
+                attrs = string.concat(attrs, _number(string.concat(effects[i < 6 ? i + 1 : i + 3], " (bps)"), modifiers[i]));
+            }
+        }
+    }
+
     /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
     function renderURI(Traits.Data calldata t, uint256 id, string calldata art, address collection)
         external
@@ -121,7 +166,7 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(home.cropland()),
                 address(home.animalAppraisal()), id));
         }
-        attrs = string.concat(attrs, support.effectAttributes(t), resources);
+        attrs = string.concat(attrs, _effectAttributes(t), resources);
         return support.estates().inlineJSON(_home(), id, category, art, attrs,
             t.category, t.generation, t.typeId, collection);
     }

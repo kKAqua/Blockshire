@@ -92,14 +92,15 @@ abstract contract Metadata is ITraitReader {
             t.category = farm ? Traits.Category.Farm : Traits.Category.House;
             AssetRegistry.Kind kind = farm ? AssetRegistry.Kind.Farm : AssetRegistry.Kind.House;
             IERC721(collection).ownerOf(id);
-            id = uint32(id);
-            (, uint32 gen, AssetRegistry.Climate climate) = home.propertyInfo(kind, id);
+            // Only immutable design rules use the low word. Never truncate the instance ID.
+            uint32 design = uint32(id);
+            (, uint32 gen, AssetRegistry.Climate climate) = home.propertyInfo(kind, design);
             if (gen == 0) revert UnknownType();
             t.generation = gen;
-            t.variant = id;
+            t.variant = design;
             t.climate = uint8(climate);
-            t.typeId = id;
-            t.bonuses = attributes.profile(t.category, gen, id).bonuses;
+            t.typeId = design;
+            t.bonuses = attributes.profile(t.category, gen, design).bonuses;
         } else if (group == Collection.Pet) {
             IPetRecords pet = IPetRecords(collection);
             pet.ownerOf(id);
@@ -184,7 +185,7 @@ abstract contract Metadata is ITraitReader {
         IMetadataNotifier(collection).metadataChanged(id);
     }
 
-    /// @notice One optional Studio reference directory per collection, used only for external_url.
+    /// @notice Optional per-collection directory for external_url. ERC-721 files use full decimal IDs.
     function setBaseURI(address collection, string calldata uri) external {
         _checkEditor();
         Collection group = _collection(_registry(), collection);

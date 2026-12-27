@@ -26,67 +26,6 @@ interface IPetData {
 abstract contract PetMetadata {
     using Strings for uint256;
 
-    function effectAttributes(Traits.Data calldata t) external pure returns (string memory attrs) {
-        string[18] memory effects = [
-            "None",
-            "Growth",
-            "First watering",
-            "Fertilizing",
-            "Coastal growth",
-            "Taming",
-            "Pet amplifier",
-            "Fertilizer credit",
-            "Feed credit",
-            "Tropical growth",
-            "Lucky harvest",
-            "Encounter",
-            "Night growth",
-            "Flower growth",
-            "Wear reduction",
-            "Cold growth", "Plains growth", "Highlands growth"
-        ];
-        if (t.effect != Traits.Effect.None) {
-            attrs = string.concat(
-                attrs,
-                ",",
-                '{"trait_type":"Effect","value":"',
-                effects[uint8(t.effect)],
-                '"}',
-                ',{"trait_type":"Bonus (bps)","value":',
-                uint256(t.bonusBps).toString(),
-                "}"
-            );
-        }
-        Traits.Bonuses memory b = t.bonuses;
-        uint16[13] memory modifiers = [
-            b.growth,
-            b.firstWater,
-            b.fertilize,
-            b.coastGrowth,
-            b.taming,
-            b.petAmplifier,
-            t.special[0],
-            t.special[1],
-            t.special[2],
-            t.special[3],
-            t.special[4],
-            t.special[5],
-            t.special[6]
-        ];
-        for (uint256 i; i < modifiers.length; ++i) {
-            if (modifiers[i] != 0) {
-                attrs = string.concat(
-                    attrs,
-                    ',{"trait_type":"',
-                    effects[i < 6 ? i + 1 : i + 3],
-                    ' (bps)","value":',
-                    uint256(modifiers[i]).toString(),
-                    "}"
-                );
-            }
-        }
-    }
-
     function terrain(TalentBook book, GenesisPlan plan, uint32 g, uint256 design, uint64 version, uint8 climate)
         external view returns (uint16)
     {

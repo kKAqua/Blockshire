@@ -19,18 +19,17 @@ library StudioArt {
         return cover(group <= Traits.Category.Product ? "Farm" : "Items", design);
     }
 
-    /// @dev A Studio export is supplementary. It must never mask live token traits.
-    function referenceLink(string memory base, Traits.Category group, uint32 generation, uint256 design, uint256 id)
+    /// @dev Each collection has its own directory. ERC-721 references always use
+    /// the complete decimal token ID. Only ERC-1155 uses the padded hex convention.
+    function referenceLink(string memory base, Traits.Category group, uint256 id)
         internal pure returns (string memory)
     {
         if (bytes(base).length == 0) return "";
         string memory file;
-        if (group == Traits.Category.Character) {
+        if (group <= Traits.Category.Pet) {
             file = Strings.toString(id);
-        } else if (group == Traits.Category.Pet) {
-            file = string.concat(Strings.toString(generation), "/", Strings.toString(design));
         } else {
-            bytes memory hexId = bytes(Strings.toHexString(design, 32));
+            bytes memory hexId = bytes(Strings.toHexString(id, 32));
             bytes memory digits = new bytes(64);
             for (uint256 i; i < 64; ++i) digits[i] = hexId[i + 2];
             file = string(digits);

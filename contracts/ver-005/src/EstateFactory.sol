@@ -50,8 +50,14 @@ contract EstateFactory {
     {
         IEstateGame g = IEstateGame(address(home.admission()));
         if (bytes(art).length == 0 && generation == 1) art = StudioArt.genesis(group, design);
-        string memory link = StudioArt.referenceLink(g.baseURI(collection), group, generation, design, id);
+        string memory link = StudioArt.referenceLink(g.baseURI(collection), group, id);
         string memory number = Strings.toString(id);
+        if (group <= Traits.Category.Pet) {
+            // Decimal strings preserve uint256 IDs in clients that use double-precision JSON numbers.
+            link = string.concat(',"token_id":"', number, '"', link);
+            attrs = string.concat(attrs, ',{"trait_type":"Token ID","value":"', number, '"}');
+            if (group != Traits.Category.Pet) attrs = string.concat(attrs, IAppearance(collection).extraTraits(id));
+        }
         string memory name = id == 6100 && group == Traits.Category.Product
             ? "Wheat Beer" : string.concat("BlockShire ", category, " #", number);
         if (group == Traits.Category.Character) {

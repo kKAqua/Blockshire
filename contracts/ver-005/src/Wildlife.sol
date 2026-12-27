@@ -6,6 +6,7 @@ import {GenesisPlan} from "./GenesisPlan.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
 import {TalentBook} from "./TalentBook.sol";
 
+import {IERC165} from "@openzeppelin/contracts/interfaces/IERC165.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IRandomSource} from "./Genesis.sol";
@@ -26,7 +27,7 @@ interface ICustody {
     function custody(address wallet) external view returns (bool);
 }
 
-contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
+contract Wildlife is Ranch, ReadableNFT, ERC721, Outflow {
     using SafeERC20 for IERC20;
 
     enum Stage {
@@ -135,8 +136,8 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
     function name() public pure override returns (string memory) { return "BlockShire Pets"; }
     function symbol() public pure override returns (string memory) { return "BSP"; }
 
-    function supportsInterface(bytes4 key) public view override returns (bool) {
-        return key == 0x49064906 || super.supportsInterface(key);
+    function supportsInterface(bytes4 key) public view override(ERC721, IERC165) returns (bool) {
+        return key == ERC4906_INTERFACE_ID || super.supportsInterface(key);
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {

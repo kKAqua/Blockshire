@@ -29,6 +29,7 @@ interface IRosterDecor {
     function hasBed(uint256 house) external view returns (bool);
 }
 interface IRosterAssets {
+    function assignmentChanged(uint256 id) external;
     function furniture() external view returns (IRosterDecor);
     function ownerOf(uint256 id) external view returns (address);
 }
@@ -150,6 +151,7 @@ contract FarmRoster {
         delete box.start;
         delete houses[player][key];
         emit HouseChanged(player, key, house, false);
+        home.houses().assignmentChanged(house);
     }
 
     function list(address player) external view returns (uint256[] memory result) {
@@ -257,6 +259,8 @@ contract FarmRoster {
             inbox[player][id].start = _batch() + 1;
             houses[player][key] = word;
             emit HouseChanged(player, key, id, true);
+            home.houses().assignmentChanged(id);
+            home.farms().assignmentChanged(key);
         }
         _show(player, houses[player][prior] == 0 ? key : prior, false);
     }
@@ -266,6 +270,7 @@ contract FarmRoster {
         if (houses[player][key] != 0) {
             _show(player, key, true);
             _detach(player, key);
+            home.farms().assignmentChanged(key);
         }
         _restore(player, prior);
     }
@@ -337,6 +342,7 @@ contract FarmRoster {
         owned.push(key);
         if (owned.length == 1) _show(player, key, false);
         emit FarmChanged(player, key, true);
+        home.farms().assignmentChanged(key);
     }
 
     function dropFarm(uint256 key) external available {
@@ -363,6 +369,7 @@ contract FarmRoster {
         owned.pop();
         _restore(player, prior);
         emit FarmChanged(player, key, false);
+        home.farms().assignmentChanged(key);
     }
 
     /// The old selector replaces one selected farm. New clients explicitly add

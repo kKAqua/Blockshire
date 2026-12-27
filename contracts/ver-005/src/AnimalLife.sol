@@ -4,6 +4,8 @@ import {StudioArt} from "./StudioArt.sol";
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
 
+import {IERC4906} from "@openzeppelin/contracts/interfaces/IERC4906.sol";
+import {IERC165} from "@openzeppelin/contracts/interfaces/IERC165.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
@@ -383,7 +385,7 @@ abstract contract AnimalLife is FarmScope {
 
 /// On-chain individual identity and traits. Holding a voucher alone does not
 /// create this NFT. An animal never becomes an unredeemed voucher again.
-contract AnimalNFT is ERC721 {
+contract AnimalNFT is IERC4906, ERC721 {
     AnimalRenderer private renderer;
     AnimalLife public policy;
     error OnlyPolicy();
@@ -401,9 +403,7 @@ contract AnimalNFT is ERC721 {
         if (msg.sender != address(policy)) revert OnlyPolicy();
         _;
     }
-    event MetadataUpdate(uint256 _tokenId);
-    event BatchMetadataUpdate(uint256 _fromTokenId, uint256 _toTokenId);
-    function supportsInterface(bytes4 key) public view override returns (bool) {
+    function supportsInterface(bytes4 key) public view override(ERC721, IERC165) returns (bool) {
         return key == 0x49064906 || super.supportsInterface(key);
     }
     function breedChanged(uint256 through) external fromPolicy { emit BatchMetadataUpdate(1, through); }

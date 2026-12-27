@@ -112,7 +112,7 @@ contract StudioMetadataTest is FarmScenario {
         require(start == 0 && end == type(uint256).max);
         string memory doc = _check(home.farms().tokenURI(id),
             string.concat(root, "Farms/", Strings.toString(uint32(id)), ".png"));
-        require(bytes(reader.parseJsonString(doc, ".external_url")).length > 64);
+        _same(reader.parseJsonString(doc, ".external_url"), string.concat("ipfs://reference/", Strings.toString(id), ".json"));
         require(keccak256(abi.encode(game.assetTraits(farm, id))) == originalTraits);
         require(home.farms().ownerOf(id) == ALICE);
         vm.startPrank(ALICE);
@@ -152,10 +152,12 @@ contract StudioMetadataTest is FarmScenario {
 
     function testPetDesignAndRepeatedPropertyArt() public pure {
         _same(StudioArt.genesis(Traits.Category.Pet, 15), string.concat(root, "Wildlife/15.png"));
-        _same(StudioArt.referenceLink("ipfs://pets/", Traits.Category.Pet, 1, 15, 400),
-            ',"external_url":"ipfs://pets/1/15.json"');
-        _same(StudioArt.referenceLink("ipfs://plots/", Traits.Category.Farm, 1, 0, 1 << 32),
-            ',"external_url":"ipfs://plots/0000000000000000000000000000000000000000000000000000000000000000.json"');
+        _same(StudioArt.referenceLink("ipfs://pets/", Traits.Category.Pet, 400),
+            ',"external_url":"ipfs://pets/400.json"');
+        _same(StudioArt.referenceLink("ipfs://plots/", Traits.Category.Farm, 1 << 32),
+            ',"external_url":"ipfs://plots/4294967296.json"');
+        _same(StudioArt.referenceLink("ipfs://items/", Traits.Category.WateringCan, 7002),
+            ',"external_url":"ipfs://items/0000000000000000000000000000000000000000000000000000000000001b5a.json"');
     }
 
     function testShopCollections() public {

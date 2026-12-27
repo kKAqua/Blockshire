@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {IERC4906} from "@openzeppelin/contracts/interfaces/IERC4906.sol";
+
 /// @notice A category and a local variant identify the gameplay rules. Bps are relative
 /// bonuses, except for fertilizer's base progress credit. 10,000 bps = 100%.
 library Traits {
@@ -121,9 +123,13 @@ abstract contract ReadableAsset {
 
 /// @dev Emit EIP-4906 from the collection that owns the token. This path
 /// cannot change equipment, inventory, sale nonces, traits or ownership.
-abstract contract ReadableNFT is ReadableAsset {
-    event MetadataUpdate(uint256 _tokenId);
-    event BatchMetadataUpdate(uint256 _fromTokenId, uint256 _toTokenId);
+abstract contract ReadableNFT is IERC4906, ReadableAsset {
+    // ERC-4906 is event-only, so the standard specifies this ID explicitly.
+    bytes4 internal constant ERC4906_INTERFACE_ID = 0x49064906;
+
+    function _equippedTrait(bool active) internal pure returns (string memory) {
+        return string.concat(',{"trait_type":"Equipped","value":"', active ? "Yes" : "No", '"}');
+    }
 
     function metadataChanged(uint256 id) external {
         require(msg.sender == address(reader));
