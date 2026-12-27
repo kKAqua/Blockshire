@@ -19,7 +19,7 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=held-090fa394638e'
+import {createArrival} from './chain-arrival.mjs?v=601e3d123882aa68'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
@@ -30,7 +30,7 @@ import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=held-090fa394638e'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=6c874df665915d0e'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -84,6 +84,7 @@ function notice(text){
 function close(){
   $('requestStatus')?.remove()
   dialog=null
+  world?.leaveNpc()
   if(panel.open)panel.close()
   $('body').replaceChildren()
   if(!review.open)world?.focus()
@@ -157,6 +158,9 @@ function farmActions(current,valid){
 function open(section,detail={}){
   if(arranging())return
   if(lesson)return lesson.open(section,detail)
+  world?.cancelWalk()
+  const service=['npc','store','craft'].includes(section)
+  if(service&&!world?.atNpc(detail.npcId))return close()
   if(!design||!session&&!['album','help'].includes(section))return
   if(['well','plot','seeds'].includes(section)&&(detail.site!=='farm'||sceneKind!=='farm'))return
   const current=session
@@ -210,9 +214,14 @@ function open(section,detail={}){
       rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
   }
   const page=dialog={section,detail}
-  const valid=()=>current===session&&dialog===page&&host.isConnected
+  const valid=()=>current===session&&dialog===page&&host.isConnected&&(!service||world?.atNpc(detail.npcId))
   const ctx={...current,...farmActions(current,valid),
     heldItem:()=>hotbar?.heldItem()??null,assignSlot:hotbar?.assign,
+    walkToNpc:id=>{
+      if(!valid()||section!=='tasks'||!panel.open||review.open||submitting||!current.state.playing||!world?.walkToNpc(id))return false
+      close()
+      return true
+    },
     goToPool:()=>{if(valid()){pendingPool=true;travel('market')}},
     readMail:()=>{if(valid()){current.state.mail=false;world?.update({mail:false})}},
     walkTrail:()=>{if(valid()){close();visitTrail()}},practice:practiceOnly,editorMode,talents,formatEther,rows:design.rows,sceneKind,art:design.art,section,detail,open,close,travel,refresh,disconnect,
