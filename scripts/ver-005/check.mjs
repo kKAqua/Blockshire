@@ -35,6 +35,10 @@ try{
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
     'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
+    'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
+    'frontend/ver-005/tests/mailbox.test.mjs','frontend/ver-005/tests/release.test.mjs',
+    'frontend/ver-005/tests/practice-release.test.mjs','frontend/ver-005/tests/plaza-profile.test.mjs',
+    'frontend/ver-005/tests/plaza-network.test.mjs',
     'contracts/ver-005/admin/water-sync.test.mjs','frontend/ver-005/tests/field.test.mjs',
     'frontend/ver-005/tests/practice.test.mjs','frontend/ver-005/tests/practice-water.test.mjs',
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',

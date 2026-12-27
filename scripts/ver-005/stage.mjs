@@ -1,3 +1,6 @@
+import {patchMail} from './patch-mail.mjs'
+import {patchFriends} from './patch-friends.mjs'
+import {patchMailAdmin} from './patch-mail-admin.mjs'
 // Assemble only the sources needed to exercise Ver. 005. Never stage a live
 // manifest, deployment key, old output directory or a previous wallet session.
 import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
@@ -36,6 +39,26 @@ export function stage(){
   patchPracticeWater(root)
   patchAdmin(root)
   patchPlayer(root)
+  patchMail(root)
+  patchFriends(root)
+  patchMailAdmin(root)
+  for(const folder of ['tests','supabase/functions']){
+    copy(join(repo,'social/ver-005',folder),file('contracts/ver-004/social/'+folder))
+  }
+  const service=process.env.BLOCKSHIRE_SOCIAL_URL||''
+  if(service&&!/^https:\/\/[a-z0-9.-]+\/functions\/v1\/blockshire-social$/.test(service))
+    throw Error('Expected the HTTPS URL of the BlockShire social function')
+  for(const target of ['frontend/ver-004/game','contracts/ver-004/admin']){
+    const shared=join(repo,'social/ver-005/supabase/functions/_shared')
+    copy(join(shared,'social.mjs'),file(target+'/social.mjs'))
+    const config=text(join(shared,'social-config.mjs'))
+    writeFileSync(file(target+'/social-config.mjs'),config.replace("endpoint=''",'endpoint='+JSON.stringify(service)))
+    if(service){
+      const index=file(target+'/index.html'),html=text(index),anchor="connect-src 'self'"
+      if(html.split(anchor).length!==2)throw Error('Review social CSP in '+target)
+      writeFileSync(index,html.replace(anchor,anchor+' '+new URL(service).origin))
+    }
+  }
   for(const area of ['contracts','frontend'])renameSync(file(area+'/ver-004'),file(area+'/ver-005'))
 
   // Practice previously read an RC4 snapshot. All Ver. 005 operating
