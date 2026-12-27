@@ -1,0 +1,59 @@
+name: White papers and changelog
+on:
+  push:
+    branches: [master, 'ver-*']
+  pull_request:
+    branches: [master, 'ver-*']
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/MECHANICS.zh-CN.md
+            /docs/MECHANICS.en.md
+            /CHANGELOG.md
+      - name: Check both white papers and the changelog in this update
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$BASE" =~ ^0+$ ]]; then
+            BASE=$(git rev-parse --verify HEAD^ 2>/dev/null || git hash-object -t tree --stdin </dev/null)
+          fi
+          git cat-file -e "$BASE^{tree}"
+          missing=0
+          for doc in docs/MECHANICS.zh-CN.md docs/MECHANICS.en.md CHANGELOG.md; do
+            if [[ ! -s "$doc" ]]; then
+              echo "::error file=$doc::Restore the missing or empty document."
+              missing=1
+            elif git diff --quiet --no-renames "$BASE" HEAD -- "$doc"; then
+              echo "::error file=$doc::Include this update in $doc."
+              missing=1
+            elif [[ $? -ne 1 ]]; then
+              exit 2
+            fi
+          done
+          if (( missing )); then exit 1; fi
+
+          # Both editions use the same explicit IDs for versioned sections.
+          anchors() {
+            grep -E '^<a id="v[0-9]{3}[^"]*"></a>$' "$1" | LC_ALL=C sort
+          }
+          anchors docs/MECHANICS.zh-CN.md > "$RUNNER_TEMP/zh-anchors"
+          anchors docs/MECHANICS.en.md > "$RUNNER_TEMP/en-anchors"
+          diff -u "$RUNNER_TEMP/zh-anchors" "$RUNNER_TEMP/en-anchors"
+          if [[ -n "$(uniq -d "$RUNNER_TEMP/zh-anchors")" ]]; then
+            echo "::error::Use a unique anchor for each versioned white paper section."
+            exit 1
+          fi

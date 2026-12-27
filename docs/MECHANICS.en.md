@@ -1,5 +1,7 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+**Ver. 005** · [NFT metadata](#v005-metadata) · [Friends, mail and official feedback](#v005-mailbox)
+
 <a id="v005-metadata"></a>
 ## Ver. 005 · NFT identity and dynamic metadata
 
@@ -34,6 +36,54 @@ Check the deployment, then select the collection and full ID to inspect the raw 
 For collections connected to Genesis, the owner can set the image for one ID with `setImageURI` or change the whole collection’s directory with `setBaseURI`. In 005, the directory supplies only an optional `external_url`. The two farms above would link to files ending in `0.json` and `4294967296.json`. Publishing those files is a separate step. The on-chain JSON continues to reflect game state. Apparel, furniture and live animals have their own metadata renderers.
 
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
+
+<a id="v005-mailbox"></a>
+## Ver. 005 · Friends, mail and official feedback
+
+[简体中文](MECHANICS.zh-CN.md#v005-mailbox) · [Friends and sync](#v005-friends) · [Ordinary mail](#v005-mail) · [Sealed letters](#v005-sealed) · [Official feedback](#v005-feedback)
+
+**In development. These features have yet to be deployed.** After meeting a player in the plaza, save their wallet address and use ordinary mail to arrange another visit. For a conversation only the sender and recipient should be able to read, send a sealed letter. To report a problem to the team, go directly to **Mailbox → Feedback**. None of these messages carries assets or grants permission to manage them.
+
+| Mailbox view | Where the data lives | On another device |
+| --- | --- | --- |
+| Friends, Inbox, Sent | The off-chain social service stores contacts and ordinary mail by wallet. | Sign in with the same wallet on the same network and game deployment to sync friends, incoming and sent mail, and read status. |
+| Sealed, Feedback | Ciphertext and delivery records are on-chain. Private messaging keys stay on the device. | Retrieve the on-chain records and decrypt each letter with the matching key version. |
+| Notices | Issuance notices are delivered on-chain to a house. | Notices can be retrieved again. Read status stays on the original device. |
+
+The social service and the sealed mail contract are enabled independently. If social sync is unavailable, players can still send sealed letters by address and submit feedback once the contract is configured. Practice mode simulates friends and ordinary mail in memory only.
+
+<a id="v005-friends"></a>
+### Adding friends in the plaza and syncing across devices
+
+Open a player's profile in the plaza, check the full wallet address and choose **Add friend**. Alternatively, enter an activated player's address under **Friends**. Names and portraits are visual hints only. Saving or removing a contact is one-way. It requires no consent from the other player and sends them no notification. It grants no access to farms, storage or NFTs.
+
+The first time you use the off-chain service in a browser tab, sign a login message with your wallet. The challenge expires after 5 minutes. A session lasts up to 24 hours. During that session, adding friends, sending ordinary mail and marking messages as read require no further signatures, gas or SEED. Signing out on one device leaves other sessions active.
+
+<a id="v005-mail"></a>
+### Ordinary mail and official identity
+
+Activated players can exchange mail and replies with each other and with the administrator without adding each other as friends. In the Dashboard mailbox, the administrator can look up recipients by wallet or character. For a character lookup, Dashboard rechecks the holder before sending and delivers the message to that wallet. Selling a character or house leaves past correspondence with the original wallet. The official badge reflects who held the Genesis administrator role when the message was sent.
+
+- Ordinary mail has no end-to-end encryption. The database operator can read its contents. The game administrator role grants no access to other players' inboxes. Never send a seed phrase, wallet private key or recovery code in any message.
+- The client limits subjects to 96 UTF-8 bytes and bodies to 512 UTF-8 bytes across ordinary mail, sealed letters and feedback. The default interval for ordinary player mail is 30 seconds. The administrator can set it to any whole number from 0 to 86,400 seconds in Dashboard. Setting it to 0 disables this limit. Official mail is exempt.
+
+<a id="v005-sealed"></a>
+### On-chain sealed letters and key recovery
+
+Both parties register separate messaging public keys under **Sealed → Keys**. Each wallet has one active key at a time. The sender selects a friend or enters a full wallet address. After review, the device encrypts the subject and body. Registering, rotating or revoking a key and sending a letter require transactions and network fees. Reading letters, restoring a backup and removing a local key require no transaction. If encryption fails or a valid key is missing, the client stops without sending ordinary mail.
+
+`SealedPost` implements the ERC-7627 public key and delivery interfaces. BlockShire's v1 envelope uses a fresh content key for each letter. It encrypts the content with AES-256-GCM and uses X25519 and HKDF-SHA-256 to wrap the key separately for the sender and recipient. Each party can decrypt locally with the corresponding private messaging key. Addresses, time, public keys, session ID, ciphertext and its length, official status and the feedback flag are public on-chain. Delivery cannot be undone. The implementation has yet to undergo an independent security audit.
+
+**Before registering each key**, download the encrypted backup and store its recovery code separately. On a new device, open **Restore backup** using the same wallet and game deployment, import the file and enter the code. Keep each version's backup and code. Rotating or revoking a key leaves past ciphertext unchanged. The old key can still decrypt those letters. If every device has lost that key and no usable backup and code remain, a wallet signature cannot recover the letters.
+
+<a id="v005-feedback"></a>
+### Sending encrypted feedback to the team
+
+1. Open **Mailbox → Feedback**. The recipient is locked to the administrator wallet returned by this deployment's `Genesis.owner()`. Both wallets need active messaging keys. Check the full address and message before confirming the transaction. **The content is encrypted. Your address and the fact that you submitted feedback are public.**
+2. At execution, `sendFeedback` rechecks the administrator address and both key versions. A change prevents delivery to the inbox. Ciphertext in a broadcast transaction may still be public. Sealed letters and feedback share a fixed 30-second interval per player and reject duplicate session IDs from the same sender. The administrator is exempt from the interval. Changing the ordinary mail setting has no effect here.
+3. The administrator opens **Dashboard → NPC 与任务 → 玩家信箱 → 玩家反馈** (NPCs and quests → Player mailbox → Player feedback). Only messages delivered successfully through `sendFeedback` enter this folder. Players find submissions under **Sealed → Sent** and encrypted replies under **Sealed → Received**. When the administrator changes, new feedback goes to the new wallet. Previous feedback stays with its original recipient.
+
+[Mailbox and sync guide (Chinese)](ver-005/MAILBOX.zh-CN.md) · [Sealed mail protocol and deployment (Chinese)](ver-005/SEALED.zh-CN.md) · [Changelog](../CHANGELOG.md)
 
 ---
 
