@@ -2,6 +2,13 @@
 
 [广场客户端](../../frontend/ver-004/game/plaza-network.mjs)与[实时服务](server.mjs)共用一套消息格式。GitHub Pages 托管静态页面。未绑定服务时，`local` 只连通同一浏览器、同源、同一存储分区内的标签页。绑定后，`online` 表示服务器已分配本次连接的编号。断线时清除旧人物并重连，不补发聊天。
 
+## 测试网广场
+
+[测试网玩家端](https://kkaqua.github.io/Blockshire/ver-004/play/testnet.html)默认在 GitHub Pages 上使用本地模式。左下角点 **Join online** 并确认后才连接玩家主持的测试网公开房间。它与练习房使用不同的房间 ID、访客前缀和连接标签，分别最多 24 人。测试网和练习房使用相同的信令服务和房主重选机制。连接服务和对端可能获知 IP 地址。
+
+- 测试网房间仅转发公开钱包地址、角色、名字、位置、朝向、动作和聊天。查看装配及参观农场由客户端另行读取链上状态。地址无法证明发言人身份。联机不请求签名或付款。
+- 双方均需点 **Join online**。人数包括自己。点 **Leave online** 返回本地。回到自己农场后，本次联机选择失效。信令或网络中断可导致 **Offline**，离线时不会排队补发消息。
+
 ## 公开练习
 
 在练习版点击 **Join online** 并同意公开连接后，浏览器才会使用[公开练习房间](../../frontend/ver-004/game/plaza-public.mjs)。同一房间最多 24 人。第一个加入的浏览器负责转发练习角色、参观快照和聊天。房主离开时，其余浏览器重新选出房主并交换当前状态，期间可能短暂中断。
@@ -23,7 +30,7 @@ PLAZA_ORIGINS=https://kkaqua.github.io npm start
 
 - 反向代理将 `/Blockshire/plaza/` 前缀原样转发到本机 8787，启用 HTTP/1.1、WebSocket Upgrade 和 TLS。用 `HOST` 和 `PORT` 覆盖监听地址。多个游戏页面来源可在 `PLAZA_ORIGINS` 里用逗号分隔，只写完整来源，不带路径。
 - **自托管同源页面**会检查 `GET /Blockshire/plaza/health`。返回 `blockshire-plaza-004` 后连接同源实时服务。仅本机开发允许使用 `ws://localhost` 或 `ws://127.0.0.1`。
-- **GitHub Pages** 需在发布构建前将客户端的 `PLAZA_RELAY` 改为项目控制的 `wss://实际域名/Blockshire/plaza`，并在[游戏入口](../../frontend/ver-004/game/index.html)的 `connect-src 'self'` 后追加这个特定 WSS 来源。按[构建流程](../../frontend/ver-004/README.md#editor)更新游戏与 Editor 试玩页。网址参数不能改写目标地址。
+- **GitHub Pages 如需改用项目自营中继**，请在发布构建前将客户端的 `PLAZA_RELAY` 改为项目控制的 `wss://实际域名/Blockshire/plaza`，并在[游戏入口](../../frontend/ver-004/game/index.html)的 `connect-src 'self'` 后追加这个特定 WSS 来源。按[构建流程](../../frontend/ver-004/README.md#editor)更新游戏与 Editor 试玩页。网址参数不能改写目标地址。
 - 先用两个不同浏览器进入市场，确认双方均在线。移动、停步、交替发送中英文聊天，核对头像、装备及修桥状态。离开市场时角色应消失。短暂断网后核对重连是否只保留一个角色且历史发言没有重复出现。
 
 ## 房间与数据

@@ -490,8 +490,60 @@ async function checkPendingHotbar(){
   }finally{await phone.close()}
 }
 
+// Load the exact plaza import from the staged wallet entry, with no provider or
+// public connection. Check that both buttons are usable above the real dock.
+async function checkWalletPlaza(){
+  const page=await browser.newPage()
+  try{
+    const root=base+'/ver-004/play/'
+    const game=await (await page.request.get(root+'chain-game.mjs')).text()
+    const path=game.match(/from '([.]\/plaza[.]mjs[?]v=[a-f0-9]{16})'/)?.[1]
+    assert.ok(path,'Missing wallet plaza import or stale cache pin')
+    await page.route('**/chain-game.mjs?*',route=>route.fulfill({contentType:'text/javascript',body:`
+      import {createPlaza} from '${path}'
+      const $=id=>document.getElementById(id)
+      const panel=$('panel')
+      document.body.dataset.arrival='playing'
+      $('splash').hidden=true
+      $('game').hidden=$('dock').hidden=false
+      const plaza=createPlaza({
+        session:{},worldFocus(){},back(){},
+        sheet(title,section){
+          $('heading').textContent=title
+          panel.dataset.section=section
+          const host=document.createElement('div')
+          host.className='stack'
+          $('body').replaceChildren(host)
+          panel.showModal()
+          return host
+        },
+        close(){panel.close();$('body').replaceChildren()}
+      })
+      plaza.join(()=>{})
+    `}))
+    await page.goto(root+'testnet.html',{waitUntil:'domcontentloaded'})
+    const rail=page.locator('.plaza-chat')
+    const local=rail.getByRole('button',{name:'Local · 1',exact:true})
+    const join=rail.getByRole('button',{name:'Join online',exact:true})
+    await local.waitFor({timeout:12000})
+    for(const [width,height] of [[1440,900],[390,844],[320,568]]){
+      await page.setViewportSize({width,height})
+      const rect=await join.boundingBox({timeout:5000})
+      assert.ok(rect&&rect.x>=0&&rect.x+rect.width<=width&&rect.y>=0&&rect.y+rect.height<=height)
+      await join.click({timeout:5000})
+      const panel=page.locator('#panel[open][data-section=online]')
+      assert.match(await panel.innerText({timeout:5000}),/wallet address/)
+      await panel.getByRole('button',{name:'Stay local',exact:true}).click({timeout:5000})
+      assert.ok(await local.isVisible())
+      assert.equal(await panel.count(),0)
+    }
+    console.log('Wallet plaza Join online and Stay local verified at 1440, 390 and 320px')
+  }finally{await page.close()}
+}
+
 try{
   await checkPendingHotbar()
+  await checkWalletPlaza()
   await checkInteriors().catch(error=>{console.error(error);errors.push(error.message)})
   await checkGrove(false)
   await checkGrove(true)

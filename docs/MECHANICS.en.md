@@ -35,6 +35,15 @@ Existing 004 URLs and saved games remain valid. The 005 contracts, individual im
 
 **Access and activation.** Dashboard → System → Character status reads all 42 public RC7 rules on Base Sepolia (84532) and shows differences from live values. Reads need no signature. RPC nodes see the requests. RC4 previews, source merges, site publication and prefilling have no on-chain effect. Only the current MonetaryPolicy owner can approve the single VillageEconomy.setVitalityRules transaction. It sends 0 ETH and costs testnet gas. The administrator address and transaction are public. A changed revision or contract requires a refresh. Once confirmed, the rules cover all wallets in this round. The dashboard verifies the receipt event and reads back the rules. Existing intervals keep their old rates until the next work, meal or sleep transition. Work uses the rules at execution. Changing meal recovery invalidates affected quotes. Existing contracts and saves remain in place without redeployment.
 
+<a id="v004-plaza-online"></a>
+## Ver. 004 RC7 · Meeting in the plaza
+
+[简体中文](MECHANICS.zh-CN.md#v004-plaza-online) · [Enter the testnet](https://kkaqua.github.io/Blockshire/ver-004/play/testnet.html) · [Connection details](../tools/plaza-relay/README.md)
+
+In the Market, **Local** connects only compatible tabs in the same browser. To meet a friend, both players should select **Join online** next to the player count in the testnet plaza and confirm after reading the notice. Practice and Editor players use a separate room. **Online · 1** means you are connected and alone in the room. Select **Leave online** to return to local play. After returning to your farm, you need to opt in again on your next visit.
+
+Joining is free and requires no signature. Other players can see your public wallet address, character, name, position and chat. Connection services and peers may see your IP address. Players report their own addresses, so an address cannot verify who sent a message. The game reads equipped items and farm details from the chain when you inspect or visit a player. Room messages cannot authorize transactions. A failed connection shows **Offline** and leaves farm progress unchanged.
+
 <a id="v004-quest-budget"></a>
 ## Ver. 004 RC7 · NPC task rewards
 

@@ -121,6 +121,7 @@ if(existsSync(join(play,'testnet.html'))){
   const wallet=join(play,'chain-game.mjs')
   write(wallet,bindWalletEntry(bindMarketWeather(read(wallet)),read(join(play,'game.mjs'))))
   repin('chain-game.mjs','market-weather.mjs')
+  repin('chain-game.mjs','plaza.mjs')
   repin('chain-game.mjs','rc7-field-refresh.mjs')
   // Both entries use the same isolated renderer. Keep the wallet entry URL.
   copy(join(play,'world/index.mjs'),join(play,'world/chain-index.mjs'))

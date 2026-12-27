@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-28 · Ver. 004 RC7 广场联机
+
+- 修复测试网玩家在广场只能看到 **Local** 的问题。点击人数旁的 **Join online** 并确认后，可与其他测试网玩家同屏、移动和聊天。练习版和 Editor 试玩房间保持独立。
+- 加入前说明公开地址和 IP 可见范围。默认保持本地模式，加入无需签名。点 **Leave online** 可退出。返回农场后，下次进场需重新确认。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v004-plaza-online) · [English](docs/MECHANICS.en.md#v004-plaza-online)
+
 ## 2026-12-28 · Ver. 004 RC7 人物状态与三日作息
 
 - Dashboard 在「系统 → 人物状态」接入 RC7，单独保留 RC4 试算。读取 42 项规则，预览差异并模拟，提交前复核版本、合约和管理员，确认后核验事件及回读。

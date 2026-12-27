@@ -35,6 +35,15 @@
 
 **权限与生效。** Dashboard → 系统 → 人物状态读取 Base Sepolia（84532）RC7 的 42 项公开参数，按链上值核对差异。查询无需签名，RPC 节点可见请求。RC4 试算、代码合入、页面发布及预填均不会修改链上状态。仅本轮 MonetaryPolicy 所有者可确认一笔 VillageEconomy.setVitalityRules 交易，金额 0 ETH，支付测试网 Gas。管理员地址和交易公开。版本或合约不符时需刷新。确认后对本轮所有钱包生效，按回执事件和链上回读核验。旧计时段按原速率结算到下次劳动、进食或睡眠状态变更。劳动按执行时规则计费，修改餐点恢复量会使相关旧报价失效。沿用现有合约及存档，无须重新部署。
 
+<a id="v004-plaza-online"></a>
+## Ver. 004 RC7 · 广场联机
+
+[English](MECHANICS.en.md#v004-plaza-online) · [进入测试网](https://kkaqua.github.io/Blockshire/ver-004/play/testnet.html) · [连接说明](../tools/plaza-relay/README.md)
+
+进入市场广场后，左下角的 **Local** 表示只与同一浏览器里可互通的标签页连接。要和朋友见面，双方都需在测试网广场点 **Join online**，阅读提示并确认。练习版和 Editor 试玩使用另一个房间。**Online · 1** 表示已联机，房间里只有你。点 **Leave online** 可回到本地模式。离开市场回农场后，再次进场需重新确认联机。
+
+加入房间无需签名或付费。房间里的玩家可看到公开钱包地址、角色、名字、位置和聊天内容。连接服务和对端可能看到你的 IP 地址。地址由参与者自行提供，不能证明发言人身份。查看装备和参观农场时，客户端按地址从链上读取资料。联机消息无权操作资产。连接失败时会显示 **Offline**，不影响农场进度。
+
 <a id="v004-quest-budget"></a>
 ## Ver. 004 RC7 · NPC 委托奖励额度
 
