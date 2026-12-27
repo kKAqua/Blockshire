@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {StudioArt} from "./StudioArt.sol";
+import {StudioArt, IStableDirectory} from "./StudioArt.sol";
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
 
@@ -422,9 +422,21 @@ contract AnimalNFT is IERC4906, ERC721 {
         return super._update(to,id,auth);
     }
 
-    function tokenURI(uint256 id) public view override returns (string memory) {
+    function metadataChanged(uint256 id) external {
+        if (msg.sender != IPolicyIdentity(address(policy)).game() || id != type(uint256).max) revert OnlyPolicy();
+        emit BatchMetadataUpdate(1, id);
+    }
+
+    function metadataJSON(uint256 id) public view returns (string memory) {
         _requireOwned(id);
         return renderer.animalURI(policy,id);
+    }
+
+    function tokenURI(uint256 id) public view override returns (string memory) {
+        _requireOwned(id);
+        IStableDirectory hub = IStableDirectory(IPolicyIdentity(address(policy)).game());
+        if (!hub.metadataDirectory(address(this))) return renderer.animalURI(policy,id);
+        return string.concat(hub.baseURI(address(this)), Strings.toString(id), ".json");
     }
 }
 
@@ -468,8 +480,8 @@ abstract contract AnimalRenderer {
         if (bytes(art).length == 0) art = StudioArt.cover("Farm",5000+uint256(breed));
         return string.concat("data:application/json;base64,", Base64.encode(bytes(string.concat(
             '{"name":"BlockShire Livestock #',id.toString(),
-            '","description":"An individual animal in BlockShire.","image":"',art,
-            '","attributes":[',traits,']}'))));
+            '","token_id":"', id.toString(), '","description":"An individual animal in BlockShire.","image":"',art,
+            '","attributes":[{"trait_type":"Token ID","value":"', id.toString(), '"},',traits,']}'))));
     }
 }
 

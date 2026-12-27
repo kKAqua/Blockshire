@@ -87,7 +87,18 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
         items.safeTransferFrom(ALICE, address(policy), 5000, 1,
             abi.encode(uint8(0), uint8(0), game.maxLifespan(5000)));
         vm.stopPrank();
-        _erc721(policy.animalNFT(), policy.serialAt(ALICE, 0, 0), ALICE);
+        uint256 id = policy.serialAt(ALICE, 0, 0);
+        _erc721(policy.animalNFT(), id, ALICE);
+        address animal = address(policy.animalNFT());
+        string memory data = policy.animalNFT().tokenURI(id);
+        game.setMetadataBaseURI(animal, "https://example.org/Livestock/");
+        assert(keccak256(bytes(policy.animalNFT().tokenURI(id))) ==
+            keccak256(bytes("https://example.org/Livestock/1.json")));
+        assert(keccak256(bytes(policy.animalNFT().metadataJSON(id))) == keccak256(bytes(data)));
+        vm.expectRevert();
+        policy.animalNFT().metadataChanged(type(uint256).max);
+        game.setMetadataBaseURI(animal, "");
+        assert(keccak256(bytes(policy.animalNFT().tokenURI(id))) == keccak256(bytes(data)));
     }
 
     function testERC721ApprovalAndReceiverRollback() public {

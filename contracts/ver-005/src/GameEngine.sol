@@ -22,6 +22,14 @@ interface IPetBoost {
     function partyStats(address player, uint64 version, uint8 climate) external view returns (uint256);
 }
 
+interface IDirectoryPolicy {
+    function animalNFT() external view returns (address);
+}
+
+interface IStudioPortrait {
+    function portrait(uint256 id) external view returns (string memory);
+}
+
 interface IGameplayModule {
     function evaluate(address game, address player, bytes calldata context) external view returns (uint256);
 }
@@ -62,6 +70,24 @@ contract GameEngine is IGameEngine {
     constructor(AttributeRegistry registry) {
         attributes = registry;
         (goods, toolsInventory) = IInventoryFactory(msg.sender).createInventories(address(registry.game()));
+    }
+
+    error UnknownCollection();
+
+    // Keep shop and livestock directories separate from the six collections
+    // admitted for gameplay traits, image overrides and treasury valuation.
+    function directoryNFT(address token, bool stable) external view returns (bool) {
+        Homestead h = _home();
+        if (token == address(0) || address(h) == address(0)) revert UnknownCollection();
+        if (token == address(h.characters()) || token == address(h.houses()) ||
+            token == address(h.farms()) || token == address(h.wildlife())) return true;
+        if (token == address(h.farmGoods()) || token == address(h.items())) return false;
+        if (stable) {
+            if (token == h.characters().wardrobe() || token == h.houses().furniture()) return false;
+            address policy = IRoundAccess(address(attributes.game())).policy();
+            if (policy != address(0) && token == IDirectoryPolicy(policy).animalNFT()) return true;
+        }
+        revert UnknownCollection();
     }
 
     function inventories() external view returns (Inventory, Inventory) {
@@ -149,7 +175,12 @@ contract GameEngine is IGameEngine {
                 address(home.animalAppraisal()), id));
         }
         attrs = string.concat(attrs, _effectAttributes(t), resources);
-        return support.estates().inlineJSON(home, id, category, art, attrs,
+        string memory image = art;
+        if (!directory && t.category == Traits.Category.Character && t.generation == 1 && bytes(art).length == 0) {
+            address room = home.characters().wardrobe();
+            if (room != address(0)) image = IStudioPortrait(room).portrait(id);
+        }
+        return support.estates().inlineJSON(home, id, category, image, attrs,
             t.category, t.generation, t.typeId, collection, directory);
     }
 

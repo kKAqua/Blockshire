@@ -203,7 +203,13 @@ contract Furniture is ShopCollection {
             '},{"trait_type":"Bed","value":"', interiors[id].bed ? "Yes" : "No", '"}');
     }
 
-    function uri(uint256 item) public pure override returns (string memory) {
+    function uri(uint256 item) public view override returns (string memory) {
+        if (!_valid(item)) revert InvalidPlacement();
+        string memory path = StudioArt.typeURI(address(game), item);
+        return bytes(path).length == 0 ? metadataJSON(item) : path;
+    }
+
+    function metadataJSON(uint256 item) public pure returns (string memory) {
         if (!_valid(item)) revert InvalidPlacement();
         // Keep the original path for the reserved, not-yet-finalized designs.
         string memory art = item <= 1064 ? StudioArt.cover("Furniture", item)
@@ -212,7 +218,7 @@ contract Furniture is ShopCollection {
             '","image":"', art,
             '","description":"Place in a house and choose whether it travels with the house.",',
             '"attributes":[{"trait_type":"Collection","value":"Furniture"},{"trait_type":"Design","value":',
-            Strings.toString(item - 1000), '}]}');
+            Strings.toString(item - 1000), '},{"trait_type":"Design ID","value":"', Strings.toString(item), '"}]}');
         return string.concat("data:application/json;base64,", Base64.encode(json));
     }
 }

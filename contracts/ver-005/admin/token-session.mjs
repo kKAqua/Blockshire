@@ -3,7 +3,14 @@ import {prepareTransport, validateURL} from './token-transport.mjs'
 
 const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 const shops = ['Apparel', 'Furniture']
+const linked = {
+  Apparel:['GenesisCharacters','wardrobe','characters'],
+  Furniture:['Houses','furniture','houses'],
+  Livestock:['RoundPolicy','animalNFT','policy'],
+}
 const views = [
+  ...Object.values(linked).flatMap(([,a,b])=>[a,b]).map(name=>'function '+name+'() view returns(address)'),
+  'function metadataJSON(uint256) view returns(string)',
   'function ownerOf(uint256) view returns(address)',
   'function tokenURI(uint256) view returns(string)',
   'function uri(uint256) view returns(string)',
@@ -50,14 +57,19 @@ function verifyDocument(uri, row, kind, next) {
   const doc = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes))
   const unique = row.standard === 'ERC-721'
   if (unique) check(doc.token_id === row.id, '链上 JSON 的 Token ID 不一致')
-  if (kind !== 'image') {
+  if (Object.hasOwn(linked,row.collection)) {
+    if (!unique) check(doc.attributes?.some(t=>t.trait_type==='Design ID' && String(t.value)===row.id),
+      '链上 JSON 的 Design ID 不一致')
+  } else if (kind !== 'image') {
     check(doc.external_url === (next ? path(row, next) : undefined), '链上 external_url 回读不一致')
   } else if (next) check(doc.image === next, '链上 image 回读不一致')
 }
 
-function editor({live, tag, chainId, block, owner, addresses, resolve, signal}) {
+function editor({live, tag, chainId, block, owner, addresses, resolve, signal, data}) {
   const genesis = addresses.Genesis
   const codeHashes = {...live.manifest.codeHashes}
+  // openRound verifies the three child contracts separately from the manifest.
+  for (const role of shops) codeHashes[role] ??= data?.[role.toLowerCase()]?.codeHash
   // openRound validated this receipt, including session-factory deployments.
   const deployment = {...live.manifest.receipts?.find(r => r.action === 'Genesis')}
   return async function prepareBatch(changes, provider) {
@@ -75,8 +87,9 @@ function editor({live, tag, chainId, block, owner, addresses, resolve, signal}) 
     const steps = changes.map(({row:selected, kind, next, prior, priorDirectory = false}) => {
       const row = resolve(selected)
       const {collection, id} = row
-      check(groups.includes(collection), '该集合没有 Genesis 管理入口')
       const directory = kind === 'directory'
+      const child = Object.hasOwn(linked,collection)
+      check(groups.includes(collection) || (child && directory), '该集合仅支持设置动态目录')
       validateURL(directory ? 'base' : kind, next)
       const base = directory || kind === 'base'
       const enabled = directory && next !== ''
@@ -115,7 +128,8 @@ function editor({live, tag, chainId, block, owner, addresses, resolve, signal}) 
           if (stable) {
             const root = base ? next : await view(genesis, 'baseURI', [target], blockNumber)
             check(root && uri === path(row, root), '固定 JSON 地址回读不一致 · ' + key)
-            uri = await view(genesis, 'metadataURI', [target, id], blockNumber)
+            uri = child ? await view(target, 'metadataJSON', [id], blockNumber)
+              : await view(genesis, 'metadataURI', [target, id], blockNumber)
           }
           verifyDocument(uri, row, kind, next)
         },
@@ -131,12 +145,25 @@ function editor({live, tag, chainId, block, owner, addresses, resolve, signal}) 
         receipt.blockHash === deployment.blockHash && Number(receipt.blockNumber) === deployment.block &&
         BigInt(height) >= BigInt(block), '钱包与已核验的部署轮次不符')
       const roles = new Set(['Genesis', ...indices.map(i => steps[i].collection)])
+      for (const role of roles) if (linked[role]) roles.add(linked[role][0])
       await Promise.all([...roles].map(async role => {
         const target = addresses[role]
-        check(getAddress(m.addresses[role]) === target && getAddress(live.contracts[role].target) === target &&
-          getAddress(live.custodyAddresses[role]) === target, '合约地址已变化 · ' + role)
+        const key = role==='Livestock' ? 'Animals' : role
+        check((linked[role] && !m.addresses[key] || getAddress(m.addresses[key]) === target) &&
+          getAddress(live.contracts[key].target) === target &&
+          getAddress(live.custodyAddresses[key]) === target, '合约地址已变化 · ' + role)
+        if (linked[role]) {
+          const [parent,forward,back] = linked[role]
+          const [kid,root] = await Promise.all([view(addresses[parent],forward,[],height),view(target,back,[],height)])
+          check(kid===target && root===addresses[parent], '子集合绑定不符 · '+role)
+          if (role==='Livestock' && !codeHashes[key]) {
+            const initial = await rpc('eth_getCode', [target, '0x'+block.toString(16)])
+            check(initial!=='0x', '快照缺少活体动物合约')
+            codeHashes[key] = keccak256(initial)
+          }
+        }
         const code = await rpc('eth_getCode', [target, height])
-        check(code !== '0x' && keccak256(code) === codeHashes[role], '本轮合约代码不符 · ' + role)
+        check(code !== '0x' && keccak256(code) === codeHashes[key], '本轮合约代码不符 · ' + role)
       }))
       check(await view(genesis, 'owner', [], height) === owner, 'Genesis 管理员已变更')
       for (let i = 0; i < indices.length; i += 6) {
@@ -237,11 +264,11 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     const managed = groups.includes(collection)
     const [uri, base, imageOverride, holder, animal, directory] = await Promise.all([
       unique ? nft.tokenURI(row.id, at) : nft.uri(row.id, at),
-      managed ? genesis.baseURI(addresses[collection], at) : null,
+      managed || inlineOnly ? genesis.baseURI(addresses[collection], at) : null,
       managed ? genesis.imageURI(addresses[collection], row.id, at) : null,
       unique ? row.holder ?? nft.ownerOf(row.id, at) : undefined,
       collection === 'Livestock' ? readers.get('RoundPolicy').animalView(row.id, at) : undefined,
-      inlineOnly && managed ? genesis.metadataDirectory(addresses[collection], at) : false,
+      inlineOnly ? genesis.metadataDirectory(addresses[collection], at) : false,
     ])
     signal?.throwIfAborted()
     if (animal) check(animal[0] === holder, '动物归属与当前快照不符，请刷新')
@@ -249,7 +276,8 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     const result = {uri, base, imageOverride, design, directory, ...(holder && {holder})}
     if (directory) {
       check(base && uri === path(row, base), '固定 JSON 地址与链上目录不符')
-      result.liveURI = await genesis.metadataURI(addresses[collection], row.id, at)
+      result.liveURI = managed ? await genesis.metadataURI(addresses[collection], row.id, at)
+        : await nft.metadataJSON(row.id,at)
       signal?.throwIfAborted()
       check(result.liveURI.startsWith('data:application/json;base64,'), '未取得链上实时 JSON')
     }
@@ -257,6 +285,36 @@ export async function openSession({live, state, data, releaseTag, signal}) {
   }
   const inlineOnly = tag === 'ver-005-dev'
   const session = {tag, chainId, block, owner, addresses, rows:[...index.values()], read, inlineOnly}
-  if (inlineOnly) session.prepareBatch = editor({...session, live, resolve, signal})
+  if (inlineOnly) {
+    session.prepareBatch = editor({...session, live, resolve, signal, data})
+    // Use the provider selected in Dashboard even with several extensions installed.
+    if (runner.send) session.wallet = {request:({method,params=[]})=>runner.send(method,params)}
+    // Compare a resolver response against its own canonical block, never a stale
+    // Dashboard snapshot or a moving "latest". Recheck after the contract calls.
+    session.atBlock = async (selected,height,hash) => {
+      signal?.throwIfAborted()
+      const row = resolve(selected)
+      const {collection:c,id} = row
+      check(Number.isSafeInteger(height) && height>=block, '服务区块落后于管理台快照')
+      check(/^0x[\da-f]{64}$/i.test(hash), '服务未提供有效区块哈希')
+      async function canonical() {
+        const header = await runner.getBlock(height)
+        check(header?.number===height && header.hash?.toLowerCase()===hash.toLowerCase(),
+          '节点尚未追上服务区块或区块已重组，请重试')
+      }
+      await canonical()
+      const at = {blockTag:height}, nft = readers.get(c), genesis = readers.get('Genesis')
+      const [uri,liveURI,directory] = await Promise.all([
+        row.standard==='ERC-721' ? nft.tokenURI(id,at) : nft.uri(id,at),
+        groups.includes(c) ? genesis.metadataURI(addresses[c],id,at) : nft.metadataJSON(id,at),
+        genesis.metadataDirectory(addresses[c],at),
+      ])
+      check(liveURI.startsWith('data:application/json;base64,'),'链上原始 JSON 无法解析')
+      if (!directory) check(uri===liveURI,'内联 URI 与原文不符')
+      await canonical()
+      signal?.throwIfAborted()
+      return {uri,liveURI,directory}
+    }
+  }
   return session
 }

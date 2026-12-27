@@ -1,5 +1,5 @@
 import {createEditor} from './token-editor.mjs'
-import {canEdit} from './token-sync.mjs'
+import {canEdit,canManageDirectory} from './token-sync.mjs'
 import {resolver} from './token-endpoints.mjs'
 import {openSession} from './token-session.mjs'
 
@@ -56,6 +56,138 @@ export function validateDraft(text,row) {
 export function resolveURI(row,uri) {
   if (typeof uri !== 'string' || !uri) throw Error('合约返回空 URI')
   return is721(row) || isData(uri) ? uri : uri.replaceAll('{id}',filename(row).slice(0,-5))
+}
+
+// Only our pinned deployment may generate or refresh mirror URLs. Arbitrary
+// image overrides remain visible as text links but are never fetched here.
+function mirrorPath(origin,row) {
+  if (!origin || !Object.hasOwn(labels,row.collection)) return ''
+  const u = new URL(origin)
+  if (u.protocol!=='https:' || u.origin!==origin || !/^(0|[1-9]\d{0,77})$/.test(row.id) || BigInt(row.id)>=1n<<256n)
+    throw Error('服务或编号无效')
+  return origin+'/ver-005/nft/'+row.collection+'/metadata/'+filename(row)
+}
+export function trustedArt(image,origin=resolver) {
+  if (typeof image!=='string' || !image) return false
+  const studio = 'https://kkaqua.github.io/Blockshire/ver-004/nft/images/'
+  if (image.startsWith(studio)) {
+    const parts = /^([A-Za-z]+)\/(0|[1-9]\d{0,77})\.png$/.exec(image.slice(studio.length))
+    return !!parts && Object.hasOwn(labels,parts[1])
+  }
+  const prefix=origin+'/ver-005/nft/GenesisCharacters/images/looks/'
+  return !!origin && image.startsWith(prefix) && /^[\da-f]{16}\.png$/.test(image.slice(prefix.length))
+}
+async function bounded(response) {
+  if (Number(response.headers.get('Content-Length'))>limit) throw Error('文件超过 2 MiB')
+  const reader=response.body?.getReader()
+  if (!reader) throw Error('没有文件内容')
+  const chunks=[]
+  let n=0
+  for (;;) {
+    const {done,value}=await reader.read()
+    if (done) break
+    n+=value.byteLength
+    if (n>limit) {
+      await reader.cancel()
+      throw Error('文件超过 2 MiB')
+    }
+    chunks.push(value)
+  }
+  return new Blob(chunks)
+}
+async function checkPNG(response,decode) {
+  const content=await bounded(response)
+  const header=new Uint8Array(await content.slice(0,24).arrayBuffer())
+  if (header.length!==24 || ![137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82].every((b,i)=>header[i]===b))
+    throw Error('图片不是 PNG')
+  const v=new DataView(header.buffer)
+  const width=v.getUint32(16),height=v.getUint32(20)
+  if (!width || !height || width>4096 || height>4096) throw Error('图片尺寸异常')
+  const bitmap=await decode(content.slice(0,content.size,'image/png'))
+  try {
+    if (bitmap.width!==width || bitmap.height!==height) throw Error('图片解码失败')
+  } finally {bitmap.close()}
+  return width+' × '+height
+}
+
+// A repair recomputes the same public resources and then independently reads
+// them back. It never changes the collection, wallet, origin or token settings.
+export async function auditToken(session,row,{
+  origin=resolver,fetcher=fetch,decode=blob=>createImageBitmap(blob),signal,
+  activation=false,repair=false,
+}={}) {
+  const report={row,ok:false}
+  let step='配置'
+  try {
+    signal.throwIfAborted()
+    if (session.chainId!==84532 || !session.atBlock) throw Error('请连接已验证的 005 测试网部署')
+    report.url=mirrorPath(origin,row)
+    if (!report.url) throw Error('未配置动态读取服务')
+    const get=async (url,cache,mime)=>{
+      const response=await fetcher(url,{method:'GET',cache,credentials:'omit',redirect:'error',
+        referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
+      if (!response.ok || response.status!==200) throw Error('HTTP '+response.status)
+      if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!==mime)
+        throw Error('响应格式不正确')
+      return response
+    }
+    async function compare(cache) {
+      step='公共 JSON'
+      const response=await get(report.url,cache,'application/json')
+      const value=response.headers.get('X-BlockShire-Block')
+      const hash=response.headers.get('X-BlockShire-Block-Hash')
+      const height=Number(value)
+      if (!Number.isSafeInteger(height) || height<1 || value!==String(height) || !/^0x[\da-f]{64}$/i.test(hash))
+        throw Error('缺少有效的区块高度或哈希')
+      if (height<session.block || height<(report.block||0)) throw Error('服务区块落后，请稍后重试')
+      report.block=height
+      report.hash=hash
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await (await bounded(response)).arrayBuffer())
+      const doc=parseObject(text)
+      if (!doc.name || !Array.isArray(doc.attributes)) throw Error('缺少名称或属性')
+      if (is721(row) ? doc.token_id!==row.id :
+        !doc.attributes.some(t=>t?.trait_type==='Design ID' && String(t.value)===row.id))
+        throw Error('编号与集合记录不符')
+      step='链上原文'
+      const source=await session.atBlock(row,height,hash)
+      if (!isData(source.liveURI)) throw Error('未读到内联原文')
+      report.directory=source.directory
+      if (!activation && source.directory && source.uri!==report.url)
+        throw Error('合约地址与已配置的公共 JSON 路径不符')
+      const {raw}=await readJSON(source.liveURI,signal)
+      // Numeric traits may be wider than a JS Number. Never parse/stringify
+      // to compare them, including the artwork field in the same document.
+      if (raw!==text) throw Error('同一区块的 JSON 内容不一致')
+      report.matched=true
+      step='图片'
+      report.image=doc.image
+      if (!doc.image) throw Error('缺少 image')
+      if (!trustedArt(doc.image,origin)) throw Error('外部图片须人工核对，未自动访问')
+      report.dimensions=await checkPNG(await get(doc.image,cache,'image/png'),decode)
+    }
+    if (repair) {
+      await compare('reload')
+      report.matched=false
+      report.dimensions=null
+    }
+    await compare('no-store')
+    signal.throwIfAborted()
+    report.ok=true
+  } catch (err) {
+    signal.throwIfAborted()
+    report.error=step+' · '+err.message
+  }
+  return report
+}
+export async function auditRows(session,rows,options,progress=()=>{}) {
+  const results=[]
+  for(let start=0;start<rows.length;start+=3) {
+    options.signal.throwIfAborted()
+    const part=rows.slice(start,start+3)
+    results.push(...await Promise.all(part.map(row=>auditToken(session,row,options))))
+    progress(results.length,rows.length)
+  }
+  return results
 }
 
 export async function readJSON(uri,signal) {
@@ -173,11 +305,13 @@ export async function mountTokens(root,options) {
   const ids = new Map(rows.map(r=>[key(r),r]))
   const counts = rows.filter(is721).length
   const collections = Object.keys(labels).filter(c=>addresses[c])
+  const auditEnabled = session.inlineOnly && chainId===84532 && !!resolver
   root.innerHTML = '<section class="panel tm-panel"><div class="tm-bar"><div><strong>'+esc(tag)+'</strong> · '+
     esc(chainId===84532?'Base Sepolia':chainId)+' · '+link(scan && scan+'block/'+block,'区块 #'+block)+
     '<small>ERC-721 · '+counts+' 件　ERC-1155 · '+(rows.length-counts)+' 种</small></div>'+
-    '<div class="tm-actions">'+(session.prepareBatch?action('bulk','批量编辑','primary'):'')+action('reload','刷新链上数据')+
-    '</div></div><section id="tm-sync" hidden></section><div class="tm-grid"><aside class="tm-rail">'+
+    '<div class="tm-actions">'+(auditEnabled?action('audit-all','核对筛选结果'):'')+
+    (session.prepareBatch?action('bulk','批量编辑','primary'):'')+action('reload','刷新链上数据')+
+    '</div></div><section id="tm-audit" hidden></section><section id="tm-sync" hidden></section><div class="tm-grid"><aside class="tm-rail">'+
     '<select aria-label="筛选 NFT 集合" id="tm-collection"><option value="">全部集合</option>'+
     collections.map(c=>'<option value="'+c+'">'+labels[c]+' · '+c+' ('+rows.filter(x=>x.collection===c).length+')</option>').join('')+
     '</select><input type="search" id="tm-query" aria-label="查找 Token" placeholder="完整 Token ID 或名称" autocomplete="off">'+
@@ -186,9 +320,46 @@ export async function mountTokens(root,options) {
     '<div id="tm-detail" aria-live="polite"></div></div></section>'
   $('#tm-collection').value = filter.collection
   $('#tm-query').value = filter.query
-  let current, matches, request=0, exporting=false
-  const sync=createEditor({host:$('#tm-sync'),session,signal,collectMetadata,validateDraft,readJSON,reload,notify})
+  let current, matches, request=0, exporting=false, auditing=false, auditResult=[]
+  const sync=createEditor({host:$('#tm-sync'),session,signal,collectMetadata,validateDraft,auditToken,reload,notify})
   const detail = $('#tm-detail')
+  const audit = $('#tm-audit')
+  async function review(selected,repair=false) {
+    if (!auditEnabled || auditing || !selected.length) return
+    if (!$('#tm-sync').hidden) return notify('请先关闭编辑区再核对，保留未提交的内容。')
+    auditing=true
+    audit.hidden=false
+    auditResult=[]
+    const controls=root.querySelectorAll('[data-tm="reload"],[data-tm="bulk"],[data-tm="audit-all"]')
+    for (const el of controls) el.disabled=true
+    $('.tm-grid').inert=true
+    const title=repair?'重新生成并回读':'核对元数据'
+    const progress=(n,total)=>{if(active())audit.innerHTML=hint(title+' · '+n+' / '+total)}
+    try {
+      progress(0,selected.length)
+      audit.scrollIntoView({block:'nearest'})
+      auditResult=await auditRows(session,selected,{signal,repair},progress)
+      if (!active()) return
+      const failed=auditResult.filter(x=>!x.ok)
+      const detail=({row,block,ok,error,url,directory,dimensions,matched,image})=>
+        '<li class="'+(ok?'':'tm-error')+'"><b>'+esc(labels[row.collection]+' #'+row.id)+'</b>'+
+        '<span>'+esc([block?'区块 #'+block:'',directory===false?'内联 · 辅助镜像':directory?'固定目录':'',
+          matched?'JSON 一致':'',dimensions?'PNG '+dimensions:'',error].filter(Boolean).join(' · '))+'</span>'+
+        '<span>'+(url?link(url,'JSON'):'')+' '+(trustedArt(image)?link(image,'图片'):'')+'</span></li>'
+      audit.innerHTML='<div class="tm-bar"><strong>'+title+' · 通过 '+(selected.length-failed.length)+
+        ' / '+selected.length+'　待处理 '+failed.length+'</strong><div class="tm-actions">'+
+        (!repair || failed.length?action('repair',failed.length?'重建并复核异常项':'重建并复核本批'):'')+
+        action('hide-audit','收起')+'</div></div>'+
+        '<small>逐件按服务返回的区块核对链上原文和 PNG。重建会重新请求原路径并复核，不写合约，不清除钱包或市场缓存。</small>'+
+        '<ol>'+[...failed,...auditResult.filter(x=>x.ok)].map(detail).join('')+'</ol>'
+    } finally {
+      auditing=false
+      if (active()) {
+        for (const el of controls) el.disabled=false
+        $('.tm-grid').inert=false
+      }
+    }
+  }
   function drawList() {
     $('#tm-total').textContent = (filter.design==null?'':'款式 #'+filter.design+' · ')+matches.length+' 条'
     $('#tm-list').innerHTML = matches.map(r=>'<button type="button" data-tm="select" data-key="'+esc(key(r))+
@@ -231,14 +402,16 @@ export async function mountTokens(root,options) {
     const inline = isData(uri)
     const addr = addresses[row.collection]
     const attributes = Array.isArray(doc?.attributes) ? doc.attributes : []
-    const artPreview = safeImage(image) ? '<img alt="当前 JSON 图片" referrerpolicy="no-referrer" src="'+esc(image)+'">' : ''
+    const preview = session.inlineOnly ? trustedArt(image) : safeImage(image)
+    const artPreview = preview ? '<img alt="当前 JSON 图片" referrerpolicy="no-referrer" src="'+esc(image)+'">' : ''
     const editable = canEdit(session,row)
-    const manage = editable && typeof base==='string'
+    const manage = canManageDirectory(session,row) && typeof base==='string'
     const info = [
       field('合约地址',addr),holder ? field('持有人',holder) : '',
       field(is721(row)?'tokenURI('+row.id+')':'uri('+row.id+')',uri,'合约返回空值'),
       ...(result.liveURI ? [field('链上原始 JSON',result.liveURI)] : []),
       field(result.directory?'动态 JSON 地址':'JSON 保存位置',!inline ? resolved : '',inline ? '链上生成 · 无独立文件' : '无法解析'),
+      inline && auditEnabled ? field('辅助镜像地址',mirrorPath(resolver,row)):'',
       field('Base URI',base,base===null?'合约无此接口':'未设置'),
       field('image URL',image,doc?'JSON 未提供图片地址':'未取得 JSON'),
       field('图片覆盖值',imageOverride,imageOverride===null?'合约无此接口':'未覆盖'),
@@ -253,11 +426,14 @@ export async function mountTokens(root,options) {
       (scan?link(scan+'token/'+addr+'?a='+row.id,'BaseScan ↗'):'')+'</div></div></div>'+
       (error?hint('未读取 JSON · '+error,true)+action('retry','重试'):'')+
       '<div class="tm-actions">'+(json? (editable?action('edit','编辑并同步','primary'):'')+action('json','查看 JSON')+action('draft','本地副本')+action('download','下载原文'):'')+
-      (manage && (session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(row.collection)||base)?action('base','管理集合目录'):'')+'</div>'+
+      (manage && (session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(row.collection)||base)?action('base','管理集合目录'):'')+
+      (auditEnabled?action('audit','核对本件'):'')+'</div>'+
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
+      (session.inlineOnly&&!auditEnabled?hint('未连接 005 动态读取服务，仅展示链上快照。'):'')+
+      (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('衣柜交易更新外观。初始搭配使用 Studio 定稿图，外观相同可复用图片。管理员覆盖图需单独管理。'):'')+
       (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
         !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):
-        !editable ? hint('该集合由独立合约生成 JSON，没有可直接设置的图片或目录接口。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+
+        !editable ? hint('该集合的原文由独立合约生成，可管理集合目录，未开放单件换图。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+
       (attributes.length?'<h3>属性 · '+attributes.length+'</h3><div class="tm-traits">'+attributes.map(a=>'<div><small>'+esc(a?.trait_type || '属性')+'</small><b>'+
         esc(typeof a?.value==='object'?JSON.stringify(a.value):a?.value)+'</b></div>').join('')+'</div>':'')
     const img = detail.querySelector('img')
@@ -283,10 +459,17 @@ export async function mountTokens(root,options) {
   $('#tm-collection').onchange = e => { filter.collection=e.target.value;filter.design=null;search() }
   root.onclick = async event => {
     const el = event.target.closest('button[data-tm]')
-    if (!el || sync.busy() || !active()) return
+    if (!el || sync.busy() || auditing || !active()) return
     const code = el.dataset.tm
     try {
       if (code==='reload') return await reload()
+      if (code==='audit' && current) return await review([current.row])
+      if (code==='audit-all') return await review(matches.slice())
+      if (code==='hide-audit') {auditResult=[];audit.hidden=true;audit.replaceChildren();return}
+      if (code==='repair') {
+        const failed=auditResult.filter(x=>!x.ok)
+        return await review((failed.length?failed:auditResult).map(x=>x.row),true)
+      }
       if (code==='bulk') return await sync.open('batch',matches.slice())
       if (code==='edit' && current) return await sync.open('one',[current.row],current)
       if (code==='base' && current) return await sync.open('directory',[current.row],current)

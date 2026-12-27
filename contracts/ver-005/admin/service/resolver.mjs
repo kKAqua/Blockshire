@@ -11,6 +11,7 @@
 // Disable JSON caching at the proxy. Test a minted ID and the image redirect
 // before activating a collection's .../<Collection>/metadata/ directory.
 // This process needs no private key, publication access or wallet connection.
+import {renderPortrait} from './portrait.mjs'
 import {createServer} from 'node:http'
 import {pathToFileURL} from 'node:url'
 import {getAddress, Interface, ZeroAddress} from 'ethers'
@@ -26,8 +27,7 @@ const abi = new Interface([
     .map(name => 'function ' + name + '() view returns (address)'),
   'function metadataDirectory(address) view returns (bool)',
   'function metadataURI(address,uint256) view returns (string)',
-  'function tokenURI(uint256) view returns (string)',
-  'function uri(uint256) view returns (string)',
+  'function metadataJSON(uint256) view returns (string)',
 ])
 
 // Only finalized Studio artwork is exposed. Livestock shares the illustration
@@ -47,7 +47,7 @@ function requireValue(ok) {
   if (!ok) throw Error('Invalid resolver configuration or chain response')
 }
 
-function documentFor(uri, c, id, root) {
+function documentFor(uri, c, id) {
   // Never fetch a URI supplied by a contract. An external URI here could
   // refer to this very endpoint, or to a private network.
   requireValue(uri.startsWith(inline) && uri.length <= 512 * 1024)
@@ -57,18 +57,51 @@ function documentFor(uri, c, id, root) {
   const source = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
   const doc = JSON.parse(source)
   requireValue(typeof doc?.name === 'string' && doc.name && Array.isArray(doc.attributes))
-  if (doc.token_id != null || token721.has(c) && c !== 'Livestock') requireValue(doc.token_id === id)
-  const trait = key => doc.attributes.find(t => t?.trait_type === key)?.value
-  const design = String(c === 'Livestock' ? trait('Breed') : token721.has(c) ? trait('Design ID') : id)
-  const image = originalArt(c,design)
-  if (!image || doc.image !== image || (trait('Generation ID') != null && String(trait('Generation ID')) !== '1')) return source
-  // Preserve every other byte, including JSON integers beyond 2^53.
-  const marker = /"image"\s*:\s*"[^"\\]*"/g
-  requireValue(source.match(marker)?.length === 1)
-  return source.replace(marker, () => '"image":' + JSON.stringify(root + c + '/images/' + design + '.png'))
+  if (token721.has(c)) requireValue(doc.token_id === id)
+  else requireValue(doc.attributes.some(t=>t?.trait_type==='Design ID' && String(t.value)===id))
+  // Preserve the original image field and full-precision uint256 attributes.
+  return source
+}
+
+// v1. The 8-byte key is produced by Apparel._visual. It includes the rig,
+// outfit, headwear, hairstyle, RGB dye and eyes. Every valid URL is immutable.
+function recipe(key) {
+  const b = Buffer.from(key,'hex')
+  const design = b[0] & 15
+  const look = {outfit:b[1],headwear:b[2],hair:b[3],dye:b.readUIntBE(4,3),iris:b[7]}
+  if (b[0]>>4 !== 1 || design > 12 || look.outfit > 11 || look.headwear > 5 ||
+    (design === 10 ? look.hair || look.dye || look.iris :
+      !look.hair || look.hair > 11 || !look.iris || look.iris > 8)) throw new Missing()
+  return {design,look}
+}
+
+// Bound memory and concurrent renders even if someone requests many dye colors.
+// Failed renders never poison the cache. Retries reuse the same public URL.
+function portraitCache() {
+  const ready = new Map(), pending = new Map()
+  return async (key, force) => {
+    const {design,look} = recipe(key)
+    if (pending.has(key)) return pending.get(key)
+    if (!force && ready.has(key)) {
+      const image = ready.get(key)
+      ready.delete(key)
+      ready.set(key,image)
+      return image
+    }
+    if (pending.size >= 8) return null
+    const job = renderPortrait(design,look).then(image=>{
+      if (ready.size >= 256 && !ready.has(key)) ready.delete(ready.keys().next().value)
+      ready.set(key,image)
+      return image
+    }).finally(()=>pending.delete(key))
+    pending.set(key,job)
+    return job
+  }
 }
 
 function parseRoute(url, targets) {
+  const look = /^\/ver-005\/nft\/GenesisCharacters\/images\/looks\/([0-9a-f]{16})\.png$/.exec(url)
+  if (look && targets.has('GenesisCharacters')) return {key:look[1]}
   const match = /^\/ver-005\/nft\/([A-Za-z]+)\/(metadata|images)\/([0-9a-f]{1,78})\.(json|png)$/.exec(url)
   if (!match || !targets.has(match[1])) throw new Missing()
   const [,c,kind,file,ext] = match
@@ -97,6 +130,7 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
   }
   requireValue(targets.size > 0)
 
+  const portrait = portraitCache()
   async function render(c,id) {
     const [chain,head] = await Promise.all([rpc('eth_chainId',[]),rpc('eth_getBlockByNumber',['latest',false])])
     requireValue(/^0x14a34$/i.test(chain) && /^0x[0-9a-f]+$/i.test(head?.number) && /^0x[0-9a-f]{64}$/i.test(head.hash))
@@ -133,12 +167,12 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
       // tokenURI/uri for these six would return the external directory.
       uri = Object.hasOwn(homeSlots,c)
         ? await view(genesis,'metadataURI',target,id)
-        : await view(target,token721.has(c) ? 'tokenURI' : 'uri',id)
+        : await view(target,'metadataJSON',id)
     } catch (err) {
       if (err?.code === 3 || err?.code === 'CALL_EXCEPTION') throw new Missing()
       throw err
     }
-    const text = documentFor(uri,c,id,artRoot)
+    const text = documentFor(uri,c,id)
     const check = await rpc('eth_getBlockByNumber',[block,false])
     requireValue(check?.hash === head.hash)
     return {text,block:BigInt(block).toString(),hash:head.hash}
@@ -158,7 +192,20 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
       return reply(405,'{"error":"Method not allowed"}')
     }
     try {
-      const {c,id,image} = parseRoute(req.url,targets)
+      const {c,id,image,key} = parseRoute(req.url,targets)
+      if (key) {
+        const refresh = /(?:no-cache|max-age=0)/i.test(req.headers['cache-control'] || '')
+        const png = await portrait(key,refresh)
+        if (!png) {
+          res.setHeader('Retry-After','2')
+          return reply(503,'{"error":"Render capacity reached"}')
+        }
+        res.setHeader('Cache-Control','public, max-age=31536000, immutable')
+        res.setHeader('Content-Type','image/png')
+        res.setHeader('Content-Length',png.length)
+        res.writeHead(200)
+        return res.end(req.method === 'HEAD' ? undefined : png)
+      }
       if (image) {
         res.writeHead(302,{Location:image,'Cache-Control':'public, max-age=3600'})
         return res.end()

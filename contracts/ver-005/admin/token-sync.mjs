@@ -6,7 +6,7 @@ import {validateURL} from './token-transport.mjs'
 const check=(ok,message)=>{ if(!ok) throw Error(message) }
 const key=row=>row.collection+':'+row.id
 const types=c=>['Farm','Items'].includes(c)
-export const fileName=row=>(types(row.collection)?BigInt(row.id).toString(16).padStart(64,'0'):row.id)+'.json'
+export const fileName=row=>(row.standard==='ERC-1155'||types(row.collection)?BigInt(row.id).toString(16).padStart(64,'0'):row.id)+'.json'
 const pretty=value=>JSON.stringify(value,null,2)+'\n'
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 const identity=['Collection','Standard','Generation','Generation ID','Design ID','Token ID']
@@ -23,6 +23,10 @@ function pathOf(session,row,url) {
 export function canEdit(session,row) {
   return !!session.prepareBatch && (session.inlineOnly || session.tag==='ver-004-rc7') &&
     ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items'].includes(row.collection)
+}
+export function canManageDirectory(session,row) {
+  return canEdit(session,row) || !!session.prepareBatch && session.inlineOnly &&
+    ['Livestock','Apparel','Furniture'].includes(row.collection)
 }
 export function editableEntry(session,row,record) {
   check(canEdit(session,row),'该合约未开放管理入口')
@@ -75,7 +79,7 @@ export function planEdits(session,sources,edits,validateDraft) {
 // Select complete collections, never switch a directory using search results alone.
 export function planDirectory(session,records,collection,next) {
   const selected=session.rows.filter(r=>r.collection===collection)
-  check(selected.length && selected.every(r=>canEdit(session,r)),'请选择已登记集合')
+  check(selected.length && selected.every(r=>canManageDirectory(session,r)),'请选择已登记集合')
   check(selected.length===records.length,'切换目录需要整个集合')
   validateURL('base',next)
   const row=selected[0],prior=records[0].baseURI
@@ -97,7 +101,7 @@ export function planDirectory(session,records,collection,next) {
       files.push({path,before:null,content:record.rawJSON})
     }
   }
-  const kind=session.inlineOnly && next?'directory':'base'
+  const kind=session.inlineOnly?'directory':'base'
   summary.push({id:collection+' · 全部 '+selected.length+' 条',label:kind==='directory'?'setMetadataBaseURI':'setBaseURI',target:next||'恢复内联 JSON'})
   return {files,changes:[{row,kind,next,prior,priorDirectory:records[0].directory}],summary,verify}
 }

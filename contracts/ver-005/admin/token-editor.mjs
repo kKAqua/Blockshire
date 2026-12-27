@@ -1,4 +1,4 @@
-import {canEdit,editableEntry,executePlan,planEdits,planDirectory,directoryRoot} from './token-sync.mjs'
+import {canEdit,canManageDirectory,editableEntry,executePlan,planEdits,planDirectory,directoryRoot} from './token-sync.mjs'
 import {publisher,resolver} from './token-endpoints.mjs'
 
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
@@ -9,7 +9,7 @@ const link=(url,text)=>'<a target="_blank" rel="noopener noreferrer" href="'+e(u
 const nameOf=x=>x.row.collection+' #'+x.row.id
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const sameRow=(a,b)=>a.collection===b.collection && a.id===b.id
-export function createEditor({host,session,signal,collectMetadata,validateDraft,readJSON,reload,notify}) {
+export function createEditor({host,session,signal,collectMetadata,validateDraft,auditToken,reload,notify}) {
   const $=s=>host.querySelector(s)
   let busy=false,currentPlan,commit,sources=[],kind,revision=0
   const alive=n=>n===revision && host.isConnected && !signal.aborted
@@ -59,7 +59,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
     kind=mode
     lock(true)
     try {
-      const selected=rows.filter(row=>canEdit(session,row))
+      const selected=rows.filter(row=>directory?canManageDirectory(session,row):canEdit(session,row))
       check(selected.length,'筛选结果中没有可编辑的编号。服装、家具与活体动物由独立合约生成。')
       if(directory) {
         const collection=selected[0].collection
@@ -89,7 +89,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
         const first=sources[0]
         const files=sources.filter(x=>x.file).length
         const help=batch?'可删除不修改的条目。metadata 是原路径文件，只有 image 的条目为合约图片设置。':
-          first.file?'原路径 · '+first.record.jsonURL:'仅更新此编号的链上 image。留空恢复默认图。'
+          first.file?'原路径 · '+first.record.jsonURL:'仅设置此编号的链上图片覆盖值。留空恢复合约自动选图。'
         $('#sync-fields').innerHTML='<p>'+e(help)+'</p>'+
           '<p class="tm-note">外部文件 '+files+' 份 · 链上图片 '+(sources.length-files)+' 条'+
           (rows.length!==sources.length?' · 已排除 '+(rows.length-sources.length)+' 条独立合约只读记录':'')+
@@ -137,12 +137,10 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
   }
   async function dynamic(checks,signal,report) {
     let count=0
-    for(let i=0;i<checks.length;i+=6) {
-      await Promise.all(checks.slice(i,i+6).map(async ({url,token})=>{
-        const {doc}=await readJSON(url,signal)
-        check(doc.image && doc.name && Array.isArray(doc.attributes),'动态文件不完整 · '+url)
-        if(token.standard==='ERC-721')check(doc.token_id===token.id,'动态文件编号不匹配 · '+url)
-        else check(doc.attributes.some(x=>x.trait_type==='Design ID' && String(x.value)===token.id),'动态类型编号不符 · '+url)
+    for(let i=0;i<checks.length;i+=3) {
+      await Promise.all(checks.slice(i,i+3).map(async ({url,token})=>{
+        const audit=await auditToken(session,token,{signal,activation:true})
+        check(audit.url===url && audit.ok,'目录预检失败 · '+url+' · '+(audit.error||'服务路径不匹配'))
         report('正在核验动态目录 · '+(++count)+' / '+checks.length)
       }))
     }
@@ -160,7 +158,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
     lock(true)
     const receipts=new Map()
     try {
-      const result=await executePlan(plan,{session,provider:window.ethereum,signal,token,service:publisher,priorCommit:commit,
+      const result=await executePlan(plan,{session,provider:session.wallet||window.ethereum,signal,token,service:publisher,priorCommit:commit,
         checkDynamic:dynamic,review:async w=>window.confirm('共 '+w.count+' 项链上设置。'+
           (w.mode==='atomic'?'钱包支持原子批处理。':w.mode==='sequential'?'钱包将逐项请求确认。中断后可能部分完成。':'钱包将请求确认。')+
           (plan.files.length?'文件发布成功后才会提交链上交易。':'')+'继续保存？'),

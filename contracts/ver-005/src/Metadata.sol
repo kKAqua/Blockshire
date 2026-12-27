@@ -200,14 +200,15 @@ abstract contract Metadata is ITraitReader {
     // boolean makes the IR optimizer specialize the entire storage write twice.
     function _directory(address collection, string calldata uri) private {
         _checkEditor();
-        Collection group = _collection(_registry(), collection);
+        bool stable = msg.sig == this.setMetadataBaseURI.selector;
+        bool notify = engine.directoryNFT(collection, stable);
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();
-        metadataDirectory[collection] = msg.sig == this.setMetadataBaseURI.selector && path.length != 0;
+        metadataDirectory[collection] = stable && path.length != 0;
         baseURI[collection] = uri;
         emit BaseURIChanged(collection, uri);
-        if (group <= Collection.Pet) IMetadataNotifier(collection).metadataChanged(type(uint256).max);
+        if (notify) IMetadataNotifier(collection).metadataChanged(type(uint256).max);
     }
 
     function _validate(string calldata uri) private pure {

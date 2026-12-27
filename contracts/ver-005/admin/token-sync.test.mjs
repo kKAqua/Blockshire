@@ -123,3 +123,18 @@ test('005 fixed URL activation verifies all IDs and never writes a static JSON f
     checkDynamic:async()=>{throw Error('bad token')},review:async()=>true}),/bad token/)
   assert.equal(sent,false)
 })
+
+test('005 directory management includes the three independently rendered collections without enabling image overrides',()=>{
+  for(const token of [row('Apparel',3),row('Furniture',1001),row('Livestock',11,'ERC-721')]) {
+    const s={...session,rows:[token],tag:'ver-005-dev',inlineOnly:true}
+    const r={...record(token),imageOverride:null}
+    const path='https://meta.example/ver-005/nft/'+token.collection+'/metadata/'
+    const plan=planDirectory(s,[r],token.collection,path)
+    assert.equal(plan.changes[0].kind,'directory')
+    const id=token.collection==='Livestock'?'11':BigInt(token.id).toString(16).padStart(64,'0')
+    assert.equal(plan.verify[0].url,path+id+'.json')
+    const off=planDirectory(s,[{...r,directory:true,baseURI:path}],token.collection,'')
+    assert.equal(off.changes[0].kind,'directory')
+    assert.throws(()=>editableEntry(s,token,r))
+  }
+})

@@ -106,8 +106,8 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
             (Homestead.Bed memory row,) = home.inspect(ALICE, 0);
             _number(json, "Plot 1 Crop ID", 4000 + uint256(row.crop));
             _number(json, "Plot 1 Planted (tick)", row.plantedAt);
-            _number(json, "Plot 1 Hydrated (tick)", row.hydratedAt);
-            _number(json, "Plot 1 Watered", revision >= 2 ? 1 : 0);
+            // Water status is a game read. A changing revision still invalidates the farm.
+            require(row.watered == (revision >= 2));
             _number(json, "Plot 1 Fertilized", revision >= 3 ? 1 : 0);
             _number(json, "Plot 1 Harvests Left", row.harvestsLeft);
         }
@@ -261,6 +261,66 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         _label(changed, "Eye Color", look.iris == 3 ? "Sapphire" : "Olive");
         require(_equal(_image(initial), _image(changed)), "outfit changed cover");
         vm.stopPrank();
+    }
+
+    function testStablePortraitFollowsVisualSlotsAndRestoresOriginal() public {
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        address nft = address(home.characters());
+        string memory root = "https://meta.example.org/ver-005/nft/GenesisCharacters/";
+        string memory path = string.concat(root, "metadata/0.json");
+        game.setMetadataBaseURI(nft, string.concat(root, "metadata/"));
+        require(_equal(home.characters().tokenURI(0), path));
+        string memory first = _image(_decode(game.metadataURI(nft, 0)));
+        require(_equal(first,"https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/0.png"));
+        closet.mint(ALICE, 2, 1);
+        vm.startPrank(ALICE);
+        Apparel.Look memory look = closet.look(0);
+        look.outfit = 2;
+        logsVm.recordLogs();
+        closet.save(0, look, closet.revision(0));
+        _updated(nft, 0);
+        string memory changed = _decode(game.metadataURI(nft, 0));
+        _label(changed,"Outfit","Overalls");
+        string memory png = string.concat(root, "images/looks/100200038d4d3601.png");
+        require(_equal(_image(changed), png));
+        look.bindOutfit = false;
+        closet.save(0, look, closet.revision(0));
+        _label(_decode(game.metadataURI(nft, 0)), "Outfit Bound", "No");
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
+        look.outfit = 3;
+        closet.save(0, look, closet.revision(0));
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))), first));
+        look.outfit = 2;
+        closet.save(0, look, closet.revision(0));
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
+        vm.stopPrank();
+        game.setImageURI(nft, 0, "ipfs://custom");
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))), "ipfs://custom"));
+        game.setImageURI(nft, 0, "");
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
+        require(_equal(home.characters().tokenURI(0),path));
+    }
+
+    function testBothShopDirectoriesStillExposeIndependentInlineTypes() public {
+        string memory clothes = closet.uri(2);
+        string memory decor = room.uri(1002);
+        game.setMetadataBaseURI(address(closet), "https://example.org/Apparel/");
+        game.setMetadataBaseURI(address(room), "https://example.org/Furniture/");
+        require(_equal(closet.uri(2),
+            "https://example.org/Apparel/0000000000000000000000000000000000000000000000000000000000000002.json"));
+        require(_equal(room.uri(1002),
+            "https://example.org/Furniture/00000000000000000000000000000000000000000000000000000000000003ea.json"));
+        require(_equal(closet.metadataJSON(2),clothes) && _equal(room.metadataJSON(1002),decor));
+        _label(_decode(clothes),"Design ID","2");
+        _label(_decode(decor),"Design ID","1002");
+        vm.expectRevert();
+        closet.uri(12);
+        vm.expectRevert();
+        game.setBaseURI(address(room), "ipfs://unrelated/");
+        game.setMetadataBaseURI(address(closet), "");
+        game.setMetadataBaseURI(address(room), "");
+        require(_equal(closet.uri(2),clothes) && _equal(room.uri(1002),decor));
     }
 
     function testHouseFurnitureBindingAndTransferUpdateTheHouseOnly() public {

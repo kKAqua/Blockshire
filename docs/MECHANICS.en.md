@@ -13,7 +13,7 @@
 
 A player can own two identical-looking Plains farms. Suppose their IDs in the same collection are `0` and `4294967296`. Both use the approved Studio cover for design 0. Each tracks its own plots, assigned house and harvest count. After planting on the second farm and switching back to the first, the second farm’s JSON still shows the crop. The first farm’s plots remain unchanged.
 
-The **chain ID, collection contract address and full token ID** identify each ERC-721 asset. For houses and farms, the low 32 bits encode the design and the upper bits distinguish copies. The JSON for characters, houses, farms and pets preserves the full decimal ID as a string in both `token_id` and the `Token ID` attribute. The `Design ID` selects the design rules and default artwork.
+The **chain ID, collection contract address and full token ID** identify each ERC-721 asset. For houses and farms, the low 32 bits encode the design and the upper bits distinguish copies. The JSON for characters, houses, farms, pets and live animals preserves the full decimal ID as a string in both `token_id` and the `Token ID` attribute. The `Design ID` selects the design rules and default artwork.
 
 Ver. 005 uses OpenZeppelin Contracts 5.4.0.
 
@@ -41,9 +41,25 @@ Select the deployment, collection and full token ID to inspect the raw URI, deco
 
 Publishing files requires GitHub Contents write access to this repository. With a configured publisher, the owner signs a digest of the reviewed files. Otherwise maintainers can use short-lived repository-scoped authorization directly in the production Dashboard for a single operation. Never send credentials in chat. The wallet signs on-chain changes as an atomic batch where supported or confirms each transaction separately. If any step fails, the batch remains incomplete. Check published files and transaction receipts before retrying to avoid duplicate submissions.
 
-**Stable directories in 005 (in development).** The six Genesis collections start with inline metadata. Once the dynamic endpoint is deployed and verified, the owner can register each collection’s directory once with `setMetadataBaseURI`. The existing `setBaseURI` selects link-only mode for `external_url`. Clearing a directory restores inline responses. Apparel, Furniture and Livestock retain independent on-chain renderers.
+<a id="v005-nft-sync"></a>
+### Ver. 005 · Game state, wallet records and images
 
-Under `/ver-005/nft/Farms/`, two tokens fetch `metadata/0.json` and `metadata/4294967296.json` and can share `images/0.png`. ERC-1155 type filenames use 64 lowercase hexadecimal digits. The service builds each response from chain state on request, using the approved Studio artwork unless an individual override is present. After a game or Dashboard transaction changes traits, the URL stays stable. No separate URI transaction is needed. If the service is unavailable, the on-chain document is still available from Genesis through `metadataURI(collection, id)`.
+The game reads contract state directly. Saving a look in the wardrobe takes one transaction and costs network gas with no SEED fee. A successful save invalidates existing listings for that character. The game reads equipment and inventory at the receipt block or a newer block and draws the character immediately after that read. Routine refreshes also check height and hash. If the node falls behind, the client keeps the current view and retries the read without resubmitting the transaction. It can proceed independently of image generation, wallet indexing and marketplace updates. Confirmation and RPC calls still take time.
+
+**Stable addresses for all nine collections.** Inline on-chain JSON is the default. After deploying and checking the HTTPS service, the Genesis owner can register each directory using `setMetadataBaseURI`. Clearing it restores inline mode. The original `setBaseURI` sets only `external_url` for the six original collections. For each request, the service pins one block, checks its hash and returns the exact JSON rendered by the contracts. Gameplay requires no separate file publication or URI transaction.
+
+| Collections | Filename under the stable directory | On-chain document |
+| --- | --- | --- |
+| Characters, houses, farms and pets | Full decimal ID plus `.json` | `Genesis.metadataURI(collection,id)` |
+| Live animals | Full decimal ID plus `.json` | `metadataJSON(id)` on the animal contract |
+| Farm goods, tools and supplies | 64 lowercase hexadecimal digits plus `.json` | `Genesis.metadataURI(collection,id)` |
+| Apparel and furniture | 64 lowercase hexadecimal digits plus `.json` | `metadataJSON(id)` on the respective collection |
+
+**Dashboard checks.** Compare the contract document, public JSON and image for one token or the filtered set, then regenerate and recheck failed entries. These reads cost no gas, leave gameplay state untouched and cannot clear third-party caches.
+
+**Changing Yuki #11’s outfit.** With the standard HTTPS directory enabled, `GenesisCharacters/metadata/11.json` stays fixed. The original outfit uses the [approved Studio portrait](https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/11.png). Changing only the outfit to overalls sets `Outfit` to `Overalls` and selects `images/looks/1b020206d4f6ff03.png` under the same collection. On first request the service renders a 1024 × 1024 PNG from public Studio components. Renderer version, character rig, outfit, headwear, hair style, dye and eyes determine the address. Identical looks reuse images and restoring the original look restores the approved portrait. A change of name, binding or owner alone leaves the image intact. Removing unbound clothing on transfer changes the look. An individual image override takes priority until the owner clears it.
+
+All 13 Genesis characters have outfit recipes. Other collections use their own design images or assigned artwork. Later generations need their own assets. Planting, watering, naming or equipping a pet can update a record or revision without redrawing the cover. The game reads weather, current stamina and watering status from gameplay interfaces. Plots, furniture bindings and care records that travel with an asset remain visible on the corresponding NFT. Wallets and marketplaces may refresh later.
 
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
 

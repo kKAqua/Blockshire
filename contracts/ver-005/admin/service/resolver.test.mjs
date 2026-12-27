@@ -16,7 +16,7 @@ const abi = new Interface([
     .map(name => 'function ' + name + '() view returns(address)'),
   'function metadataDirectory(address) view returns(bool)',
   'function metadataURI(address,uint256) view returns(string)',
-  'function tokenURI(uint256) view returns(string)', 'function uri(uint256) view returns(string)',
+  'function metadataJSON(uint256) view returns(string)',
 ])
 const hex = n => BigInt(n).toString(16).padStart(64,'0')
 const path = (c,id) => '/ver-005/nft/' + c + '/metadata/' + id + '.json'
@@ -69,7 +69,7 @@ function setup() {
     const design = c === 'Livestock' ? '3' : unique ? '1' : id
     const image = state.image ?? original + (c === 'Livestock' ? 'Farm/5003' : c + '/' + design) + '.png'
     const doc = {
-      name:'BlockShire #' + id, image, token_id:unique ? state.token ?? id : undefined,
+      name:'BlockShire #' + id, image, token_id:unique || c === 'Livestock' ? state.token ?? id : undefined,
       attributes:[{trait_type:c === 'Livestock' ? 'Breed' : 'Design ID',value:design},
         {trait_type:'Height',value:state.block},{trait_type:'Assigned House',value:'LARGE_NUMBER'}],
     }
@@ -102,7 +102,7 @@ test('renders the full ERC-721 ID at a consistent block, with fresh state on eve
     const doc = JSON.parse(text)
     assert.equal(doc.token_id,huge)
     assert.equal(doc.attributes[1].value,height)
-    assert.equal(doc.image,artRoot + 'Houses/images/1.png')
+    assert.equal(doc.image,original + 'Houses/1.png')
     assert.deepEqual(state.renders.at(-1),{to:genesis,c:'Houses',name:'metadataURI',id:huge})
   }
 })
@@ -115,13 +115,13 @@ test('uses Genesis for six collections and independent inline renderers for the 
     const res = await get(path(c,unique ? id : hex(id)))
     assert.equal(res.status,200,c)
     const image = (await res.json()).image
-    assert.equal(image,artRoot + c + '/images/' + (i < 4 ? '1' : c === 'Livestock' ? '3' : id) + '.png')
+    assert.equal(image,original + (c==='Livestock' ? 'Farm/5003' : c + '/' + (i < 4 ? '1' : id)) + '.png')
     assert.deepEqual(state.renders.at(-1),{c,id,to:i < 6 ? genesis : collections[c],
-      name:i < 6 ? 'metadataURI' : unique ? 'tokenURI' : 'uri'})
+      name:i < 6 ? 'metadataURI' : 'metadataJSON'})
   }
 })
 
-test('only exact default art is remapped, custom and reserved artwork remain untouched', async t => {
+test('default, custom and reserved artwork remain exactly as returned by the contract', async t => {
   const {state,get} = await setup(t)
   for (const image of ['ipfs://example/custom','https://cdn.example.org/foo.png',original+'Houses/2.png',
     original+'Houses/1.png?custom=1',original+'Farms/1.png']) {
@@ -165,6 +165,37 @@ test('fails closed on chain, binding, reorg, bad identity, invalid or recursive 
   }
   state.failure = Object.assign(Error('nonexistent'),{code:3})
   assert.equal((await get(path('Houses',1))).status,404)
+})
+
+test('fixed JSON follows changing on-chain looks and old PNG URLs remain reproducible',async()=>{
+  const {state,get} = setup()
+  const file = path('GenesisCharacters','11')
+  const dir = 'GenesisCharacters/images/looks/'
+  const originalYuki = original + 'GenesisCharacters/11.png'
+  const first = '1b020206d4f6ff03'
+  const second = '1b010206d4f6ff03'
+  const png = key=>'/ver-005/nft/'+dir+key+'.png'
+  for (const [n,url] of [originalYuki,artRoot+dir+first+'.png',artRoot+dir+second+'.png',originalYuki].entries()) {
+    state.block='0x'+(100+n).toString(16)
+    state.image=url
+    const res=await get(file)
+    assert.equal(res.status,200)
+    assert.equal((await res.json()).image,url)
+    assert.equal(res.headers.get('x-blockshire-block'),String(100+n))
+  }
+  state.calls=[]
+  const a=await get(png(first)), b=await get(png(second))
+  assert.equal(a.headers.get('content-type'),'image/png')
+  assert.match(a.headers.get('cache-control'),/immutable/)
+  const bytes=Buffer.from(await a.arrayBuffer())
+  assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a')
+  assert.notDeepEqual(bytes,Buffer.from(await b.arrayBuffer()))
+  assert.deepEqual(bytes,Buffer.from(await (await get(png(first))).arrayBuffer()))
+  assert.equal((await (await get(png(first),'HEAD')).arrayBuffer()).byteLength,0)
+  for (const bad of [first+'00',first.toUpperCase(),'1d020206d4f6ff03','1a020206d4f6ff03',
+      '2b020206d4f6ff03','1bff0206d4f6ff03','1b020600d4f6ff03','1b020206d4f6ff00'])
+    assert.equal((await get(png(bad))).status,404,bad)
+  assert.deepEqual(state.calls,[])
 })
 
 test('invalid configuration never starts a resolver', () => {

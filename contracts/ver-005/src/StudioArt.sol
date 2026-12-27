@@ -5,6 +5,11 @@ import {Bytes} from "@openzeppelin/contracts/utils/Bytes.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Traits} from "./Traits.sol";
 
+interface IStableDirectory {
+    function metadataDirectory(address token) external view returns (bool);
+    function baseURI(address token) external view returns (string memory);
+}
+
 /// @dev Studio artwork is keyed by design, never by a wallet, season or serial.
 library StudioArt {
     // Pipe-delimited ASCII labels keep one copy of each table in bytecode.
@@ -20,6 +25,13 @@ library StudioArt {
     function cover(string memory folder, uint256 design) internal pure returns (string memory) {
         return string.concat("https://kkaqua.github.io/Blockshire/ver-004/nft/images/",
             folder, "/", Strings.toString(design), ".png");
+    }
+
+    /// Independent ERC-1155 collections share the same Genesis directory registry.
+    function typeURI(address registry, uint256 item) internal view returns (string memory) {
+        IStableDirectory hub = IStableDirectory(registry);
+        if (!hub.metadataDirectory(address(this))) return "";
+        return metadataPath(hub.baseURI(address(this)), Traits.Category.Item, item);
     }
 
     function genesis(Traits.Category group, uint256 design) internal pure returns (string memory) {

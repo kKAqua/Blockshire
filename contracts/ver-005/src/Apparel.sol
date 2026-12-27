@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {StudioArt} from "./StudioArt.sol";
+import {Bytes} from "@openzeppelin/contracts/utils/Bytes.sol";
+import {StudioArt, IStableDirectory} from "./StudioArt.sol";
 import {ShopCollection} from "./ShopCollection.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -192,13 +193,42 @@ contract Apparel is ShopCollection {
         return hats[item - 101];
     }
 
-    function uri(uint256 item) public pure override returns (string memory) {
+    function uri(uint256 item) public view override returns (string memory) {
+        if (!_valid(item)) revert InvalidLook();
+        string memory path = StudioArt.typeURI(address(game), item);
+        return bytes(path).length == 0 ? metadataJSON(item) : path;
+    }
+
+    /// Always return inline data for the resolver, even with a public directory.
+    function metadataJSON(uint256 item) public pure returns (string memory) {
         if (!_valid(item)) revert InvalidLook();
         bytes memory json = abi.encodePacked('{"name":"', _name(item),
             '","image":"', StudioArt.cover("Apparel", item),
             '","description":"BlockShire cosmetic. No gameplay effects.","attributes":[{"trait_type":"Collection","value":"Apparel"},{"trait_type":"Slot","value":"',
-            item > 100 ? "Headwear" : "Outfit", '"}]}');
+            item > 100 ? "Headwear" : "Outfit", '"},{"trait_type":"Design ID","value":"', Strings.toString(item), '"}]}');
         return string.concat("data:application/json;base64,", Base64.encode(json));
+    }
+
+    // One version nibble, one rig nibble and seven bytes for the visible slots.
+    // Bindings, wallet and save counter are deliberately excluded.
+    function _visual(uint256 rig, Look memory v) private pure returns (bytes8) {
+        return bytes8(abi.encodePacked(uint8(0x10 | rig), v.outfit, v.headwear, v.hair, v.dye, v.iris));
+    }
+
+    /// The registered HTTPS collection directory and pixel recipe fully determine
+    /// the URL. The original look always reuses the archived Studio portrait.
+    function portrait(uint256 id) external view returns (string memory) {
+        IStableDirectory hub = IStableDirectory(address(game));
+        address collection = address(characters);
+        if (!hub.metadataDirectory(collection)) return "";
+        (,uint256 rig) = characters.identity(id);
+        bytes8 key = _visual(rig, look(id));
+        if (key == _visual(rig, _original(rig))) return "";
+        bytes memory base = bytes(hub.baseURI(collection));
+        if (base.length < 18 || bytes8(base) != bytes8("https://") ||
+            keccak256(Bytes.slice(base, base.length - 10)) != keccak256("/metadata/")) return "";
+        string memory file = string(Bytes.slice(bytes(Strings.toHexString(uint64(key), 8)), 2));
+        return string.concat(string(Bytes.slice(base, 0, base.length - 10)), "/images/looks/", file, ".png");
     }
 
     function _field(string memory key, string memory value) private pure returns (string memory) {

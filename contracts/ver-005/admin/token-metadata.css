@@ -64,3 +64,9 @@
 #tm-sync .tm-actions button {white-space:normal}
 #tm-sync #sync-commit:not(:empty){padding-top:10px}
 #token-browser button:disabled{opacity:.6;cursor:wait}
+#tm-audit {padding:16px 22px;background:#f7fbf9;border-bottom:1px solid #dce7df;font-size:14px;scroll-margin-top:95px}
+#tm-audit[hidden] {display:none}
+#tm-audit ol {display:grid;max-height:260px;overflow:auto;margin:8px 0 0;padding:0;list-style:none}
+#tm-audit li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) auto;align-items:baseline;gap:10px;padding:9px 10px;overflow-wrap:anywhere;border-bottom:1px solid #dce7df;font-size:13px;line-height:1.5}
+#tm-audit li span:last-child {display:flex;gap:12px}
+@container (max-width:760px){#tm-audit li{grid-template-columns:1fr;gap:2px}#tm-audit{padding:12px}}

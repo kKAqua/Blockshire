@@ -4,6 +4,8 @@ import {Interface, keccak256, ZeroAddress} from 'ethers'
 import {openSession} from './token-session.mjs'
 
 const abi = new Interface([
+  ...['wardrobe','characters','furniture','houses','animalNFT','policy'].map(name=>'function '+name+'() view returns(address)'),
+  'function metadataJSON(uint256) view returns(string)',
   'function owner() view returns(address)',
   'function setBaseURI(address,string)',
   'function setMetadataBaseURI(address,string)',
@@ -96,7 +98,7 @@ test('indexes issued ERC-721 IDs and all ERC-1155 designs without conflating col
     holder:address(72), design:'3', directory:false,
   })
   assert.deepEqual(await read(rows[4]), {uri:'uri/Farm/5000', base:'', imageOverride:'', design:'5000', directory:false})
-  assert.deepEqual(await read(rows[6]), {uri:'uri/Apparel/1', base:null, imageOverride:null, design:'1', directory:false})
+  assert.deepEqual(await read(rows[6]), {uri:'uri/Apparel/1', base:'', imageOverride:null, design:'1', directory:false})
 })
 
 test('checks live animal holders including non-custodied IDs and omits retired serials', async () => {
@@ -107,7 +109,7 @@ test('checks live animal holders including non-custodied IDs and omits retired s
   assert.deepEqual(animals.map(r => r.id), ['1','3','4','5','6','7','8','10','11'])
   assert.equal(inputs.calls.filter(x => x.name === 'holder').length, 11)
   assert.deepEqual(await read(animals.at(-1)), {
-    uri:'tokenURI/Animals/11', base:null, imageOverride:null, holder:address(71), design:'3', directory:false,
+    uri:'tokenURI/Animals/11', base:'', imageOverride:null, holder:address(71), design:'3', directory:false,
   })
   const before = inputs.calls.length
   await assert.rejects(read({collection:'Livestock', id:'9'}))
@@ -170,6 +172,12 @@ async function writer() {
   live.account = state.owners.Genesis
   live.manifest.receipts = [deployment]
   live.manifest.codeHashes = Object.fromEntries(Object.keys(a).map(k => [k, keccak256(code)]))
+  live.manifest.addresses={...a}
+  for (const role of ['Apparel','Furniture','Animals']) {
+    delete live.manifest.addresses[role]
+    delete live.manifest.codeHashes[role]
+  }
+  inputs.data.apparel=inputs.data.furniture={codeHash:keccak256(code)}
   const session = await openSession(inputs)
   const bases = new Map([[a.Houses,'ipfs://houses/']])
   const stable = new Set()
@@ -190,16 +198,22 @@ async function writer() {
       if (method === 'eth_call') {
         const {name,args:p} = abi.parseTransaction(tx)
         const result = value => abi.encodeFunctionResult(name,[value])
-        if (name === 'tokenURI' || name === 'uri' || name === 'metadataURI') {
+        const bindings={wardrobe:a.Apparel,characters:a.GenesisCharacters,furniture:a.Furniture,
+          houses:a.Houses,animalNFT:a.Animals,policy:a.RoundPolicy}
+        if (bindings[name]) return result(mock.badBinding===name?address(99):bindings[name])
+        if (['tokenURI','uri','metadataURI','metadataJSON'].includes(name)) {
           assert.equal(at, hex(state.block + sent.length))
           const [collection, id] = name === 'metadataURI' ? p : [tx.to, p[0]]
           const base = bases.get(collection)
-          const stem = [a.Farm, a.Items].includes(collection) ? id.toString(16).padStart(64,'0') : String(id)
-          if (name !== 'metadataURI' && stable.has(collection)) return result(base + stem + '.json')
+          const child = [a.Apparel, a.Furniture, a.Animals].includes(collection)
+          if (name==='metadataURI' || name==='metadataJSON') assert.equal(child,name==='metadataJSON')
+          const stem = [a.Farm, a.Items,a.Apparel,a.Furniture].includes(collection) ? id.toString(16).padStart(64,'0') : String(id)
+          if ((name==='uri'||name==='tokenURI') && stable.has(collection)) return result(base + stem + '.json')
           const doc = {
             token_id:String(id),
             image:mock.badImage ? 'ipfs://wrong' : images.get(collection + ':' + id) || 'ipfs://default',
-            external_url:base ? base + stem + '.json' : undefined,
+            external_url:base && !child ? base + stem + '.json' : undefined,
+            attributes:[{trait_type:'Design ID',value:String(id)}],
           }
           return result('data:application/json;base64,' + Buffer.from(JSON.stringify(doc)).toString('base64'))
         }
@@ -366,4 +380,48 @@ test('005 switches directory mode alone, verifies image edits at stable URLs, an
   const disable = await session.prepareBatch([{...base,priorDirectory:true,next:base.prior}],mock)
   assert.equal((await disable.send()).results[0].status, 'confirmed')
   assert.equal(stable.has(a.Houses), false)
+})
+
+test('all three independently rendered collections activate and clear only through the stable setter',async()=>{
+  const {mock,session,stable,sent}=await writer()
+  const rows=['Apparel','Furniture','Livestock'].map(c=>session.rows.find(r=>r.collection===c))
+  for(const row of rows) {
+    const next='https://meta.example/ver-005/nft/'+row.collection+'/metadata/'
+    const edit={row,kind:'directory',prior:'',next}
+    await assert.rejects(session.prepareBatch([{...edit,kind:'image'}],mock))
+    await assert.rejects(session.prepareBatch([{...edit,kind:'base'}],mock))
+    for(const change of [edit,{...edit,prior:next,next:'',priorDirectory:true}]){
+      const {results}=await (await session.prepareBatch([change],mock)).send()
+      assert.equal(results[0].status,'confirmed')
+      assert.equal(stable.has(session.addresses[row.collection]),!!change.next)
+      assert.equal(abi.parseTransaction(sent.at(-1).tx).name,'setMetadataBaseURI')
+    }
+  }
+  mock.badBinding='policy'
+  await assert.rejects(session.prepareBatch([{row:rows[2],kind:'directory',prior:'',next:'https://meta.example/x/'}],mock),/绑定/)
+  assert.equal(sent.length,6)
+})
+
+test('audit raw reads use the service block and guard against stale or reorganized chain results',async()=>{
+  const inputs=fixture(),runner=inputs.live.contracts.Genesis.runner
+  const session=await openSession(inputs)
+  const inline='data:application/json;base64,e30='
+  let mismatch=false,checked=0
+  runner.getBlock=async h=>({number:h,hash:hash(mismatch && ++checked>1?100:99)})
+  runner.call=async tx=>{
+    assert.equal(tx.blockTag,555)
+    const {name}=abi.parseTransaction(tx)
+    const child=['Apparel','Furniture','Animals'].some(role=>tx.to===inputs.live.custodyAddresses[role])
+    if (name==='metadataJSON') assert.equal(child,true)
+    if (name==='metadataURI') assert.equal(tx.to,inputs.live.custodyAddresses.Genesis)
+    return abi.encodeFunctionResult(name,[name==='metadataDirectory'?true:name.startsWith('metadata')?inline:'https://test.example/doc'])
+  }
+  for(const row of session.rows) {
+    assert.deepEqual(await session.atBlock(row,555,hash(99)),{uri:'https://test.example/doc',liveURI:inline,directory:true})
+  }
+  const row=session.rows[0]
+  await assert.rejects(session.atBlock(row,455,hash(99)),/落后/)
+  await assert.rejects(session.atBlock(row,555,'bad'),/哈希/)
+  mismatch=true
+  await assert.rejects(session.atBlock(row,555,hash(99)),/重组/)
 })

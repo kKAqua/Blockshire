@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {auditToken,auditRows,trustedArt} from './token-metadata.mjs'
 import {displayName,collectMetadata,readJSON,resolveURI,exportPath,validateDraft,filterRows,draftKey} from './token-metadata.mjs'
 
 const house = {collection:'Houses',standard:'ERC-721',name:'Cabin',design:'0',id:'0'}
@@ -66,4 +67,84 @@ test('batch preserves original JSON, IDs and unresolved URIs without substitutin
   assert.equal(two.rawJSON,undefined)
   assert.ok(two.error)
   await assert.rejects(collectMetadata({...session,read},[house],AbortSignal.abort()))
+})
+
+const origin='https://meta.example'
+const portrait=origin+'/ver-005/nft/GenesisCharacters/images/looks/0b0b0206d4f6ff03.png'
+const controller=new AbortController()
+function auditFixture() {
+  const image='https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png'
+  const base=origin+'/ver-005/nft/Houses/metadata/0.json'
+  const body=JSON.stringify({...doc,image}).replace(']}',',{"trait_type":"Huge","value":9007199254740993}]}')
+  const hash='0x'+'ac'.repeat(32)
+  const sample={base,body,image,hash,height:579}
+  const calls=[]
+  const runner={chainId:84532,block:550,async atBlock(row,height,blockHash) {
+    assert.equal(height,sample.height)
+    assert.equal(blockHash,hash)
+    if(sample.fail) throw Error('模拟分叉')
+    return {uri:sample.base,liveURI:'data:application/json;base64,'+
+      Buffer.from(sample.body).toString('base64'),directory:!sample.inline}
+  }}
+  const options={origin,signal:controller.signal,
+    decode:async()=>({width:1024,height:1024,close(){}}),
+    async fetcher(url,options) {
+      assert.equal(options.credentials,'omit')
+      assert.equal(options.redirect,'error')
+      assert.equal(options.method,'GET')
+      calls.push([url,options.cache])
+      if(url.endsWith('.json')) {
+        return new Response(sample.served||sample.body,{headers:{'Content-Type':'application/json; charset=utf-8',
+          'X-BlockShire-Block':String(sample.height),'X-BlockShire-Block-Hash':sample.hash}})
+      }
+      return new Response(sample.badPNG?'not image':Buffer.from('89504e470d0a1a0a0000000d494844520000040000000400','hex'),
+        {headers:{'Content-Type':'image/png'}})
+    }}
+  return {sample,calls,runner,options}
+}
+
+test('read-only refresh reloads the public path and image then verifies both again',async()=>{
+  const {sample,calls,runner,options}=auditFixture()
+  const result=await auditToken(runner,house,{...options,repair:true})
+  assert.equal(result.ok,true,result.error)
+  assert.equal(result.dimensions,'1024 × 1024')
+  assert.equal(result.block,sample.height)
+  assert.deepEqual(calls,[[sample.base,'reload'],[sample.image,'reload'],[sample.base,'no-store'],[sample.image,'no-store']])
+  sample.inline=true
+  sample.body=sample.body.replace(sample.image,portrait)
+  assert.equal((await auditToken(runner,house,options)).directory,false)
+  assert.equal(calls.at(-1)[0],portrait)
+})
+
+test('no false success on stale, wrong identity, differing high-precision traits, tampered JSON or image',async()=>{
+  for(const [edit,why] of [
+    [s=>s.height=548,/落后/],[s=>s.fail=true,/分叉/],[s=>s.hash='oops',/哈希/],
+    [s=>s.served=s.body.replace('9007199254740993','9007199254740992'),/不一致/],
+    [s=>s.served=s.body.replace('"token_id":"0"','"token_id":"1"'),/编号/],
+    [s=>s.base='https://wrong.invalid/0.json',/路径/],
+    [s=>s.badPNG=true,/PNG/],
+    [s=>s.body=s.body.replace(s.image,'https://bad.invalid/collect'),/未自动访问/],
+  ]) {
+    const {sample,calls,runner,options}=auditFixture()
+    edit(sample)
+    const result=await auditToken(runner,house,options)
+    assert.equal(result.ok,false)
+    assert.match(result.error,why)
+    assert.ok(calls.every(([url])=>url.startsWith(origin+'/')||url===sample.image))
+  }
+  for(const url of [portrait+'?rev=1',portrait.replace('/looks/','/../'),portrait.replace('meta.','meta.bad.'),
+    'https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png#bad','javascript:1'])
+    assert.equal(trustedArt(url,origin),false)
+})
+
+test('audit isolates failures and verifies full decimal and ERC-1155 padded paths, stops on cancellation',async()=>{
+  const {sample,calls,runner,options}=auditFixture()
+  const results=await auditRows(runner,[higher,seed,house],options)
+  assert.deepEqual(results.map(t=>t.ok),[false,false,true])
+  assert.equal(calls[0][0],sample.base.replace('0.json',higher.id+'.json'))
+  assert.ok(calls[1][0].endsWith('/Farm/metadata/'+'0'.repeat(61)+'bb8.json'))
+  await assert.rejects(auditRows(runner,[house],{...options,signal:AbortSignal.abort()}))
+  const prior=calls.length
+  assert.equal((await auditToken(runner,house,{...options,origin:''})).ok,false)
+  assert.equal(calls.length,prior)
 })
