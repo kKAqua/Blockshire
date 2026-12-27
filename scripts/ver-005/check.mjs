@@ -35,6 +35,7 @@ try{
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
+    'contracts/ver-005/admin/quest-budget.test.mjs','frontend/ver-005/tests/quest-rewards.test.mjs',
     'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
     'contracts/ver-005/admin/token-sync.test.mjs','contracts/ver-005/admin/service/resolver.test.mjs',
     'contracts/ver-005/admin/service/server.test.mjs','contracts/ver-005/admin/service/portrait.test.mjs',
@@ -54,7 +55,7 @@ try{
     'assets/TokenIdentity','assets/InteractionMetadata',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
-    'economy/NpcBoard','farming/*','genesis/Generations','ranch/RanchBalance',
+    'economy/NpcBoard','economy/QuestDefaults','farming/*','genesis/Generations','ranch/RanchBalance',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   try {
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)

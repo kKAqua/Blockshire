@@ -1,6 +1,19 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [NFT metadata](#v005-metadata) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Friends, mail and official feedback](#v005-mailbox)
+
+<a id="v005-quest-budget"></a>
+## Ver. 005 · NPC task rewards
+
+[简体中文](MECHANICS.zh-CN.md#v005-quest-budget)
+
+**In development, pending deployment.** Binding the monetary policy of a new Ver. 005 round sets daily limits of **78 SEED** worldwide and **72 SEED** per wallet. Existing Ver. 004 rounds and saved settings remain unchanged. A world allowance of 78 covers 13 rewards of 6 SEED. A wallet allowance of 72 covers two rewards of 36 SEED. All players share the world allowance in acceptance order, with no guaranteed individual share.
+
+- **Before accepting.** Tasks and NPC panels read paid, reserved and available amounts for the wallet and world at the same block. When a new reward exceeds the smaller available amount, the card identifies the binding limit and shortfall and hides Talk or Accept for that offer. An exact fit is eligible. Refresh after a failed read or a change of game day. Accepted tasks retain their delivery terms. The Editor illustrates these rules with examples only.
+- **Reservations.** Each daily limit covers payments today and all active reservations. Uncommitted funds in the task account also cap world availability. Acceptance reserves the full reward. Delivery moves it to paid, while expiry without delivery frees it. At 00:00 UTC (08:00 Singapore), paid totals reset and live reservations carry over. With 20 paid and 14 held, raising the wallet cap from 36 to 72 increases personal room from 2 to 38 SEED. The maximum remains 5 active tasks per wallet, each lasting 7 game days.
+- **Administration and costs.** The Dashboard reads the connected round. Public lookups require no signature and send the queried address to the RPC provider. Only the Homestead owner may call `NpcBoard.setBudgets` in whole SEED, with a world range of 0–5,000 and wallet range of 0–100. A zero limit pauses new acceptances. The change costs network gas only. It neither mints nor transfers SEED and preserves paid and reserved amounts. Acceptance uses the on-chain state at execution.
+
+**Budget simulation.** The [nine-plot model](../scripts/ver-005/quest-balance.mjs) compares 65 / 36 with 78 / 72. Of the 13 wallets, 7 play 2 hours daily and 6 play 4 hours daily. Across 24 paired runs of 360 real days with matched seeds, the lower median of cumulative world payouts rose from 22,246.31 to 26,096.93 SEED (+17.31%). The task account ran short in 0/24 runs at either setting and in 24/24 at 260 / 72. This comparison retains the original production and stamina assumptions and excludes random offers, travel and overnight reservations. Actual payouts can differ.
 
 <a id="v005-metadata"></a>
 ## Ver. 005 · NFT identity and dynamic metadata
