@@ -47,6 +47,15 @@ Ver. 005 采用 OpenZeppelin Contracts 5.4.0。
 
 **004 RC7 的目录规则。** [区块 77,121,421 的交易](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4)为 Farm 的 55 个类型和 Items 的 7 个类型设置了外部 JSON 目录。类型文件名使用 64 位小写十六进制编号。角色保留内联 JSON。房屋、农场和宠物也保留内联模式，因为 004 的外部路径按款式或世代与品种生成，同款个体会指向同一文档。
 
+<a id="v004-character-appearance"></a>
+### Ver. 004 RC7 · 角色换装和封面
+
+在衣柜里试穿只影响预览。角色所有者需要已放置的衣柜和可用的服饰。尚未领取初始套装的角色先单独领取一次。确认搭配时，玩家提交一笔 `Apparel.save`，支付 Base Sepolia 网络 Gas，不收 SEED。合约核对角色所有权、搭配版本和库存，解除旧衣物的占用并保留新衣物。保存成功后，角色原挂单失效，合约发出 `MetadataUpdate` 和 `Dressed`。交易回滚时保留原搭配和挂单。
+
+换装后，游戏按链上搭配绘制角色。再次读取 `tokenURI(11)` 时，合约把 Yuki 当前的服装、头饰、绑定选项、发型、发色和瞳色写入返回的 JSON。例如雪袍换成背带裤，`Outfit` 从 `Snow Robe` 变为 `Overalls`。天赋和封面保持不变。玩家无需上传文件或签署第二笔交易。
+
+Yuki #11 的 `image` 应指向 [Studio 定稿封面](https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/11.png)。[款式模板](https://kkaqua.github.io/Blockshire/ver-004/nft/metadata/GenesisCharacters/11.json)保留原始造型。RC7 角色的 `baseURI` 只设置 `external_url`。若合约返回旧图，由 Genesis 所有者单独调用一次 `setImageURI`，确认后回读 `tokenURI(11)` 核对图片地址。
+
 ---
 
 [Ver. 004 · 合约重构、Gas 实测与安全复核](ver-004/OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。

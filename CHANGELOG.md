@@ -2,6 +2,11 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · Ver. 004 RC7 角色换装与 Yuki #11 封面核对
+
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v004-character-appearance)和[英文白皮书](docs/MECHANICS.en.md#v004-character-appearance)补充已部署的衣柜规则。换装更新角色外观属性并使旧挂单失效，保留固定封面。保存一次只付网络 Gas，不收 SEED。
+- [Yuki 定稿图](https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/11.png)和模板已发布。[区块 77,168,480](https://sepolia.basescan.org/block/77168480) 的 `tokenURI(11)` 仍引用 QA-002 旧图。单件换图已在 Dashboard 预览，链上生效需 Genesis 所有者签名、交易确认和回读。本次文档提交不改变页面或部署。
+
 ## 2026-12-27 · Ver. 004 逐件与批量管理 NFT 元数据
 
 - [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) 按集合和完整编号读取原始 JSON、图片、合约和保存路径。支持批量导出、更新外部 JSON、替换图片前缀和迁移完整集合。正式保存需仓库写入授权，单独保留的本地副本不发布。

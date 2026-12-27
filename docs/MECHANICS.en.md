@@ -47,6 +47,15 @@ Under `/ver-005/nft/Farms/`, two tokens fetch `metadata/0.json` and `metadata/42
 
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
 
+<a id="v004-character-appearance"></a>
+### Ver. 004 RC7 · Character outfits and portraits
+
+Trying on clothes in the wardrobe only changes the preview. The character owner needs a placed wardrobe and available clothing. Characters that have yet to receive their original set require a separate one-time claim. To confirm an outfit, the player submits one `Apparel.save` transaction and pays Base Sepolia gas, with no SEED fee. The contract checks ownership, the outfit revision and inventory, then releases the old items and reserves the new ones. A successful save invalidates any existing listing for the character and emits `MetadataUpdate` and `Dressed`. A revert preserves the previous outfit and listing.
+
+The game draws the character from the saved look. The next call to `tokenURI(11)` includes Yuki’s current outfit, headwear, binding choices, hair style, hair color and eye color in the returned JSON. Changing from a snow robe to overalls changes `Outfit` from `Snow Robe` to `Overalls`. The talent and portrait stay the same. The player needs no file upload or second transaction.
+
+Yuki #11’s `image` should point to the [approved Studio portrait](https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/11.png). The [design template](https://kkaqua.github.io/Blockshire/ver-004/nft/metadata/GenesisCharacters/11.json) retains the original look. For RC7 characters, `baseURI` sets only `external_url`. If the contract returns a legacy portrait, the Genesis owner makes a one-time `setImageURI` call and checks the image URL in `tokenURI(11)` after confirmation.
+
 ---
 
 [Ver. 004 contract review and gas measurements (Chinese)](ver-004/OPTIMIZATION.zh-CN.md) · Genesis 13 rules and economic settings remain unchanged. The revised storage layout requires a fresh deployment.
