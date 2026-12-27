@@ -188,21 +188,23 @@ abstract contract Metadata is ITraitReader {
 
     /// @notice Optional per-collection directory for external_url. ERC-721 files use full decimal IDs.
     function setBaseURI(address collection, string calldata uri) external {
-        _directory(collection, uri, false);
+        _directory(collection, uri);
     }
 
     /// @notice Opt in to stable tokenURI/uri paths. An empty directory restores inline metadata.
     function setMetadataBaseURI(address collection, string calldata uri) external {
-        _directory(collection, uri, bytes(uri).length != 0);
+        _directory(collection, uri);
     }
 
-    function _directory(address collection, string calldata uri, bool enabled) private {
+    // Both selectors intentionally share one code path. Passing a constant
+    // boolean makes the IR optimizer specialize the entire storage write twice.
+    function _directory(address collection, string calldata uri) private {
         _checkEditor();
         Collection group = _collection(_registry(), collection);
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();
-        metadataDirectory[collection] = enabled;
+        metadataDirectory[collection] = msg.sig == this.setMetadataBaseURI.selector && path.length != 0;
         baseURI[collection] = uri;
         emit BaseURIChanged(collection, uri);
         if (group <= Collection.Pet) IMetadataNotifier(collection).metadataChanged(type(uint256).max);

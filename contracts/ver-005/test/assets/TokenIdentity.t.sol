@@ -8,6 +8,8 @@ import {EconomyFixture} from "../economy/Economy.t.sol";
 import {InteractionChecks, InteractionVm} from "./InteractionMetadata.t.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Traits} from "../../src/Traits.sol";
+import {Genesis} from "../../src/Genesis.sol";
+import {Metadata} from "../../src/Metadata.sol";
 
 contract TokenIdentityTest is EconomyFixture, InteractionChecks {
     function _checkId(address collection, uint256 id, string memory base) private view returns (string memory doc) {
@@ -180,5 +182,121 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         require(_equal(other, _decode(wild.tokenURI(b))));
         game.setBaseURI(address(wild), "");
         _label(_checkId(address(wild), a, ""), "Equipped", "Yes");
+    }
+}
+
+contract StableMetadataTest is EconomyFixture, InteractionChecks {
+    string private constant base = "https://metadata.example.org/farms/";
+
+    function testSameDesignStablePathsAndLiveJSONAcrossInteractions() public {
+        _openFarmFor(ALICE);
+        _openFarmFor(BOB);
+        address farms = address(home.farms());
+        uint256 second = 1 << 32;
+        game.setMetadataBaseURI(farms, base);
+        require(game.metadataDirectory(farms) && _equal(game.baseURI(farms), base));
+        require(_equal(home.farms().tokenURI(0), string.concat(base, "0.json")));
+        string memory path = string.concat(base, "4294967296.json");
+        require(_equal(home.farms().tokenURI(second), path));
+        string memory first = game.metadataURI(farms, 0);
+        _number(_decode(game.metadataURI(farms, second)), "Occupied Plots", 0);
+        vm.startPrank(BOB);
+        seed.approve(address(home), type(uint256).max);
+        home.buy(3000, 1);
+        logsVm.recordLogs();
+        home.plant(0, 0);
+        _updated(farms, second);
+        vm.stopPrank();
+        require(_equal(home.farms().tokenURI(second), path));
+        require(_equal(game.metadataURI(farms, 0), first));
+        string memory latest = _decode(game.metadataURI(farms, second));
+        _number(latest, "Occupied Plots", 1);
+        _label(latest, "Token ID", "4294967296");
+        require(_equal(logsVm.parseJsonString(latest, ".token_id"), "4294967296"));
+        game.setImageURI(farms, second, "ipfs://updated");
+        require(_equal(_image(_decode(game.metadataURI(farms, second))), "ipfs://updated"));
+        require(_equal(home.farms().tokenURI(second), path));
+        vm.expectRevert();
+        IERC721Metadata(farms).tokenURI(type(uint256).max);
+
+        game.setBaseURI(farms, base);
+        require(!game.metadataDirectory(farms));
+        require(_equal(home.farms().tokenURI(second), game.metadataURI(farms, second)));
+        require(_equal(logsVm.parseJsonString(_decode(home.farms().tokenURI(second)), ".external_url"), path));
+        game.setMetadataBaseURI(farms, base);
+        game.setMetadataBaseURI(farms, "");
+        require(!game.metadataDirectory(farms) && bytes(game.baseURI(farms)).length == 0);
+        require(_equal(home.farms().tokenURI(second), game.metadataURI(farms, second)));
+    }
+
+    function testCollectionIsolationCharactersHousesAndPets() public {
+        _openFarmFor(ALICE);
+        Genesis.Category kind = Genesis.Category.Character;
+        (,,,,, uint256 character) = game.draws(game.requestOf(ALICE, kind));
+        game.setMetadataBaseURI(address(home.characters()), "https://example.org/actors/");
+        require(_equal(home.characters().tokenURI(character),
+            string.concat("https://example.org/actors/", Strings.toString(character), ".json")));
+        game.setMetadataBaseURI(address(home.houses()), "https://example.org/houses/");
+        require(_equal(home.houses().tokenURI(0), "https://example.org/houses/0.json"));
+        require(_equal(home.farms().tokenURI(0), game.metadataURI(address(home.farms()), 0)));
+        reg.setGeneration(PET, 2);
+        reg.setDesignCapacity(PET, 2);
+        uint64 design = reg.registerPet(2, 1, 820);
+        _noCost(PET, 2, design, 10, 0, false);
+        game.setMetadataBaseURI(address(wild), "https://example.org/pets/");
+        vm.startPrank(ALICE);
+        uint256 pet = ctrl.mint(PET, 2, design, 1);
+        string memory path = string.concat("https://example.org/pets/", Strings.toString(pet), ".json");
+        require(_equal(wild.tokenURI(pet), path));
+        logsVm.recordLogs();
+        wild.habitat().setEquipped(pet, true);
+        _updated(address(wild), pet);
+        vm.stopPrank();
+        require(_equal(wild.tokenURI(pet), path));
+        _label(_decode(game.metadataURI(address(wild), pet)), "Equipped", "Yes");
+    }
+
+    function testStableInventoryPathsAndURIEvent() public {
+        game.setMetadataBaseURI(address(home.farmGoods()), "https://example.org/goods/");
+        require(_equal(home.farmGoods().uri(3000),
+            "https://example.org/goods/0000000000000000000000000000000000000000000000000000000000000bb8.json"));
+        address tools = address(home.items());
+        game.setMetadataBaseURI(tools, "https://example.org/tools/");
+        string memory path = "https://example.org/tools/0000000000000000000000000000000000000000000000000000000000001b5a.json";
+        require(_equal(home.items().uri(7002), path));
+        logsVm.recordLogs();
+        game.setImageURI(tools, 7002, "ipfs://new-can");
+        InteractionVm.Log[] memory events = logsVm.getRecordedLogs();
+        bool found;
+        for (uint256 i; i < events.length; ++i) {
+            InteractionVm.Log memory row = events[i];
+            if (row.emitter == tools && row.topics[0] == keccak256("URI(string,uint256)") &&
+                row.topics[1] == bytes32(uint256(7002))) found = _equal(abi.decode(row.data, (string)), path);
+        }
+        require(found && _equal(home.items().uri(7002), path));
+        require(_equal(_image(_decode(game.metadataURI(tools, 7002))), "ipfs://new-can"));
+    }
+
+    function testOnlyOwnerCanEnableValidCollectionDirectories() public {
+        address nft = address(home.farms());
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        game.setMetadataBaseURI(nft, base);
+        vm.stopPrank();
+        vm.expectRevert(Metadata.UnknownCollection.selector);
+        game.setMetadataBaseURI(address(this), base);
+        string[7] memory bad = ["http://bad/", "https://", "ipfs://", "ipfs://bad", "ipfs://a b/", 'https://a"/', "https://a\\/"];
+        for (uint256 i; i < bad.length; ++i) {
+            vm.expectRevert(Metadata.InvalidImage.selector);
+            game.setMetadataBaseURI(nft, bad[i]);
+        }
+        bytes memory uri = new bytes(512);
+        for (uint256 i; i < uri.length; ++i) uri[i] = "a";
+        bytes memory start = bytes("https://example.org/");
+        for (uint256 i; i < start.length; ++i) uri[i] = start[i];
+        uri[511] = "/";
+        game.setMetadataBaseURI(nft, string(uri));
+        vm.expectRevert(Metadata.InvalidImage.selector);
+        game.setMetadataBaseURI(nft, string.concat(string(uri), "/"));
     }
 }
