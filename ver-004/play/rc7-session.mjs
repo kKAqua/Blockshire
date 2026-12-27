@@ -18,7 +18,7 @@ import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActio
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
 import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=3dbdbf28b02f0a67'
+import {readBoard} from './board.mjs?v=0d180815889053c4'
 import {readFarmRules,disableRuleBatch} from './rule-batch.mjs?v=24e178fe942e'
 import {readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'

@@ -53,7 +53,7 @@ async function poll(read, signal) {
 // steps carry only ABI-encoded zero-value calls and two round-specific checks:
 // matches(log) identifies the exact event, verify(receipt) reads the setter
 // back at receipt.blockNumber. recheck(indices) validates and simulates again.
-export async function prepareTransport({provider, chainId, owner, signal, steps, recheck}) {
+export async function prepareTransport({provider, chainId, owner, signal, steps, recheck, authority='Genesis'}) {
   check(typeof provider?.request === 'function', '请先连接管理员钱包')
   check(Array.isArray(steps) && steps.length > 0, '没有可提交的修改')
   const chain = '0x' + BigInt(chainId).toString(16)
@@ -72,7 +72,7 @@ export async function prepareTransport({provider, chainId, owner, signal, steps,
       accounts = await rpc('eth_requestAccounts')
       await network()
     }
-    check(accounts?.[0]?.toLowerCase() === owner.toLowerCase(), '请使用本轮 Genesis 所有者钱包')
+    check(accounts?.[0]?.toLowerCase() === owner.toLowerCase(), '请使用本轮 '+authority+' 所有者钱包')
     signal?.throwIfAborted()
   }
   await account(true)
@@ -174,7 +174,7 @@ export async function prepareTransport({provider, chainId, owner, signal, steps,
         for (const i of group) {
           signal?.throwIfAborted()
           const matching = receipts.filter(r => r.logs.some(log => !log.removed && steps[i].matches(log)))
-          check(matching.length === 1, '未找到唯一对应的 Genesis 变更事件')
+          check(matching.length === 1, '未找到唯一对应的合约变更事件')
           const receipt = matching[0]
           if (!results[i].hash) update(i,'submitted',{hash:receipt.transactionHash})
           await steps[i].verify(receipt)

@@ -1,4 +1,4 @@
-import {panelTabs} from './panel-tabs.mjs?v=59168fbcf837e261'
+import {panelTabs} from './panel-tabs.mjs?v=eac1cb0283659b62'
 
 const categories=[['all','All'],['seeds','Seeds'],['goods','Goods'],['tools','Tools'],['animals','Animals']]
 const category=(collection,id)=>collection==='Wildlife'?'animals':

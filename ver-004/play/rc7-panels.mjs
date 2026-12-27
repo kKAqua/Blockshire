@@ -13,7 +13,7 @@ import {renderAtlas,renderFarmBag} from './atlas.mjs?v=south-17fc43f72'
 import {renderAlbum} from './album.mjs?v=orchard-031a0ade'
 import {renderForecast} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {renderField,renderFertilizer} from './field.mjs?v=held-090fa394638e'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=0740d7d1dca531b9'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=eaa21a0e57e7e424'
 import {characterStarter,renderCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {equipOp} from './draw/rc7-pools.mjs?v=tabs-5eed6bd719'
 

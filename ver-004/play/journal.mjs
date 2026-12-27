@@ -1,4 +1,4 @@
-import {panelTabs} from './panel-tabs.mjs?v=59168fbcf837e261'
+import {panelTabs} from './panel-tabs.mjs?v=eac1cb0283659b62'
 // Navigation only. All game operations stay in the existing, location-checked panels.
 const make=(host,tag,value,cls)=>{
   const el=document.createElement(tag)

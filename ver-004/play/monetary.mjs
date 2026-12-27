@@ -1,6 +1,6 @@
 // Genesis 13. External balances are SEED. Settle in cents, never binary fractions.
-import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=59168fbcf837e261'
-import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=59168fbcf837e261'
+import {replenish,practiceRules,foodIds,foodKeys} from './vitality.mjs?v=eac1cb0283659b62'
+import {menuDefaults,mealGoods,currentSecond,activeMeal} from './tavern.mjs?v=eac1cb0283659b62'
 export function defaultSeason(id){
   if([4000,4004].includes(id))return [10500,8500,11000,12000,20]
   if([4006,4008,4009,4010,4012,4013].includes(id))return [10000,12500,10000,8000,200]
