@@ -1,7 +1,7 @@
-import {initial, metadata, animalTermsArgs, seed} from './model.mjs?v=cf1cf79ae35d'
-import {longestCycle,tiers} from './world.mjs?v=cf1cf79ae35d'
-import {releaseTag} from './deploy-core.mjs?v=cf1cf79ae35d'
-import {saveDraft} from './round-link.mjs?v=cf1cf79ae35d'
+import {initial, metadata, animalTermsArgs, seed} from './model.mjs?v=6d3a83cb326f'
+import {longestCycle,tiers} from './world.mjs?v=6d3a83cb326f'
+import {releaseTag} from './deploy-core.mjs?v=6d3a83cb326f'
+import {saveDraft} from './round-link.mjs?v=6d3a83cb326f'
 
 export const keyFor=r=>[r.collection,r.g??1,r.id].join('/')
 export function decorate(rows,bs) {

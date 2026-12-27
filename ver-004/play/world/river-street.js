@@ -7410,11 +7410,18 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
     way=route(pos,point,v)
     const end=way.at(-1)||pos
     if(m&&norm(end,m.target)<1.2)goal=m
+    const reached=goal===m
     if(!way.length)finish()
+    return reached
   }
   function select(m){
     scene.focus({preventScroll:true})
-    walk(m.target,m)
+    return walk(m.target,m)
+  }
+  // Guided visits use the same collision solver and finish callback as a tap.
+  function approach(kind){
+    const m=stops.find(stop=>stop.kind===kind)
+    return !!m&&!flight&&select(m)
   }
   function pick(point){
     // The merchant can be in front of the visitor or behind them. Use
@@ -7655,7 +7662,7 @@ function createRiverInterior({scene,c,cast,hero,scale,heroAt,inspectSelf,serve,l
   },true)
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('blur',stop)
-  return {enter,exit,resize,stop,update,draw,get active(){return !!site},get id(){return site?.id},get upper(){return !!v?.upper}}
+  return {enter,exit,resize,stop,update,draw,approach,get busy(){return !!flight||way.length>0},get active(){return !!site},get id(){return site?.id},get upper(){return !!v?.upper}}
 }
 const market=bindRiverMarket(await renderRiverStreet(draft))
 market.createInterior=createRiverInterior

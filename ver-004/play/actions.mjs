@@ -1,5 +1,5 @@
-import {isStarterBatch,isRedrawBatch} from './first-equip.mjs?v=47bf2dd65bcb9dc3'
-import {commodity} from './commodity.mjs?v=47bf2dd65bcb9dc3'
+import {isStarterBatch,isRedrawBatch} from './first-equip.mjs?v=59168fbcf837e261'
+import {commodity} from './commodity.mjs?v=59168fbcf837e261'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
