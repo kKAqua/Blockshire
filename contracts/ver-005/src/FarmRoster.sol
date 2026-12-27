@@ -53,7 +53,7 @@ contract FarmRoster {
     uint256 private constant NONE = type(uint256).max;
     uint8 private total = 3;
     uint8 private perType = 1;
-    mapping(address => uint64[]) private keys;
+    mapping(address => uint256[]) private keys;
     mapping(uint256 => string) public typeName;
     error FarmLimit();
     error MissingAsset();
@@ -175,10 +175,8 @@ contract FarmRoster {
         _notify(1, house);
     }
 
-    function list(address player) external view returns (uint256[] memory result) {
-        uint64[] storage owned = keys[player];
-        result = new uint256[](owned.length);
-        for (uint256 i; i < result.length; ++i) result[i] = owned[i];
+    function list(address player) external view returns (uint256[] memory) {
+        return keys[player];
     }
 
     function limits() external view returns (uint8, uint8) { return (total, perType); }
@@ -199,7 +197,7 @@ contract FarmRoster {
     }
 
     function requireKey(address player, uint256 key) public view returns (uint256) {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         for (uint256 i; i < owned.length; ++i) if (owned[i] == key) return i;
         revert NotEquipped();
     }
@@ -276,7 +274,7 @@ contract FarmRoster {
             (bool active, uint256 current,,,,) = home.equipped(player);
             return (active && current == id, NONE);
         }
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         for (uint256 i; i < owned.length; ++i) {
             uint256 key = owned[i];
             uint256 house = houseOf(player, key);
@@ -289,7 +287,7 @@ contract FarmRoster {
     function checkpoint(address player) external onlyHome { _checkpoint(player); }
 
     function _checkpoint(address player) private {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         uint256 prior = home.farmKey(player);
         for (uint256 i; i < owned.length; ++i) _show(player, owned[i], true);
         if (owned.length > 1) _show(player, prior, false);
@@ -323,7 +321,7 @@ contract FarmRoster {
     }
 
     function _restore(address player, uint256 prior) private {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         if (houses[player][prior] == 0) {
             prior = owned.length == 0 ? NONE : owned[0];
             for (uint256 i; i < owned.length; ++i) {
@@ -359,16 +357,16 @@ contract FarmRoster {
     /// Prefer adding a new farm. At capacity replace just one slot, prioritizing
     /// a matching design, otherwise slot zero. Existing release checks still run.
     function redraw(address player, uint256 id, uint256 house) external onlyHome {
-        uint64[] storage owned = keys[player];
-        (uint256 count, uint256 index) = _matching(owned, id);
+        uint256[] storage owned = keys[player];
+        (uint256 count, uint256 index) = _matching(home.farms(), owned, id);
         if (count >= perType || owned.length >= total) _drop(player, index);
         _bind(player, _add(player, id), house);
         _show(player, id, false);
     }
 
     // The type limit counts designs. The equipped slots always store actual tokens.
-    function _matching(uint64[] storage owned, uint256 id) private view returns (uint256 count, uint256 index) {
-        IRosterAssets farms = home.farms();
+    function _matching(IRosterAssets farms, uint256[] storage owned, uint256 id) private view returns (uint256 count, uint256 index) {
+        if (owned.length == 0) return (0, 0);
         uint32 design = farms.designOf(id);
         for (uint256 i; i < owned.length; ++i) {
             if (owned[i] == id) revert FarmLimit();
@@ -379,14 +377,15 @@ contract FarmRoster {
         }
     }
 
-    function _add(address player, uint256 id) private returns (uint64 key) {
+    function _add(address player, uint256 id) private returns (uint256 key) {
         if (!home.admission().active(player)) revert Unauthorized();
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         if (owned.length >= total) revert FarmLimit();
-        if (id > type(uint64).max || home.farms().ownerOf(id) != player) revert MissingAsset();
-        (uint256 count,) = _matching(owned, id);
+        IRosterAssets farms = home.farms();
+        if (id > type(uint64).max || farms.ownerOf(id) != player) revert MissingAsset();
+        (uint256 count,) = _matching(farms, owned, id);
         if (count >= perType) revert FarmLimit();
-        key = uint64(id);
+        key = id;
         home.resumeFarm(player, key);
         owned.push(key);
         if (owned.length == 1) _show(player, key, false);
@@ -399,7 +398,7 @@ contract FarmRoster {
     }
 
     function _drop(address player, uint256 index) private {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         uint256 prior = home.farmKey(player);
         uint256 key = owned[index];
         releasing = true;
@@ -424,7 +423,7 @@ contract FarmRoster {
     /// The old selector replaces one selected farm. New clients explicitly add
     /// a copy. An early bundle house is a pending choice, never active gear.
     function edit(address player, bool farm, uint256 id, bool starter) external onlyHome {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         uint256 key = home.farmKey(player);
         if (!farm) {
             if (owned.length == 0) {
@@ -440,7 +439,7 @@ contract FarmRoster {
         }
         if (id == NONE) return;
         uint256 next = _add(player, id);
-        _show(player, next, false);
+        if (owned.length > 1) _show(player, next, false);
         uint256 pending = pendingStarter[player];
         if (pending != 0) {
             delete pendingStarter[player];
@@ -452,7 +451,7 @@ contract FarmRoster {
 
     /// Runs after the collection has updated ownership, before receiver hooks.
     function reconcile(address player, bool farm) external onlyHome {
-        uint64[] storage owned = keys[player];
+        uint256[] storage owned = keys[player];
         IRosterAssets assets = farm ? home.farms() : home.houses();
         if (!farm && pendingStarter[player] != 0 && assets.ownerOf(pendingStarter[player]-1) != player)
             delete pendingStarter[player];

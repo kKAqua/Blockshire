@@ -77,16 +77,16 @@ try{
     'economy/NpcBoard','economy/QuestDefaults','farming/*','genesis/Generations','ranch/RanchBalance',
     'assets/OfficialInventory','assets/TreasuryExits','assets/Collections','genesis/Genesis','genesis/GenesisBundle',
     'genesis/CharacterRights','genesis/AdminDraw','genesis/DrawRelayGas','genesis/PaidDraw','genesis/Editions',
-    'economy/MarketAssets','economy/WishingPool','ranch/MultiPens','ranch/Feeder','wildlife/MultiFarmPets','wildlife/Repair',
+    'economy/MarketAssets','economy/WishingPool','ranch/MultiPens','ranch/Feeder','ranch/WaterAfterDeath','wildlife/MultiFarmPets','wildlife/Repair',
     'workshop/Workshop','workshop/ItemBalance','world/GameTime','world/ProductionWeather']
   try {
-    run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
+    run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vvv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
+    for (const contract of ['DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance','MonetaryPolicy','FarmRoster','PropertyCollection',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
-      const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
+      const file=({PropertyCollection:'GenesisAssets',WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
         LaunchFactory:'Launch',BalanceFactory:'FarmBalance',PaidDrawFactory:'PaidDraw'})[contract]??contract
       try {
         const json=JSON.parse(readFileSync(join(contracts,'out',file+'.sol',contract+'.json'),'utf8'))

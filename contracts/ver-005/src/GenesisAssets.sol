@@ -25,7 +25,9 @@ interface IEquipmentHooks {
 
 /// @dev The deploying game module is the sole issuer of each asset contract.
 abstract contract GenesisIssued {
-    address public immutable issuer = msg.sender;
+    // Constructor-only, like reader. These two ERC-721 implementations
+    // are both embedded in the Homestead creation code.
+    address public issuer = msg.sender;
     error NotIssuer();
     modifier onlyIssuer() {
         if (msg.sender != issuer) revert NotIssuer();
@@ -217,8 +219,8 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableNFT {
 
     function identity(uint256 tokenId) external view returns (uint256 generation, uint256 raceId) {
         _requireOwned(tokenId);
-        if (tokenId < 13) return (1, IPlannedGame(address(reader)).seed().plan().race(uint8(tokenId)));
-        Identity memory info = identities[tokenId];
+        if (tokenId < 13) return (1, IPlannedGame(address(reader)).seed().race(uint8(tokenId)));
+        Identity storage info = identities[tokenId];
         return (info.generation, info.race);
     }
 

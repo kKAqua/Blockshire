@@ -39,6 +39,8 @@ Existing 004 URLs and saved games remain valid. The 005 contracts, individual im
 
 Minting a cottage, a villa and another cottage gives house token IDs 0, 1 and 2. The cottages share design 0 and display serial numbers 1 and 2. The first farm still gets its own ID 0. Use the collection address and full token ID for ownership, equipment, trades and individual JSON. Use `designOf(id)` for the design, cover and rules, and `serialOf(id) + 1` for the copy number within that design. A resolved draw identifies only the design until minting.
 
+Equipment and trades are checked per token. After a farm sale, planted crops keep the farm climate recorded at sowing, bridge repairs persist, and the buyer does not automatically equip the farm. The wishing pool counts inventory by actual ID. If automatic delivery fails, the winner and ID stay fixed. Claiming the award does not mint another token. The internal first-equipment call can use up to 400,000 gas. The external randomness callback limit is unchanged.
+
 Genesis characters 0–12 correspond to specific portraits and can be drawn in any order. Later characters count up from 13. Pets and live animals count up independently from 1. Farm goods, tools and consumables, clothing and furniture use ERC-1155 type IDs with balances per type. Public reads need no signature. RPC providers can see query parameters. Mint permissions, supply caps, fees and equipment rules remain unchanged. Existing 004 assets keep their IDs and saves without migration or reminting.
 
 <a id="v005-metadata"></a>

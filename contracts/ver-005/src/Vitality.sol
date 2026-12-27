@@ -15,8 +15,7 @@ interface IBrewGoods {
 }
 interface IVitalRoster {
     function hasBed(uint256 house) external view returns (bool);
-    function list(address player) external view returns (uint256[] memory);
-    function houseOf(address player, uint256 key) external view returns (uint256);
+    function assignment(address player, uint8 group, uint256 id) external view returns (bool, uint256);
 }
 interface IVitalRanch { function workshop() external view returns (address); }
 interface IVitalGame { function checkOpen(uint8 module) external view; }
@@ -252,11 +251,7 @@ abstract contract Vitality is IVitality {
         (bool character,,,,,)=residence.equipped(msg.sender);
         if(!character || !residence.canPlay(msg.sender) || house==type(uint256).max) revert InvalidRest();
         IVitalRoster roster=residence.farmRoster();
-        uint256[] memory keys=roster.list(msg.sender);
-        bool bound;
-        for(uint256 i;i<keys.length;++i) {
-            if(roster.houseOf(msg.sender,keys[i])==house){bound=true; break;}
-        }
+        (bool bound,)=roster.assignment(msg.sender,1,house);
         (State memory s,)=_project(msg.sender);
         if(!bound || !roster.hasBed(house) || s.resting) revert InvalidRest();
         _checkpoint(s);

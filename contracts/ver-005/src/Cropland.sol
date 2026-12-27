@@ -9,6 +9,7 @@ import {Homestead} from "./Homestead.sol";
 import {ICharacterSource} from "./Equipment.sol";
 import {IHarvestCurrency} from "./GenesisAssets.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
+import {FarmRules} from "./FarmRules.sol";
 import {WorldClock} from "./WorldClock.sol";
 import {FarmBalance} from "./FarmBalance.sol";
 import {Growth} from "./Growth.sol";
@@ -56,6 +57,7 @@ contract Cropland {
         uint32 life;
         uint8 cropFactor;
         uint8 cropUnits;
+        AssetRegistry.Climate climate;
     }
 
     mapping(uint256 => mapping(uint8 => Row)) private beds;
@@ -146,6 +148,9 @@ contract Cropland {
         bed.lastBlock = tick;
         bed.duration = target;
         bed.crop = crop;
+        // Homestead supplies the immutable climate of the selected design.
+        // Keep it in the spare byte of the final row word, also after a sale.
+        bed.climate = climate;
         bed.talentVersion = home.attributes().talentRevision();
         bed.plantedAt = bed.hydratedAt = bed.checkedAt = tick;
         bed.lucky = home.talentLogic().lucky(player, bed.talentVersion);
@@ -205,7 +210,7 @@ contract Cropland {
     function _hydrate(Homestead.Bed memory bed, AssetRegistry.Climate climate, uint64 until) private view {
         if (bed.dead) return;
         uint256 epochBlock = home.epochBlock();
-        uint256 BLOCKS_PER_DAY = home.BLOCKS_PER_DAY();
+        uint256 BLOCKS_PER_DAY = FarmRules.DAY_TICKS;
         uint256 day = (uint256(bed.checkedAt) - epochBlock) / BLOCKS_PER_DAY;
         uint256 last = (uint256(until) - epochBlock) / BLOCKS_PER_DAY;
         for (; day <= last; ++day) {
@@ -268,8 +273,8 @@ contract Cropland {
     {
         address player = home.farms().ownerOf(key);
         if (home.farmKey(player) != key) {
-            uint256[] memory keys = home.farmRoster().list(player);
-            for (uint256 i; i < keys.length; ++i) if (keys[i] == key) revert Homestead.NoFarm();
+            (bool equipped,) = home.farmRoster().assignment(player, uint8(AssetRegistry.Kind.Farm), key);
+            if (equipped) revert Homestead.NoFarm();
             player = address(0);
         }
         return _inspect(key, player, plot);
@@ -287,7 +292,7 @@ contract Cropland {
             return (bed, false, weather, 0);
         }
         _settle(bed, player, tick);
-        (,,AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, home.farms().designOf(key));
+        AssetRegistry.Climate climate = beds[key][plot].climate;
         _hydrate(bed, climate, bed.matureAt == 0 ? tick : bed.matureAt);
         if (bed.dead || bed.matureAt == 0) return (bed, false, weather, 0);
         mature = true;
@@ -301,13 +306,13 @@ contract Cropland {
 
     // Inspect has already settled rain, drought and growth up to this tick.
     // Watering never moves an existing deadline forward by a full interval.
-    function _requireWaterWindow(address player, uint256 key, Homestead.Bed memory bed) private view {
+    function _requireWaterWindow(address player, AssetRegistry.Climate climate, Homestead.Bed memory bed) private view {
         uint64 nowTick = bed.clock.lastBlock;
         if (!bed.watered) {
             // A new planting or regrowth also starts hydrated. Distinguish it
             // from a rainy tick so rain never spends the first manual credit.
             if (bed.hydratedAt == nowTick) {
-                (, WorldClock.Weather w,) = home.currentWorld(home.farms().designOf(key));
+                WorldClock.Weather w = home.weatherForDay(climate, (nowTick - home.epochBlock()) / FarmRules.DAY_TICKS);
                 if (w == WorldClock.Weather.Rain || w == WorldClock.Weather.Thunderstorm) {
                     revert Homestead.AlreadyTended();
                 }
@@ -344,7 +349,7 @@ contract Cropland {
             bed.fertilized = true;
             bonus = fertilizerCredit;
         } else {
-            _requireWaterWindow(player, key, bed);
+            _requireWaterWindow(player, beds[key][plot].climate, bed);
             if (!bed.watered) bonus = waterCredit;
             bed.watered = true;
             bed.hydratedAt = bed.clock.lastBlock;

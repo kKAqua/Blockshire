@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRoster} from "./FarmRoster.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
-import {IEquipmentHooks} from "./GenesisAssets.sol";
+import {IEquipmentHooks, PropertyCollection} from "./GenesisAssets.sol";
 
 interface ICharacterRights {
     function usePlanting(address player, uint256 key, uint8 plot, uint8 crop, uint8 climate) external returns (bool);
@@ -45,12 +45,15 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     function applyFarm(address player, uint256 key, uint256 house, bool settle) external {
         if (msg.sender != address(farmRoster)) revert InvalidHook();
         Loadout storage current = equipped[player];
-        current.hasFarm = key != type(uint256).max;
         selected[player] = key;
-        current.farm = current.hasFarm ? farms.designOf(key) : 0;
-        current.hasHouse = house != type(uint256).max;
-        current.house = current.hasHouse ? houses.designOf(house) : 0;
+        (current.hasFarm, current.farm) = _design(farms, key);
+        (current.hasHouse, current.house) = _design(houses, house);
         if (settle) _settleFarm(player, key, false);
+    }
+
+    function _design(PropertyCollection token, uint256 id) private view returns (bool, uint256) {
+        if (id == type(uint256).max) return (false, 0);
+        return (true, token.designOf(id));
     }
 
     function resumeFarm(address player, uint256 key) external {

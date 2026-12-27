@@ -91,6 +91,19 @@ export function stage(){
       .replaceAll('contracts/ver-004/scripts/','contracts/ver-005/scripts/'))
   }
   const contracts=file('contracts/ver-005')
+  // The 005 property lookup also runs during first equipment. Preserve the
+  // wrapper cap and final 20k reserve while allowing this internal call room.
+  // Read only the selected property fields in the shared calendar.
+  for(const [name,before,after] of [
+    ['Genesis','left > 315_000 ? 295_000','left > 420_000 ? 400_000'],
+    ['WorldClock','Property memory farm = propertyInfo','Property storage farm = propertyInfo'],
+    ['Homestead','return (uint256(duration(crop, climate)) * interval + 9999) / 10000;',
+      '// A uint64 duration times a uint16 interval plus 9999 fits uint256.\n        unchecked { return (uint256(duration(crop, climate)) * interval + 9999) / 10000; }']
+  ]){
+    const path=join(contracts,'src',name+'.sol'),source=text(path)
+    if(source.split(before).length!==2)throw Error('Review 005 property integration in '+name)
+    writeFileSync(path,source.replace(before,after))
+  }
   // Preserve the inherited rename/transfer test with the 005 portrait policy.
   const economy=join(contracts,'test/economy/Economy.t.sol')
   const image='        game.setImageURI(collection, 0, "ipfs://art/aqua.png");'

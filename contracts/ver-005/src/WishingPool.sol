@@ -13,7 +13,6 @@ import {Apparel} from "./Apparel.sol";
 import {Furniture} from "./Furniture.sol";
 import {Genesis} from "./Genesis.sol";
 import {Homestead} from "./Homestead.sol";
-import {IERC721Enumerable} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Enumerable.sol";
 import {OfficialStore} from "./OfficialStore.sol";
 import {Habitat} from "./Wildlife.sol";
 import {Traits} from "./Traits.sol";
@@ -363,7 +362,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                     return;
                 }
                 ++scanned;
-                uint256 token = _token(i, r.asset, index);
+                uint256 token = index;
                 uint256 units = _held(r, token, holders) - assigned[r.asset][token];
                 if (units == 0) continue;
                 if (units > type(uint128).max) revert InvalidStock();
@@ -558,12 +557,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
         emit Delivered(id, w.player);
     }
 
-    // Properties have sparse IDs. Scan their stable mint order instead of a
-    // design range. They cannot burn, so transfer and resale preserve every index.
-    function _token(uint256 group, address asset, uint256 index) private view returns (uint256) {
-        return group == 1 || group == 2 ? IERC721Enumerable(asset).tokenByIndex(index) : index;
-    }
-
+    // Property IDs equal the mint index. Houses and farms cannot burn.
     struct Range {
         address asset;
         uint256 start;
@@ -626,7 +620,7 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
                     if (limit == 0) return (count, value, cursor);
                     ++cursor;
                     --limit;
-                    uint256 id = _token(i, r.asset, index);
+                    uint256 id = index;
                     uint256 units = _held(r, id, holders);
                     if (units != 0) {
                         (,, OfficialStore.Price memory p) = store.quote(r.asset, id);

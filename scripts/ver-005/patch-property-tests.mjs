@@ -59,9 +59,32 @@ export function patchPropertyTests(root) {
     ['home.equip(AssetRegistry.Kind.Farm, 2)','home.equip(AssetRegistry.Kind.Farm, 1)']
   ])
   edit('ranch/MultiPens',[['1 << 32','1',3]])
+
+  // Inspect the same inline JSON as a wallet. Equipment belongs to the
+  // current owner, while the route and planted beds belong to the token.
+  function metadataChecks(name,base) {
+    return [`contract ${name}Test is ${base} {`,
+      `import {InteractionChecks} from "../assets/InteractionMetadata.t.sol";\n\ncontract ${name}Test is ${base}, InteractionChecks {`]
+  }
   edit('economy/MarketAssets',[
+    metadataChecks('MarketAssets','MarketScenario'),
     ['uint256 other = 1 << 32;','uint256 other = home.farmKey(don);\n        assert(other == 3 && farms.designOf(other) == 0);'],
-    ['home.farmKey(BOB) == 2','home.farmKey(BOB) == 1']
+    ['home.farmKey(BOB) == 2','home.farmKey(BOB) == 1'],
+    ['assert(repaired != sown);',`assert(repaired != sown);
+        string memory beforeSale = _decode(farms.tokenURI(0));
+        _label(beforeSale, "Equipped", "Yes");
+        _label(beforeSale, "Route", "Repaired");
+        _number(beforeSale, "Plot 1 Crop ID", 4000);
+        uint256 revision = home.farmRevision(0);`],
+    ['assert(farms.ownerOf(0) == BOB && sown == keccak256(bytes(farms.tokenURI(0))));',
+      `assert(farms.ownerOf(0) == BOB && home.farmKey(BOB) == 1);
+        string memory afterSale = _decode(farms.tokenURI(0));
+        _label(afterSale, "Token ID", "0");
+        _label(afterSale, "Equipped", "No");
+        _label(afterSale, "Route", "Repaired");
+        _number(afterSale, "Farm Revision", revision);
+        _number(afterSale, "Occupied Plots", 1);
+        _number(afterSale, "Plot 1 Crop ID", 4000);`]
   ])
 
   // Distribution, reservations and limits are still keyed by design.
@@ -71,20 +94,98 @@ export function patchPropertyTests(root) {
   ])
   edit('genesis/DrawRelayGas',[
     ['uint256(uint32(house))','uint256(game.houses().designOf(house))'],
+    // The 26 paid mints continue at 13 after the 13 starter sets.
+    ['assert(state == 4);','assert(state == 4 && id == 12 + i);'],
     ['uint32(id) != 0','game.farms().designOf(id) != 0']
   ])
+  // Fail with the exact delivery stage if a capped receiver or starter call is deferred.
+  // Keep the wrapper gas limits, callback order and all existing wardrobe assertions.
+  edit('genesis/DrawRelayGas',[
+    ['assert(game.status(account, Genesis.Category(category)) == Genesis.State.Minted);',
+     'require(game.status(account, Genesis.Category(category)) == Genesis.State.Minted, "starter mint deferred");'],
+    ['assert(game.characters().ownerOf(character) == account && wardrobe.issued(character));',
+     'require(game.characters().ownerOf(character) == account && wardrobe.issued(character), "starter wardrobe");'],
+    ['assert(game.houses().ownerOf(house) == account && furniture.issued(house));',
+     'require(game.houses().ownerOf(house) == account && furniture.issued(house), "starter furniture");'],
+    ['assert(game.farms().ownerOf(farm) == account && home.farmKey(account) == farm);',
+     'require(game.farms().ownerOf(farm) == account && home.farmKey(account) == farm, "starter farm equip");'],
+    ['assert(home.farmRoster().houseOf(account, farm) == house && furniture.hasBed(house));',
+     'require(home.farmRoster().houseOf(account, farm) == house && furniture.hasBed(house), "starter house binding");'],
+    ['(bool active,uint256 hero,,,bool housed,bool managed) = home.equipped(account);',
+     `(bool active,uint256 hero,uint256 houseDesign,uint256 farmDesign,bool housed,bool managed) = home.equipped(account);
+        assert(house == (start - 1) / 3 && farm == house);
+        assert(houseDesign == game.houses().designOf(house) && farmDesign == game.farms().designOf(farm));`]
+  ])
   edit('assets/Collections',[
+    metadataChecks('Collections','FarmScenario'),
     ['home.issueProperty(ALICE, HOUSE, 202);','uint256 first = home.issueProperty(ALICE, HOUSE, 202);\n        assert(first == 3 && home.houses().designOf(first) == 202);'],
     ['home.issueProperty(ALICE, HOUSE, 203);','uint256 next = home.issueProperty(ALICE, HOUSE, 203);\n        assert(next == 204 && home.houses().designOf(next) == 203);'],
     ['home.houses().traits(202)','home.houses().traits(first)'],
-    ['home.houses().traits(203)','home.houses().traits(next)']
+    ['home.houses().traits(203)','home.houses().traits(next)'],
+    // The optional directory changes only external_url. ERC-721 references
+    // use decimal IDs and ERC-1155 references use padded hexadecimal IDs.
+    ['home.farms().tokenURI(0), "ipfs://root/'+'0'.repeat(64)+'.json"',
+      'logsVm.parseJsonString(_decode(home.farms().tokenURI(0)), ".external_url"), "ipfs://root/0.json"'],
+    ['game.setBaseURI(address(home.items()), "ipfs://items/");',`string memory beforeItem = home.items().uri(7000);
+        game.setBaseURI(address(home.items()), "ipfs://items/");`],
+    ['home.items().uri(7000),','logsVm.parseJsonString(_decode(home.items().uri(7000)), ".external_url"),'],
+    ['assert(_eq(home.farms().tokenURI(0), beforeURI));',`assert(_eq(home.farms().tokenURI(0), beforeURI));
+        game.setBaseURI(address(home.items()), "");
+        assert(_eq(home.items().uri(7000), beforeItem));`]
   ])
   edit('assets/OfficialInventory',[
     ['home.houses().ownerOf(2) == address(shop)','home.houses().ownerOf(0) == address(shop) && home.houses().designOf(0) == 2'],
     ['ctrl.mintStock(FARM, 1, 2) == ((i << 32) | 2)','ctrl.mintStock(FARM, 1, 2) == i && home.farms().designOf(i) == 2']
   ])
-  edit('assets/TreasuryExits',[['next == (1 << 32) + first','next == 1 + first']])
-  edit('economy/WishingPool',[['1 << 32','1',3]])
+  edit('assets/TreasuryExits',[
+    ['testSparseSerialWishCannotBeWithdrawnOrDoubleListed','testSecondFarmWishCannotBeWithdrawnOrDoubleListed'],
+    ['next == (1 << 32) + first','first == 0 && next == 1 && farms.designOf(first) == 2']
+  ])
+  // The bounded callback may leave a furnished house awaiting claim. Match
+  // the exact wish and token before claiming it, even with two FIFO winners.
+  edit('economy/WishingPool',[
+    ['1 << 32','1',3],
+    ['interface WishVM {',`import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
+
+interface WishVM {`],
+    ['contract WishRecipient {','contract WishRecipient is ERC1155Holder {'],
+    ['receiver.enable();',`vm.expectRevert();
+        well.claim(id);
+        assert(well.assigned(actors, 0) == 1 && home.characters().ownerOf(0) == address(well));
+        receiver.enable();`],
+    ['assert(home.characters().ownerOf(0) == address(receiver) && well.assigned(actors, 0) == 0);',
+      `assert(home.characters().ownerOf(0) == address(receiver) && well.assigned(actors, 0) == 0);
+        assert(well.wardrobe().worn(address(receiver), 3) == 1);`],
+    ['function _house() private {',`function _receiveHouse(uint256 id, address player, uint256 token) private {
+        (address winner,, uint8 state, address asset, uint256 serial,) = well.wishes(id);
+        assert(winner == player && asset == houses && serial == token);
+        if (state == 2) {
+            assert(well.assigned(houses, token) == 1 && home.houses().ownerOf(token) == address(well));
+            well.claim(id);
+        } else assert(state == 3);
+        assert(home.houses().ownerOf(token) == player && well.assigned(houses, token) == 0);
+        uint256 copies = home.houses().balanceOf(player);
+        assert(well.furniture().worn(player, 1001) == copies && well.furniture().worn(player, 1002) == copies);
+    }
+
+    function _house() private {`],
+    ['source.deliver(game, FLAG | first, 1e17);',`source.deliver(game, FLAG | first, 1e17);
+        assert(well.resolved() == second);
+        _receiveHouse(first, ALICE, 0);
+        if (well.assigned(actors, 0) == 1) well.claim(second);`],
+    ...[
+      ['assert(home.houses().balanceOf(ALICE) == 1);','ALICE',0],
+      ['assert(home.houses().ownerOf(1) == address(shop)','ALICE',0],
+      ['assert(home.houses().balanceOf(BOB) == 1);','BOB',0],
+      ['policy.setSpeed(5, 0);','ALICE',0],
+      ['assert(well.monthlyTotal(1) == 1 && well.monthlyTotal(2) == 1);','ALICE',1],
+      ['id = _submit(ALICE, 5);','ALICE',0],
+      ['assert(well.monthlyUsage(1, ALICE) == 2','ALICE',1]
+    ].map(([next,player,token])=>{
+      const callback='source.deliver(game, FLAG | id, 0);\n        '
+      return [callback+next,callback+`_receiveHouse(id, ${player}, ${token});\n        `+next]
+    })
+  ])
   edit('economy/Decor',[
     ['villa == 1 && tree == 2','villa == 0 && tree == 1 && game.houses().designOf(villa) == 1 && game.houses().designOf(tree) == 2'],
     ['second == 1 << 32','second == 1 && game.houses().designOf(second) == 0']

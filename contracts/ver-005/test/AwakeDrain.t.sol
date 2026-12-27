@@ -43,13 +43,12 @@ contract AwakeDrainTest {
     function equipped(address) external pure returns (bool,uint256,uint256,uint256,bool,bool) {
         return (true,1,1,1,true,true);
     }
-    function list(address) external pure returns (uint256[] memory keys) {
-        keys = new uint256[](4);
-        keys[1] = 1;
-        keys[2] = 2;
-        keys[3] = 3;
+    function assignment(address, uint8 group, uint256 house) external pure returns (bool, uint256) {
+        require(group == 1);
+        if (house < 3) return (true, house);
+        if (house == 5) return (true, 3);
+        return (false, type(uint256).max);
     }
-    function houseOf(address, uint256 key) external pure returns (uint256) { return key == 3 ? 5 : key; }
     function hasBed(uint256) external view returns (bool) { return bed; }
     function consumeFood(address, uint256, uint256) external view { require(msg.sender == address(game)); }
 

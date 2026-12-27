@@ -67,7 +67,7 @@ abstract contract AssetRegistry is LaunchOwnership, ReentrancyGuard {
 
     constructor(address admin, address game) Ownable(admin) {
         admission = IAdmission(game);
-        plan = admission.seed().plan();
+        plan = admission.seed(); // Seed is the finalized GenesisPlan.
         if (!plan.finalized()) revert InvalidSeries();
         attributes = admission.attributes();
         engine = admission.engine();
@@ -136,8 +136,9 @@ abstract contract AssetRegistry is LaunchOwnership, ReentrancyGuard {
 
     function _register(Kind kind, uint32 generation, Climate climate) private returns (uint256 id) {
         if (kind == Kind.Character || (kind == Kind.House) != (climate == Climate.None)) revert InvalidProperty();
-        id = nextPropertyId[kind]++;
+        id = nextPropertyId[kind];
         if (id > type(uint32).max) revert InvalidProperty();
+        unchecked { nextPropertyId[kind] = id + 1; }
         propertyInfo[kind][id] = Property(kind, generation, climate);
         emit PropertyRegistered(id, kind, generation, climate);
     }
@@ -162,10 +163,10 @@ abstract contract AssetRegistry is LaunchOwnership, ReentrancyGuard {
     }
 
     function issueProperty(address player, Kind kind, uint256 id) external nonReentrant returns (uint256 tokenId) {
-        Property memory info = propertyInfo[kind][id];
-        if (info.generation == 0) revert InvalidProperty();
-        attributes.recordMint(Traits.Category(uint8(kind)), info.generation, id, msg.sender);
+        uint32 generation = propertyInfo[kind][id].generation;
+        if (generation == 0) revert InvalidProperty();
+        attributes.recordMint(Traits.Category(uint8(kind)), generation, id, msg.sender);
         tokenId = (kind == Kind.House ? houses : farms).mint(player, id);
-        emit Issued(player, info.kind, info.generation, tokenId);
+        emit Issued(player, kind, generation, tokenId);
     }
 }
