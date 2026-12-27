@@ -1,22 +1,26 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=6d3a83cb326f'
-import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=6d3a83cb326f'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=6d3a83cb326f'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=6d3a83cb326f'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=6d3a83cb326f'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=6d3a83cb326f'
-import { searchable, search, renderRows } from './directory.mjs?v=6d3a83cb326f'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=273f801935cd'
+import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=273f801935cd'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=273f801935cd'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=273f801935cd'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=273f801935cd'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=273f801935cd'
+import { searchable, search, renderRows } from './directory.mjs?v=273f801935cd'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=6d3a83cb326f'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=6d3a83cb326f'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=6d3a83cb326f'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=6d3a83cb326f'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=6d3a83cb326f'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=273f801935cd'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=273f801935cd'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=273f801935cd'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=273f801935cd'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=273f801935cd'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import { imageChange, imageIds } from './image-uri.mjs?v=6d3a83cb326f'
-import { icon } from './icons.mjs?v=6d3a83cb326f'
-import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=6d3a83cb326f'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=6d3a83cb326f'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=6d3a83cb326f'
+import {mountTokens,closeTokens} from './token-metadata.mjs?v=273f801935cd'
+import {openPublic} from './token-rc7.mjs?v=273f801935cd'
+const publicSource = new URL(import.meta.url).pathname.endsWith('/ver-004/ops/app.mjs') ? openPublic : null
+let tokenFocus = null
+import { imageChange, imageIds } from './image-uri.mjs?v=273f801935cd'
+import { icon } from './icons.mjs?v=273f801935cd'
+import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=273f801935cd'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=273f801935cd'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=273f801935cd'
 import {
   key as designHash,
   groups,
@@ -61,7 +65,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=6d3a83cb326f'
+} from './model.mjs?v=273f801935cd'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -291,15 +295,17 @@ function owner(p) {
 }
 const navlink = ([id,[glyph,name]]) => '<a href="#'+id+'"'+(owner(page)===id?' aria-current="page"':'')+'>'+icon(glyph,17)+name+'</a>'
 function render() {
+  closeTokens()
+  const rc7 = page === 'metadata' && !live && publicSource
   const round = live?.manifest
   if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
   app.innerHTML =
     '<header class="mast"><div class="mast-inner"><a class="brand" href="../toolbox/" title="返回工具箱"><img alt="" src="'+
-    esc(data.logo)+'"><span>BlockShire<small>VER. 004 RC4</small></span></a>'+
+    esc(data.logo)+'"><span>BlockShire<small>VER. 004 '+(rc7?'RC7':'RC4')+'</small></span></a>'+
     '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
     '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
-    (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
+    (rc7 ? tag('Base Sepolia · RC7') : (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
     btn(
       'refresh',
       icon('refresh', 18),
@@ -307,7 +313,7 @@ function render() {
       '',
       'title="' + (live ? '刷新链上数据' : '沙盒选项') + '" aria-label="刷新"',
     ) +
-    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary') +
+    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary')) +
     '</div></div></header>' +
     '<main><div class="wrap">' +
     (live
@@ -339,6 +345,12 @@ function render() {
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
   if (page === 'wardrobe') run(paintWardrobe)
+  if (page === 'metadata') {
+    const focus = tokenFocus
+    tokenFocus = null
+    mountTokens($('#token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,
+      onEdit:(kind,row)=>kind==='base'?uri(row.collection):imageUri(row.source,row.id)}).catch(e=>notify(e.message))
+  }
 }
 function backLink(id) {
   return '<a class="backlink" href="#'+id+'">← '+pages[id][1]+'</a>'
@@ -657,12 +669,13 @@ function overview() {
 // The catalog, operation forms and comparisons all point at the same design key.
 // Only keep the key between renders. Never retain a stale row across wallet changes.
 const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl, icon, effects})
-const hubViews = {nfts:'按款式管理',wardrobe:'Apparel 服饰与 Furniture 家具',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
+const hubViews = {nfts:'按款式管理',wardrobe:'Apparel 服饰与 Furniture 家具',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'逐件元数据与导出',presets:'机制预设'}
 const inHub = p => Object.hasOwn(hubViews,p)
 const hub = { selected:'', collection:'', tier:'', query:'' }
 function hubNav() {
   return '<div class="hub-nav">'+(page==='nfts'?'<small>资产视图</small>':backLink(owner(page)))+
-    sel('viewMode',Object.entries(hubViews),page,'aria-label="资产视图"')+'</div>'
+    sel('viewMode',Object.entries(hubViews),page,'aria-label="资产视图"')+
+    (page==='nfts'?'<a class="btn" href="#metadata">按 Token ID 查看</a>':'')+'</div>'
 }
 function scopePicker(name,items,selected,label){
   return '<div class="picker">'+label+' '+sel(name,items,selected,'aria-label="'+label+'"')+'</div>'
@@ -783,7 +796,7 @@ async function readOffer(id){
 async function paintWardrobe(){
   const current=stillInspecting()
   const [{paintItem},{FURNITURE}]=await Promise.all([
-    import('../play/wardrobe-art.mjs?v=6d3a83cb326f'),import('../play/furniture.mjs?v=6d3a83cb326f'),window.BS?.ready])
+    import('../play/wardrobe-art.mjs?v=273f801935cd'),import('../play/furniture.mjs?v=273f801935cd'),window.BS?.ready])
   if(!current())return
   for(const tile of $$('canvas[data-garment]')){
     const id=Number(tile.dataset.garment)
@@ -1005,7 +1018,7 @@ function hubDetail(r) {
   ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
   const metadata = hubSection('元数据', '<small>'+esc(r.collection)+' · 全系列共用目录</small><code>'+
     esc(s.uris[r.collection] || '合约内置 JSON')+'</code>',
-    btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('imageUri','单件图片','mini',r.key)+btn('uri','系列目录','mini',r.collection))
+    btn('tokenData','逐件元数据','mini',r.key)+btn('metadataOne','查看款式模板','mini',r.key)+btn('imageUri','单件图片','mini',r.key)+btn('uri','系列目录','mini',r.collection))
   const history = hubSection('操作记录','<small>查看该款式、相关生产规则和系列目录的变更。</small>',
     btn('assetLog','查看记录','mini',r.key))
   return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+buyAnimals+pricing+issuance+metadata+history
@@ -1254,7 +1267,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=6d3a83cb326f')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=273f801935cd')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1514,7 +1527,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=6d3a83cb326f')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=273f801935cd')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2944,12 +2957,13 @@ function historyPage() {
   )
 }
 function metaPage() {
+  const templates = live ? '款式模板与集合设置' : '沙盒款式模板 · 不影响线上资产'
   return (
-    title(
-      '元数据',
-      '独立管理六个系列的 BaseURI。外部 JSON 仅用于展示。',
-      btn('batch', '批量导出', 'primary'),
-    ) +
+    title('NFT 元数据','按集合和完整 Token ID 核对合约返回值、JSON 与图片。ERC-1155 按类型列出。',
+      '<a class="btn" target="_blank" rel="noopener" href="https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#v005-metadata">白皮书 ↗</a>') +
+    '<div id="token-browser"></div><details class="tm-legacy"><summary>'+templates+'</summary>' +
+    notice('以下导出使用款式库快照。链上个体原文请在上方选择编号并下载。') +
+    btn('batch','导出款式模板','mini') +
     '<div class="stack"><section class="panel">' +
     table(
       ['系列', '当前展示目录', '操作'],
@@ -2973,7 +2987,7 @@ function metaPage() {
     rowFilters() +
     '<div id="rows">' +
     rowsHTML() +
-    '</div></section></div>'
+    '</div></section></div></details>'
   )
 }
 function imageUri(r,selected) {
@@ -2983,7 +2997,7 @@ function imageUri(r,selected) {
   if (!ids.includes(id)) throw Error('请选择当前款式的 Token ID')
   const prior = s.imageUris[r.collection+'/'+id] || ''
   const allowed = !live || s.owners.Genesis === s.account
-  const impact = s.uris[r.collection]
+  const impact = r.collection!=='GenesisCharacters' && s.uris[r.collection]
     ? '当前系列优先使用外部 BaseURI。仅在恢复合约内置 JSON 后才会显示此图片。'
     : '仅影响这个编号的合约内置 JSON。清空地址可恢复默认图，Studio 原稿和游戏参数保持不变。'
   const html=asset(r,true)+'<hr>'+notice(impact,!!s.uris[r.collection])+
@@ -3034,7 +3048,7 @@ async function metadataOne(r, imported) {
   const { doc, diff } = await display(r, imported)
   if (!valid()) return
   const token = r.c === 0 && r.g > 1 ? r.tokens?.[0] : r.id
-  const path = token ? pathOf(r, token) : ''
+  const path = token != null && token !== '' ? pathOf(r, token) : ''
   show(
     '元数据核对 · ' + r.zh,
     asset(r, true) +
@@ -3905,7 +3919,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=6d3a83cb326f')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=273f801935cd')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -4110,6 +4124,9 @@ document.addEventListener('click', (e) => {
         goto('history')
         historyTab = 'cash'
         return render()
+      case 'tokenData':
+        tokenFocus = {collection:r.collection,design:String(r.id)}
+        return goto('metadata')
       case 'imageUri':
         return imageUri(r)
       case 'uri':
@@ -4208,7 +4225,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=6d3a83cb326f')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=273f801935cd')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]

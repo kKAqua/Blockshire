@@ -1,5 +1,5 @@
 // Same display labels and phase clock as the player Collection.
-import { scoutTraits, scoutHours, cropName } from '../play/scout-rules.mjs?v=6d3a83cb326f'
+import { scoutTraits, scoutHours, cropName } from '../play/scout-rules.mjs?v=273f801935cd'
 
 export const spawnTuple = '(uint32,uint8,uint16,uint16,uint8,uint8,uint8,uint16,uint8,bool)'
 export const spawnLabels = {
