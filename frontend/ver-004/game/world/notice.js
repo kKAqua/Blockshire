@@ -5,7 +5,8 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
     {
       version:'004',date:'2026-12-28',title:'Choose your equipment',
       notes:[
-        'Open an owned NFT in Collection. Choose its ID if you own several copies, then review the change.',
+        'After your farm syncs, open Collection → Equipment before Enter. Select an NFT to review your choices.',
+        'Select farm changes the preview. Tap Enter when you are ready to play.',
         'Use Visit farm for an equipped farm. Replacing a farm ends unfinished production and returns animals to your bag.',
         'New Admin draws leave your current equipment in place. A bundle requested earlier can still switch it on delivery.'
       ]

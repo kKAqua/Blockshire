@@ -31,6 +31,14 @@ export function bindEquipment(read,write){
   const game=read('game.mjs')
   let wallet=share(read('chain-game.mjs'),game,/^function redrawChoice\([\s\S]*?^\}$/gm)
   wallet=share(wallet,game,/^function starterChoice\([\s\S]*?^\}$/gm)
+  // The welcome lifecycle comes from bindWalletEntry. Forward only album
+  // actions to that verified wallet, leaving RC7 travel and checkout intact.
+  wallet=share(wallet,game,/^function farmActions\([^\n]+\n.*\n  const edit=.*$/gm)
+  const hook=/^(?:  if\(section==='album'&&!session&&waitingWallet\?\.synced\)\n    Object.assign\(ctx,welcomeCollection\(waitingWallet,valid\)\)\n)?  if\(section==='release'\)page.onBack=.*$/gm
+  wallet=share(wallet,game,hook)
+  if(!wallet.includes('function welcomeCollection(ticket,visible)')||
+     !wallet.includes('Object.assign(ctx,welcomeCollection(waitingWallet,valid))')||
+     !wallet.includes('summary)=>valid()&&submit('))throw Error('Review title Collection before release')
   write('chain-game.mjs',wallet)
   write('rc7-panels.mjs',share(read('rc7-panels.mjs'),read('panels.mjs'),
     /^        const box=node\(panes\.draw,'article'\)[\s\S]*?(?=^    button\(wallet,'Refresh')/gm))

@@ -6,8 +6,8 @@ import {equippedFarm} from '../game/welcome-farm.mjs'
 import {unopenedBundle} from '../game/draw/index.mjs'
 
 const source=readFileSync(new URL('../game/game.mjs',import.meta.url),'utf8')
-const functions=source.match(/^(?:async )?function (?:syncWelcome|watchWelcome|start|enterWallet|refresh|render)\([^\n]*\{[\s\S]*?^\}/gm)
-assert.equal(functions.length,6)
+const functions=source.match(/^(?:async )?function (?:syncWelcome|watchWelcome|welcomeCollection|farmActions|open|start|enterWallet|refresh|render)\([^\n]*\{[\s\S]*?^\}/gm)
+assert.equal(functions.length,9)
 function state(playing=true,status=4){
   const draws=[0,1,2].map(pool=>({pool,state:status,bundled:true,request:1n,
     held:status===4?[0n]:[],tokenId:status===4?0n:null,equipped:playing?0n:null}))
@@ -207,4 +207,90 @@ test('only a fresh delivery keeps the reveal screen when play unlocks',async()=>
   const returning=await login(state(false))
   await returning.refresh(state())
   assert.deepEqual(returning.screens,['draw','game'])
+})
+
+
+test('title Collection borrows the verified wallet, rechecks the current card and never enters',async()=>{
+  const d=title(),{ctx,wallet}=d
+  const original=wallet.state
+  const details={collection:'GenesisCharacters',id:'1'}
+  let album,review,applied
+  const panel=ctx.panel={open:true,scrollTop:75}
+  const received={blockNumber:50}
+  Object.assign(ctx,{design:{rows:[]},arranging:()=>false,lesson:null,sceneKind:null,
+    heading:()=>'',sheet:()=>({isConnected:true}),editorMode:false,
+    review:{open:false},travel:()=>assert.fail('entered by travel'),
+    renderPanel:async(host,context)=>{album=context},characterStarter:()=>'',prepareStart:op=>op,
+    checkout:async(w,plan,update,valid)=>{
+      assert.equal(w,wallet)
+      assert.ok(valid())
+      assert.equal(ctx.play.disabled,true)
+      review=plan
+      await update(undefined,received)
+      return false
+    }})
+  const next=state()
+  wallet.reload=async(key,change)=>{
+    assert.equal(key,undefined)
+    assert.equal(change,received)
+    return next
+  }
+  wallet.applied=change=>{applied=change}
+  ctx.open('album')
+  assert.equal(album.state,undefined)
+  ctx.dialog=null
+  await d.connect()
+  ctx.open('album',details)
+  const prior=album
+  assert.equal(album.state,original)
+  assert.equal(album.c,wallet.c)
+  assert.equal(review,undefined)
+  const op={action:'equip',pool:0,id:1n,heading:'Switch',summary:'Equip'}
+  await album.perform(op)
+  assert.equal(review.steps[0],op)
+  assert.equal(applied,received)
+  assert.equal(album.state,next)
+  assert.equal(album.detail,details)
+  assert.equal(panel.scrollTop,75)
+  assert.equal(d.ctx.session,null)
+  assert.equal(ctx.play.disabled,false)
+  review=undefined
+  await prior.perform(op)
+  assert.equal(review,undefined)
+  const after=state()
+  wallet.reload=async()=>after
+  await d.advance(35000)
+  assert.equal(album.state,after)
+  d.changed()
+  await album.perform(op)
+  assert.equal(review,undefined)
+  assert.deepEqual(d.screens,[])
+})
+
+test('title review excludes background renewals, resumes after cancellation and ignores old wallets',async()=>{
+  const d=title(),{ctx,wallet}=d
+  await d.connect()
+  const pending=deferred(),ticket=ctx.waitingWallet
+  const messages=[]
+  const first=ticket.manage(()=>pending.promise,text=>messages.push(text))
+  await settle()
+  await d.advance(50000)
+  await d.enter()
+  assert.equal(ctx.session,null)
+  assert.equal(d.counts().reads,0)
+  await ticket.manage(()=>assert.fail('second request'),text=>messages.push(text))
+  assert.equal(messages.length,1)
+  pending.resolve()
+  await first
+  await settle()
+  assert.equal(d.counts().reads,1)
+  assert.equal(ctx.play.disabled,false)
+  const stale=deferred()
+  wallet.identity=()=>stale.promise
+  const last=ticket.manage(()=>{},()=>assert.fail('stale notice'))
+  d.changed()
+  stale.resolve()
+  await last
+  assert.equal(d.timers.size,0)
+  assert.equal(ctx.session,null)
 })

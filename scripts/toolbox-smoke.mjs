@@ -272,6 +272,8 @@ async function checkGrove(editor){
       await fit(mobile?[...intro,'.hamburger']:intro)
       await click(collection)
       const album=view.locator('dialog#panel[open][data-section=album]')
+      await album.locator('.book-tab[aria-pressed=true]').filter({hasText:'Equipment'}).waitFor()
+      await album.getByRole('button',{name:'Characters',exact:true}).click()
       await album.locator('.book-tile').first().waitFor()
       await album.locator('#dismiss').click()
       await album.waitFor({state:'hidden'})
@@ -611,16 +613,27 @@ async function checkCollection(){
         farmRoster:{character:1,active:0,equipped:[0],bindings:[{key:0,house:0}],limit:3,perType:1,
           owned:[{id:0,tokens:[0,4294967296]}],houses:[{id:0,name:'Cabin'}]}}
       window.intents=[]
-      window.card=collection=>{
+      const open=(section,detail={})=>{
         host.replaceChildren()
-        return renderPanel(host,{section:'album',detail:{collection,id:'0'},rows,state,c:{},
+        return renderPanel(host,{section,detail,rows,state,c:{},open,
           perform:op=>window.intents.push([op.action,String(op.id)]),
           replaceFarm:(...args)=>window.intents.push(args)})
       }
+      window.equipmentHome=()=>open('album')
+      window.card=collection=>open('album',{collection,id:'0'})
     },panels)
     for(const width of [1280,390,320]){
       await page.setViewportSize({width,height:800})
-      await page.evaluate(()=>{window.intents=[];return window.card('GenesisCharacters')})
+      await page.evaluate(()=>{window.intents=[];return window.equipmentHome()})
+      const home=page.locator('#panel .book-tab').first()
+      assert.equal(await home.textContent(),'Equipment')
+      assert.equal(await home.getAttribute('aria-pressed'),'true')
+      assert.ok(await page.locator('#panel').evaluate(p=>p.scrollWidth<=p.clientWidth+1))
+      await page.locator('#panel .book-slot').filter({hasText:'#4294967296'}).click({timeout:5000})
+      assert.equal(await page.getByLabel('Choose farm ID').inputValue(),'4294967296')
+      await page.locator('#panel .book-back').click()
+      await page.getByRole('button',{name:'Characters',exact:true}).click()
+      await page.locator('#panel .book-tile.owned').click({timeout:5000})
       await page.getByRole('button',{name:'Equip now',exact:true}).click({timeout:5000})
       await page.evaluate(()=>window.card('Farms'))
       await page.getByLabel('Choose farm ID').selectOption('4294967296')

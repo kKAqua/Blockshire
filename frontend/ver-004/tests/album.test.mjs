@@ -94,7 +94,7 @@ test('locked cards open in color and return to the same group, scroll and keyboa
     await renderAlbum(host,{rows,open,detail})
   }
   await open('album',{collection:'Farm'})
-  assert.equal(host.children[0].children[0].children.length,6)
+  assert.equal(host.children[0].children[0].children.length,7)
   const tile=host.children[1].children[0]
   assert.match(tile.className,/locked/)
   panel.scrollTop=125
@@ -108,12 +108,12 @@ test('locked cards open in color and return to the same group, scroll and keyboa
   const hero=row('GenesisCharacters',0)
   const state={journey:{characterNames:{0:'Sprout0'},draws:[{pool:0,held:[0n]}]}}
   host.replaceChildren()
-  await renderAlbum(host,{rows:[hero],state})
+  await renderAlbum(host,{rows:[hero],state,detail:{collection:hero.collection}})
   assert.equal(host.children[1].children[0].children.at(-1).textContent,'Sprout0')
   assert.equal(hero.name,'Test')
   state.journey.characterNames[0]='Another1'
   host.replaceChildren()
-  await renderAlbum(host,{rows:[hero],state})
+  await renderAlbum(host,{rows:[hero],state,detail:{collection:hero.collection}})
   assert.equal(host.children[1].children[0].children.at(-1).textContent,'Another1')
 })
 

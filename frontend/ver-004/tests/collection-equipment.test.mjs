@@ -21,7 +21,7 @@ function fixture(){
   return ctx
 }
 
-test('owned character details offer one explicit equip, not on render, locked or already equipped',async t=>{
+function surface(t){
   class Element{
     children=[];style={};isConnected=true
     append(n){this.children.push(n)}
@@ -34,7 +34,11 @@ test('owned character details offer one explicit equip, not on render, locked or
   }
   globalThis.document={createElement:()=>new Element()}
   t.after(()=>delete globalThis.document)
-  const ctx=fixture(),host=new Element(),collection='GenesisCharacters'
+  return new Element()
+}
+
+test('owned character details offer one explicit equip, not on render, locked or already equipped',async t=>{
+  const ctx=fixture(),host=surface(t),collection='GenesisCharacters'
   async function card(id){
     host.replaceChildren()
     await renderAlbum(host,{...ctx,rows:[row(collection,id)],detail:{collection,id:String(id)}})
@@ -112,4 +116,53 @@ test('pet slots and exact owned pet serials are respected',()=>{
   ctx.state.ranch.camp.slots=2
   assert.equal(equipmentChoice(pet,ctx,9n).label,'Equip now')
   assert.deepEqual(ctx.calls,[])
+})
+
+
+test('Equipment opens first, pairs each farm and house and selects only the exact owned copy',async t=>{
+  const ctx=fixture(),host=surface(t)
+  const rows=['GenesisCharacters','Houses','Farms','Wildlife'].flatMap(key=>[0,1,2].map(id=>row(key,id)))
+  ctx.state.ranch={pets:[{id:42n,generation:1,design:2,active:true,farmKey:0},
+    {id:43n,generation:1,design:2,active:false}],camp:{slots:3}}
+  let page
+  const open=async(section,detail={})=>{
+    host.replaceChildren()
+    page={...ctx,open,rows,section,detail}
+    await renderAlbum(host,page)
+  }
+  const all=cls=>host.flat().filter(n=>n.className===cls)
+  const slot=part=>all('book-slot').find(n=>n['aria-label']?.startsWith(part))
+  await open('album')
+  assert.deepEqual(all('book-tab').map(b=>b.textContent),[
+    'Equipment','Characters','Houses','Farms','Produce & livestock','Items','Pets'])
+  assert.equal(all('book-tab')[0]['aria-pressed'],'true')
+  assert.equal(all('book-slot').length,11)
+  assert.match(slot('House · Houses · #0 ·')['aria-label'],/Farm #0/)
+  assert.match(slot('House · Houses · #1 ·')['aria-label'],/Farm #1/)
+  assert(!slot('Character · GenesisCharacters · #2'))
+  await slot('Farm · Farms · #4294967296').onclick()
+  assert.equal(page.detail.copy,stride)
+  assert.equal(host.flat().find(n=>n['aria-label']==='Choose farm ID').value,String(stride))
+  assert.equal(all('book-equip')[0].disabled,true)
+  assert.equal(all('book-back')[0].textContent,'‹  Back to Equipment')
+  ctx.state.journey.draws[2].tokens.pop()
+  await open('album',page.detail)
+  assert.equal(all('book-equip').length,0)
+  assert.ok(host.flat().some(n=>n.textContent?.includes('no longer available')))
+  await all('book-back')[0].onclick()
+  assert(!slot('Farm · Farms · #4294967296'))
+  await slot('Pet · Wildlife · #43').onclick()
+  assert.equal(page.detail.copy,43n)
+  assert.equal(all('book-equip')[0].textContent,'Equip now')
+  assert.deepEqual(ctx.calls,[])
+})
+
+test('Select farm on the title preserves wallet equipment and handles farm zero',()=>{
+  const ctx=fixture()
+  ctx.selectFarmLabel='Select farm'
+  ctx.state.farmRoster.active=1
+  const choice=equipmentChoice(farm,ctx,0)
+  assert.equal(choice.label,'Select farm')
+  choice.run()
+  assert.deepEqual(ctx.calls,[['visitFarm',0,'farm']])
 })

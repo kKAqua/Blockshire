@@ -49,7 +49,7 @@ export function equipmentChoice(card,ctx,token,choices={}){
   const {equipped,bindings,active}=r
   const bound=key=>bindings.find(b=>b.key===key)?.house
   const visit=key=>key!==active&&state.playing!==false&&r.character!=null&&ctx.visitFarm?
-    equip(()=>ctx.visitFarm(key,'farm'),'Visit farm'):{}
+    equip(()=>ctx.visitFarm(key,'farm'),ctx.selectFarmLabel||'Visit farm'):{}
   // Do not default a house swap or an outgoing farm, even with one option.
   function select(key,prompt,options,then){
     const pick=options.find(o=>o.id===choices[key])
