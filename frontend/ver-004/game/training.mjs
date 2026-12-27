@@ -353,7 +353,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       }
       if(showBrew&&site==='tavern'){
         showBrew=false
-        if(!panel.open)open('npc',{npcId:1})
+        if(!panel.open)world.walkToNpc(1,beerTrial?'brew':'menu')
       }else if(previewMap){
         previewMap=false
         if(!panel.open)open('map')
@@ -393,6 +393,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
   }
   function open(section,detail={},notice=''){
     if(ended||arranging())return
+    world?.cancelWalk?.()
     if(section==='wish')return openPool()
     if(section==='decorate'&&site!=='room')return
     if(!farms.playable&&!['confirmName','release','bag','releaseFarm','profile','account','wardrobe','album','forecast','market','propertyReview','animalReview','animalOrder'].includes(section))
@@ -480,8 +481,13 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     const go=(box,label,to)=>button(box,label,()=>travel(to),'secondary')
     const see=(box,label,view,d)=>button(box,label,()=>open(view,d),'secondary')
+    function visit(id,page='tasks'){
+      if(!host.isConnected||ended)return
+      if(!world.walkToNpc(id,page))return toast('This route is unavailable.')
+      close()
+    }
     const store=(box)=>{
-      button(box,'Find workshop counter',()=>travel('market','counter'),'secondary')
+      button(box,'Find workshop counter',()=>visit(2,'tools'),'secondary')
     }
     const timeButtons=(parent=host)=>{
       if(section!=='forecast')node(parent,'small','Practice paused · Skip time below or close to resume. A day takes 30 minutes.','study-info')
@@ -1114,6 +1120,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       if(!remaining.length)node(panes.active,'p','All practice goals complete.')
       if(remaining.length===goals.length)node(panes.done,'p','No completed goals yet.')
       line((goals.length-remaining.length)+' / '+goals.length+' complete. Daily NPC requests are available in wallet play.')
+      const visits=nav()
+      for(const [i,name] of ['Tavern Maid','Workshop','Produce Stall'].entries()){
+        button(visits,'Talk · '+name,()=>visit(i+1),'secondary')
+      }
       return
     }
     if(section==='forecast'){

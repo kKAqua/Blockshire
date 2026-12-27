@@ -120,6 +120,31 @@ export function bedroomScene(scene,data){
 export function mountWorld(container,initial,interact,onStageError) {
   let data={},frame,scene,pose,loaded=false,closed=false,timer,stamp='',flags,seen=new Set()
   let editing=false,button,decorStamp,venue='',retry
+  let trip=null,serial=0,counter=null
+  function cancelWalk(){
+    if(trip&&loaded)send({type:'stop-walk',request:trip.request})
+    trip=null
+  }
+  function nextLeg(){
+    if(trip)send({type:'walk-npc',npcId:trip.npcId,request:trip.request})
+  }
+  function walkToNpc(npcId,npcPage='tasks'){
+    if(!valid(npcId,1,3)||closed||!loaded||editing||data.visiting||data.sleeping||
+        priorLayer!==undefined||scene.kind==='custom'||container.closest?.('[inert]'))return false
+    cancelWalk()
+    counter=null
+    trip={npcId,npcPage,request:++serial,visited:new Set([scene.id])}
+    nextLeg()
+    return true
+  }
+  function serves(id){
+    if(id===1)return venue==='tavern'||scene.kind==='tavern'&&!scene.floor
+    if(scene.kind!=='market')return false
+    return id===2?(!venue||venue==='forge'):id===3&&!venue
+  }
+  function atNpc(id){
+    return loaded&&!closed&&!data.visiting&&!editing&&counter===id&&serves(id)
+  }
   function reportScene(){
     const tavern=venue==='tavern'
     interact('scene',{id:tavern?'tavern-0':scene.id,name:venueNames[venue]||title(scene),
@@ -211,6 +236,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     }
   }
   function fail(){
+    cancelWalk()
     clearTimeout(timer)
     if(closed)return
     if(onStageError){
@@ -229,7 +255,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     else container.replaceChildren(retry)
     frame=null;loaded=false
   }
-  function travel(id,gate){
+  function travel(id,gate,continuing=false){
     if(closed)return false
     // Map shortcuts and Editor entry points use the same two-storey rooms
     // as street doors. Native legacy links retain their standalone renderer.
@@ -239,6 +265,10 @@ export function mountWorld(container,initial,interact,onStageError) {
     const dest=useRoom?square:resolveScene(data.project,data,id)
     if(!dest||!data.cast?.length)return false
     if(data.visiting&&!['farm','ranch','room'].includes(dest.kind))return false
+    if(!continuing)cancelWalk()
+    else if(!trip||trip.visited.has(dest.id))return false
+    else trip.visited.add(dest.id)
+    counter=null
     bulletin(false)
     data.plaza?.leave()
     const prev=scene
@@ -250,7 +280,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=held2',import.meta.url).href
+    frame.src=new URL('scene.html?v=visits1',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -288,6 +318,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(m.type==='error')return fail()
     if(m.type==='venue'&&scene.kind==='market'&&!data.visiting){
       if(typeof m.id!=='string'||(m.id&&!Object.hasOwn(venueNames,m.id))||venue===m.id)return
+      counter=null
       venue=m.id
       if(loaded){
         data.plaza?.setVenue?.(venue)
@@ -297,6 +328,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     }
     if(m.type==='ready'&&!loaded){
       clearTimeout(timer)
+      const continuation=trip
       loaded=true;seen.add(scene.id)
       if(onStageError){onStageError=null;frame.style.opacity='1'}
       if(pendingLook){send(pendingLook);pendingLook=null}
@@ -317,9 +349,15 @@ export function mountWorld(container,initial,interact,onStageError) {
       if(scene.kind==='market'&&!data.visiting)data.plaza?.join(payload=>send({...payload,type:'square'}),venue)
       focus()
       update({})
+      if(loaded&&continuation===trip)nextLeg()
       return
     }
     if(!loaded||container.closest?.('[inert]'))return
+    if(m.request!=null&&m.request!==trip?.request)return
+    if(m.type==='walk-ended'){
+      if(m.request===trip?.request)trip=null
+      return
+    }
     if(m.type==='pose'&&scene.kind==='room'&&!data.visiting&&valid(m.x,0,767)&&valid(m.y,0,511)){
       pose={x:m.x,y:m.y}
       return
@@ -351,16 +389,22 @@ export function mountWorld(container,initial,interact,onStageError) {
       const link=scene.links?.find(l=>l.id===m.id&&!l.disabled)
       if(!link||data.visiting&&(link.trigger!=='native'||link.write))return
       if(link.write)flags[link.write]=link.value==='toggle'?!flags[link.write]:link.value!=='false'
-      if(link.to&&link.to!=='$stay')travel(link.to,link.key)
+      if(m.request!=null){
+        if(link.trigger!=='native'||!link.to||link.to==='$stay'||!travel(link.to,link.key,true))cancelWalk()
+      }else if(link.to&&link.to!=='$stay')travel(link.to,link.key)
     }else if(!data.visiting&&m.type==='action'){
       const intent=readInteraction(m)
       if(intent?.[0]==='paidRename'&&scene.kind!=='market')return
       if(intent?.[0]==='mailbox'&&scene.kind!=='farm')return
       if(intent?.[0]==='npc'){
         const npc=intent[1].npcId
-        if(npc===1&&venue!=='tavern'&&scene.kind!=='tavern')return
-        if(npc===2&&(scene.kind!=='market'||venue&&venue!=='forge'))return
-        if(npc===3&&venue)return
+        if(!serves(npc))return
+        if(trip){
+          if(npc!==trip.npcId||m.request!==trip.request)return
+          intent[1].npcPage=trip.npcPage
+          trip=null
+        }
+        counter=npc
       }
       if(intent)interact(...intent)
     }
@@ -382,6 +426,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     }
     const bedChanged=scene?.kind==='room'&&old.sleeping!==data.sleeping
     const look=changed&&frame&&spriteChange(old,data)
+    if(data.visiting||data.sleeping)cancelWalk()
     if(equipped||changed&&!look||!scene||bedChanged){
       if(!travel(!scene&&initial.startWorkshop?'workshop':!scene&&initial.startPlaza?'market':!scene&&initial.startRoom?initial.startRoom:equipped?'farm':scene?.id||'farm')&&!travel('farm')&&data.project&&data.cast)fail()
     }else if(!loaded){
@@ -410,7 +455,7 @@ export function mountWorld(container,initial,interact,onStageError) {
       if(!closed&&loaded&&frame===current)reportScene()
     })
   }
-  return {update,travel,focus,adopt,arrange,destroy(keepSiblings=false){
+  return {update,travel,focus,adopt,arrange,walkToNpc,cancelWalk,atNpc,leaveNpc(){counter=null},destroy(keepSiblings=false){
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)

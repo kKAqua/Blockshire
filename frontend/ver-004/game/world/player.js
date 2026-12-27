@@ -3,7 +3,47 @@
 const $=selector=>document.querySelector(selector)
 const canvas=$('#world'), channel='blockshire:world:3'
 const send=detail=>parent.postMessage({channel,...detail},location.origin)
-const action=(action,detail)=>send({type:'action',action,detail})
+// Only a native arrival can carry the current trip into another scene or
+// complete it. The parent decides which tab to show and owns all actions.
+let trip,walkLeg,stopLeg
+function endTrip(){
+  const request=trip?.request
+  trip=null
+  if(request){
+    stopLeg?.()
+    clearTimeout(noticeTimer)
+    $('#notice').hidden=true
+  }
+  return request
+}
+function cancelTrip(blocked=false){
+  const request=endTrip()
+  if(!request)return
+  send({type:'walk-ended',request})
+  if(blocked)notice('No clear path to this resident.')
+}
+function action(action,detail){
+  if(action==='npc'&&trip){
+    if(trip.npcId!==detail.npcId)return cancelTrip(true)
+    return send({type:'action',action,detail,request:endTrip()})
+  }
+  send({type:'action',action,detail})
+}
+function startTrip({npcId,request}){
+  if(!Number.isSafeInteger(request)||request<1||![1,2,3].includes(npcId))return
+  cancelTrip()
+  trip={npcId,request}
+  if(!walkLeg||live.visiting||BS.arranging||BS.scene.interior?.sleeping)return cancelTrip(true)
+  notice('Walking to '+['','Tavern Maid','Workshop','Produce Stall'][npcId]+' · Move to cancel')
+  if(!walkLeg(npcId,()=>cancelTrip(true)))cancelTrip(true)
+}
+addEventListener('pointerdown',()=>cancelTrip(),true)
+addEventListener('blur',()=>cancelTrip())
+addEventListener('keydown',e=>{
+  if(!trip||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyT','KeyB','KeyE','KeyG','Escape'].includes(e.code))return
+  cancelTrip()
+  if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation()}
+},true)
 const report=error=>{console.error('World renderer',error);send({type:'error'})}
 const noop=()=>{}
 const clamp=(n,min,max)=>Math.min(max,Math.max(n,min))
@@ -148,11 +188,14 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
       drawLayers.rebuild()
     }
     if(link.message)notice(link.message)
-    send({type:'link',id:link.id})
+    if(link.trigger==='native'&&trip)send({type:'link',id:link.id,request:endTrip()})
+    else send({type:'link',id:link.id})
   }
   function go(key){
     const available=links.filter(l=>l.trigger==='native'&&l.key===key&&!l.disabled)
-    fire(available.find(l=>conditions(l.when))||available[0])
+    const link=available.find(l=>conditions(l.when))
+    if(trip&&!link)return cancelTrip(true)
+    fire(link||available[0])
   }
   let view
   function world(v){
@@ -799,6 +842,8 @@ async function estate(){
   if(BS.scene.kind==='room'&&!await game.enterHouse(BS.scene.room,BS.fromRoom))throw Error('Room unavailable')
   if(BS.scene.kind==='ranch'&&!await game.enterRanch())throw Error('Ranch unavailable')
   await game.attachStudio(BS,{refresh:noop,hero:noop})
+  walkLeg=game.walkToMarket
+  stopLeg=game.stop
   const saved=BS.scene.interior?.pose
   if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
   if(layout&&!live.visiting&&!BS.scene.interior.sleeping)furnishingControls(game,layout)
@@ -832,6 +877,8 @@ async function market(){
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,
     actors:[],pets:[],note:noop,ui:document.body,panel:{get open(){return board.visible}},L:s=>s})
+  walkLeg=game.walkToNpc
+  stopLeg=game.stopGuide
   refresh=game.update
 }
 async function workshop(){
@@ -841,12 +888,16 @@ async function workshop(){
     shade:(ctx,width,height)=>paintSky(ctx,sunlight(),0,0,width,height,'#160f3563',true),
     routePlanner:use('estate/geometry.mjs').routePlanner,
     leave:()=>BS.link('market')})
+  walkLeg=game.walkToExit
+  stopLeg=game.stop
   refresh=game.update
 }
 async function tavern(){
   const {createLantern}=use('lantern.mjs')
   const game=await createLantern(canvas,{hero:BS.loadout.hero,floor:BS.scene.floor,
     change:noop,chime:noop,night:live.night,interact:()=>action('npc',{npcId:1})})
+  walkLeg=game.walkToNpc
+  stopLeg=game.stop
   refresh=game.update
 }
 async function boot(data){
@@ -866,6 +917,8 @@ addEventListener('message',event=>{
   const data=event.data
   if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
   if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='walk-npc'&&BS?.readyForPose)startTrip(data)
+  else if(data.type==='stop-walk'&&trip&&data.request===trip.request)cancelTrip()
   else if(data.type==='arrange')BS?.arrange?.(data)
   else if(data.type==='look'&&BS)void BS.dress(data)
   else if(data.type==='light'&&BS)sunClock.set(data.dayBlock,performance.now(),data.lightStep)

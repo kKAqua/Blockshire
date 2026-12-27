@@ -39,9 +39,29 @@ function source(name){
     s=patched(s,'const editing=()=>!!studio?.editing()','const editing=()=>s.hideControls||!!studio?.editing()')
     s=patched(s,'s.editing=editing()','s.editing=!!studio?.editing()')
     s=patched(s,'view=s.indoor?{...frame,','view=s.indoor?{...(hooks.roomView?.(frame,w,h)??frame),')
-    s=patched(s,'return {state,load,pause,dispose,','return {state,load,pause,stop,rebuild,dispose,')
+    // Each loaded estate handles just its next doorway. Use the same hit,
+    // collision planner and arrival callback as a tap on that doorway.
+    s=patched(s,'return {state,load,pause,dispose,',`function walkToMarket(){
+    if(!studio||blocked()||editing()||!s.actor||s.climbing||BS.visiting||BS.scene.interior?.sleeping)return false
+    stop()
+    // House rooms are numbered outwards from the entry hall. The treehouse
+    // study also has its own exterior door, so prefer that over the stairs.
+    const paths=s.indoor&&roomFor(s).paths
+    const hit=paths?paths.find(p=>p.to<0)||paths.find(p=>p.to<s.room):
+      s.ranch?ranches[s.region].exit:marketExit
+    if(!hit)return false
+    const key=s.indoor&&hit.to>=0?'room-'+hit.to:s.indoor||s.ranch?'return':'market'
+    if(!BS.scene.links?.some(l=>l.trigger==='native'&&l.key===key&&!l.disabled))return false
+    go(hit.at,hit)
+    if(arrival===hit)return true
+    // A partial path to a blocked exit must not advance the itinerary.
+    stop()
+    return false
+  }
+  return {state,load,pause,stop,rebuild,walkToMarket,dispose,`)
     s=patched(s,/  \/\/ The preview alone[\s\S]*?  const canVisit=/,'  const canVisit=')
-    s=patched(s,'if(canVisit()&&gateHit(s,p))',"if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}\n    if(canVisit()&&gateHit(s,p))")
+    s=patched(s,'  function pick(p){',"  const marketExit={kind:'market',at:{x:355,y:469}}\n  function pick(p){")
+    s=patched(s,'if(canVisit()&&gateHit(s,p))',"if(canVisit()&&x>=321&&x<=389&&y>445)return marketExit\n    if(canVisit()&&gateHit(s,p))")
     s=patched(s,'all.push(...entrances(s))',"all.push(...entrances(s),{kind:'market',at:{x:355,y:475}})")
     s=patched(s,'else if(canVisit()&&onTrail(s,a))',"else if(canVisit()&&a.y>460&&Math.abs(a.x-355)<27)studio.link('market')\n      else if(canVisit()&&onTrail(s,a))")
     s=patched(s,'  function previewAt', '  function setPosition')
@@ -150,6 +170,21 @@ function source(name){
     s=patched(s,'if(showHero)cast(state.hero', 'if(showHero)BS.follow(c,player,t,2*heroScale)\n    if(showHero)cast(state.hero')
   }
   if(name==='lantern.mjs'){
+    // Older Editor backgrounds use a separate scene for each tavern floor.
+    s=patched(s,"    if(what==='maid'&&hasMaid()", "    if(what==='exit'&&!floor&&dist(xy(),exitPoint)<4)return studio.link('market')\n    if(what==='maid'&&hasMaid()")
+    s=patched(s,'  function walkTo(pos){',`  const exitPoint=world(175,446)
+  function walkToNpc(id){
+    if(!studio||editing()||paused||(!floor&&id===1&&!hasMaid()))return false
+    endTour();stop()
+    action=floor?'stairs':id===1?'maid':'exit'
+    const target=floor?stairs[floor]:id===1?approach():exitPoint
+    route=path(valid,xy(),target)
+    if(dist(route.at(-1)||xy(),target)>2){stop();return false}
+    if(!route.length)use(action)
+    return true
+  }
+  function walkTo(pos){`)
+    s=patched(s,'    update,valid','    update,valid,walkToNpc,stop')
     s=patched(s,"    if(hasMaid()&&Math.abs(x-maid.x)",`    const self=BS.heroAt(x,y,actor.x,actor.y,pixel*heroScale)
     if(self&&actor.y>=maid.y)return 'self'
     if(hasMaid()&&Math.abs(x-maid.x)`)

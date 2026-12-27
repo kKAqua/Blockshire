@@ -61,6 +61,34 @@ export function withRiverWalk(source){
     if(id==='tailor'||id==='furnisher')return square.inspect(id)
     return openMerchant(id)
   }
+  // Keep following the current door, stairs or counter until its native
+  // arrival callback fires. A route that ends short must never open a shop.
+  let guide=null
+  function stopGuide(){
+    guide=null
+    stop()
+    rooms?.stop()
+  }
+  function guideStep(){
+    if(!guide||pending||path.length||rooms?.busy)return
+    const {id,blocked}=guide
+    if(rooms?.active){
+      const here=id===1&&rooms.id==='tavern'||id===2&&rooms.id==='forge'
+      if(!rooms.approach(rooms.upper?'stair':here?'merchant':'exit'))blocked()
+      return
+    }
+    const key=id===1?'inn':id===2?'smith':'seeds'
+    if(!spots[key]||locals.some(([name,p])=>name===key&&p.hidden))return blocked()
+    go(key)
+    if(guide&&!pending&&!rooms?.active)blocked()
+  }
+  function walkToNpc(id,blocked){
+    if(panel.open||editing()||![1,2,3].includes(id))return false
+    stopGuide()
+    guide={id,blocked}
+    guideStep()
+    return true
+  }
   const directRoom=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.exec(new URLSearchParams(BS.query).get('arrival'))
   const caption=id=>`)
   edit('  if(studio)await update()\n  else resize()',`  if(studio)await update()
@@ -82,6 +110,11 @@ export function withRiverWalk(source){
   // The solver can return a partial route if a draft obstructs the exit.
   // Never activate Farm at an arbitrary nearby point or through the gate leaf.
   edit('    path=roads.route(player.x,player.y,x,y)',`    path=roads.route(player.x,player.y,x,y)
+    if(['inn','forge','smith','seeds'].includes(id)){
+      const [u,v]=path.at(-1)||[player.x,player.y]
+      if(hypot(u-x,v-y)>1.2||river&&!river.clear(u,v,x,y)){path=[];return}
+      if(!path.length)player.face=spots[id][2]
+    }
     if(river&&id==='home'){
       const [u,v]=path.at(-1)||[player.x,player.y]
       if(hypot(u-x,v-y)>1){path=[];return}
@@ -128,5 +161,7 @@ export function withRiverWalk(source){
         if(smith&&!smith.hidden)speech(smith,active==='smith')
       }else speech({x:1770,y:540,size:55},active==='smith')`)
   edit('pin(points.river[0],points.river[1]-26','pin(spots.river[0],spots.river[1]-26')
+  edit('      if(rooms?.active)rooms.update(dt)', '      if(guide)guideStep()\n      if(rooms?.active)rooms.update(dt)')
+  edit('return {player,stop,go,swap,update,draw,valid:roads.can}', 'return {player,stop,go,swap,update,draw,walkToNpc,stopGuide,valid:roads.can}')
   return source.slice(0,a)+body+source.slice(b)
 }

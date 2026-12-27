@@ -158,12 +158,11 @@ export function renderErrands(host,ctx){
   const row=id=>rows.find(r=>r.collection===(id>=7000?'Items':'Farm')&&same(r.id,id))
   const name=id=>row(id)?.name||'Item #'+id
   const tasks=s.tasks.filter(t=>t.expiresDay>s.day).sort((a,b)=>Number(a.expiresDay-b.expiresDay))
-  const resident=npcFor(detail?.npcId??2)
   const fail=el(board,'p','','warn')
   fail.hidden=true
   fail.setAttribute('role','status')
 
-  function button(parent,text,run,secondary=false){
+  function button(parent,text,run,secondary=false,error='Check your wallet and refresh before trying again.'){
     const b=el(parent,'button',text,secondary?'secondary':'')
     b.type='button'
     b.onclick=async()=>{
@@ -174,11 +173,17 @@ export function renderErrands(host,ctx){
       try{await run()}
       catch{
         fail.hidden=false
-        fail.textContent='Check your wallet and refresh before trying again.'
+        fail.textContent=error
         fail.scrollIntoView?.({block:'nearest'})
       }finally{busy=false;b.disabled=false}
     }
     return b
+  }
+  function talk(parent,id){
+    const b=button(parent,'Talk',()=>{
+      if(!ctx.walkToNpc?.(Number(id)))throw Error('Route unavailable')
+    },true,'This route is unavailable. Try again when the path is clear.')
+    b.title='Walk to '+(npcFor(id)?.name||'the request counter')
   }
   function image(parent,id){
     const url=row(id)?.image
@@ -237,6 +242,8 @@ export function renderErrands(host,ctx){
     note(card,last,remaining===1n&&!ready)
     const buttons=box(card,'actions')
     if(active){
+      if(section==='tasks')talk(buttons,t.npcId)
+      if(ready&&section==='tasks')return note(card,'Ready to deliver. Talk to the resident to turn it in.')
       if(ready)button(buttons,'Deliver',()=>send({
         title:'Deliver to '+(npc?.name||'former resident'),
         summary:(t.water?'Watering complete. One watering payout per UTC day.':'Spend '+t.units+' × '+name(t.item)+'.')+
@@ -289,7 +296,7 @@ export function renderErrands(host,ctx){
       note(card,t.taken?(active?'In progress':'Completed today'):
         !t.reward?(t.water?'Watering':name(t.item))+' · '+(t.stockPause||'Requests paused.'):
         (t.water?'Water crops for '+t.units+(t.units===1n?' day':' days'):t.units+' × '+name(t.item))+' · '+money(t.reward))
-      button(box(card,'actions'),'Talk',()=>open('npc',{npcId:Number(npc.id),npcPage:'tasks'}),true)
+      talk(box(card,'actions'),npc.id)
     }
   }
 
@@ -359,21 +366,19 @@ export function renderErrands(host,ctx){
     return
   }
   if(section==='tasks')return taskList()
-  const npc=resident
-  if(!npc){
-    el(board,'p','This resident is away. You can still deliver accepted tasks.','muted')
-    button(box(board,'actions'),'My tasks',()=>open('tasks'))
-    return
-  }
-  const npcId=Number(npc.id)
-  const offer=s.offers.find(t=>t.npcId===npc.id&&t.day===s.day)
-  const accepted=tasks.filter(t=>t.npcId===npc.id)
-  const tools=s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))
+  if(section!=='npc'||detail?.npcId==null)return
+  const npcId=Number(detail.npcId)
+  const npc=npcFor(npcId)
+  // A retired resident disappears from the daily board. Their counter can
+  // still receive previously accepted requests, without offering services.
+  const offer=npc&&s.offers.find(t=>t.npcId===npc.id&&t.day===s.day)
+  const accepted=tasks.filter(t=>same(t.npcId,npcId))
+  const tools=npc&&s.tools.some(t=>vendors(s.npcs,t.id).includes(npc))
   const atWorkshop=detail?.site==='market'
-  const trade=bits(npc.actions,3)&&Number(npc.categories)!==0&&(!tools||atWorkshop)
-  const buyback=bits(npc.actions,2)&&bits(npc.categories,64)&&supportsAnimalBuyback(ctx.c)
-  const craft=bits(npc.actions,4)&&bits(npc.categories,0x500)
-  const kitchen=npcId===1&&ctx.c?.Monetary?.kitchen
+  const trade=npc&&bits(npc.actions,3)&&Number(npc.categories)!==0&&(!tools||atWorkshop)
+  const buyback=npc&&bits(npc.actions,2)&&bits(npc.categories,64)&&supportsAnimalBuyback(ctx.c)
+  const craft=npc&&bits(npc.actions,4)&&bits(npc.categories,0x500)
+  const kitchen=npc&&npcId===1&&ctx.c?.Monetary?.kitchen
   const routes=[]
   if(kitchen&&ctx.c.Village)routes.push(['menu','Menu'])
   if(kitchen&&s.beer&&bits(npc.actions,1)&&bits(npc.categories,128))routes.push(['brew','Brew'])
@@ -383,7 +388,7 @@ export function renderErrands(host,ctx){
   routes.push(['tasks','Tasks'])
   // Shop reads are deferred until the player visits that counter.
   const initial=routes.some(([key])=>key===detail?.npcPage)?detail.npcPage:routes[0][0]
-  const {panes}=panelTabs(board,routes,{label:npc.name,initial,onChange:key=>{
+  const {panes}=panelTabs(board,routes,{label:npc?.name||'Former resident',initial,onChange:key=>{
     if(detail)detail.npcPage=key
     return showService(key)
   }})
@@ -450,6 +455,7 @@ export function renderErrands(host,ctx){
   }
   const jobs=panes.tasks
   top(jobs)
+  if(!npc)note(jobs,'This resident is away. Only previously accepted tasks can be delivered here.')
   if(offer&&!accepted.some(t=>matches(t,offer))){
     el(jobs,'h3','Today’s request')
     request(jobs,offer,false)

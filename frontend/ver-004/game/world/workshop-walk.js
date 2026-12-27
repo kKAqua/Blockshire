@@ -149,5 +149,11 @@ globalThis.enterWorkshop=function({canvas,BS,people,drawGenesis,routePlanner,lea
   const update=()=>render(0)
   addEventListener('resize',update)
   update();requestAnimationFrame(frame)
-  return {update}
+  function walkToExit(){
+    if(leaving)return false
+    stop()
+    walk(exit)
+    return leaving||exiting&&path.length>0
+  }
+  return {update,stop,walkToExit}
 }

@@ -4491,6 +4491,7 @@ function createEstate(canvas,hooks={}){
     stop();Object.assign(s.actor,point);frame=null;paint(0)
     return true
   }
+  const marketExit={kind:'market',at:{x:355,y:469}}
   function pick(p){
     const {x,y}=p
     if(s.indoor)return pickPassage(s,p,view)
@@ -4503,7 +4504,7 @@ function createEstate(canvas,hooks={}){
       }
       return pickRanch(s,p)
     }
-    if(canVisit()&&x>=321&&x<=389&&y>445)return {kind:'market',at:{x:355,y:469}}
+    if(canVisit()&&x>=321&&x<=389&&y>445)return marketExit
     const gate=window.Crossing?.pick(s,p);if(gate)return gate
     if(canVisit()&&gateHit(s,p))return backGate(s)
     if(s.furnishings){
@@ -4763,7 +4764,24 @@ function createEstate(canvas,hooks={}){
     cancelAnimationFrame(raf);signaler.abort()
     canvas.style.cursor=''
   }
-  return {state,load,pause,stop,rebuild,dispose,setPosition,attachStudio,enterHouse:(index=0,from=null)=>switchRoom(true,index,from),exitHouse:()=>switchRoom(false),
+  function walkToMarket(){
+    if(!studio||blocked()||editing()||!s.actor||s.climbing||BS.visiting||BS.scene.interior?.sleeping)return false
+    stop()
+    // House rooms are numbered outwards from the entry hall. The treehouse
+    // study also has its own exterior door, so prefer that over the stairs.
+    const paths=s.indoor&&roomFor(s).paths
+    const hit=paths?paths.find(p=>p.to<0)||paths.find(p=>p.to<s.room):
+      s.ranch?ranches[s.region].exit:marketExit
+    if(!hit)return false
+    const key=s.indoor&&hit.to>=0?'room-'+hit.to:s.indoor||s.ranch?'return':'market'
+    if(!BS.scene.links?.some(l=>l.trigger==='native'&&l.key===key&&!l.disabled))return false
+    go(hit.at,hit)
+    if(arrival===hit)return true
+    // A partial path to a blocked exit must not advance the itinerary.
+    stop()
+    return false
+  }
+  return {state,load,pause,stop,rebuild,walkToMarket,dispose,setPosition,attachStudio,enterHouse:(index=0,from=null)=>switchRoom(true,index,from),exitHouse:()=>switchRoom(false),
     enterRanch:()=>visitRanch(true),exitRanch:()=>visitRanch(false),
     approachPen:i=>{
       const pen=s.ranch&&ranches[s.region].pens[i]
@@ -4957,6 +4975,34 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(id==='tailor'||id==='furnisher')return square.inspect(id)
     return openMerchant(id)
   }
+  // Keep following the current door, stairs or counter until its native
+  // arrival callback fires. A route that ends short must never open a shop.
+  let guide=null
+  function stopGuide(){
+    guide=null
+    stop()
+    rooms?.stop()
+  }
+  function guideStep(){
+    if(!guide||pending||path.length||rooms?.busy)return
+    const {id,blocked}=guide
+    if(rooms?.active){
+      const here=id===1&&rooms.id==='tavern'||id===2&&rooms.id==='forge'
+      if(!rooms.approach(rooms.upper?'stair':here?'merchant':'exit'))blocked()
+      return
+    }
+    const key=id===1?'inn':id===2?'smith':'seeds'
+    if(!spots[key]||locals.some(([name,p])=>name===key&&p.hidden))return blocked()
+    go(key)
+    if(guide&&!pending&&!rooms?.active)blocked()
+  }
+  function walkToNpc(id,blocked){
+    if(panel.open||editing()||![1,2,3].includes(id))return false
+    stopGuide()
+    guide={id,blocked}
+    guideStep()
+    return true
+  }
   const directRoom=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.exec(new URLSearchParams(BS.query).get('arrival'))
   const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
   const target=(x,y)=>square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))
@@ -5026,6 +5072,11 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   function start(x,y,id){
     stop()
     path=roads.route(player.x,player.y,x,y)
+    if(['inn','forge','smith','seeds'].includes(id)){
+      const [u,v]=path.at(-1)||[player.x,player.y]
+      if(hypot(u-x,v-y)>1.2||river&&!river.clear(u,v,x,y)){path=[];return}
+      if(!path.length)player.face=spots[id][2]
+    }
     if(river&&id==='home'){
       const [u,v]=path.at(-1)||[player.x,player.y]
       if(hypot(u-x,v-y)>1){path=[];return}
@@ -5279,6 +5330,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     const dt=min(.42,max(0,(now-prev)/1000))
     if(!panel.open&&dt>(rooms?.active||path.length||player.walk||stick||held.size ? .013 : .032)){
       prev=now;t+=dt
+      if(guide)guideStep()
       if(rooms?.active)rooms.update(dt)
       else if(!editing()){
         for(let remaining=dt;remaining>0&&!panel.open&&!rooms?.active;remaining-=1/45)advance(min(remaining,1/45))
@@ -5290,7 +5342,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   }
   if(!studio)draw()
   requestAnimationFrame(frame)
-  return {player,stop,go,swap,update,draw,valid:roads.can}
+  return {player,stop,go,swap,update,draw,walkToNpc,stopGuide,valid:roads.can}
 }
 
 return {createWalk}
@@ -5574,6 +5626,7 @@ async function createLantern(canvas,{hero,floor,change,chime,interact,night=fals
   }
   function use(what=nearby()){
     if(paused||editing()||!what)return
+    if(what==='exit'&&!floor&&dist(xy(),exitPoint)<4)return studio.link('market')
     if(what==='maid'&&hasMaid()&&dist(xy(),[maid.x,maid.y])<=27+8*maid.scale){
       stop()
       actor.face=Math.abs(maid.x-actor.x)>Math.abs(maid.y-actor.y)?(maid.x<actor.x?'left':'right'):(maid.y<actor.y?'back':'front')
@@ -5649,6 +5702,17 @@ async function createLantern(canvas,{hero,floor,change,chime,interact,night=fals
     if(dist([x,y],arrows[floor])<14||inside(stairAreas[floor],x,y))return 'stairs'
     if(floor&&dist([x,y],world(330,141))<72*unit)return 'window'
     return null
+  }
+  const exitPoint=world(175,446)
+  function walkToNpc(id){
+    if(!studio||editing()||paused||(!floor&&id===1&&!hasMaid()))return false
+    endTour();stop()
+    action=floor?'stairs':id===1?'maid':'exit'
+    const target=floor?stairs[floor]:id===1?approach():exitPoint
+    route=path(valid,xy(),target)
+    if(dist(route.at(-1)||xy(),target)>2){stop();return false}
+    if(!route.length)use(action)
+    return true
   }
   function walkTo(pos){
     action=hit(pos)
@@ -5778,7 +5842,7 @@ async function createLantern(canvas,{hero,floor,change,chime,interact,night=fals
   return {
     select(id){hero=id;render(0)},visit,paused:()=>paused,
     pause(value){paused=value;if(value){endTour();stop()}},
-    update,valid
+    update,valid,walkToNpc,stop
   }
 }
 
@@ -6128,56 +6192,64 @@ function makeFoliage(){
 
   // World map. The mountain pines, palm coast, beach and riparian fringe
   // are permanent. Follow the irregular lowland tree line on both banks.
+  // Deciduous stands on the expanded south map. Leave gaps for firs,
+  // fences, the new plains clearing, the market and the river banks.
   const atlas=[
-    [0,128,24,137,46,131,75,139,96,129,128,144,141,153,129,169,137,185,119,196,
-      101,193,92,207,69,217,56,236,41,239,39,259,21,274,0,267],
-    [168,170,192,156,212,172,241,169,258,187,245,203,223,210,202,206,188,215,
-      169,212,151,197],
-    [208,131,234,119,249,104,269,107,284,124,292,140,271,148,252,161,236,148,214,150],
-    [239,216,258,202,278,194,293,210,318,216,340,230,354,255,385,262,400,246,422,249,
-      446,236,468,243,482,228,497,226,522,239,548,251,573,244,597,258,594,276,
-      614,288,612,303,590,324,577,312,553,327,521,311,508,324,493,312,469,331,
-      446,327,420,341,400,326,380,334,362,317,332,330,315,314,292,312,270,291,
-      296,279,304,254,289,235,266,225],
-    [348,232,374,212,395,219,410,212,427,225,416,245,397,243,382,259,357,251],
-    [479,210,497,201,523,209,539,224,524,236,500,222,479,225],
-    [620,290,638,276,662,284,679,270,697,270,701,292,680,307,652,314,634,324,614,308],
-    [692,243,714,224,734,227,754,211,774,228,754,246,733,246,713,264,694,267],
-    [0,300,34,284,50,275,69,285,91,287,113,298,135,300,137,316,162,333,190,322,
-      207,333,223,315,245,320,271,308,291,325,314,324,330,341,365,334,385,351,
-      410,353,433,333,456,344,475,333,495,353,480,372,453,384,435,377,412,397,
-      387,412,367,408,354,426,332,433,315,416,294,423,274,408,254,421,230,413,
-      211,430,189,418,162,422,126,430,106,450,88,443,60,451,47,438,24,450,0,433],
-    [155,307,177,294,201,301,228,295,250,307,238,318,222,312,205,328,188,317,167,325],
-    [482,388,503,367,536,359,555,336,570,337,586,326,605,339,591,356,552,376,
-      524,381,507,412,480,411],
-    [0,458,27,451,48,462,66,450,89,462,103,478,94,497,64,502,51,522,32,509,0,519],
-    [0,536,28,518,50,530,77,519,105,536,131,554,140,578,118,594,103,586,84,596,
-      55,582,43,593,14,581,0,587],
-    [0,593,32,603,51,596,81,608,99,621,122,626,164,661,186,679,169,694,145,684,122,700,
-      97,680,68,685,51,671,22,687,0,676],
-    [0,710,26,684,51,681,78,699,102,691,124,712,150,698,174,706,192,684,222,694,257,688,
-      286,704,313,719,299,740,279,748,271,768,0,768],
-    [304,768,322,744,314,728,335,710,356,706,376,727,396,716,418,730,452,718,482,711,
-      508,699,535,702,546,723,576,713,593,724,615,711,649,718,675,701,701,709,714,740,
-      748,737,777,753,776,768],
-    [508,654,530,647,552,666,576,655,603,664,619,686,593,697,563,692,546,704,525,688,515,670],
-    [564,420,589,398,622,386,632,399,652,394,668,372,687,365,704,344,718,355,744,348,
-      766,361,787,356,800,374,795,397,818,407,816,428,790,439,767,427,739,452,718,442,
-      679,419,657,433,632,464,603,470,598,451,615,441,588,439],
-    [711,338,731,316,758,306,776,287,808,284,819,272,841,283,846,312,821,319,808,338,773,331,747,345],
-    [835,241,854,226,876,220,894,231,890,261,864,270,842,259],
-    [887,185,908,167,933,171,950,185,930,203,900,201],
-    [735,488,756,464,771,444,789,451,812,437,836,447,843,466,864,478,847,507,
-      816,511,792,525,770,518,744,524],
-    [576,576,608,557,648,564,683,556,714,556,743,538,773,542,800,530,818,549,
-      839,555,848,574,827,588,797,581,781,600,751,596,733,619,705,610,684,629,
-      651,622,630,607,601,610],
-    [698,638,719,627,741,631,763,609,788,618,792,645,765,656,729,658],
-    [858,570,874,547,895,555,911,576,888,589,868,584]
+    [0,110,47,95,85,115,120,98,187,122,213,114,246,135,232,159,192,156,163,177,
+      111,168,86,182,49,168,19,184,0,174],
+    [277,138,335,116,354,125,395,115,408,135,440,133,471,160,437,181,389,169,
+      365,196,342,183,314,195,289,179],
+    [493,160,524,137,558,150,573,183,553,218,508,220,493,206,469,194],
+    [0,197,55,188,104,204,137,193,174,214,207,193,247,200,272,176,293,203,
+      305,224,283,239,251,234,215,268,189,259,154,282,143,251,106,266,81,248,
+      53,270,15,261,0,278],
+    [335,225,362,196,384,214,434,193,472,215,502,202,532,231,565,220,593,234,621,213,
+      660,219,668,246,710,245,731,274,712,294,681,281,645,309,602,296,568,314,521,291,
+      490,302,447,270,398,289,363,269,336,270,308,254],
+    [0,300,44,287,75,308,116,283,138,292,152,325,138,343,95,337,73,363,32,337,0,360],
+    [193,292,237,267,258,278,286,256,322,282,352,279,389,301,419,286,457,308,
+      487,287,526,314,566,298,595,318,567,329,525,337,484,343,460,311,
+      386,311,355,335,305,348,283,370,230,382,208,358,172,368,159,343,179,314],
+    [0,392,35,365,77,386,115,355,174,377,201,360,229,397,249,437,276,452,
+      298,441,322,461,296,494,243,507,212,532,171,552,136,538,103,549,66,529,
+      34,552,0,527],
+    [0,571,52,546,83,566,133,554,166,574,201,544,247,557,282,529,302,550,286,588,
+      308,604,332,606,345,641,317,656,276,615,249,643,214,623,196,651,145,625,118,647,
+      70,631,42,655,0,636],
+    [504,391,564,381,598,361,642,341,659,368,627,392,566,414,538,404,509,414],
+    [751,338,789,328,819,363,854,372,861,401,829,416,789,403,782,378,743,354],
+    [673,245,719,239,766,255,814,260,851,278,832,292,796,282,751,294,702,280],
+    [775,419,799,416,817,429,794,458,771,449],
+    [0,675,53,670,84,647,139,666,168,650,213,665,242,656,271,673,304,648,335,660,
+      353,669,380,677,415,709,477,727,511,742,472,770,411,794,376,785,329,752,
+      280,758,263,774,225,742,175,735,139,752,109,790,75,778,30,800,0,775],
+    [592,777,612,750,654,762,702,750,749,770,735,791,680,787,637,820,599,814,
+      568,834,538,813,508,845,472,829,468,797,488,782,516,805,565,799],
+    [659,682,687,660,714,678,762,656,784,674,757,697,713,703,667,698],
+    [390,620,405,601,426,601,435,620,416,633,425,653,393,649],
+    [653,579,668,556,690,553,714,577,692,593,665,596],
+    [0,826,63,798,94,823,99,859,158,880,201,885,249,902,288,917,350,896,
+      383,894,408,879,445,842,510,861,543,843,587,867,617,845,644,865,686,851,
+      743,876,769,904,753,941,713,917,674,943,642,930,611,961,564,938,533,967,
+      486,941,444,957,395,934,363,961,313,942,267,963,223,931,181,952,140,921,
+      91,938,72,901,34,929,0,913],
+    [0,968,42,936,91,952,123,932,177,971,217,953,258,981,309,961,360,980,
+      402,965,451,978,489,954,534,985,602,977,657,1002,705,969,775,986,803,1024,0,1024],
+    [772,796,798,755,835,761,857,740,895,754,941,786,970,791,984,824,948,838,
+      939,873,895,852,853,884,799,857,751,876,723,838],
+    [788,954,773,910,801,876,839,893,866,879,921,900,976,886,1027,914,1075,884,
+      1130,918,1194,948,1168,994,1130,973,1078,1003,1035,969,1000,980,975,955,
+      933,995,887,972,847,993],
+    [930,382,975,357,1009,364,1048,346,1080,364,1116,341,1145,312,1175,317,
+      1194,350,1165,390,1138,384,1108,421,1079,411,1047,427,986,403,959,403],
+    [888,621,920,602,945,616,988,594,1033,609,1067,588,1098,604,1143,567,1175,575,
+      1198,586,1181,638,1143,651,1117,626,1089,659,1061,650,1040,673,990,638,
+      959,647,920,630],
+    [1105,498,1109,450,1148,413,1177,426,1207,470,1195,500,1168,495,1153,529,1128,538],
+    [1212,175,1252,146,1292,164,1288,190,1268,221,1230,217,1207,248,
+      1173,245,1148,277,1127,259,1150,211,1193,200]
   ]
-
-  const scenes={plaza:[1071,576,plaza],atlas:[1152,768,atlas]}
+  const scenes={plaza:[1071,576,plaza],atlas:[1536,1024,atlas]}
   const active=(kind,season)=>[0,2,3].includes(season)&&
     (kind==='tree'||kind==='firefly'||Object.hasOwn(layouts,kind)||Object.hasOwn(scenes,kind))
 
@@ -6318,7 +6390,47 @@ function makeFoliage(){
 const $=selector=>document.querySelector(selector)
 const canvas=$('#world'), channel='blockshire:world:3'
 const send=detail=>parent.postMessage({channel,...detail},location.origin)
-const action=(action,detail)=>send({type:'action',action,detail})
+// Only a native arrival can carry the current trip into another scene or
+// complete it. The parent decides which tab to show and owns all actions.
+let trip,walkLeg,stopLeg
+function endTrip(){
+  const request=trip?.request
+  trip=null
+  if(request){
+    stopLeg?.()
+    clearTimeout(noticeTimer)
+    $('#notice').hidden=true
+  }
+  return request
+}
+function cancelTrip(blocked=false){
+  const request=endTrip()
+  if(!request)return
+  send({type:'walk-ended',request})
+  if(blocked)notice('No clear path to this resident.')
+}
+function action(action,detail){
+  if(action==='npc'&&trip){
+    if(trip.npcId!==detail.npcId)return cancelTrip(true)
+    return send({type:'action',action,detail,request:endTrip()})
+  }
+  send({type:'action',action,detail})
+}
+function startTrip({npcId,request}){
+  if(!Number.isSafeInteger(request)||request<1||![1,2,3].includes(npcId))return
+  cancelTrip()
+  trip={npcId,request}
+  if(!walkLeg||live.visiting||BS.arranging||BS.scene.interior?.sleeping)return cancelTrip(true)
+  notice('Walking to '+['','Tavern Maid','Workshop','Produce Stall'][npcId]+' · Move to cancel')
+  if(!walkLeg(npcId,()=>cancelTrip(true)))cancelTrip(true)
+}
+addEventListener('pointerdown',()=>cancelTrip(),true)
+addEventListener('blur',()=>cancelTrip())
+addEventListener('keydown',e=>{
+  if(!trip||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyT','KeyB','KeyE','KeyG','Escape'].includes(e.code))return
+  cancelTrip()
+  if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation()}
+},true)
 const report=error=>{console.error('World renderer',error);send({type:'error'})}
 const noop=()=>{}
 const clamp=(n,min,max)=>Math.min(max,Math.max(n,min))
@@ -6463,11 +6575,14 @@ function buildScene({scene,gear,cast,art,arrival,fromRoom,flags,seen,state,plaza
       drawLayers.rebuild()
     }
     if(link.message)notice(link.message)
-    send({type:'link',id:link.id})
+    if(link.trigger==='native'&&trip)send({type:'link',id:link.id,request:endTrip()})
+    else send({type:'link',id:link.id})
   }
   function go(key){
     const available=links.filter(l=>l.trigger==='native'&&l.key===key&&!l.disabled)
-    fire(available.find(l=>conditions(l.when))||available[0])
+    const link=available.find(l=>conditions(l.when))
+    if(trip&&!link)return cancelTrip(true)
+    fire(link||available[0])
   }
   let view
   function world(v){
@@ -7114,6 +7229,8 @@ async function estate(){
   if(BS.scene.kind==='room'&&!await game.enterHouse(BS.scene.room,BS.fromRoom))throw Error('Room unavailable')
   if(BS.scene.kind==='ranch'&&!await game.enterRanch())throw Error('Ranch unavailable')
   await game.attachStudio(BS,{refresh:noop,hero:noop})
+  walkLeg=game.walkToMarket
+  stopLeg=game.stop
   const saved=BS.scene.interior?.pose
   if(saved&&game.state.actor)Object.assign(game.state.actor,{x:65.5+saved.x*470/512,y:saved.y*470/512})
   if(layout&&!live.visiting&&!BS.scene.interior.sleeping)furnishingControls(game,layout)
@@ -7147,6 +7264,8 @@ async function market(){
   }
   const game=await createWalk({scene:canvas,state,tip:id=>labels[id],open,
     actors:[],pets:[],note:noop,ui:document.body,panel:{get open(){return board.visible}},L:s=>s})
+  walkLeg=game.walkToNpc
+  stopLeg=game.stopGuide
   refresh=game.update
 }
 async function workshop(){
@@ -7156,12 +7275,16 @@ async function workshop(){
     shade:(ctx,width,height)=>paintSky(ctx,sunlight(),0,0,width,height,'#160f3563',true),
     routePlanner:use('estate/geometry.mjs').routePlanner,
     leave:()=>BS.link('market')})
+  walkLeg=game.walkToExit
+  stopLeg=game.stop
   refresh=game.update
 }
 async function tavern(){
   const {createLantern}=use('lantern.mjs')
   const game=await createLantern(canvas,{hero:BS.loadout.hero,floor:BS.scene.floor,
     change:noop,chime:noop,night:live.night,interact:()=>action('npc',{npcId:1})})
+  walkLeg=game.walkToNpc
+  stopLeg=game.stop
   refresh=game.update
 }
 async function boot(data){
@@ -7181,6 +7304,8 @@ addEventListener('message',event=>{
   const data=event.data
   if(parent===window||event.source!==parent||event.origin!==location.origin||data?.channel!==channel)return
   if(data.type==='boot'&&!BS)boot(data).catch(report)
+  else if(data.type==='walk-npc'&&BS?.readyForPose)startTrip(data)
+  else if(data.type==='stop-walk'&&trip&&data.request===trip.request)cancelTrip()
   else if(data.type==='arrange')BS?.arrange?.(data)
   else if(data.type==='look'&&BS)void BS.dress(data)
   else if(data.type==='light'&&BS)sunClock.set(data.dayBlock,performance.now(),data.lightStep)
