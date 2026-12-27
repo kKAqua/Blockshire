@@ -43,6 +43,8 @@ Ver. 005 采用 OpenZeppelin Contracts 5.4.0。
 
 以农场为例，目录为 `/ver-005/nft/Farms/`，两个个体分别读取 `metadata/0.json` 和 `metadata/4294967296.json`，同款可共用 `images/0.png`。物品类型的文件名使用 64 位小写十六进制编号。服务在请求时根据已确认的链上状态生成 JSON，图片目录指向 Studio 定稿素材，单件指定的图片优先。游戏或 Dashboard 的属性交易确认后，文件地址不变，无需另发修改 URI 的交易。服务不可用时仍可直接读取 Genesis 的 `metadataURI(collection, id)`。
 
+**005 合约测试示例。** 在农场 #4294967296 播种后，已用地块从 0 变为 1，JSON 地址保持不变。同款农场 #0 的 JSON 未受影响。此结果来自开发版测试，005 仍待部署。
+
 **004 RC7 的目录规则。** [区块 77,121,421 的交易](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4)为 Farm 的 55 个类型和 Items 的 7 个类型设置了外部 JSON 目录。类型文件名使用 64 位小写十六进制编号。角色保留内联 JSON。房屋、农场和宠物也保留内联模式，因为 004 的外部路径按款式或世代与品种生成，同款个体会指向同一文档。
 
 ---

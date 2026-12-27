@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · Ver. 004 逐件与批量管理 NFT 元数据
+
+- [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) 按集合和完整编号读取原始 JSON、图片、合约和保存路径。支持批量导出、更新外部 JSON、替换图片前缀和迁移完整集合。正式保存需仓库写入授权，单独保留的本地副本不发布。
+- 原路径内容更新不重复提交 URI。切换新目录先发布，再逐件核验，最后请求管理员签名。链上交易按钱包能力合并或逐笔确认。
+- Ver. 004 本次只更新管理台，未修改已部署合约。[中文白皮书](docs/MECHANICS.zh-CN.md#v005-metadata)和[英文白皮书](docs/MECHANICS.en.md#v005-metadata)同时说明 Ver. 005 开发中的固定地址模式。
+
 ## 2026-12-27 · Ver. 004 任务寻路
 
 - 在 Tasks 的今日委托或进行中任务点击 Talk，角色会走到酒馆女仆、工坊商人或农产品摊主面前，再打开对应的任务页。手动移动、点地面或按 Esc 可中断寻路。

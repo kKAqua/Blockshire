@@ -43,6 +43,8 @@ Publishing files requires GitHub Contents write access to this repository. With 
 
 Under `/ver-005/nft/Farms/`, two tokens fetch `metadata/0.json` and `metadata/4294967296.json` and can share `images/0.png`. ERC-1155 type filenames use 64 lowercase hexadecimal digits. The service builds each response from chain state on request, using the approved Studio artwork unless an individual override is present. After a game or Dashboard transaction changes traits, the URL stays stable. No separate URI transaction is needed. If the service is unavailable, the on-chain document is still available from Genesis through `metadataURI(collection, id)`.
 
+**Example from the 005 contract tests.** Farm #4294967296 gained one occupied plot after planting. Its URL remained unchanged. Farm #0 shared the design and its JSON stayed unchanged. These tests do not indicate a live 005 deployment.
+
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
 
 ---
