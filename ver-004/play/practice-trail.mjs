@@ -1,4 +1,4 @@
-import {connectTrail,realms as names} from './scout.mjs?v=1ac9799b443886eb'
+import {connectTrail,realms as names} from './scout.mjs?v=60e05b866b16ff07'
 
 // This ledger belongs to one lesson. Editor previews supply their own separate store.
 export function practiceRoutes(){

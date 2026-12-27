@@ -1,4 +1,4 @@
-import {foliage} from '../world/foliage.mjs?v=1ac9799b443886eb'
+import {foliage} from '../world/foliage.mjs?v=60e05b866b16ff07'
 
 // Individual crowns traced on the original Firefly Forest PNG. Leave the
 // low shrubs, ivy, berry bushes and riverbank outside the seasonal layer.

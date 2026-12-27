@@ -1,6 +1,6 @@
-import {size,elementary,oriented,tileBox,supports,sockets,footprint} from './furniture.mjs?v=1ac9799b443886eb'
-import {inside,placement} from './interior.mjs?v=1ac9799b443886eb'
-import {ROOM_PLANS,PORTALS} from './room-plans.mjs?v=1ac9799b443886eb'
+import {size,elementary,oriented,tileBox,supports,sockets,footprint} from './furniture.mjs?v=60e05b866b16ff07'
+import {inside,placement} from './interior.mjs?v=60e05b866b16ff07'
+import {ROOM_PLANS,PORTALS} from './room-plans.mjs?v=60e05b866b16ff07'
 
 // Room coordinates are never inferred from the size of a DOM element.
 // The three layers share a scene origin, even when the camera is zoomed.

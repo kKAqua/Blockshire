@@ -1,8 +1,8 @@
 import {Interface, ZeroAddress, getAddress, getCreateAddress, keccak256} from './ethers.min.js'
-import {villageAbi, vitalityArgs} from './fiscal.mjs?v=79cc90090156'
-import {validateCode} from './token-rc7.mjs?v=79cc90090156'
-import {prepareTransport} from './token-transport.mjs?v=79cc90090156'
-export {manifest as readVitalityRound} from './quest-rc7.mjs?v=79cc90090156'
+import {villageAbi, vitalityArgs} from './fiscal.mjs?v=f1938b596d85'
+import {validateCode} from './token-rc7.mjs?v=f1938b596d85'
+import {prepareTransport} from './token-transport.mjs?v=f1938b596d85'
+export {manifest as readVitalityRound} from './quest-rc7.mjs?v=f1938b596d85'
 
 const chainId=84532
 const abi=new Interface([

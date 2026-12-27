@@ -2,7 +2,7 @@ import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=ea11310cd0b9e09c'
+import {readPlot} from './rc7-field-refresh.mjs?v=175d10e65a6bf17a'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -20,24 +20,24 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=0471e37e00a40bf2'
+import {createArrival} from './chain-arrival.mjs?v=b4adae78364581dd'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=0ac7fa0f3fff243d'
-import {capability} from './rc7-batch.mjs?v=0f8b957b76b1d1d9'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=2ff6ed737ea5a228'
+import {capability} from './rc7-batch.mjs?v=af6f5606257084d1'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
-import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=3c8e4ae35d1d4068'
+import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=d481eb045c1c62a4'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=19886342462a85fa'
-import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=d13b8820b8db5771'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=96e62dc8c1119867'
+import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=b9bf24374a9dd87f'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=180476ce91e7deee'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=5429426fdab26d0b'
 import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
 import {showWish} from './plaza-wish.mjs?v=008d5ce981d7'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=tabs-5eed6bd719'
@@ -105,9 +105,9 @@ function travel(id,gate){
   if(world?.travel(id,gate))close()
   else {pendingPool=false;toast('This path is closed.')}
 }
-function farmActions(current,valid){
+function farmActions(current,valid,submit=send){
   if(!current?.state.farmRoster)return {}
-  const edit=(method,args,title,summary)=>valid()&&send({title,summary,
+  const edit=(method,args,title,summary)=>valid()&&submit({title,summary,
     steps:[{target:'FarmRoster',method,args:args.map(BigInt)}]})
   const release='Crops stay on their plots and grow at base speed. The house and pets detach. Animals return to your bag and keep aging. Completed produce is settled, unfinished cycles end, and unused feed returns to you.'
   return {
@@ -241,6 +241,8 @@ function open(section,detail={}){
   if(section==='pen'&&current?.state.playing&&current.state.ranch.pens[detail.pen]?.locked===false)
     ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:{pen:detail.pen}})
   if(section==='camp'&&current?.state.playing)ctx.refresh=()=>valid()&&refresh(false,undefined,{scope:'camp'})
+  if(section==='album'&&!session&&waitingWallet?.synced)
+    Object.assign(ctx,welcomeCollection(waitingWallet,valid))
   if(section==='release')page.onBack=()=>open('wish')
   if(section==='vitals'){
     if(!current?.state.playing||!current.state.vitals)return close()
@@ -811,13 +813,14 @@ function connectionError(entry,error){
   if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
   button(host,'Back',close,'secondary')
 }
-async function syncWelcome(ticket,renew=false){
+async function syncWelcome(ticket,renew=false,key,change){
   const {wallet}=ticket
   if(waitingWallet!==ticket)return false
   if(!renew)playLabel('Syncing farm…',true)
   // reload verifies the account and network at both ends of the read.
-  const s=renew?await wallet.reload():wallet.state
+  const s=renew?await wallet.reload(key,change):wallet.state
   if(waitingWallet!==ticket||ticket.stopped)return false
+  if(key!=null&&(!s.playing||s.farmRoster?.active!==key))throw Error('Check this farm and its assigned house.')
   const ready=equippedFarm(s)
   if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
   design=walletDesign(s)
@@ -839,7 +842,55 @@ async function syncWelcome(ticket,renew=false){
   ticket.scene=options
   ticket.ready=ready
   ticket.synced=Date.now()
+  if(change)wallet.applied?.(change)
+  if(dialog?.section==='album'&&panel.open){
+    const scroll=panel.scrollTop
+    open('album',dialog.detail)
+    panel.scrollTop=scroll
+  }
   return true
+}
+
+// The title may manage confirmed equipment without starting gameplay. Share
+// the existing review, validation, receipt and farm plans with the live game.
+function welcomeCollection(ticket,visible){
+  const {wallet}=ticket,{state}=wallet
+  const current=()=>waitingWallet===ticket&&!ticket.stopped
+  const valid=()=>current()&&visible()&&wallet.state===state
+  function report(text){
+    if(!current())return
+    if(!panel.open||dialog?.section!=='album')return toast(text)
+    let status=$('collectionStatus')
+    if(!status){
+      status=node($('body'),'p',null,'book-feedback')
+      status.id='collectionStatus'
+      status.setAttribute('role','status')
+      $('body').prepend(status)
+    }
+    status.textContent=text
+  }
+  const update=(key,change)=>syncWelcome(ticket,true,key,change)
+  async function manage(makePlan,key){
+    if(!valid())return
+    if(wallet.pending())return report('A wallet request is pending. Enter to check it before changing equipment.')
+    return ticket.manage(async()=>{
+      if(!valid())return
+      if(!makePlan)return update(key)
+      const plan=await makePlan()
+      if(!valid())return
+      if(await checkout(wallet,plan,update,current,report))report('Equipment updated.')
+    },report)
+  }
+  const submit=plan=>manage(()=>plan)
+  const {equipFarm,replaceFarm,houseFarm,lockedReason}=farmActions(wallet,valid,submit)
+  return {state,c:wallet.c,a:wallet.a,account:wallet.account,equipFarm,replaceFarm,houseFarm,lockedReason,send:submit,
+    selectFarmLabel:'Select farm',visitFarm:key=>manage(null,key),
+    perform:op=>manage(async()=>{
+      const step=await prepareStart(op,wallet.c,wallet.a,wallet.account)
+      const starter=characterStarter(state.journey,op.id)
+      return {title:op.heading,steps:[step],summary:op.summary+
+        (starter?' '+starter+'. First equip cancels open listings for this character.':'')}
+    })}
 }
 
 // Keep a verified frame available during a slow read, but only until its
@@ -872,8 +923,9 @@ function watchWelcome(ticket){
     busy=true
     recheck=false
     try{
-      if(age()>=renewAt){
-        if(!await syncWelcome(ticket,true))return
+      const change=ticket.wallet.changes?.()
+      if(age()>=renewAt||change){
+        if(!await syncWelcome(ticket,true,undefined,change))return
       }else await ticket.wallet.identity()
     }catch(error){
       if(waitingWallet===ticket&&!ticket.stopped){
@@ -890,6 +942,40 @@ function watchWelcome(ticket){
     if(document.hidden)return pause()
     if(recheck||age()>=expiresAt)hold()
     if(recheck||age()>=renewAt)void check()
+  }
+  // A renewal must not change the reviewed roster while the wallet is
+  // open. Keep Enter disabled until the verified frame has caught up.
+  ticket.manage=async(run,report)=>{
+    if(busy||!ticket.canEnter())return report('Syncing your farm. Try again in a moment.')
+    busy=true
+    clear()
+    playLabel('Updating farm…',true)
+    const before=ticket.wallet.state
+    let verified=false
+    try{
+      await ticket.wallet.identity()
+      verified=true
+      await run()
+    }catch(error){
+      if(waitingWallet!==ticket)return
+      if(review.open)review.close()
+      if(ticket.wallet.pending()?.sync){
+        recheck=true
+        return report('Confirmed. Updating your equipment…')
+      }
+      if(!verified||ticket.wallet.state!==before){
+        farmMemory.clear()
+        return connectionError(ticket.entry,error)
+      }
+      report(ticket.wallet.pending()?'Check your wallet activity. Enter to check the pending request.':message(error))
+    }finally{
+      busy=false
+      if(waitingWallet===ticket&&!ticket.stopped){
+        if(document.hidden)pause()
+        else if(recheck||age()>=renewAt){hold();void check()}
+        else schedule()
+      }
+    }
   }
   ticket.canEnter=()=>{
     // Timers may have been frozen by the mobile browser.
@@ -999,7 +1085,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=9692fb8a056d9669')
+    const {startPractice}=await import('./training.mjs?v=c5a519723d2ca078')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

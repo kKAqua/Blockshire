@@ -1,7 +1,7 @@
-import {collectionCopies,equipmentChoice} from './collection-equipment.mjs?v=1ac9799b443886eb'
-import {beerId,beerTraits} from './beer.mjs?v=1ac9799b443886eb'
-import {liveTraits} from './live-traits.mjs?v=1ac9799b443886eb'
-import {front} from './draw/markup.mjs?v=1ac9799b443886eb'
+import {collectionCopies,equipmentChoice} from './collection-equipment.mjs?v=60e05b866b16ff07'
+import {beerId,beerTraits} from './beer.mjs?v=60e05b866b16ff07'
+import {liveTraits} from './live-traits.mjs?v=60e05b866b16ff07'
+import {front} from './draw/markup.mjs?v=60e05b866b16ff07'
 
 const groups=[
   ['GenesisCharacters','Characters'], ['Houses','Houses'], ['Farms','Farms'],
@@ -75,7 +75,7 @@ const ruleFields=new Set([
 ].map(key=>key.toLowerCase()))
 const appearance=rows=>rows.filter(([key])=>!ruleFields.has(String(key).trim().toLowerCase()))
 const editorPet=(card,ctx)=>card.collection==='Wildlife'&&ctx?.editorMode===true&&!ctx.c
-const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=1ac9799b443886eb')
+const editorRules=()=>import('../../toolbox/pet-rules.mjs?v=60e05b866b16ff07')
 
 // Studio supplies the latest artwork traits. Complete them with the matching
 // published metadata, including gameplay attributes, even for locked entries.
@@ -130,14 +130,124 @@ export function albumCard(row){
     edition:row.character?'Gen '+row.character.generation+' '+row.category:undefined}
 }
 
+const home='Equipment'
+const tabs=[[home,home],...groups]
+const slots={GenesisCharacters:'Character',Farms:'Farm',Houses:'House',Wildlife:'Pet'}
+
+// Show individual copies here. Category pages below still count designs.
+// The roster links a farm to its own house, even when two farms look alike.
+function equipmentHome(host,ctx,rows,owned,panel){
+  const {state,practice,open,detail={}}=ctx
+  const roster=practice?ctx.practiceRoster:state?.farmRoster
+  if(!roster&&(practice||!state?.active)){
+    el(host,'p','book-hint',practice?'Start practice to choose your equipment.':
+      state?'Activate your account to manage equipment.':'Connect your wallet to see your equipment.')
+    const grid=el(host,'div','book-slots browse')
+    for(const [collection,title] of groups.filter(([key])=>slots[key])){
+      const row=rows.find(r=>r.collection===collection)
+      if(!row)continue
+      const link=button(grid,'book-slot',null,()=>open('album',{collection}))
+      const image=el(link,'img')
+      image.alt=''
+      image.src=row.image
+      el(link,'span','',title+' ›')
+    }
+    return
+  }
+
+  const copies=[]
+  for(const row of rows){
+    if(!slots[row.collection]||!practice&&!owned.has(row))continue
+    const card=albumCard(row)
+    for(const token of collectionCopies(card,ctx))copies.push({row,token})
+  }
+  const remaining=new Set(copies)
+  let focus
+  function tile(grid,item,collection,caption){
+    const label=slots[collection]
+    if(!item){
+      const link=button(grid,'book-slot empty',null,()=>open('album',{collection}))
+      el(link,'span','book-plus','+')
+      el(link,'span','','Choose '+label.toLowerCase())
+      return
+    }
+    remaining.delete(item)
+    const {row,token}=item,id=String(row.id),ref=collection+'-'+token
+    const link=button(grid,'book-slot',null,()=>open('album',{
+      collection,id,copy:token,fromHome:ref,scroll:panel?.scrollTop??0
+    }))
+    link.setAttribute('aria-label',[label,row.name,'#'+token,caption,'View details'].filter(Boolean).join(' · '))
+    const image=el(link,'img')
+    image.alt=''
+    image.src=row.image
+    const info=el(link,'span','book-slot-info')
+    el(info,'span','book-slot-kind',caption||label)
+    el(info,'strong','',row.name)
+    el(info,'span','book-serial','#'+token)
+    if(ref===detail.focus)focus=link
+  }
+  function active(grid,collection,token,caption){
+    const item=copies.find(c=>c.row.collection===collection&&String(c.token)===String(token))
+    tile(grid,item,collection,caption)
+  }
+  const heading=el(host,'div','book-section')
+  el(heading,'h3','',practice?'Practice equipment':'Equipped')
+  if(roster)el(heading,'span','',roster.equipped.length+' / '+roster.limit+' farms')
+  const grid=el(host,'div','book-slots equipped')
+  const character=practice?roster.character:state.journey?.draws?.find(d=>d.pool===0)?.equipped
+  active(grid,'GenesisCharacters',character)
+  const selected=roster?.active
+  function estate(parent,key){
+    const house=roster?.bindings?.find(b=>b.key===key)?.house
+    active(parent,'Farms',key,key!=null&&key===selected?'Selected farm':'Farm')
+    active(parent,'Houses',house,house!=null?'House · Farm #'+key:'House')
+  }
+  estate(grid,selected)
+  const others=roster?.equipped.filter(k=>k!==selected)??[]
+  if(others.length){
+    const extra=el(host,'div','book-slots equipped estates')
+    for(const key of others)estate(extra,key)
+  }
+  const ranch=state?.ranch
+  if(!practice&&ranch?.camp){
+    const pets=ranch.pets.filter(p=>p.active)
+    const line=el(host,'div','book-section')
+    el(line,'h3','','Pets')
+    el(line,'span','',pets.length+' / '+ranch.camp.slots+' slots')
+    const team=el(host,'div','book-slots equipped')
+    for(const pet of pets)active(team,'Wildlife',pet.id,pet.farmKey==null?'Pet':'Farm #'+pet.farmKey)
+    if(pets.length<ranch.camp.slots)tile(team,null,'Wildlife')
+  }
+  if(remaining.size){
+    const line=el(host,'div','book-section')
+    el(line,'h3','',practice?'Practice options':'In wallet')
+    el(line,'span','','Select an NFT to manage it')
+    const available=el(host,'div','book-slots')
+    for(const item of remaining)tile(available,item,item.row.collection)
+  }
+  if(focus){
+    if(panel)panel.scrollTop=detail.scroll??0
+    focus.focus({preventScroll:true})
+  }
+}
+
 function equipment(info,card,ctx,owned,label){
   if(!ctx||!owned&&!ctx.practice)return
   const tokens=collectionCopies(card,ctx)
   if(!tokens.length)return
   if(ctx.practice)label.textContent='Practice'
   const controls=el(info,'div','book-equipment')
-  let token=tokens.length===1?tokens[0]:tokens.find(id=>id===ctx.detail?.copy)
-  const choices={}
+  const selected=ctx.detail?.copy
+  // A transfer can leave exactly one other copy. Never retarget a choice.
+  if(selected!=null&&!tokens.includes(selected)){
+    el(controls,'span','','This copy is no longer available. Reopen the card to choose another.')
+    return
+  }
+  let token=selected??(tokens.length===1?tokens[0]:undefined)
+  if(ctx.detail)ctx.detail.copy=token
+  // Preserve explicit picks across a title renewal only for this copy.
+  const choices=ctx.detail?.choices??{}
+  if(ctx.detail)ctx.detail.choices=choices
   function picker(host,title,options,selected,change){
     const select=el(host,'select')
     select.setAttribute('aria-label',title)
@@ -160,7 +270,10 @@ function equipment(info,card,ctx,owned,label){
   const line=el(controls,'div','book-choice')
   function update(){
     line.replaceChildren()
-    if(token==null)return
+    if(token==null){
+      button(line,'book-equip','Equip now',null).disabled=true
+      return
+    }
     const choice=equipmentChoice(card,ctx,token,choices)
     if(choice.status)el(line,'span','',choice.status)
     for(const {key,prompt,options} of choice.fields??[]){
@@ -171,7 +284,10 @@ function equipment(info,card,ctx,owned,label){
         line.querySelectorAll?.('select')[choice.fields.findIndex(f=>f.key===key)]?.focus({preventScroll:true})
       })
     }
-    if(!choice.run)return
+    if(!choice.run){
+      if(choice.fields?.length)button(line,'book-equip','Equip now',null).disabled=true
+      return
+    }
     const action=button(line,'book-equip',choice.label,async()=>{
       if(!action.isConnected||action.disabled)return
       action.disabled=true
@@ -185,7 +301,8 @@ function equipment(info,card,ctx,owned,label){
 
 export function renderCardDetail(host,row,{onBack,owned,ctx}){
   const card=albumCard(row)
-  const back=button(host,'book-back','‹  Back to '+groups.find(([key])=>key===row.collection)[1],onBack)
+  const parent=ctx?.detail?.fromHome?home:groups.find(([key])=>key===row.collection)[1]
+  const back=button(host,'book-back','‹  Back to '+parent,onBack)
   const detail=el(host,'div','book-detail')
   // Same escaped, non-interactive card face as the Genesis Draw reveal.
   const art=el(detail,'div','book-front')
@@ -272,26 +389,30 @@ export function renderAlbum(host,ctx){
     if(art)rows.push({...art,id:String(id),name:state.journey.characterNames?.[id]||art.name,
       character:{...profile,id},metadata:undefined,visualTraits:[]})
   }
-  const [collection]=groups.find(([key])=>key===detail.collection)??groups[0]
+  const [collection]=tabs.find(([key])=>key===detail.collection)??tabs[0]
   const set=rows.filter(r=>r.collection===collection)
   const row=set.find(r=>String(r.id)===detail.id)
   const panel=host.closest('dialog')
   if(row){
-    const onBack=()=>open('album',{collection,focus:detail.id,scroll:detail.scroll})
+    const onBack=()=>open('album',{collection:detail.fromHome?home:collection,
+      focus:detail.fromHome||detail.id,scroll:detail.scroll})
     ctx.onBack?.(onBack)
     return renderCardDetail(host,row,{owned:albumOwns(row,state),onBack,ctx})
   }
   const owned=new Set(rows.filter(r=>albumOwns(r,state)))
   const top=el(host,'div','book-top')
-  const tabs=el(top,'nav','book-tabs')
-  tabs.setAttribute('aria-label','Collections')
-  for(const [key,title] of groups){
-    const tab=button(tabs,'book-tab',title,()=>open('album',{collection:key}))
+  const nav=el(top,'nav','book-tabs')
+  nav.setAttribute('aria-label','Collections')
+  for(const [key,title] of tabs){
+    const tab=button(nav,'book-tab',title,()=>open('album',{collection:key}))
     tab.setAttribute('aria-pressed',String(collection===key))
     if(key===detail.collection&&detail.focus==null)tab.focus({preventScroll:true})
   }
-  const score=el(top,'span','book-score',owned.size+' / '+rows.length)
-  score.setAttribute('aria-label',owned.size+' of '+rows.length+' designs owned')
+  if(!ctx.practice&&state?.active){
+    const score=el(top,'span','book-score',owned.size+' / '+rows.length)
+    score.setAttribute('aria-label',owned.size+' of '+rows.length+' designs owned')
+  }
+  if(collection===home)return equipmentHome(host,ctx,rows,owned,panel)
   const grid=el(host,'div','book-grid')
   let focus
   for(const asset of set){

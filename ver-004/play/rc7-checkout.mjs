@@ -1,8 +1,8 @@
 import {mealNames} from './tavern.mjs?v=3dbdbf28b02f0a67'
 import {presentOffer} from './rc7-admission.mjs?v=53d8a5661fdd'
-import {node,button,units} from './rc7-panels.mjs?v=19886342462a85fa'
+import {node,button,units} from './rc7-panels.mjs?v=96e62dc8c1119867'
 import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {paymentPlan} from './rc7-session.mjs?v=0ac7fa0f3fff243d'
+import {paymentPlan} from './rc7-session.mjs?v=2ff6ed737ea5a228'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',

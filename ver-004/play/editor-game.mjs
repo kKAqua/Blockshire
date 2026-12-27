@@ -1,40 +1,40 @@
-import {createMarketWeather} from './market-weather.mjs?v=1ac9799b443886eb'
-import {mountHotbar,walletStock} from './hotbar.mjs?v=1ac9799b443886eb'
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=1ac9799b443886eb'
-import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=1ac9799b443886eb'
-import {openSeedCart} from './seed-shop.mjs?v=1ac9799b443886eb'
-import {renderWardrobe} from './wardrobe.mjs?v=1ac9799b443886eb'
-import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=1ac9799b443886eb'
-import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=1ac9799b443886eb'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=1ac9799b443886eb'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=1ac9799b443886eb'
-import {readVitals} from './vitality.mjs?v=1ac9799b443886eb'
-import * as talents from '../ops/talents.mjs?v=1ac9799b443886eb'
+import {createMarketWeather} from './market-weather.mjs?v=60e05b866b16ff07'
+import {mountHotbar,walletStock} from './hotbar.mjs?v=60e05b866b16ff07'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=60e05b866b16ff07'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=60e05b866b16ff07'
+import {openSeedCart} from './seed-shop.mjs?v=60e05b866b16ff07'
+import {renderWardrobe} from './wardrobe.mjs?v=60e05b866b16ff07'
+import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=60e05b866b16ff07'
+import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=60e05b866b16ff07'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=60e05b866b16ff07'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=60e05b866b16ff07'
+import {readVitals} from './vitality.mjs?v=60e05b866b16ff07'
+import * as talents from '../ops/talents.mjs?v=60e05b866b16ff07'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=1ac9799b443886eb'
-import {title} from './title.mjs?v=1ac9799b443886eb'
-import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=1ac9799b443886eb'
-import {createArrival} from './arrival.mjs?v=1ac9799b443886eb'
-import {discover} from './connect.mjs?v=1ac9799b443886eb'
-import {readFailure} from './wallet-reads.mjs?v=1ac9799b443886eb'
-import {activity,renderJournal} from './journal.mjs?v=1ac9799b443886eb'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=7ea83adaa02e5683'
-import {capability} from './batch.mjs?v=1ac9799b443886eb'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=1ac9799b443886eb'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=1ac9799b443886eb'
-import {weatherIcon} from './forecast.mjs?v=1ac9799b443886eb'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=1ac9799b443886eb'
-import {scoutChanged} from './ranch.mjs?v=1ac9799b443886eb'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=1ac9799b443886eb'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=1ac9799b443886eb'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=1ac9799b443886eb'
-import {prepareStart} from '../ops/onboarding.mjs?v=1ac9799b443886eb'
-import {repeatOperation} from './repeat.mjs?v=1ac9799b443886eb'
+import {clockLabels,readClock} from './clock.mjs?v=60e05b866b16ff07'
+import {title} from './title.mjs?v=60e05b866b16ff07'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=60e05b866b16ff07'
+import {createArrival} from './arrival.mjs?v=60e05b866b16ff07'
+import {discover} from './connect.mjs?v=60e05b866b16ff07'
+import {readFailure} from './wallet-reads.mjs?v=60e05b866b16ff07'
+import {activity,renderJournal} from './journal.mjs?v=60e05b866b16ff07'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=1758d0609940bf49'
+import {capability} from './batch.mjs?v=60e05b866b16ff07'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=60e05b866b16ff07'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=60e05b866b16ff07'
+import {weatherIcon} from './forecast.mjs?v=60e05b866b16ff07'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=60e05b866b16ff07'
+import {scoutChanged} from './ranch.mjs?v=60e05b866b16ff07'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=60e05b866b16ff07'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=60e05b866b16ff07'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=60e05b866b16ff07'
+import {prepareStart} from '../ops/onboarding.mjs?v=60e05b866b16ff07'
+import {repeatOperation} from './repeat.mjs?v=60e05b866b16ff07'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=1ac9799b443886eb'
-import {showDiscard} from './discard.mjs?v=1ac9799b443886eb'
-import {showWish} from './plaza-wish.mjs?v=1ac9799b443886eb'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=1ac9799b443886eb'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=60e05b866b16ff07'
+import {showDiscard} from './discard.mjs?v=60e05b866b16ff07'
+import {showWish} from './plaza-wish.mjs?v=60e05b866b16ff07'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=60e05b866b16ff07'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -84,9 +84,9 @@ function travel(id,gate){
   if(world?.travel(id,gate))close()
   else {pendingPool=false;toast('This path is closed.')}
 }
-function farmActions(current,valid){
+function farmActions(current,valid,submit=send){
   if(!current?.state.farmRoster)return {}
-  const edit=(method,args,title,summary)=>valid()&&send({title,summary,
+  const edit=(method,args,title,summary)=>valid()&&submit({title,summary,
     steps:[{target:'FarmRoster',method,args:args.map(BigInt)}]})
   const release='Crops stay on their plots and grow at base speed. The house and pets detach. Animals return to your bag and keep aging. Completed produce is settled, unfinished cycles end, and unused feed returns to you.'
   return {
@@ -212,6 +212,8 @@ function open(section,detail={}){
       if(refreshing||submitting||review.open)throw Error('Game update in progress. Review the price again in a moment.')
     },
     send:plan=>valid()&&send(plan),perform,performMany}
+  if(section==='album'&&!session&&waitingWallet?.synced)
+    Object.assign(ctx,welcomeCollection(waitingWallet,valid))
   if(section==='release')page.onBack=()=>open('wish')
   if(section==='vitals'){
     if(!current?.state.playing||!current.state.vitals)return close()
@@ -664,13 +666,14 @@ function connectionError(entry,error){
   if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
   button(host,'Back',close,'secondary')
 }
-async function syncWelcome(ticket,renew=false){
+async function syncWelcome(ticket,renew=false,key,change){
   const {wallet}=ticket
   if(waitingWallet!==ticket)return false
   if(!renew)playLabel('Syncing farm…',true)
   // reload verifies the account and network at both ends of the read.
-  const s=renew?await wallet.reload():wallet.state
+  const s=renew?await wallet.reload(key,change):wallet.state
   if(waitingWallet!==ticket||ticket.stopped)return false
+  if(key!=null&&(!s.playing||s.farmRoster?.active!==key))throw Error('Check this farm and its assigned house.')
   const ready=equippedFarm(s)
   if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
   design=walletDesign(s)
@@ -691,7 +694,55 @@ async function syncWelcome(ticket,renew=false){
   ticket.scene=options
   ticket.ready=ready
   ticket.synced=Date.now()
+  if(change)wallet.applied?.(change)
+  if(dialog?.section==='album'&&panel.open){
+    const scroll=panel.scrollTop
+    open('album',dialog.detail)
+    panel.scrollTop=scroll
+  }
   return true
+}
+
+// The title may manage confirmed equipment without starting gameplay. Share
+// the existing review, validation, receipt and farm plans with the live game.
+function welcomeCollection(ticket,visible){
+  const {wallet}=ticket,{state}=wallet
+  const current=()=>waitingWallet===ticket&&!ticket.stopped
+  const valid=()=>current()&&visible()&&wallet.state===state
+  function report(text){
+    if(!current())return
+    if(!panel.open||dialog?.section!=='album')return toast(text)
+    let status=$('collectionStatus')
+    if(!status){
+      status=node($('body'),'p',null,'book-feedback')
+      status.id='collectionStatus'
+      status.setAttribute('role','status')
+      $('body').prepend(status)
+    }
+    status.textContent=text
+  }
+  const update=(key,change)=>syncWelcome(ticket,true,key,change)
+  async function manage(makePlan,key){
+    if(!valid())return
+    if(wallet.pending())return report('A wallet request is pending. Enter to check it before changing equipment.')
+    return ticket.manage(async()=>{
+      if(!valid())return
+      if(!makePlan)return update(key)
+      const plan=await makePlan()
+      if(!valid())return
+      if(await checkout(wallet,plan,update,current,report))report('Equipment updated.')
+    },report)
+  }
+  const submit=plan=>manage(()=>plan)
+  const {equipFarm,replaceFarm,houseFarm,lockedReason}=farmActions(wallet,valid,submit)
+  return {state,c:wallet.c,a:wallet.a,account:wallet.account,equipFarm,replaceFarm,houseFarm,lockedReason,send:submit,
+    selectFarmLabel:'Select farm',visitFarm:key=>manage(null,key),
+    perform:op=>manage(async()=>{
+      const step=await prepareStart(op,wallet.c,wallet.a,wallet.account)
+      const starter=characterStarter(state.journey,op.id)
+      return {title:op.heading,steps:[step],summary:op.summary+
+        (starter?' '+starter+'. First equip cancels open listings for this character.':'')}
+    })}
 }
 
 // Keep a verified frame available during a slow read, but only until its
@@ -724,8 +775,9 @@ function watchWelcome(ticket){
     busy=true
     recheck=false
     try{
-      if(age()>=renewAt){
-        if(!await syncWelcome(ticket,true))return
+      const change=ticket.wallet.changes?.()
+      if(age()>=renewAt||change){
+        if(!await syncWelcome(ticket,true,undefined,change))return
       }else await ticket.wallet.identity()
     }catch(error){
       if(waitingWallet===ticket&&!ticket.stopped){
@@ -742,6 +794,40 @@ function watchWelcome(ticket){
     if(document.hidden)return pause()
     if(recheck||age()>=expiresAt)hold()
     if(recheck||age()>=renewAt)void check()
+  }
+  // A renewal must not change the reviewed roster while the wallet is
+  // open. Keep Enter disabled until the verified frame has caught up.
+  ticket.manage=async(run,report)=>{
+    if(busy||!ticket.canEnter())return report('Syncing your farm. Try again in a moment.')
+    busy=true
+    clear()
+    playLabel('Updating farm…',true)
+    const before=ticket.wallet.state
+    let verified=false
+    try{
+      await ticket.wallet.identity()
+      verified=true
+      await run()
+    }catch(error){
+      if(waitingWallet!==ticket)return
+      if(review.open)review.close()
+      if(ticket.wallet.pending()?.sync){
+        recheck=true
+        return report('Confirmed. Updating your equipment…')
+      }
+      if(!verified||ticket.wallet.state!==before){
+        farmMemory.clear()
+        return connectionError(ticket.entry,error)
+      }
+      report(ticket.wallet.pending()?'Check your wallet activity. Enter to check the pending request.':message(error))
+    }finally{
+      busy=false
+      if(waitingWallet===ticket&&!ticket.stopped){
+        if(document.hidden)pause()
+        else if(recheck||age()>=renewAt){hold();void check()}
+        else schedule()
+      }
+    }
   }
   ticket.canEnter=()=>{
     // Timers may have been frozen by the mobile browser.
@@ -850,8 +936,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=1ac9799b443886eb')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=1ac9799b443886eb')).editorRoutes:undefined
+    const {startPractice}=await import('./editor-training.mjs?v=60e05b866b16ff07')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=60e05b866b16ff07')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -863,7 +949,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=1ac9799b443886eb')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=60e05b866b16ff07')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -1033,7 +1119,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=1ac9799b443886eb')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=60e05b866b16ff07')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
       }else if(direct)await enterPractice()

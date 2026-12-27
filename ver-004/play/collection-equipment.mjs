@@ -1,7 +1,7 @@
 // A card describes a design. Resolve the wallet's exact copies before offering
 // an action. Never use a template ID as an ERC-721 serial or a replacement.
-import {equipOp} from './draw/pools.mjs?v=1ac9799b443886eb'
-import {planCamp} from './ranch.mjs?v=1ac9799b443886eb'
+import {equipOp} from './draw/pools.mjs?v=60e05b866b16ff07'
+import {planCamp} from './ranch.mjs?v=60e05b866b16ff07'
 
 const design=token=>token%2**32
 const serial=token=>Number.isSafeInteger(token)&&token>=0
@@ -49,7 +49,7 @@ export function equipmentChoice(card,ctx,token,choices={}){
   const {equipped,bindings,active}=r
   const bound=key=>bindings.find(b=>b.key===key)?.house
   const visit=key=>key!==active&&state.playing!==false&&r.character!=null&&ctx.visitFarm?
-    equip(()=>ctx.visitFarm(key,'farm'),'Visit farm'):{}
+    equip(()=>ctx.visitFarm(key,'farm'),ctx.selectFarmLabel||'Visit farm'):{}
   // Do not default a house swap or an outgoing farm, even with one option.
   function select(key,prompt,options,then){
     const pick=options.find(o=>o.id===choices[key])
