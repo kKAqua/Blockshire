@@ -441,9 +441,13 @@ function starterChoice(current){
     return true
   }}
 }
-function showStarter(choice){
+function showStarter(choice,draws){
+  // An equipped player can still have an older reservation. The draw screen
+  // handles delivery and claiming. Never offer a draw from Wallet.
+  const claim=draws?.some(d=>d.state===3&&d.request>0n&&d.tokenId!=null)
+  const delivery=claim||draws?.some(d=>d.state===2&&d.request>0n)
   let host=$('starterKit')
-  if(!choice){host?.remove();return}
+  if(!choice&&!delivery){host?.remove();return}
   if(!host){
     host=document.createElement('div')
     host.id='starterKit'
@@ -454,6 +458,11 @@ function showStarter(choice){
     $('game').append(host)
   }
   host.replaceChildren()
+  if(delivery){
+    button(host,'Genesis draw',()=>setPacks(true),'wood')
+    node(host,'div',claim?'Pack ready to claim':'Check delivery').style.cssText='font-size:14px;margin-top:6px'
+    return
+  }
   const action=button(host,'Wardrobe',()=>open('wardrobe',{wardrobeTab:'characters'}),'wood')
   action.style.cssText='width:100%;min-height:33px;font-size:17px;padding:3px 12px;margin:0 0 8px'
   node(host,'div',choice.items).style.cssText='font-size:14px;line-height:1.35;color:#ffdf8d'
@@ -470,7 +479,7 @@ function render(){
   if(!s.playing)packs=false
   const inGame=s.playing&&!packs
   const starter=starterChoice(session)
-  showStarter(inGame?starter:null)
+  showStarter(inGame?starter:null,inGame&&!practiceOnly&&!s.journey.adminSupply?s.journey.draws:null)
   $('dock').hidden=!inGame
   if(inGame){
     // Choosing what to hold changes the local hand only. Checkout owns the

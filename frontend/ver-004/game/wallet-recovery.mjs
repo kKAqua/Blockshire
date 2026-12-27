@@ -119,3 +119,76 @@ export async function batchReceipt(read,receipt,blocks){
   requireRead(heightOf(found.blockNumber)===height&&equal(found.blockHash,blockHash)&&found.status==='0x1')
   return found
 }
+
+// The review screen must refer to precisely the request still on this device.
+// A different request (including an unknown-ID marker) needs its own review.
+export function sameRequest(a,b){
+  if(!a||!b||a.sync||b.sync)return false
+  if(a.hash)return word(a.hash)&&equal(a.hash,b.hash)&&
+    a.expected?.to===b.expected?.to&&a.expected?.digest===b.expected?.digest
+  return typeof a.id==='string'&&a.id.length>0&&a.id===b.id
+}
+
+// Wallets can encode the same quantity with leading zeroes or return one
+// receipt for the whole atomic group. Keep all RC7 inclusion checks.
+export function groupStatus(result){
+  if(!result||typeof result!=='object')return result
+  let entries=result.receipts
+  if(result.atomic===true&&entries?.transactionHash)entries=[entries]
+  if(Array.isArray(entries))entries=entries.map(r=>r&&quantity(r.status)===1n?{...r,status:'0x1'}:r)
+  const code=typeof result.status==='string'&&/^[1-6][0-9]{2}$/.test(result.status)?
+    Number(result.status):result.status
+  return {...result,chainId:quantity(result.chainId)===84532n?'0x14a34':result.chainId,status:code,receipts:entries}
+}
+
+const stopReview=(reason,message)=>{throw Object.assign(Error(message),{review:reason})}
+const activeRequest=()=>stopReview('pending','Your wallet still reports a pending request. Do not repeat it.')
+const conflict=()=>stopReview('conflict','Wallet details changed. Check the account and Base Sepolia.')
+
+// Manual reconciliation never returns a confirmation. The only source of
+// inventory is a full on-chain read, at or above every known inclusion block.
+export async function inspectRequest(provider,wallet,prior){
+  const proofs=new Map()
+  function include(r){
+    if(r?.blockNumber==null)return
+    const height=heightOf(r.blockNumber)
+    if(!word(r.blockHash)||proofs.has(height)&&!equal(proofs.get(height),r.blockHash))conflict()
+    proofs.set(height,r.blockHash)
+  }
+  if(prior.hash){
+    const [receipt,tx]=await Promise.all([
+      provider.send('eth_getTransactionReceipt',[prior.hash]),
+      provider.send('eth_getTransactionByHash',[prior.hash])])
+    if(receipt&&(!equal(receipt.transactionHash,prior.hash)||!receipt.blockNumber))conflict()
+    if(tx&&!equal(tx.hash,prior.hash))conflict()
+    if(tx&&(!tx.blockNumber||!tx.blockHash))activeRequest()
+    if(receipt&&tx&&heightOf(receipt.blockNumber)!==heightOf(tx.blockNumber))conflict()
+    include(receipt)
+    include(tx)
+    return proofs
+  }
+  requireRead(sameRequest(prior,prior))
+  let result,timer
+  try{
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Object.assign(Error('Group status timed out.'),{groupTimeout:true})),8000)
+    })
+    result=groupStatus(await Promise.race([
+      wallet.request({method:'wallet_getCallsStatus',params:[prior.id]}),timeout]))
+  }catch(e){
+    const code=Number(e?.data?.originalError?.code??e?.code)
+    if(readFailure(e)==='wallet')throw e
+    // Expired/unsupported IDs are not evidence of success or failure.
+    if(e?.groupTimeout||[5730,4200,-32601,-32602].includes(code)||
+       /unknown (?:bundle|calls?|request)|(?:bundle|calls?|request).{0,48}(?:not found|expired|unknown)|method (?:not found|not supported)/i.test(e?.message))return proofs
+    if(code===-32603&&!e?.data?.originalError&&/internal json-rpc error/i.test(e.message))return proofs
+    throw e
+  }finally{clearTimeout(timer)}
+  if(result==null)return proofs
+  if(typeof result!=='object'||Array.isArray(result)||(result.id!=null&&result.id!==prior.id)||
+     (result.chainId!=null&&result.chainId!=='0x14a34'))conflict()
+  const code=result.status
+  if(code>=100&&code<200||/^(?:pending|queued|submitted|processing)$/i.test(code))activeRequest()
+  if(Array.isArray(result.receipts))for(const r of result.receipts)include(r)
+  return proofs
+}

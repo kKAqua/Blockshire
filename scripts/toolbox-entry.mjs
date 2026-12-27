@@ -33,6 +33,13 @@ export function bindWalletEntry(wallet,client){
       c.state=next
 ${watch}
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true`,refresh+'\n'+watch)
+  const starter=/^function showStarter\([\s\S]*?^\}/gm
+  const prior=wallet.match(starter),next=client.match(starter)
+  const show=client.match(/^  showStarter\(inGame.*$/gm)
+  if(prior?.length!==1||next?.length!==1||show?.length!==1||!next[0].includes('setPacks(true)'))
+    throw Error('Review the Genesis draw link before release')
+  replace(prior[0],next[0])
+  replace('  showStarter(inGame?starter:null)',show[0])
   return bindConfirmation(wallet,client)
 }
 
@@ -74,7 +81,8 @@ export function bindConfirmation(wallet,client){
   submitting=true`)
   edit('refresh(true,key,change,source),()=>session===c,notice)',
     'refresh(true,key,change,source),()=>session===c,automatic?()=>{}:notice)')
-  edit(`      notice(prior?.sync?'Confirmed. Retrying the affected game data…':
+  const hasReview=wallet.includes('async function reviewRequest(')
+  if(!hasReview)edit(`      notice(prior?.sync?'Confirmed. Retrying the affected game data…':
         prior?.id||prior?.hash?'Still confirming automatically. No need to sign again.':message(e))`,
     `      // Never repeat a pending notice on the timer. A terminal error
       // or a transition to confirmed-but-stale inventory still matters.
@@ -84,24 +92,83 @@ export function bindConfirmation(wallet,client){
       }else if(!automatic)notice(e?.pending?
         'Still waiting. Check wallet activity. No need to sign again.':
         'Could not verify the last request. Check your wallet before trying again.')`)
-  edit('      retryConfirmation(c)\n      if(!panel.open)world?.focus()',
+  if(!hasReview)edit('      retryConfirmation(c)\n      if(!panel.open)world?.focus()',
     `      retryConfirmation(c)
       if(dialog?.section==='account')dialog.updateRequest?.()
       if(!automatic&&!panel.open)world?.focus()`)
-  edit("  if(section==='account'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)",
+  if(!hasReview)edit("  if(section==='account'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)",
     `  if(section==='account'&&current&&!practiceOnly){
     ctx.redraw=redrawChoice(current)
     ctx.onRequestChange=fn=>{page.updateRequest=fn}
   }`)
+  edit('    ctx.onRequestChange=fn=>{page.updateRequest=fn}',`    ctx.onRequestChange=fn=>{page.updateRequest=fn}
+    ctx.reviewRequest=prior=>valid()&&reviewRequest(current,prior)`)
+  edit('      if(change&&c.changes()===change)throw e','      if(change?.reviewed||change&&c.changes()===change)throw e')
+  edit('      if(notice)toast(notice)\n      waiting=Date.now()',`      if(notice)toast(notice)
+      waiting=Date.now()
+      if(change?.reviewed)return true`)
+  edit('let retryTimer,retryCount=0',`let retryTimer,retryCount=0,reviewQueued
+// Submit no game action here. If a receipt read is already running, finish it
+// first. The session checks the exact ID again before and after the snapshot.
+async function reviewRequest(c,prior){
+  if(c!==session||!prior||review.open||reviewQueued||c.reviewing)return
+  if(submitting){
+    notice('Finishing the current wallet check…')
+    await new Promise(resolve=>{reviewQueued={c,resolve}})
+  }
+  if(refreshing)await refreshing
+  if(c!==session||!c.pending()||submitting||review.open)return
+  clearTimeout(retryTimer)
+  c.reviewing=submitting=true
+  try{
+    await c.recoverRequest(prior,change=>refresh(true,undefined,change,null))
+    if(c!==session)return
+    if(prior.id)c.mode='unsupported'
+    if(dialog?.section==='account'&&panel.open)open('account')
+    showTrail()
+    notice(c.pending()?'Farm synced. Check the next request.':'Farm synced. Nothing resent. Check your inventory.')
+  }catch(e){
+    if(c===session)notice(e.review?e.message:'Could not complete the check. Review Wallet and try again.')
+  }finally{
+    c.reviewing=false
+    if(c===session){
+      submitting=false
+      retryConfirmation(c)
+      if(dialog?.section==='account')dialog.updateRequest?.()
+    }
+  }
+}`)
+  edit('  retryCount=0\n  showStarter(null)',`  retryCount=0
+  reviewQueued?.resolve()
+  reviewQueued=undefined
+  showStarter(null)`)
+  edit('      if(!automatic&&!panel.open)world?.focus()',`      if(reviewQueued?.c===c){
+        const queued=reviewQueued
+        reviewQueued=undefined
+        queued.resolve()
+      }
+      if(!automatic&&!panel.open)world?.focus()`)
+  edit("        'Still waiting. Check wallet activity. No need to sign again.':",`        'Check wallet activity. If finished, tap SEED → Recover game.':`)
+  edit("  if(submitting){notice('Checking your wallet and Base Sepolia. No need to sign again.');return false}",`  if(plan&&!automatic&&!review.open&&session.recoverRequest){
+    const previous=session.pending()
+    if(previous?.id||previous?.hash){
+      open('account')
+      notice('Check your wallet before continuing. Nothing sent.')
+      return false
+    }
+  }
+  if(submitting){notice('Checking your wallet and Base Sepolia. No need to sign again.');return false}`)
   return wallet
 }
 
-// Keep the release-specific wallet tabs. Only share the request details.
+// Share account navigation and wallet recovery. Keep the RC7-specific
+// redraw controls and equipment notice below the shared part of the panel.
 export function bindRequestDetails(wallet,client){
-  const details=/^    const requestBox=node\(wallet,[\s\S]*?^    ctx\.onRequestChange\?\.\(updateRequest\)$/gm
-  const original="    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())"
-  const block=client.match(details),before=wallet.match(details)??[original]
-  if(block?.length!==1||before.length!==1||wallet.split(before[0]).length!==2)
-    throw Error('Review RC7 wallet status before release')
-  return wallet.replace(before[0],()=>block[0])
+  const details=/^  if\(section==='account'\)\{[\s\S]*?(?=^        const box=node\(panes\.draw,'article'\))/gm
+  const source=client.match(details),before=wallet.match(details)
+  if(source?.length!==1||before?.length!==1||!source[0].includes('ctx.onRequestChange?.(updateRequest)')||
+     !source[0].includes("button(panes.draw,'Open Genesis packs'")||
+     !before[0].includes("const routes=[['wallet','Wallet']]"))
+    throw Error('Review RC7 account tabs before release')
+  return wallet.replace(before[0],()=>source[0])
 }

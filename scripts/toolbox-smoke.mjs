@@ -409,7 +409,8 @@ async function checkPendingHotbar(){
     const slots=game.match(/^    hotbar\?\?=mountHotbar\([\s\S]*?^    \}\)$/m)?.[0]
     const send=game.match(/^let retryTimer[\s\S]*?(?=^async function performMany)/m)?.[0]
     const recover=checkout.match(/^export async function checkout\([\s\S]*?^\}/m)?.[0]
-    assert.ok(slots&&send&&recover,'Check the deployed wallet entry')
+    const reconcile=(await read('rc7-session.mjs')).match(/^  async function recoverRequest\([\s\S]*?^  \}/m)?.[0]
+    assert.ok(slots&&send&&recover&&reconcile,'Check the deployed wallet entry')
     await page.route('**/chain-game.mjs?*',route=>route.fulfill({contentType:'text/javascript',body:`
       import {mountHotbar} from './hotbar.mjs'
       const $=id=>document.getElementById(id),panel=$('panel'),review=$('review')
@@ -431,6 +432,33 @@ async function checkPendingHotbar(){
       ${recover}
       ${send}
       window.checks=()=>({checks,writes,pending,notices,held:hotbar.heldItem()})
+      window.reviewGroup=async()=>{
+        const {reviewStored,pendingBatch,resumeBatch}=await import('./rc7-batch.mjs')
+        const {inspectRequest,sameRequest}=await import('./wallet-recovery.mjs')
+        const account='0x'+'ab'.repeat(20),id='expired-test-group',session={state:{blockTag:11}}
+        const pending=()=>pendingBatch(account),identity=async()=>{},provider={}
+        const check=(ok,reason)=>{if(!ok)throw Error(reason)}
+        let flight,dirty,status=100,applied=0
+        const wallet={async request({method}){
+          if(method==='eth_chainId')return '0x14a34'
+          if(method==='eth_accounts')return [account]
+          if(method!=='wallet_getCallsStatus'){writes++;throw Error('Unexpected wallet request')}
+          if(status===100)return {id,status,chainId:'0x14a34',atomic:true,version:'2.0.0'}
+          throw Object.assign(Error('Unknown bundle ID'),{code:5730})
+        }}
+        ${reconcile}
+        await resumeBatch(wallet,account,id,{timeoutMs:0}).catch(()=>{})
+        const prior=pending()
+        check(prior?.id===id,'Lost the original group')
+        const apply=async change=>{applied++;return change.full&&change.reviewed&&change.blockNumber===11}
+        await recoverRequest(prior,apply).catch(e=>check(e.review==='pending','Expected pending status'))
+        check(!applied&&pending()?.id===id,'Active group was cleared')
+        status=5730
+        await recoverRequest(prior,async()=>false).catch(()=>{})
+        check(pending()?.id===id,'Failed sync cleared a group')
+        await recoverRequest(prior,apply)
+        return {applied,pending:pending(),writes}
+      }
       void send()
     `}))
     await page.clock.install({time:new Date('2026-12-27T13:00:00Z')})
@@ -457,6 +485,8 @@ async function checkPendingHotbar(){
     assert.equal(done.held,3000)
     assert.equal(done.notices.length,2)
     console.log('Mobile wallet hotbar verified during and between receipt checks')
+    assert.deepEqual(await page.evaluate(()=>window.reviewGroup()),{applied:1,pending:null,writes:0})
+    console.log('Expired group recovery verified after full sync, without a wallet write')
   }finally{await phone.close()}
 }
 

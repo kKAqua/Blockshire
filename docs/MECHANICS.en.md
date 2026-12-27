@@ -152,11 +152,17 @@ When your first draw arrives during play, you can still reveal each card. The br
 
 In Ver. 004 RC7, tap a hotbar slot, press 1–9 or scroll to switch items on the farm. Tap the selected slot again to put the item away. This local choice requires no signature and consumes nothing. Once you close the review screen and other panels, you can switch items while the game waits for a receipt. If you used the last seed in a stack, your hands will be empty after the inventory update.
 
+**Wallet** shows connection, balance and transaction controls. Administrators manage draws and packs in **Admin**. Other players claim reserved Genesis packs on the draw screen. If you enter the farm with a delivery or claim outstanding, select **Genesis draw** at the top right to return to that screen. The shortcut disappears after delivery and collection.
+
 Tap your **SEED balance** to open **Wallet**. Match the transaction hash against your wallet activity, or check the original wallet for a grouped request. Select **Check previous request** for a manual check. If the wallet returned no request ID, verify that nothing is pending in the wallet before clearing the notice.
 
-The game gradually increases the time between checks. It pauses scheduled checks when the page is hidden and checks again when you return. Background checks never resubmit a transaction or repeat the same pop-up. New transactions stay blocked until the previous result is known and any confirmed changes have synced. Start your next action yourself once the update completes.
+The game gradually increases the time between checks. It pauses scheduled checks when the page is hidden and checks again when you return. Background checks never resubmit a transaction or repeat the same pop-up. Trying a new action while waiting opens the previous request for review. New transactions stay blocked while confirmed changes sync. Start your next action yourself once the update completes.
 
 If your wallet shows success before the game updates, the game checks the original request, hash, network and block through the same wallet. When transaction details are missing, the game can look for the exact hash in the block identified by the receipt. When a transaction has a block number but its receipt is missing, the game can look up the receipt in that block. A group still requires atomic success from the wallet and a match for every receipt. If the node cannot provide the evidence or the records disagree, the request stays unresolved.
+
+If your wallet shows a completed group but the ID has expired or the game is still waiting, check all actions in the original wallet. **Only if nothing is pending**, select **Wallet → Recover game → Nothing pending · Sync farm**. The game checks the request, account and network, reloads your full farm from the chain and verifies the blocks. It then archives just that local request. This does not mark it successful, cancel it or send anything. Check your balance and inventory before repeating an action. After manual group recovery, the current session uses separate confirmations. Single transactions also support manual recovery.
+
+An explicit pending status, a changed request, account or network, or a failed block check or sync prevents removal of the record.
 
 After confirmation, the game updates the affected data first. If this fails, the next check reloads the full farm and verifies the original block again. Recovery is read-only. A timeout never counts as confirmation.
 

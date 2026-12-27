@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {getHeader,readMined,fastRefresh,batchReceipt} from '../game/wallet-recovery.mjs'
+import {getHeader,readMined,fastRefresh,batchReceipt,groupStatus,inspectRequest,sameRequest} from '../game/wallet-recovery.mjs'
 import {walletReads} from '../game/wallet-reads.mjs'
 
 const hex=(pair,n=32)=>'0x'+pair.repeat(n)
@@ -146,4 +146,98 @@ test('a grouped read checks every hash, shares the block lookup and rejects part
   await assert.rejects(batchReceipt(read,{...second,transactionHash:hex('11')},cache))
   await assert.rejects(batchReceipt(read,{...second,blockHash:hex('22')},cache))
   await assert.rejects(batchReceipt(read,{...second,status:'0x0'},cache))
+})
+
+const prior={id:'wallet-group-01'}
+const groupResult={...prior,chainId:'0x14a34',status:200,version:'2.0.0',atomic:true}
+const checkGroup=result=>inspectRequest(null,{async request(request){
+  assert.deepEqual(request,{method:'wallet_getCallsStatus',params:[prior.id]})
+  if(result instanceof Error)throw result
+  return result
+}},prior)
+
+test('a single receipt for an atomic group is normalized without inventing missing evidence',()=>{
+  const raw={...groupResult,receipts:{...mined,status:'0x01'},chainId:'0x014A34',status:'200'}
+  assert.deepEqual(groupStatus(raw),{...groupResult,receipts:[mined]})
+  assert.equal(groupStatus({...raw,atomic:false}).atomic,false)
+  assert.equal(groupStatus({status:100}).receipts,undefined)
+  assert.equal(groupStatus({chainId:'0x1'}).chainId,'0x1')
+  assert.equal(raw.receipts.status,'0x01')
+})
+test('manual group review keeps all observed blocks for canonical farm reconciliation',async()=>{
+  for(const status of [200,600]){
+    const result={...groupResult,status,receipts:[mined,{...mined,blockNumber:'0x2b',blockHash:other}]}
+    assert.deepEqual(await checkGroup(result),new Map([[42,block.blockHash],[43,other]]))
+    await assert.rejects(checkGroup({...result,receipts:[mined,{...mined,blockHash:other}]}),{review:'conflict'})
+  }
+})
+test('an unavailable batch ID can start a user-reviewed resync, never a receipt or a write',async()=>{
+  for(const code of [5730,4200,-32601,-32602]){
+    assert.deepEqual(await checkGroup(Object.assign(Error('No calls status'),{code})),new Map())
+  }
+  for(const result of [null,groupResult,{status:'CONFIRMED'}])assert.deepEqual(await checkGroup(result),new Map())
+  for(const code of [4001,4100,4900,429]){
+    await assert.rejects(checkGroup(Object.assign(Error('No response'),{code})),{code})
+  }
+})
+test('a pending wallet response or conflicting account request cannot be dismissed',async()=>{
+  for(const status of [100,'100','PENDING','0x64',150]){
+    await assert.rejects(checkGroup({...groupResult,status}),{review:'pending'})
+  }
+  for(const patch of [{chainId:'0x1'},{id:'newer'}]){
+    await assert.rejects(checkGroup({...groupResult,...patch}),{review:'conflict'})
+  }
+  assert.equal(sameRequest(prior,{...prior}),true)
+  assert.equal(sameRequest(prior,{id:null}),false)
+  assert.equal(sameRequest(prior,{id:'other'}),false)
+  assert.equal(sameRequest({sync:true},{sync:true}),false)
+  assert.equal(sameRequest({hash},{hash,expected:{to,digest:other}}),false)
+  assert.equal(sameRequest({hash},{hash:other}),false)
+})
+test('manual single review distinguishes an unindexed hash from a known pending transaction',async()=>{
+  assert.deepEqual(await inspectRequest(wallet({receipt:null,indexed:null}),null,{hash}),new Map())
+  assert.deepEqual(await inspectRequest(wallet(),null,{hash}),new Map([[42,block.blockHash]]))
+  await assert.rejects(inspectRequest(wallet({receipt:null,indexed:{...tx,blockNumber:null,blockHash:null}}),null,{hash}),{review:'pending'})
+})
+
+test('Wallet has no draw actions, administrator delivery is limited to Admin',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('../game/panels.mjs',import.meta.url),'utf8')
+  const render=source.match(/^export async function renderPanel\([\s\S]*?^\}/m)[0].slice(7)
+  for(const admin of [true,false])for(const state of [0,1,2,3,4]){
+    const wallet={},draw={},actions=[]
+    let second
+    const ui={node:()=>({replaceChildren(){}}),units:String,
+      button(pane,label,run){actions.push({pane,label,run})},
+      panelTabs:(_,routes)=>{second=routes[1][1];return {panes:{wallet,draw}}}}
+    const panel=runInNewContext(render+';renderPanel',ui)
+    const journey={draws:[{state,pool:0,tokenId:0n,request:9n}],adminSupply:admin?[3]:null}
+    const openPacks=()=>{}
+    await panel(wallet,{section:'account',state:{active:true,playing:true,journey},pending:()=>null,openPacks})
+    assert.equal(second,admin?'Admin':undefined)
+    assert.deepEqual(actions.filter(a=>a.pane===wallet).map(a=>a.label),['Refresh','Disconnect from game'])
+    const pack=actions.find(a=>a.label==='Open Genesis packs')
+    if(admin&&[2,3].includes(state)){
+      assert.equal(pack.pane,draw)
+      assert.equal(pack.run,openPacks)
+    }else assert.equal(pack,undefined)
+  }
+})
+
+test('a playable account can return to the draw screen only for an outstanding pack',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {runInNewContext}=await import('node:vm')
+  const source=readFileSync(new URL('../game/game.mjs',import.meta.url),'utf8')
+  const fn=source.match(/^function showStarter\([\s\S]*?^\}/m)[0]
+  for(const state of [0,1,2,3,4]){
+    let next,opened,removed
+    const host={replaceChildren(){},remove(){removed=true}}
+    const show=runInNewContext(fn+';showStarter',{$:()=>host,node:()=>({style:{}}),
+      setPacks:value=>{opened=value},button:(_,label,run)=>{assert.equal(label,'Genesis draw');next=run}})
+    show(null,[{state,request:8n,tokenId:0n}])
+    assert.equal(opened,undefined)
+    if(state===2||state===3){next();assert.equal(opened,true)}
+    else {assert.equal(removed,true);assert.equal(next,undefined)}
+  }
 })

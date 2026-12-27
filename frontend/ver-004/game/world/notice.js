@@ -3,8 +3,9 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
-      version:'004',date:'2026-12-27',title:'Switch tools while you wait',
+      version:'004',date:'2026-12-27',title:'Recover a wallet request',
       notes:[
+        'Wallet finished but still waiting? Tap SEED, then Recover game. Check that nothing is pending before syncing your farm. Nothing is resent.',
         'Close the panel and tap a tool or seed in your hotbar while your last action confirms.',
         'Tap your SEED balance to check the previous request. The game checks in the background without repeating the same message.',
         'If an inventory update fails after confirmation, the game reloads your farm and checks the original block again.'

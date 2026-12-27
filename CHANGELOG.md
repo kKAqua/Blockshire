@@ -2,6 +2,13 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · Ver. 004 RC7 组合请求恢复
+
+- Wallet 移除开包入口。管理员在 Admin 操作，普通玩家在抽卡页补领。已进农场且仍有待交付或待补领卡包时，可点 Genesis draw 返回抽卡页。
+- 兼容整组操作只返回一张回执的钱包。修复钱包已完成、旧组合编号却一直拦住后续操作的问题。
+- 点顶部 **SEED 余额 → Wallet → Recover game**。确认原钱包没有待处理交易后，点 **Nothing pending · Sync farm**。完整同步并核对区块后，仅归档当前请求，不重发。本次连接改用逐笔确认。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v004-confirmation) · [English](docs/MECHANICS.en.md#v004-confirmation)
+
 ## 2026-12-27 · Ver. 004 RC7 恢复已上链的操作
 
 - 钱包已确认但交易详情或回执暂时缺失时，尝试通过原钱包从对应区块查回，按原交易哈希核对。兼容部分手机钱包省略手续费或签名字段的情况。组合请求仍需每笔都能验证。
