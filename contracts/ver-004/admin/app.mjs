@@ -348,7 +348,7 @@ function render() {
   if (page === 'metadata') {
     const focus = tokenFocus
     tokenFocus = null
-    mountTokens(document.getElementById('token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,
+    mountTokens($('#token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,
       onEdit:(kind,row)=>kind==='base'?uri(row.collection):imageUri(row.source,row.id)}).catch(e=>notify(e.message))
   }
 }
