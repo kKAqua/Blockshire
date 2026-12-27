@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {startPractice} from '../game/training.mjs'
+import {registerHooks} from 'node:module'
+
+// The dashboard build normally places these imports next to game/. Test the
+// source tree before that build, using the same rules and installed package.
+const contracts=new URL('../../../contracts/ver-004/',import.meta.url)
+const hook=registerHooks({
+  resolve(name,context,next){
+    if(name==='../economy-data.mjs'||name==='../talents.mjs'){
+      return next(new URL('scripts/'+name.slice(3),contracts).href,context)
+    }
+    if(name==='../ethers.min.js'){
+      return next('ethers',{...context,parentURL:new URL('package.json',contracts).href})
+    }
+    return next(name,context)
+  }
+})
+const {startPractice}=await import('../game/training.mjs').finally(()=>hook.deregister())
 
 // Drive the actual practice panels and hotbar without a wallet or browser.
 class Element extends EventTarget {
