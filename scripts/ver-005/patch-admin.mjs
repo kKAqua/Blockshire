@@ -40,7 +40,7 @@ export function patchAdmin(root) {
     ["function render() {\n  const round",
      "function render() {\n  closeTokens()\n  const round"],
     ["  if (page === 'wardrobe') run(paintWardrobe)",
-     "  if (page === 'wardrobe') run(paintWardrobe)\n  if (page === 'metadata') {\n    const focus = tokenFocus\n    tokenFocus = null\n    mountTokens(document.getElementById('token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,\n      onEdit:(kind,row)=>kind==='base'?uri(row.collection):imageUri(row.source,row.id)}).catch(e=>notify(e.message))\n  }"],
+     "  if (page === 'wardrobe') run(paintWardrobe)\n  if (page === 'metadata') {\n    const focus = tokenFocus\n    tokenFocus = null\n    mountTokens($('#token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,\n      onEdit:(kind,row)=>kind==='base'?uri(row.collection):imageUri(row.source,row.id)}).catch(e=>notify(e.message))\n  }"],
     ["metadata:'元数据与导出'",
      "metadata:'逐件元数据与导出'"],
     ["sel('viewMode',Object.entries(hubViews),page,'aria-label=\"资产视图\"')+'</div>'",
