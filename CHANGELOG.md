@@ -8,6 +8,7 @@
 - 九个 NFT 集合统一通过 ERC-721 的 `tokenURI(完整编号)` 或 ERC-1155 的 `uri(类型编号)` 直接返回链上 Base64 JSON。旧接口 `setMetadataBaseURI` 不再接受非空目录。Dashboard 核对内联 JSON 和图片，角色不能被外部图片覆盖。支持换图的其他集合仅接受项目 Pages 下的 PNG 或清空覆盖值。
 - 13 位创世角色共用一次性安装的 Studio 图包。合约根据当前穿戴、发型、发色和瞳色生成内嵌 SVG。Zero #10 使用 005 机巧族骨架，保留固定面部设置。普通换装只签一笔交易，支付网络 Gas，不收 SEED。ERC-4906 事件提示外部服务刷新，实际显示仍可能延迟。
 - 其他资产在 JSON 的 `image` 中提供 GitHub Pages PNG 地址。农场和房屋按款式、物品按类型、活体动物按领养券取图。宠物按完整个体编号发布 PNG，随附的 GitHub Actions 模板启用后根据已最终确认的链上记录绘制物种、毛色和闪光变异。图片发布与属性生效时间可能不同。
+- 自动化核对活体动物拒绝外部 JSON 目录后仍返回原始个体数据。测试分别记录图包安装、角色 #0 换装和只读查询的执行 Gas，便于区分部署成本与玩家费用。
 - [中文白皮书](docs/MECHANICS.zh-CN.md#v005-metadata) · [English whitepaper](docs/MECHANICS.en.md#v005-metadata) · [部署与核对](docs/ver-005/METADATA.zh-CN.md)
 
 ## 2026-12-27 · Ver. 005 角色配装与图片（历史方案，外部图址已由链上 SVG 取代）

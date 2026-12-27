@@ -92,9 +92,10 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
         _erc721(policy.animalNFT(), id, ALICE);
         address animal = address(policy.animalNFT());
         string memory data = policy.animalNFT().tokenURI(id);
+        vm.expectRevert();
         game.setMetadataBaseURI(animal, "https://example.org/Livestock/");
-        assert(keccak256(bytes(policy.animalNFT().tokenURI(id))) ==
-            keccak256(bytes("https://example.org/Livestock/1.json")));
+        assert(!game.metadataDirectory(animal));
+        assert(keccak256(bytes(policy.animalNFT().tokenURI(id))) == keccak256(bytes(data)));
         assert(keccak256(bytes(policy.animalNFT().metadataJSON(id))) == keccak256(bytes(data)));
         vm.expectRevert();
         AnimalNFT(animal).metadataChanged(type(uint256).max);

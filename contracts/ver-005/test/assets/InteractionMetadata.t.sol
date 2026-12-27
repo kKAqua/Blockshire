@@ -252,6 +252,8 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
 contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
     Furniture private room;
     Apparel private closet;
+    uint256 private setupGas;
+    event log_named_uint(string key, uint256 value);
 
     function _beforeOpen() internal override {
         _configureRound(1);
@@ -265,7 +267,9 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         vm.stopPrank();
         vm.expectRevert();
         closet.installPortraits(hex"00");
+        uint256 gasBefore = gasleft();
         closet.installPortraits(packed);
+        setupGas = gasBefore - gasleft();
         require(closet.portraits().ready());
         game.bindWishingPool(pool);
         require(game.characters().wardrobe() == address(closet));
@@ -301,6 +305,30 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         _label(changed, "Eye Color", look.iris == 3 ? "Sapphire" : "Olive");
         require(!_equal(_image(initial), _image(changed)), "iris did not change portrait");
         vm.stopPrank();
+    }
+
+    // Execution only, excluding transaction base cost, calldata and rollup data fees.
+    // The inventory reads here may be warm. This is a regression sample, not a wallet quote.
+    function testPortraitReadAndSaveCosts() public {
+        _draw(ALICE, Genesis.Category.Character, 0);
+        _draw(ALICE, Genesis.Category.House, 0);
+        closet.mint(ALICE, 2, 1);
+        vm.startPrank(ALICE);
+        Apparel.Look memory look = closet.look(0);
+        look.outfit = 2;
+        uint256 version = closet.revision(0);
+        uint256 beforeSave = gasleft();
+        closet.save(0, look, version);
+        uint256 saved = beforeSave - gasleft();
+        uint256 beforeRead = gasleft();
+        string memory data = game.characters().tokenURI(0);
+        uint256 read = beforeRead - gasleft();
+        vm.stopPrank();
+        require(bytes(data).length > 0 && closet.look(0).outfit == 2);
+        emit log_named_uint("Studio atlas installation (execution gas)", setupGas);
+        emit log_named_uint("Farmer to Overalls (execution gas)", saved);
+        emit log_named_uint("Character tokenURI (read gas)", read);
+        emit log_named_uint("Character tokenURI (bytes)", bytes(data).length);
     }
 
     function testStudioFramesMatchInstalledRenderer() public {

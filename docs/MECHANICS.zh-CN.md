@@ -93,6 +93,8 @@
 
 [OpenSea 的元数据说明](https://docs.opensea.io/docs/metadata-storage)介绍了链上 JSON，[图片说明](https://docs.opensea.io/docs/media-and-traits)说明平台会将 SVG 缓存为 PNG，[更新说明](https://docs.opensea.io/docs/updating-metadata)列出刷新事件。OpenSea [已停止支持测试网](https://support.opensea.io/en/articles/11833955-farewell-testnets)。Base Sepolia 可核对合约输出、事件和图片，但无法据此验证 OpenSea 的实际展示。005 尚无钱包或市场的实网展示验证。
 
+**如何看 Gas 测试。** 005 测试把一次性图包安装、角色 #0 从农夫装换成背带裤、读取换装后的 `tokenURI(0)` 分别计量。测试中的部分数据已在同一笔调用中读过，且未计交易基础费、输入数据和 Base 的网络数据费。玩家不会为外部平台读取图片付费。实际换装费用以钱包估算和交易回执为准。
+
 **在 Dashboard 核对。** 选择本轮合约和完整编号，核对区块、原始 URI、解码后的 JSON 和图片。交易已确认但图片未加载时，只重试读取。Dashboard 无法清除第三方缓存。查询和图片均公开可读。RPC 节点可以看到集合和编号，下载外部 PNG 时客户端或索引器会向 Pages 请求图片。农场 JSON 保存已占用地块上次写入的补水时刻和浇水标记。当前是否需要浇水、天气和体力从游戏接口读取。
 
 **权限。** 角色图片由链上造型决定，管理员不能用外部图片覆盖。Genesis 所有者可用 `setImageURI` 为房屋、农场、宠物、农牧物品和工具指定本项目 Pages 下的 PNG，或清空覆盖值以恢复默认图。换图需管理员交易，不改变游戏属性。服装、家具和活体动物没有独立覆盖入口。更换领养券图片会影响对应动物。`setBaseURI` 只影响可选外链字段 `external_url`。旧接口 `setMetadataBaseURI` 拒绝非空目录，无法把元数据切到站外 JSON。
