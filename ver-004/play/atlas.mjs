@@ -1,5 +1,5 @@
-import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=eac1cb0283659b62'
-import {foliage} from './world/foliage.mjs?v=eac1cb0283659b62'
+import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=5bdc1557b8e06711'
+import {foliage} from './world/foliage.mjs?v=5bdc1557b8e06711'
 
 // One north-up coordinate system for the illustration, routes and hit testing.
 // A landmark names a place, never an NFT to equip or a contractual action.

@@ -2,14 +2,8 @@ import {readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 
 const check=ok=>{if(!ok)throw Error('Unable to verify this farm update.')}
-export async function readPlot(c,account,i,at){
-  const [bed,mature]=await c.Homestead.inspect(account,i,at)
-  const {duration,progress}=bed.clock
-  check(duration>=0n&&progress>=0n&&progress<=duration*10000n&&bed.crop>=0n&&bed.crop<16n)
-  return {used:duration>0n,crop:Number(bed.crop),mature,dead:bed.dead||bed.weatherDead,
-    plantedAt:bed.plantedAt,watered:bed.watered,hydratedAt:bed.hydratedAt,waterCost:bed.waterCost,
-    percent:duration?Number(progress*100n/(duration*10000n)):0}
-}
+import {readPlot} from './soil.mjs?v=575485d2cffb4835'
+export {readPlot}
 
 // Build one pinned ERC-1155 read per contract, including tools. Keep the
 // common single-token action on balanceOf and validate before publishing.

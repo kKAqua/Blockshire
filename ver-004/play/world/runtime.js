@@ -6883,16 +6883,41 @@ function drawBedTag(c,x,y,b,t,i){
       for(let i=0;i<5;i++)dot(ink,i-1,2-i,2,2)
     }
   }else{
+    // Centre the two rows and their badges inside the planting diamond.
+    const soil=b.soil
+    if(soil)c.translate((soil.safe?4:0)+(soil.damaged?2:0),-6)
     const grown=clamp(Math.floor(b.percent*18/100),0,17)
     dot(ink,-10,-2,20,5)
     dot('#69514d',-9,-1,18,3)
     dot('#539049',-9,-1,grown,3)
     dot('#d3ff78',-9,-1,grown,2)
+    if(soil){
+      const level=clamp(Math.ceil(soil.percent*18/100),0,18)
+      const critical=soil.low&&soil.percent<=10
+      dot(ink,-10,3,20,4)
+      dot(critical?'#8b3930':'#314255',-9,3,18,3)
+      dot(critical?'#dc4828':soil.low?'#db8426':'#197ac0',-9,3,level,3)
+      dot(critical?'#ff8550':soil.low?'#ffda54':'#57dfff',-9,3,level,2)
+      // Watering cannot undo previous damage. Show both marks when the
+      // remaining growth is safe and leave the right side for the rain.
+      if(soil.safe){
+        dot(ink,-19,-2,9,9)
+        for(let j=0;j<3;j++)dot('#97ffb2',-18+j,2+j,2,2)
+        for(let j=0;j<5;j++)dot('#97ffb2',-16+j,4-j,2,2)
+      }
+      if(soil.damaged){
+        const left=soil.safe?-23:-14
+        dot(ink,left,-2,4,9)
+        dot('#ff644c',left+1,-1,2,4)
+        dot('#ff8c69',left+1,4,2,2)
+      }
+    }
     if(isRaining()){
       // No extra movement with reduced motion. A static droplet still
       // signals that hand watering is blocked during rain.
       const dy=reduced?0:Math.round(Math.sin(3*t+i))
-      droplet(c,13,dy)
+      if(soil?.safe)droplet(c,6,dy-7)
+      else droplet(c,13,dy)
     }
   }
   c.restore()
@@ -7031,11 +7056,18 @@ function label(hit){
     if(p?.dead)return prefix+(sickle?' · Clear plot':' · Withered · Sickle needed')
     if(p?.mature)return prefix+(sickle?' · Harvest':' · Ripe · Sickle needed')
     if(!p?.used)return prefix+(hand!=='seed'?' · Choose seeds':' · Plant seeds')
-    // watered means the one-time manual action was used, not that
-    // the crop cannot be dry now. Only current rain ensures moisture.
-    const growth=prefix+' · '+p.percent+'% grown'
+    // The one-time manual watering bonus does not measure moisture.
+    const soil=live.visiting?undefined:p.soil
+    let growth=prefix+' · '+p.percent+'% grown'
+    if(soil){
+      growth+=' · Water '+soil.percent+'%'
+      if(soil.damaged)growth+=' · Yield reduced'
+      if(soil.safe)growth+=' · No watering needed'
+      else if(soil.low&&!isRaining())growth+=' · Low moisture'
+    }
     if(hand==='fertilizer'&&!p.fertilized)return growth+' · Fertilize'
     if(isRaining())return growth+' · Rain-watered'
+    if(soil?.safe)return growth
     if(hand==='emptyCan'||hand==='can'&&p.short)return growth+' · Refill at well'
     return hand==='can'?growth+' · Water plot':growth
   }
@@ -7181,6 +7213,7 @@ async function estate(){
   const beds=()=>Array.from({length:9},(_,i)=>{
     const plot=live.plots[i]
     return {locked:!!plot?.locked,next:i===live.plots.findIndex(p=>p?.locked),percent:Number(plot?.percent||0),
+      soil:live.visiting?undefined:plot?.soil,
       wet:!!plot?.used&&!plot?.dead&&isRaining(),kind:kinds[plot?.crop]??null,dead:!!plot?.dead,
       phase:!plot?.used?0:plot.dead?0:plot.mature?3:Number(plot.percent)>=35?2:1}
   })

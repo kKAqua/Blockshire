@@ -1,4 +1,4 @@
-import {frost} from './model.mjs?v=eac1cb0283659b62'
+import {frost} from './model.mjs?v=5bdc1557b8e06711'
 // Human head · native 32 × 42 cells. Layouts below are independent alpha
 // masks. A dot leaves the layer underneath visible, including the far eye.
 // Register against the resting head, then apply its own translation once.

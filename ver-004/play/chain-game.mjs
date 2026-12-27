@@ -1,7 +1,7 @@
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
+import {readPlot} from './rc7-field-refresh.mjs?v=f2c5eb82e03d45bd'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -19,18 +19,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=601e3d123882aa68'
+import {createArrival} from './chain-arrival.mjs?v=b9599dd7434a90e2'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=647b3859b89f415e'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=e471cdabc093b981'
 import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=5940473cdd62f6b9'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=62fe6c20716e3585'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -839,7 +839,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=held-090fa394638e')
+    const {startPractice}=await import('./training.mjs?v=02e870e3a37ff41b')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

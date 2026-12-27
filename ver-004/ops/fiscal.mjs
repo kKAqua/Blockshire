@@ -1,8 +1,8 @@
-import {checkedDemand,demandForecast} from './economy.mjs?v=1f260eb10b6e'
+import {checkedDemand,demandForecast} from './economy.mjs?v=6daf04f78db3'
 export {demandForecast}
-import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=1f260eb10b6e'
+import {checkedVitality,checkedBeer,foodIds} from './vitality-rules.mjs?v=6daf04f78db3'
 import {getAddress, ZeroAddress, decodeBytes32String, encodeBytes32String, parseUnits} from './ethers.min.js'
-import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=1f260eb10b6e'
+import {createMarket, goodsIds, quote} from '../play/monetary.mjs?v=6daf04f78db3'
 
 // SEED token balances and the pending withdrawal use wei. Policy accounts
 // use integer cents. Keep both lossless all the way to the review dialog.

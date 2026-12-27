@@ -1,7 +1,7 @@
 // RC7 is a separately deployed round. Never use the Dashboard's practice addresses,
 // a URL parameter or the user's connected chain to select an RPC or a write target.
 import {Interface, ZeroAddress, getAddress, keccak256, sha256} from './ethers.min.js'
-import {prepareTransport, validateURL} from './token-transport.mjs?v=1f260eb10b6e'
+import {prepareTransport, validateURL} from './token-transport.mjs?v=6daf04f78db3'
 
 const pin = '0x95eb4cf5177549169d0c7b35908909dbd99ffdafdf34db58b5a4dae930d64ba1'
 export const endpoints = Object.freeze(['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org'])

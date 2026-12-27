@@ -1,4 +1,5 @@
-import {readPlanting,readCounts,starterLeft} from '../play/starter.mjs?v=1f260eb10b6e'
+import {readPlanting,readCounts,starterLeft} from '../play/starter.mjs?v=6daf04f78db3'
+import {readPlot} from '../play/soil.mjs?v=6daf04f78db3'
 // The player board uses one pinned block for all contract reads.
 const check = (ok, msg = 'The plot changed. Refresh before continuing.') => {
   if (!ok) throw Error(msg)
@@ -18,12 +19,8 @@ export async function readGarden(c,a,account,at,draws,{skipRules=false}={}) {
   ]).then(pair=>pair.map(Number))
   check(isIndex(unlockedPlots-1,9) && isIndex(unlockedPens,4),'Unknown expansion state.')
   for(let first=0;first<unlockedPlots;first+=3) {
-    const batch=await Promise.all([first,first+1,first+2].filter(i=>i<unlockedPlots).map(i=>c.Homestead.inspect(account,i,at)))
-    for (const [bed,mature] of batch) plots.push({
-      used:bed.clock.duration>0n, crop:Number(bed.crop), mature, dead:bed.dead||bed.weatherDead,
-      plantedAt:bed.plantedAt, watered:bed.watered, hydratedAt:bed.hydratedAt, waterCost:bed.waterCost,
-      percent:bed.clock.duration ? Number(bed.clock.progress*100n/(bed.clock.duration*10000n)) : 0,
-    })
+    const open=[first,first+1,first+2].filter(i=>i<unlockedPlots)
+    plots.push(...await Promise.all(open.map(i=>readPlot(c,account,i,at,skipRules))))
   }
   while(plots.length<9)plots.push({locked:true,used:false})
   const inventory=[...ids.map(i=>3000+i),...ids.map(i=>4000+i)]

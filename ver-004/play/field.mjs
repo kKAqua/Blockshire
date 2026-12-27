@@ -1,10 +1,12 @@
-import {panelTabs} from './panel-tabs.mjs?v=eac1cb0283659b62'
-import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=eac1cb0283659b62'
-import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=eac1cb0283659b62'
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=eac1cb0283659b62'
-import {renderExpansion} from './expansion.mjs?v=eac1cb0283659b62'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=eac1cb0283659b62'
-import {readGrowth,projectGrowth} from './growth.mjs?v=eac1cb0283659b62'
+import {panelTabs} from './panel-tabs.mjs?v=5bdc1557b8e06711'
+import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=5bdc1557b8e06711'
+import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=5bdc1557b8e06711'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=5bdc1557b8e06711'
+import {renderExpansion} from './expansion.mjs?v=5bdc1557b8e06711'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=5bdc1557b8e06711'
+import {readGrowth,projectGrowth} from './growth.mjs?v=5bdc1557b8e06711'
+import {cropCare,soilState} from './soil.mjs?v=5bdc1557b8e06711'
+export {cropCare}
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
@@ -32,12 +34,6 @@ function formatTime(ticks,speed) {
 // The live and candidate deployments expose different waterInterval signatures.
 // Never infer a rule from local time, the current weather or the crop name.
 export const cycleCareEnabled=c=>c?.Homestead?.interface?.hasFunction('waterInterval(uint8,uint8)')===true
-export function cropCare(duration,rule) {
-  check(duration>0n)
-  // Each deadline is rounded up independently at sowing.
-  const due=bps=>(duration*BigInt(bps)+9999n)/10000n
-  return {reminder:due(rule.intervalBps),damage:due(rule.damageBps),death:due(rule.deathBps)}
-}
 const droughtPenalty='Drought damage recorded. The yield penalty depends on the day of maturity.'
 function careNotice(bed,care,tick,remaining,careTime,watering) {
   const elapsed=tick-bed.hydratedAt
@@ -259,9 +255,10 @@ function meter(parent,value,max,label) {
 }
 const chargeText = n => n+' charge'+(n===1n?'':'s')
 
-// Show only hazards that could occur before maturity. A dry interval
-// that has already damaged the crop stays marked even after watering.
-function moistureTimeline(parent,time,watering) {
+// Both the wallet and practice use the same readout. Rain continuously
+// hydrates a growing crop, even between two inspections of the plot.
+export function moistureTimeline(parent,time,watering) {
+  const summary=el(parent,'small','Checking soil moisture…')
   const line=el(parent,'div',null,'soil-timeline')
   line.hidden=true
   const fields=[watering?'Water due':'Moisture low','Yield loss','Withering'].map(label=>{
@@ -269,19 +266,43 @@ function moistureTimeline(parent,time,watering) {
     el(cell,'small',label)
     return el(cell,'strong')
   })
-  return (bed,care,tick,remaining,rain)=>{
-    line.hidden=rain||!care
-    if(line.hidden)return
-    const elapsed=tick-bed.hydratedAt
+  function message(text,cls=''){
+    summary.textContent=text
+    summary.className=cls
+    line.hidden=true
+  }
+  function end(dead,damaged){
+    const result=dead?'Crop lost · Watering has ended.':'Mature · No watering needed.'
+    message(result+(damaged?' Drought damage recorded.':dead?'':' No drought damage.'),damaged?'warn':'')
+  }
+  function update({rain,elapsed,remaining,damaged,care,interval,expiresIn}){
+    const due=care?.reminder??interval
+    const leftToReminder=rain?due:due-elapsed
+    const low=leftToReminder<=0
+    const status=rain?'Full · Rain is watering this crop.':low?'Low':'Good'
+    const note=rain?' Times assume the rain stops now.':' · '+time(elapsed)+' since last watering.'
+    const prior=damaged?' Drought damage recorded.':''
+    const soil=soilState({rain,elapsed,remaining,damaged,care,expiresIn})
+    const safe=soil?.safe?' No more water needed before maturity.':''
+    const gauge=soil?' '+(damaged?'Water buffer before withering':'Water buffer before yield loss')+' · '+soil.percent+'%.':''
+    summary.textContent='Soil moisture · '+status+note+prior+gauge+safe
+    summary.className=low||damaged?'warn':rain?'rain-note':''
+    // The old one-argument ABI has only a single interval.
+    line.hidden=!care
+    if(!care){
+      if(!low)summary.textContent+=leftToReminder>remaining?' Safe until maturity.':' Drought risk in '+time(leftToReminder)+'.'
+      return
+    }
     const values=[care.reminder,care.damage,care.death]
     fields.forEach((field,i)=>{
-      const left=values[i]-elapsed
-      const pastDamage=i===1&&bed.droughtDamaged
+      const left=rain?values[i]:values[i]-elapsed
+      const pastDamage=i===1&&damaged
       const safe=left>remaining
       field.textContent=pastDamage?'Applied':safe?'Safe':left<=0n?(i?'Checking…':'Now'):time(left)
       field.className=pastDamage||!safe&&left<=0n?'soil-alert':safe?'soil-safe':''
     })
   }
+  return {update,end,message}
 }
 
 // A plot has one primary job. Swapping views leaves the selection, timers
@@ -459,6 +480,7 @@ export function renderField(host,ctx) {
     if(left<=0n&&!p.dead&&!refreshingLife&&!busy){
       refreshingLife=true
       actions.replaceChildren()
+      timeline.message('Crop expired · Watering has ended.')
       void ctx.refresh?.()
     }
   }
@@ -478,14 +500,26 @@ export function renderField(host,ctx) {
     bar.value=Number(grown)
     if(!remaining){
       eta.textContent='Checking harvest…'
+      timeline.message('Checking moisture at maturity…')
       if(action)action.disabled=true
       if(!busy&&!checking)sync(frame)
       return
     }
     eta.textContent='Matures in ~'+time(remaining)+(minutes>=60n?' ('+number(minutes)+' min)':'')
-    timeline(bed,care,frame.tick,remaining,rainNow(state))
-    let recheck=frame.tick-lastRead>=150n||lastRain!==rainNow(state)
-    if(rainNow(state)){
+    const rain=rainNow(state)
+    // On the first dry frame the last rainy snapshot may be stale. Wait
+    // for the final hydration tick before showing any countdown or action.
+    if(lastRain&&!rain){
+      timeline.message('Rain stopped · Checking soil moisture…')
+      moisture.textContent='Checking soil moisture…'
+      if(action)action.disabled=true
+      if(!checking&&!busy)sync(frame)
+      return
+    }
+    timeline.update({rain,elapsed:frame.tick-bed.hydratedAt,remaining,damaged:bed.droughtDamaged,care,interval,
+      expiresIn:expiresAt==null?undefined:expiresAt-frame.tick})
+    let recheck=frame.tick-lastRead>=150n||lastRain!==rain
+    if(rain){
       moisture.textContent=(bed.droughtDamaged?droughtPenalty+' ':'')+'Rain keeps the soil moist all day.'
       moisture.className=bed.droughtDamaged?'warn':'rain-note'
       if(watering&&action)action.disabled=true
@@ -519,6 +553,7 @@ export function renderField(host,ctx) {
   const number=x=>x.toLocaleString('en-US')
   function terminal(dead,total,done,damaged,quote,crop){
     settling=true
+    timeline.end(dead,damaged)
     actions.replaceChildren()
     card.className+=' '+(dead?'lost-crop':'ripe-crop')
     waterInfo.replaceChildren()
@@ -563,6 +598,7 @@ export function renderField(host,ctx) {
         current.watered!==p.watered||!rainNow(state)&&current.hydratedAt!==p.hydratedAt){
         if(action)action.disabled=true
         eta.textContent='Updating crop…'
+        timeline.message('Updating soil moisture…')
         await ctx.refresh()
         return
       }
@@ -614,6 +650,7 @@ export function renderField(host,ctx) {
       if(action)action.disabled=true
       eta.textContent='Unable to check maturity'
       progress.textContent='Growth unavailable'
+      timeline.message('Soil moisture unavailable · Retrying…','warn')
       status.hidden=false
       status.textContent='Could not read this plot. Close and reopen it to retry.'
       rates=null
