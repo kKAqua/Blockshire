@@ -4,7 +4,10 @@ const endpoint = 'https://sepolia.base.org'
 const nft = ['GenesisCharacters','Houses','Farms','Wildlife','Livestock']
 const signatures = [
   ...['attributes','registry','homestead','admission','reader','policy','game','animalNFT','characters','houses','farms',
-    'wildlife','farmGoods','items','habitat','wardrobe','furniture'].map(n=>'function '+n+'() view returns(address)'),
+    'wildlife','farmGoods','items','habitat','wardrobe','furniture','catalog'].map(n=>'function '+n+'() view returns(address)'),
+  'function counts() view returns(uint256[13])',
+  'function idAt(uint8,uint256) view returns(uint256)',
+  'function item(uint8,uint256) view returns(uint16,string,bytes)',
   'function nextItem() view returns(uint256)',
   'function isFarm() view returns(bool)',
   'function tools() view returns(bool)',
@@ -73,7 +76,8 @@ export async function backupChain(Interface, env, request = fetch) {
   async function call(to,name,...args) {
     const data = abi.encodeFunctionData(name,args)
     const raw = await rpc('eth_call',[{to,data},tag])
-    return abi.decodeFunctionResult(name,raw)[0]
+    const result = abi.decodeFunctionResult(name,raw)
+    return result.length === 1 ? result[0] : result
   }
   const link = async (from,name) => address(await call(from,name))
   const home = await link(genesis,'homestead'), policy = await link(genesis,'policy')
@@ -86,13 +90,15 @@ export async function backupChain(Interface, env, request = fetch) {
     Apparel:await link(characters,'wardrobe'), Furniture:await link(houses,'furniture')
   })
   check(collections.Wildlife === wildlife,'Wrong Wildlife collection')
-  const targets = [genesis,home,policy,habitat,attributes,...Object.values(collections)]
+  const catalog = await link(collections.Furniture,'catalog')
+  const targets = [genesis,home,policy,habitat,attributes,catalog,...Object.values(collections)]
   check(new Set(targets).size === targets.length,'Duplicate deployment address')
   for (const target of targets) {
     const code = await rpc('eth_getCode',[target,tag])
     check(typeof code === 'string' && /^0x(?:[0-9a-f]{2})+$/i.test(code),'Missing deployed code at '+target)
   }
   const links = [
+    [catalog,'game',genesis],[collections.Apparel,'catalog',catalog],
     [attributes,'game',genesis],[habitat,'registry',attributes],
     [home,'admission',genesis],[policy,'game',genesis],[collections.Livestock,'policy',policy],
     [genesis,'characters',characters],[genesis,'houses',houses],[genesis,'farms',collections.Farms],
@@ -115,6 +121,24 @@ export async function backupChain(Interface, env, request = fetch) {
   const limit = await call(attributes,'nextItem')
   check(typeof limit === 'bigint' && limit >= 7007n,'Invalid item registry')
   const nextItem = String(limit)
+
+  // Discover immutable recipes by append order, never by scanning for the
+  // next free ID. The caller pages new entries and periodically rereads old ones.
+  const sizes = Array.from(await call(catalog,'counts'),(n,i)=>{
+    check(typeof n==='bigint' && n>=BigInt([11,5,11,8][i]??0) && n<=BigInt(Number.MAX_SAFE_INTEGER),
+      'Invalid design count')
+    return Number(n)
+  })
+  async function designAt(kind,index) {
+    check(Number.isSafeInteger(kind) && kind>=1 && kind<=13 && Number.isSafeInteger(index) &&
+      index>=0 && index<sizes[kind-1],'Invalid design index')
+    const id = await call(catalog,'idAt',kind,index)
+    check(id>0n && id<=0xffffffffffffffffn,'Invalid design ID')
+    const [base,name,pixels] = await call(catalog,'item',kind,id)
+    check(typeof name==='string' && name.trim()===name && /^[ -~]{1,48}$/.test(name) &&
+      !/[<>\\"]/.test(name) && /^0x(?:[0-9a-f]{2}){0,2657}$/.test(pixels),'Invalid design record')
+    return {kind,id:String(id),base:Number(base),name,pixels}
+  }
 
   async function read(name,id) {
     check(typeof name === 'string' && Object.hasOwn(collections,name),'Unknown collection')
@@ -175,5 +199,5 @@ export async function backupChain(Interface, env, request = fetch) {
     return true
   }
   await verify()
-  return {genesis,block,collections,nextItem,read,verify,transfers}
+  return {genesis,block,collections,nextItem,catalog,sizes,designAt,read,verify,transfers}
 }

@@ -1,0 +1,119 @@
+// Build an isolated practice site from the candidate. No wallet kit, round
+// manifest, Pages checkout, signing credentials or deployment is involved.
+import {execFileSync} from 'node:child_process'
+import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
+import {dirname,join,resolve} from 'node:path'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
+
+const repo=fileURLToPath(new URL('../../',import.meta.url))
+const read=file=>readFileSync(file,'utf8')
+function write(file,text){
+  mkdirSync(dirname(file),{recursive:true})
+  writeFileSync(file,text)
+}
+
+// Keep the Ver. 004 brewery artwork under its original path. Only navigation,
+// editor shells and browser storage scopes switch to the candidate.
+export function candidateLinks(source){
+  return source.replaceAll('ver-004-rc7','ver-005-dev').replaceAll('ver-004-rc4','ver-005-dev')
+    .replaceAll('../ver-004/ops/art/','../ver-005/art/')
+    .replaceAll('../ver-004/','../ver-005/').replaceAll('version=004','version=005')
+    .replaceAll("'version','004'","'version','005'").replaceAll("candidate ? '003' : '004'","candidate ? '003' : '005'")
+    .replaceAll('app-004.html','app-005.html').replaceAll(/Ver\. 004(?: RC[47])?/g,'Ver. 005')
+    .replaceAll(/VER\. 004(?: RC[47])?/g,'VER. 005')
+}
+function supplement(root){
+  // Resolve build-time data in this checkout without copying prior deployments.
+  for(const name of ['asset-paths','asset-paths-v3','river-street','toolbox-interiors']){
+    let text=read(join(repo,'scripts',name+'.mjs')).replaceAll('frontend/ver-004/','frontend/ver-005/')
+    if(name==='toolbox-interiors')text=candidateLinks(text).replaceAll("'ver-004/play'","'ver-005/play'")
+    write(join(root,'scripts',name+'.mjs'),text)
+  }
+  cpSync(join(repo,'contracts/ver-004/config/genesis.example.json'),
+    join(root,'contracts/ver-005/config/genesis.example.json'))
+  // Stage the exact assets the Dashboard reads, including all Genesis metadata.
+  const admin=join(root,'contracts/ver-005/admin')
+  const path=join(admin,'build.mjs')
+  const target="const art = process.env.BLOCKSHIRE_ART || 'repo'"
+  const source=read(path)
+  assert.equal(source.split(target).length,2,'Review the Dashboard asset resolver')
+  write(path,source.replace(target,"const art='repo',checkout="+JSON.stringify(repo))
+    .replaceAll("join('../..', assetPath(","join(checkout, assetPath(")
+    .replaceAll("join('../..',assetPath(","join(checkout,assetPath(")
+    .replace("readFileSync('../../nft/ver-004/'+path)","readFileSync(join(checkout,'nft/ver-004',path))"))
+  cpSync(join(repo,'tools/editor'),join(root,'tools/editor'),{recursive:true,
+    filter:file=>!/(?:^|\/)(?:node_modules|\.git|\.env|deployments)$/.test(file)})
+}
+function copyTool(root,site,name){
+  const input=join(root,'tools',name)
+  for(const entry of readdirSync(input,{recursive:true,withFileTypes:true})){
+    if(!entry.isFile()||/(?:\.test|^test|^build)\.mjs$/.test(entry.name)||entry.name.startsWith('.'))continue
+    const path=join(entry.parentPath,entry.name)
+    const out=join(site,name,path.slice(input.length+1))
+    if(/\.(?:html|m?js)$/.test(path)&&!path.endsWith('/app.html'))write(out,candidateLinks(read(path)))
+    else{
+      mkdirSync(dirname(out),{recursive:true})
+      cpSync(path,out)
+    }
+  }
+}
+export function verifyTools(site){
+  const admin=join(site,'ver-005'),play=join(admin,'play')
+  assert(!existsSync(join(admin,'manifest.json')),'Unexpected round manifest')
+  for(const folder of [admin,join(site,'toolbox')]){
+    for(const name of ['catalog-codec.mjs','catalog-ui.mjs','catalog.css'])
+      assert(existsSync(join(folder,name)),'Missing catalog file '+name)
+  }
+  for(const name of ['catalog-definitions','catalog-furniture','catalog-goods','catalog-layers','catalog-reader','wardrobe-art'])
+    assert(existsSync(join(play,name+'.mjs')),'Missing game module '+name)
+  assert(read(join(admin,'app.mjs')).includes('launchCatalog()'))
+  assert(read(join(admin,'chain.mjs')).includes('c.DesignCatalog'))
+  assert(read(join(site,'editor/workspace.mjs')).includes('../ver-005/play/editor.html'))
+  assert(read(join(site,'toolbox/bridge.js')).includes('catalog-ui.mjs'))
+  assert(read(join(site,'toolbox/studio/shops.mjs')).includes('../../ver-005/play/wardrobe-art.mjs'))
+  assert(read(join(play,'editor-session.mjs')).includes("'manifest.json': 'editor'"))
+  const data=JSON.parse(read(join(admin,'data.json')))
+  function requireMethod(abi,name,types){
+    assert(abi.some(fn=>fn.type==='function'&&fn.name===name&&fn.inputs.map(p=>p.type).join(',')===types),
+      'Missing '+name+'('+types+')')
+  }
+  requireMethod(data.abi.Farm,'exchangeDesign','uint256,uint256,bool')
+  for(const key of ['apparel','furniture'])requireMethod(data[key].abi,'catalog','')
+  assert.match(data.designCatalog.codeHash,/^0x[0-9a-f]{64}$/)
+  requireMethod(data.designCatalog.abi,'register','uint8,uint256,uint16,string,bytes')
+  requireMethod(data.designCatalog.abi,'counts','')
+  requireMethod(data.designCatalog.abi,'item','uint8,uint256')
+  requireMethod(data.designCatalog.abi,'idAt','uint8,uint256')
+}
+export async function packageTools(destination){
+  assert(destination,'Usage: node scripts/ver-005/package-tools.mjs <new-site-directory>')
+  const out=resolve(destination)
+  assert(!existsSync(out),'Use a new output directory')
+  const {stage}=await import('./stage.mjs')
+  const root=stage(),site=join(root,'preview'),contracts=join(root,'contracts/ver-005')
+  try{
+    supplement(root)
+    const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
+    const run=(command,args)=>execFileSync(command,args,{cwd:contracts,env,stdio:'inherit'})
+    run('npm',['ci','--ignore-scripts'])
+    run(process.execPath,['scripts/vrf-deps.mjs'])
+    run('forge',['build','--skip','test','--skip','script'])
+    const admin=join(site,'ver-005')
+    run(process.execPath,['admin/build.mjs',admin])
+    for(const name of ['toolbox','editor'])copyTool(root,site,name)
+    // Keep the compiled module graph together as a standalone practice site.
+    const app=join(admin,'app.mjs')
+    write(app,candidateLinks(read(app)))
+    const revision=createHash('sha256').update(read(join(admin,'data.json'))).digest('hex').slice(0,12)
+    const {stageInteriors}=await import(pathToFileURL(join(root,'scripts/toolbox-interiors.mjs')))
+    stageInteriors(site,revision)
+    verifyTools(site)
+    mkdirSync(dirname(out),{recursive:true})
+    cpSync(site,out,{recursive:true,force:false,errorOnExist:true})
+    console.log('Ver. 005 practice tools',out)
+  }finally{rmSync(root,{recursive:true,force:true})}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
+  await packageTools(process.argv[2])

@@ -29,6 +29,11 @@ function patchSuite(path,marker,apply) {
 }
 
 function decor(edit) {
+  for(const title of ['testAdminTermsStalePriceSoldOutDelistingAndPause',
+      'testVillaAndTreehouseStarterBedsRoomBoundsAndFullHouse']){
+    edit(title,[['_bind();','_bind();\n        decor.catalog().register(5,255,3,"Nightstand","");']])
+  }
+
   edit('testCabinZeroRealBoundStarterItemsOnlyOwnerMayArrangeAndNoFreeProps',[
     ['props[0] = BED ^ BOUND;\n        decor.arrange(id, props, 1);',`props[0] = BED ^ BOUND;
         decor.arrange(id, props, 1);

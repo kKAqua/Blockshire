@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {CatalogLink,ICatalogRead} from "./CatalogRules.sol";
 import {StudioArt} from "./StudioArt.sol";
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
@@ -162,12 +163,28 @@ abstract contract AnimalLife is FarmScope {
         lifeHome.animalAppraisal().refresh(4,tokenId);
     }
 
+    /// Numeric ranges are disjoint. Rigs use +1 so rig zero is representable.
+    function designBase(uint256 id) public view returns (uint256) {
+        ICatalogRead catalog = CatalogLink.ofGame(address(lifeRound));
+        if (address(catalog) == address(0)) return 0;
+        if (id < 256) return catalog.exists(13,id) ? 1 + catalog.baseOf(13,id) : 0;
+        return catalog.baseOf(catalog.exists(12,id) ? 12 : 10,id);
+    }
+
+    mapping(uint256 => uint256) public animalVoucher;
+    function animalCover(uint256 id) external view returns (string memory art) {
+        uint256 token = animalVoucher[id];
+        return VoucherArt.cover(lifeRound,token);
+    }
+
     /// Transfer one voucher directly from its holder. A bad quote, missing pen
     /// or failed ERC-721 receipt rolls the entire ERC-1155 transfer back.
     function onERC1155Received(address operator,address from,uint256 token,uint256 amount,bytes calldata data)
         external animalAction returns (bytes4)
     {
         ILifeHome h = lifeHome;
+        uint256 voucher = token;
+        if (token >= 8000) token = designBase(token);
         if (msg.sender != h.farmGoods() || from != operator || amount != 1 ||
             token < 5000 || token > 5010 || (data.length != 96 && data.length != 128)) revert InvalidLife();
         (uint8 slot,uint8 position,uint32 life) = abi.decode(data,(uint8,uint8,uint32));
@@ -176,6 +193,7 @@ abstract contract AnimalLife is FarmScope {
         if (!h.canPlay(from)) revert InvalidLife();
         uint256 id = ++liveCount;
         Record storage a = herd[id];
+        animalVoucher[id] = voucher;
         a.breed = uint8(token - 5000);
         a.born = a.last = uint64(h.gameTick());
         a.end = a.born + life;
@@ -316,7 +334,8 @@ abstract contract AnimalLife is FarmScope {
     }
 
     function _retire(uint256 id,address owner,uint256 cost) private {
-        IVoucherBurn(lifeHome.farmGoods()).burnHeld(5000 + uint256(herd[id].breed),1);
+        IVoucherBurn(lifeHome.farmGoods()).burnHeld(animalVoucher[id],1);
+        delete animalVoucher[id];
         animalNFT.retire(id);
         delete herd[id];
         delete animalOrders[id];
@@ -472,9 +491,9 @@ abstract contract AnimalRenderer {
             _number("Production period (ticks)",c.period));
         traits = string.concat(traits,",",_number("Production ready (tick)",ready),",",
             _number("Pen",slot < 3 ? slot + 1 : 0),",",_number("Position",slot < 3 ? position + 1 : 0));
-        ILifeRound round = ILifeRound(IPolicyIdentity(address(policy)).game());
-        string memory art = round.imageURI(round.homestead().farmGoods(),5000+uint256(breed));
-        if (bytes(art).length == 0) art = StudioArt.cover("Farm",5000+uint256(breed));
+        string memory art = policy.animalCover(id);
+        uint256 voucher = policy.animalVoucher(id);
+        if (voucher >= 8000) traits = string.concat(traits,",",_number("Voucher Design",voucher));
         string memory serial = id.toString();
         return string.concat("data:application/json;base64,", Base64.encode(bytes(string.concat(
             '{"name":"BlockShire Livestock #',serial,
@@ -483,4 +502,11 @@ abstract contract AnimalRenderer {
     }
 }
 
+library VoucherArt {
+    function cover(ILifeRound round, uint256 token) internal view returns (string memory art) {
+        art = round.imageURI(round.homestead().farmGoods(),token);
+        if (bytes(art).length == 0) art = token >= 8000
+            ? StudioArt.extension("Farm",token) : StudioArt.cover("Farm",token);
+    }
+}
 interface IPolicyIdentity { function game() external view returns (address); }

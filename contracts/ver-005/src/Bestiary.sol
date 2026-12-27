@@ -26,20 +26,24 @@ library Bestiary {
 
     function defaults(uint8 species) internal pure returns (Spawn memory r) {
         if (species == 0 || species > 15) revert UnknownSpecies();
-        uint8 region = (species - 1) / 5;
-        uint8 tier = (species - 1) % 5;
-        // The five one-byte steps and weights are indexed by rarity.
-        // Fixed bytes keep these display defaults out of dynamic memory.
-        bytes5 steps = hex"01050f2346";   // 1, 5, 15, 35, 70
-        bytes5 weights = hex"36190c0603"; // 54, 25, 12, 6, 3
-        r.harvests = uint16(uint8(steps[tier])) * (10 - uint16(region) * 2);
-        r.kinds = tier + 1;
-        r.phases = tier < 2 ? 4095 : tier == 2 ? 63 : tier == 3 ? 15 : 3;
-        r.clearPhases = tier == 4 ? 12 : 0;
-        r.seasons = 15;
-        r.weather = 15;
-        r.matureCrop = tier != 4 ? 255 : region == 0 ? 15 : region == 1 ? 10 : 14;
-        r.weight = uint8(weights[tier]);
+        // Index by species, then by tier. At most 15 species, 5 tiers,
+        // 3 regions. The largest harvest requirement is 70 * 10 = 700.
+        unchecked {
+            uint8 index = species - 1;
+            uint8 tier = index % 5;
+            bytes5 steps = hex"01050f2346";
+            bytes5 weights = hex"36190c0603";
+            bytes5 phaseBits = hex"0c0c060402";
+            bytes15 crops = hex"ffffffff0fffffffff0affffffff0e";
+            r.harvests = uint16(uint8(steps[tier])) * (10 - 2 * (index / 5));
+            r.kinds = tier + 1;
+            r.phases = (uint16(1) << uint8(phaseBits[tier])) - 1;
+            r.clearPhases = tier == 4 ? 12 : 0;
+            r.seasons = 15;
+            r.weather = 15;
+            r.matureCrop = uint8(crops[index]);
+            r.weight = uint8(weights[tier]);
+        }
         r.maxFeeds = 3;
         r.enabled = true;
     }

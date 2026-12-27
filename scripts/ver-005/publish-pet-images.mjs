@@ -20,8 +20,10 @@ function address(value) {
 // Only public, predetermined Base Sepolia JSON-RPC methods. Never fetch a token-provided URL.
 export function baseClient(Interface, request = fetch) {
   const abi = new Interface([
-    ...['reader','homestead','admission','wildlife','habitat'].map(k => 'function '+k+'() view returns(address)'),
+    ...['reader','homestead','admission','wildlife','habitat','attributes','registry','houses','furniture','catalog','game'].map(k => 'function '+k+'() view returns(address)'),
     'function metadataDirectory(address) view returns(bool)',
+    'function petDesignOf(uint256) view returns(uint64)',
+    'function item(uint8,uint256) view returns(uint16,string,bytes)',
     'function issued() view returns(uint256)',
     'function ownerOf(uint256) view returns(address)',
     'function pets(uint256) view returns(address,uint32,uint8,uint16,uint256)',
@@ -68,20 +70,26 @@ async function verifiedRound(client, env) {
   valid(/^0x[1-9a-f][0-9a-f]*$/i.test(header?.number) && /^0x[0-9a-f]{64}$/i.test(header.hash), 'Invalid finalized block')
   const call = (...args) => client.call(header.number,...args)
   const home = address(await call(genesis,'homestead'))
-  const contracts = [genesis,home,wildlife,habitat]
-  valid(new Set(contracts).size === 4, 'Repeated contract')
+  const attributes = address(await call(genesis,'attributes'))
+  const houses = address(await call(home,'houses'))
+  const furniture = address(await call(houses,'furniture'))
+  const catalog = address(await call(furniture,'catalog'))
+  const contracts = [genesis,home,wildlife,habitat,attributes,houses,furniture,catalog]
+  valid(new Set(contracts).size === contracts.length, 'Repeated contract')
   for (const target of contracts) {
     const code = await client.rpc('eth_getCode',[target,header.number])
     valid(/^0x(?:[0-9a-f]{2})+$/i.test(code), 'Missing contract code')
   }
   for (const [from,key,to] of [[home,'admission',genesis],[home,'wildlife',wildlife],[wildlife,'reader',genesis],
-      [wildlife,'habitat',habitat],[habitat,'wildlife',wildlife]]) {
+      [wildlife,'habitat',habitat],[habitat,'wildlife',wildlife],[habitat,'registry',attributes],
+      [attributes,'game',genesis],[houses,'reader',genesis],[furniture,'houses',houses],
+      [furniture,'game',genesis],[catalog,'game',genesis]]) {
     valid(address(await call(from,key)) === to, 'Unverified round binding')
   }
   valid(await call(genesis,'metadataDirectory',wildlife) === false, 'Expected inline Wildlife metadata')
   const issued = await call(wildlife,'issued')
   valid(typeof issued === 'bigint' && issued >= 0n && issued <= maxId, 'Invalid issuance count')
-  return {call,header,genesis,wildlife,habitat,issued}
+  return {call,header,genesis,wildlife,habitat,attributes,catalog,issued}
 }
 
 // A batch always considers recent mints, older gaps and a rotating audit of published files.
@@ -125,14 +133,24 @@ async function portrait(round,id) {
     valid(Boolean(override) && override === doc.image, 'Unexpected image path')
     return // respect explicit administrator overrides
   }
-  // Later generations reuse their species' approved artwork. New species
-  // need a separately approved PNG from an administrator. Never substitute
-  // another species or overwrite an existing, manually prepared picture.
+  // Unknown species retain their manually prepared artwork.
   if (species > 15n) {
     console.warn('Pet '+id+' species '+species+' requires an administrator-supplied BlockShire PNG')
     return
   }
-  return renderPet(Number(species),Number((appearance >> 11n) & 0xffffffn),(appearance & 256n) !== 0n)
+  // A later generation may contain several designs of one species. Use the
+  // recorded design, not the species or the individual token ID, for lookup.
+  let pixels = '0x'
+  if (generation > 1n) {
+    const type = await call(round.attributes,'petDesignOf',id)
+    valid(type > 0n && type <= 0xffffffffn,'Invalid pet design ID')
+    const [base,name,data] = await call(round.catalog,'item',9n,(generation << 32n) | type)
+    if (name) {
+      valid(base === species,'Pet design does not match species')
+      pixels = data
+    } else valid(base === 0n && data === '0x','Invalid empty pet design')
+  }
+  return renderPet(Number(species),Number((appearance >> 11n) & 0xffffffn),(appearance & 256n) !== 0n,pixels)
 }
 
 async function info(path) {

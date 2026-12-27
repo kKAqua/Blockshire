@@ -7,7 +7,7 @@ import {Genesis} from "../../src/Genesis.sol";
 import {Traits} from "../../src/Traits.sol";
 import {Metadata, IMetadataNotifier} from "../../src/Metadata.sol";
 import {StudioArt} from "../../src/StudioArt.sol";
-import {AnimalRenderer, AnimalLife} from "../../src/AnimalLife.sol";
+import {AnimalRenderer, AnimalLife, VoucherArt, ILifeRound} from "../../src/AnimalLife.sol";
 import {Apparel} from "../../src/Apparel.sol";
 import {Furniture} from "../../src/Furniture.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
@@ -25,6 +25,11 @@ contract AnimalViewStub {
     address public game;
 
     constructor(address round) { game = round; }
+
+    function animalVoucher(uint256) external pure returns (uint256) { return 5007; }
+    function animalCover(uint256) external view returns (string memory) {
+        return VoucherArt.cover(ILifeRound(game),5007);
+    }
 
     function animalView(uint256) external pure returns (
         address,uint8,uint8,uint8,uint256,uint256,uint256,uint8,uint256,uint256

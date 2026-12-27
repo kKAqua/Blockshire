@@ -5,6 +5,7 @@ import {lstat,mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {join,resolve} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
+import {parsePixels} from '../../frontend/ver-005/game/catalog-definitions.mjs'
 import {characterFiles,checkPNG} from './backup-art.mjs'
 
 export const root = 'ver-005/nft/backups/84532'
@@ -21,7 +22,16 @@ const tokenKey = (name,id) => {
   return name+'/'+id
 }
 
-export function typeKeys(nextItem) {
+// A catalog index is an append position, not a token ID. Initial apparel
+// appears in both the original set and catalog. Skin IDs can have gaps.
+function inventoryKey(kind,id,nextItem) {
+  if(kind===1 || kind===2)return tokenKey('Apparel',String(BigInt(id)+(kind===2?100n:0n)))
+  if(kind===5)return tokenKey('Furniture',String(1000n+BigInt(id)))
+  if(kind===10 || kind===12)return tokenKey('Farm',id)
+  // A preview can be registered before its native Items type exists.
+  if(kind===11 && BigInt(id)<BigInt(nextItem))return tokenKey('Items',id)
+}
+export function typeKeys(nextItem,ids=[]) {
   check(decimal(nextItem) && BigInt(nextItem)>=7007n && BigInt(nextItem)<=107007n,'Invalid Items registry size')
   const keys=[]
   function add(name,first,last) {
@@ -35,8 +45,12 @@ export function typeKeys(nextItem) {
   add('Items',7000,Number(nextItem)-1)
   add('Apparel',1,11)
   add('Apparel',101,105)
-  add('Furniture',1001,1255)
-  return keys
+  add('Furniture',1001,1064)
+  for(const [i,row] of ids.entries())for(const id of row){
+    const key=inventoryKey(i+1,id,nextItem)
+    if(key)keys.push(key)
+  }
+  return [...new Set(keys)]
 }
 
 // Validate identity before using the metadata. Preserve exact JSON bytes,
@@ -101,6 +115,56 @@ function rotate(keys,counter,count) {
   return [...keys.slice(pos,pos+count),...keys.slice(0,Math.max(0,pos+count-keys.length))]
 }
 
+// Every definition, including hair, eyes and character rigs without their
+// own tokenURI, gets a recovery file. Rotate older recipes as well so a
+// damaged file or a missing property cover can be repaired on a later run.
+async function archiveCatalog(chain,index,site,folder,stage,warnings,epoch) {
+  const {catalog,sizes}=chain
+  check(address(catalog) && sizes.length===13,'Invalid design catalog')
+  index.catalog??={address:catalog,ids:Array.from({length:13},()=>[])}
+  const {ids}=index.catalog
+  check(index.catalog.address===catalog && Array.isArray(ids) && ids.length===13,'Mismatched design catalog')
+  const previous=[],pending=[],newTypes=[]
+  for(const [i,row] of ids.entries()){
+    check(Array.isArray(row) && row.length<=sizes[i] && new Set(row).size===row.length &&
+      row.every(id=>decimal(id) && BigInt(id)>0n && BigInt(id)<=0xffffffffffffffffn),'Invalid design cursor')
+    for(let j=0;j<row.length;j++)previous.push([i+1,j])
+  }
+  // Round robin keeps large runs of e.g. furniture from delaying new hats.
+  for(let offset=0;offset<48 && pending.length<48;offset++){
+    for(let i=0;i<13 && pending.length<48;i++){
+      const j=ids[i].length+offset
+      if(j<sizes[i])pending.push([i+1,j])
+    }
+  }
+  for(const [kind,j] of [...pending,...rotate(previous,epoch,4)]){
+    const design=await chain.designAt(kind,j)
+    const {id,base,name,pixels}=design
+    check(design.kind===kind && decimal(id) && BigInt(id)>0n && BigInt(id)<=0xffffffffffffffffn &&
+      Number.isInteger(base) && base>=0 && base<=65535 && typeof name==='string' && name.length>0 &&
+      name.length<=48,'Invalid design')
+    parsePixels(pixels)
+    const row=ids[kind-1]
+    if(j===row.length){
+      check(!row.includes(id),'Duplicate design ID')
+      row.push(id)
+      const key=inventoryKey(kind,id,chain.nextItem)
+      if(key)newTypes.push(key)
+    }else check(row[j]===id,'Catalog order changed')
+    const path=folder+'catalog/'+kind+'/'+id
+    const json=Buffer.from(JSON.stringify({kind,id,base,name,pixels},null,2)+'\n')
+    if(!(await read(site,path+'.json'))?.equals(json))stage(path+'.json',json)
+    // A property or item design can be published long before its first token.
+    if(kind===7 || kind===8 || kind===11){
+      const collection=kind===7?'Houses':kind===8?'Farms':'Items'
+      const png=await read(site,'ver-005/nft/images/'+collection+'/'+id+'.png')
+      if(!png)warnings.push('catalog/'+kind+'/'+id)
+      else if(!(await read(site,path+'.png'))?.equals(checkPNG(png)))stage(path+'.png',png)
+    }
+  }
+  return {ids,newTypes}
+}
+
 // A new deployment gets a separate namespace. Never silently advance past a
 // missed log window. Save the cursor only with completed, verified work.
 export async function planBackup(chain,site,deployed) {
@@ -142,17 +206,6 @@ export async function planBackup(chain,site,deployed) {
   // Prioritize changed individuals, then rotate through all known NFTs.
   // This additionally covers batch notifications, clock-based changes, image
   // repairs and a previously missing PNG that appeared without another mint.
-  const types=typeKeys(chain.nextItem)
-  const individuals=Object.keys(records).filter(k=>unique.includes(k.split('/')[0]))
-  const audits=individuals.filter(k=>records[k].status!=='burned').sort()
-  const epoch=tip/900n
-  const queue=new Set([
-    ...individuals.filter(k=>records[k].status==='queued').slice(0,32),
-    ...rotate([...notified],epoch,32),
-    ...rotate(audits,epoch,24),
-    ...types.filter(k=>!records[k]).slice(0,48),
-    ...rotate(types,epoch,24)
-  ])
   const changes=new Map()
   const warnings=[]
   let total=0
@@ -161,6 +214,18 @@ export async function planBackup(chain,site,deployed) {
     check(total<=128*1024*1024,'Backup too large for one run')
     changes.set(path,data)
   }
+  const epoch=tip/900n
+  const {ids,newTypes}=await archiveCatalog(chain,index,site,folder,stage,warnings,epoch)
+  const types=typeKeys(chain.nextItem,ids)
+  const individuals=Object.keys(records).filter(k=>unique.includes(k.split('/')[0]))
+  const audits=individuals.filter(k=>records[k].status!=='burned').sort()
+  const queue=new Set([
+    ...individuals.filter(k=>records[k].status==='queued').slice(0,32),
+    ...rotate([...notified],epoch,32),
+    ...rotate(audits,epoch,24),
+    ...[...new Set([...newTypes,...types])].filter(k=>!records[k]).slice(0,48),
+    ...rotate(types,epoch,24)
+  ])
   for(const key of queue) {
     const [name,id]=key.split('/')
     const prior=records[key]

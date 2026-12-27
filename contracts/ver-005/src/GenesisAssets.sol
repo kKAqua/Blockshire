@@ -202,7 +202,7 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableNFT {
         onlyIssuer
         returns (uint256 id)
     {
-        if (generation < 2 || race >= 13) revert InvalidIdentity();
+        if (generation < 2) revert InvalidIdentity();
         id = nextCharacter++;
         identities[id] = Identity(generation, race, typeId);
         _safeMint(player, id);
@@ -517,6 +517,15 @@ contract Inventory is Tracked1155, ReadableAsset {
             emit IssuedBy(msg.sender,ids[i],Route.OfficialStock,units[i]);
         }
         _mintBatch(msg.sender,ids,units,"");
+    }
+
+    /// A Farm style changes no production totals. Each direction destroys the
+    /// holder's source units before minting exactly as many destination units.
+    function exchangeDesign(uint256 id, uint256 units, bool restore) external {
+        if (tools || id < 8000 || units == 0) revert InvalidInventory();
+        uint256 base = reader.assetTraits(address(this), id).variant;
+        _burn(msg.sender, restore ? id : base, units);
+        _mint(msg.sender, restore ? base : id, units, "");
     }
 
     function burnHeld(uint256 id, uint256 amount) external {

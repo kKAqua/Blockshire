@@ -16,6 +16,10 @@ library InventoryLens {
         t.typeId = id;
         t.generation = 1;
         if (!tools) {
+            if (id >= 8000) {
+                id = attributes.designBase(id);
+                t.generation = 2;
+            }
             if (id >= 3000 && id <= 3015) {
                 t.category = Traits.Category.Seed;
                 t.variant = id - 3000;
@@ -42,6 +46,7 @@ library InventoryLens {
             } else {
                 revert UnknownType();
             }
+            if (t.generation == 2) t.variant = id;
         } else if (id >= 7000 && id <= 7003) {
             Homestead home = Homestead(address(attributes.game().homestead()));
             if (id <= 7002) {

@@ -10,6 +10,11 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
+interface IExpandedArt {
+    function decorate(uint8 group, uint32 generation, uint256 design, string calldata art, string calldata attrs)
+        external view returns (string memory, string memory);
+}
+
 interface IAppearance {
     function portrait(uint256 id) external view returns (string memory);
     function extraTraits(uint256 tokenId) external view returns (string memory);
@@ -88,6 +93,10 @@ contract EstateFactory {
             }
         } else if (bytes(art).length == 0 && generation == 1) {
             art = StudioArt.genesis(group, design);
+        }
+        if (generation > 1) {
+            address room = home.houses().furniture();
+            if (room != address(0)) (art,attrs) = IExpandedArt(room).decorate(uint8(group),generation,design,art,attrs);
         }
         string memory imageField = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');
         bytes memory json = abi.encodePacked(

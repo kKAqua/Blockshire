@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC task rewards
@@ -82,6 +82,34 @@ For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bi
 ```
 
 **Pet portraits publish separately.** After minting, the contract can return the pet’s attributes and intended image URL immediately. The supplied GitHub Actions template requires separate activation after verification of the new round. Once enabled, the job reads a finalized block, generates each pet’s PNG and publishes it to Pages. The default schedule checks every 10 minutes. Finality, queueing, publication and caching can add delays. A missing picture during this interval calls for no further taming, minting or signature. The job publishes images only and has no role in setting a player’s attributes. Later generations can reuse the artwork for known species. An administrator must supply and assign a PNG for a new species.
+
+<a id="v005-design-catalog"></a>
+## Ver. 005 · Launch and later NFT designs
+
+[简体中文](MECHANICS.zh-CN.md#v005-design-catalog) · [Registration, images and backups](ver-005/METADATA.zh-CN.md#catalog)
+
+**These rules apply to a new 005 round deployed with this code.** Launch and later clothing share one Apparel collection, one design catalog and the same equipment rules. A character stores its identity and saved appearance. It looks up available designs at use time. Adding a design within the supported slots and layer format requires no contract redeployment, migration or remint. Ver. 004 contracts and saves remain unchanged.
+
+### Dressing an existing character in a later release
+
+Suppose Yuki #11 was minted before outfit 12 and headwear 6 came out.
+
+1. A designer saves a draft in NFT Studio or Editor. An administrator reviews the name, template, pixels and ID, publishes the item's static PNG and registers it through Dashboard with the round owner's wallet. Each ID is permanent. The launch contracts and base artwork supply 11 outfits and 5 headpieces. The same slot interface resolves later designs, which can edit a template or start on a transparent layer.
+2. Registration issues no copies. The administrator sets the SEED price, sales cap and availability or uses the existing grant process. A purchase, grant or transfer puts Apparel #12 and #106 in the player's wallet. A headwear item number is 100 plus its slot. Sold-out or delisted items remain wearable.
+3. The game reads the round's catalog and balances. The wardrobe uses the layers for a local fitting. Save sends the full character ID, outfit and headwear slots, hair style, RGB dye, iris and expected revision. The contract normalizes legacy binding flags for all occupied slots. The player uploads no image, JSON or image URL.
+4. One transaction verifies ownership, a placed wardrobe, available copies, sale lock and revision. It releases removed items, binds the new ones and signals a metadata update. A failed save preserves the entire previous look. Saving costs network gas only. Registering a design leaves Yuki's outfit, image and locked contents unchanged.
+5. Reading `tokenURI(11)` now returns JSON containing the saved names, included items and on-chain SVG. The game redraws from the catalog and look. GitHub backups and marketplace caches may update later. Transferring Yuki delivers her saved coat and headpiece together. Removed items stay with the previous owner.
+
+### Other collections
+
+| Category | Rules for later designs |
+| --- | --- |
+| Characters, hair and eyes | Characters use generation and design IDs. A new rig inherits a supported body structure. Hair and irises are appearance options without separate tokens. Zero rigs still change only outfits and headwear |
+| Furniture and houses | A piece inherits the template's function, including beds and wardrobes. Saving placements binds them for delivery with the house. New houses inherit a supported floor plan and initial furnishings |
+| Farmland, pets and Items | A farm inherits a climate. Pets inherit species habitat rules and retain individual color, mutation and full ID. Items use later-generation issuance. Artwork confers no tool powers |
+| Farm goods and livestock | A player can exchange base seeds, crops, products or vouchers for a registered style and back, burning and issuing equal quantities without increasing production. Existing planting and crafting recipes use the base item. Direct redemption of a new voucher preserves the animal's style, breed rules, individual ID and lifespan |
+
+Outfit slots span 1–100. Headwear, hair and iris slots each span 1–255. Zero denotes an empty slot. Furniture designs span 1–255. Registration, issuance, purchases and saves are separate operations. Each on-chain write costs network gas. A new category, slot, larger ID space or gameplay rule requires a separate review of contract and client changes.
 
 <a id="v005-sale-contents"></a>
 ## Ver. 005 · Decorating, dressing and items included in a sale

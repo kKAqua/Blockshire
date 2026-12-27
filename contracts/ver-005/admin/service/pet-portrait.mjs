@@ -2,6 +2,7 @@ import {promisify} from 'node:util'
 import {crc32,deflate} from 'node:zlib'
 import {cell,pixels} from '../../../../tools/toolbox/pet-motion.mjs'
 import {size,petBackground,bounds,layer} from '../../../../tools/toolbox/studio/house-model.mjs'
+import {parsePixels,texture} from '../../../../frontend/ver-005/game/catalog-definitions.mjs'
 import {sparkle} from '../../../../frontend/ver-004/game/pet-profile.mjs'
 
 const compress = promisify(deflate)
@@ -25,9 +26,10 @@ function tint(value,tones) {
   return (color[0]<<16) | (color[1]<<8) | color[2]
 }
 
-function frameFor(design,rgb,shimmer) {
+function frameFor(design,rgb,shimmer,recipe) {
   const tones = channels(rgb), palette = new Map()
-  const frame = pixels(design,'front','idle',0).map(hex=>{
+  const source = pixels(design,'front','idle',0)
+  const frame = source.map(hex=>{
     if (!hex) return background
     if (!palette.has(hex)) {
       const value = pixelValue(hex)
@@ -35,6 +37,19 @@ function frameFor(design,rgb,shimmer) {
     }
     return palette.get(hex)
   })
+  // The player's shared texture transform acts on the tinted silhouette.
+  // Keep transparency through this step. The blue border is not a coat.
+  if (recipe !== '0x') {
+    const rgba = new Uint8ClampedArray(4*frame.length)
+    for (let i=0; i<frame.length; i++) {
+      if (source[i]) rgba.set([...channels(frame[i]),255],4*i)
+    }
+    texture(rgba,cell,cell,parsePixels(recipe))
+    for (let i=0; i<frame.length; i++) {
+      const p = i*4
+      frame[i] = rgba[p+3] ? (rgba[p]<<16)|(rgba[p+1]<<8)|rgba[p+2] : background
+    }
+  }
   if (shimmer) {
     // Freeze the Studio mutation preview at t=0 so each URL is reproducible.
     sparkle({
@@ -62,10 +77,10 @@ function chunk(tag,data=Buffer.alloc(0)) {
   return result
 }
 
-export async function renderPet(design,rgb,shimmer) {
+export async function renderPet(design,rgb,shimmer,recipe='0x') {
   if (!Number.isInteger(design) || design<1 || design>15 || !Number.isInteger(rgb)
     || rgb<0 || rgb>0xffffff || typeof shimmer!=='boolean') throw new RangeError('Invalid pet appearance')
-  const frame = frameFor(design,rgb,shimmer)
+  const frame = frameFor(design,rgb,shimmer,recipe)
   const header = Buffer.alloc(13)
   header.writeUInt32BE(size,0)
   header.writeUInt32BE(size,4)

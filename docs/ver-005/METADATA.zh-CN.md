@@ -15,11 +15,33 @@
 在新轮次开放抽卡之前完成以下步骤。角色只需同一份图包，每次装扮不会追加图片数据。
 
 1. 在仓库根目录执行 `node scripts/ver-005/build-portrait.mjs atlas.hex`。脚本用组装后的玩家端和 Studio 生成原生像素层，检查 SHA-256 并对比造型。输出为带 `0x` 前缀的十六进制文件，已有同名文件时停止。此步无需 RPC、钱包或交易。
-2. 在新轮次查询 `WishingPool.wardrobe()`，确认与角色集合已绑定的衣柜一致。通过衣柜的 `portraits()` 读取渲染器地址，检查其 `ATLAS()` 和 `ready()`。本版图包共 31,318 字节，SHA-256 为 `0xb79a5568da9759ec8e93760f1e19e0a289b0fc2056c173d6f424f5b1764d411a`。核对的是原始字节的摘要，不能直接对十六进制文本求摘要。
+2. 在新轮次查询 `WishingPool.wardrobe()`，确认与角色集合已绑定的衣柜一致。通过衣柜的 `portraits()` 读取渲染器地址，检查其 `ATLAS()` 和 `ready()`。本版图包共 32,534 字节，SHA-256 为 `0xcff4e0a6faa70cd49c18783505d94899cadfe4865a44e522af825ef76cebdb97`。核对的是原始字节的摘要，不能直接对十六进制文本求摘要。
 3. 由 Genesis 所有者在该衣柜调用一次 `installPortraits(bytes)`，传入文件中的字节值。安装交易需要网络 Gas。只接受固定摘要对应的图包，安装后不可覆盖。核对 `Installed` 事件及 `portraits().ready() == true`。Base Sepolia 和 Base 的已绑定衣柜在图包未安装时会拒绝新角色铸造。未关联衣柜或图包未就绪不能当作已通过角色图片验收。
 4. 通过角色集合的 `tokenURI(id)` 读取 JSON，解码其中的 `image`。角色图包、当前造型和 SVG 生成逻辑都在链上。浏览器可离线解码已返回的 SVG。角色图不需要 PNG 下载、外部资源、GitHub Actions 或图片服务器。部署图包与玩家换装分开计费。玩家普通换装支付单笔交易的网络 Gas，费用不含 SEED，无第二笔图片更新交易。普通 RPC 只读查询不向玩家收取链上 Gas。
 
-角色外观由 `Apparel.look(id)` 提供。首次发放和后续手动配装更新同一份记录。13 位角色共用 11 款服装和 5 种头饰，并允许空槽。除 Zero #10 外，支持 11 种发型、24 位 RGB 发色和 8 种瞳色。Zero 保留 005 Studio 的 32 × 42 机巧族骨架，服装、头饰可更换，其余三项固定，图形与 004 的旧版 40 × 58 素材不同。图包存放右向半身像所需的像素层，合约按遮挡关系合成 1024 × 1024 SVG。同一造型返回相同的图像。单独改名或转让不改变图片。穿戴和脱下均以最后一次成功保存为准。
+角色外观由 `Apparel.look(id)` 提供。首次发放和后续手动配装更新同一份记录。首发 13 位角色共用 11 款服装和 5 种头饰，并允许空槽。除 Zero #10 外，支持 11 种发型、24 位 RGB 发色和 8 种瞳色。Zero 保留 005 Studio 的 32 × 42 机巧族骨架，服装、头饰可更换，其余三项固定，图形与 004 的旧版 40 × 58 素材不同。图包存放右向半身像所需的像素层，合约按遮挡关系合成 1024 × 1024 SVG。同一造型返回相同的图像。单独改名或转让不改变图片。穿戴和脱下均以最后一次成功保存为准。
+
+<a id="catalog"></a>
+## 同一轮次追加设计
+
+本地联调可在完整仓库根目录执行 `node scripts/ver-005/package-tools.mjs <新目录>`，使用锁定依赖与 Foundry 构建隔离的 Dashboard、NFT Studio 和 Editor 试玩站点。此命令不发布 Pages，不生成线上轮次清单。
+
+1. **核对地址。** 从已核验的本轮房屋合约取得 `furniture()`。家具和服装合约的 `catalog()` 必须相同，目录的 `game()` 必须等于本轮 Genesis。用 `count(kind)`、`idAt(kind,index)` 和 `item(kind,id)` 逐项读取，编号可不连续。首发服饰、发型和瞳色已经在表内，空的增量数据表示直接使用基础图层。
+2. **制作草稿。** 在 NFT Studio 或 Editor 打开「设计目录」。同源工具的草稿保存在本机，可导出 JSON 跨设备导入。画布为 32 × 42，单层最多 16 组换色、512 处像素修改和 16 种新增颜色。使用透明底可直接绘制新轮廓。静态封面导出为 1024 × 1024 PNG。核对侧身头像、正背面、动作、遮挡和商品封面。角色款式本身引用骨架，骨架的像素单独登记。
+3. **准备静态文件。** 衣服、头饰和家具的独立商品图使用 `ver-005/nft/images/{Apparel|Furniture}/{商品编号}.png`。房屋、农场地产使用 `Houses`、`Farms` 目录和款式号。其他物品使用 `Farm`、`Items` 目录和类型号。编号使用十进制。导出后须将 PNG 放入对应 Pages 路径，核对能加载后再开售。角色的链上 SVG 无需此文件。宠物仍按完整个体号生成，后续设计在原物种和个体配色上应用已登记的像素。
+4. **登记和发行。** Dashboard 打开「设计目录」，本轮所有者核对后调用 `register(kind,id,base,name,pixels)`。名称限 1–48 个可打印 ASCII 字符，不能有首尾空格、双引号、反斜杠或尖括号。核对交易回执、`Registered` 和读回的全部字段。编号不可重用或改写。登记只增加定义，不增发、改造旧角色或自动上架。服装、头饰、家具沿用商店配置与管理员发放。角色、房屋、农场、宠物及 Items 要先登记设计，再在 NFT 管理里按原有世代、数量与发行流程启用。核对原生注册返回的编号、物种、种族或气候。直接调用原生接口时也应保持一致。
+5. **验收老角色。** 记录角色编号、合约地址和 `Apparel.revision`。登记不应改变它们。取得新款，衣柜保存后核对 `look`、`worn`、`MetadataUpdate`、解码后的 `tokenURI` 和交付清单。旧款恢复可用。核对锁定期间保存回滚、过户带走已穿物品。参考[服饰测试](../../contracts/ver-005/test/assets/ExtendedWear.t.sol)和[其他集合测试](../../contracts/ver-005/test/assets/DesignEditions.t.sol)。
+
+| kind | 新款编号 | 模板规则 |
+| --- | --- | --- |
+| 1、2 | 服装 12–100，头饰 6–255 | 服装模板 1–11，头饰模板 1–5。头饰商品编号加 100 |
+| 3、4 | 发型 12–255，瞳色 9–255 | 分别取首发 1–11 和 1–8，无独立商品 |
+| 5 | 家具 65–255 | 1–64，商品编号加 1000 |
+| 6、9 | 角色、宠物使用 `(generation << 32) + design`，世代从 2 开始，两段均为 uint32 | 角色用已知骨架。宠物款式从 1 开始，模板为物种 1–15。大整数以十进制字符串保存 |
+| 7、8 | 房屋、农场地产款式从 3 开始 | 户型 0–2，农场模板为气候编号减 1 |
+| 10、12 | Farm 款式共用 8000–65535 | 10 用种子、作物或畜产品，12 用 5000–5010 领养券。同一编号只能属于一类。背包调用 `exchangeDesign` 等量换入或换回，入栏时转入实际领养券 |
+| 11 | Items 7007–65535 | 7000–7006 的外观模板。新款需按 `nextItem()` 原生登记 |
+| 13 | 骨架 13–255 | 继承 0–12 之一。机巧族保留原限制 |
 
 ## 九个集合的读取与图片来源
 
@@ -36,7 +58,7 @@
 | 工具、肥料与饲料 | `Items` | 7000–7006 |
 | 活体动物 | `Farm` | 5000 加品种序号，继承对应领养券图片。11 种动物分别按完整个体编号读取状态 |
 | 服装、头饰 | `Apparel` | 1–11、101–105 |
-| 家具 | `Furniture` | 1001–1064 已定稿。1065–1255 保留原有可发行范围和 `ver-004/play/furniture-items/` 路径，尚不能假定有图 |
+| 家具 | `Furniture` | 1001–1064 已定稿。1065–1255 在登记后方可上架或发放。未登记时原有的兼容路径不代表真实供应 |
 
 ## 宠物 PNG 的生成与发布
 
@@ -54,7 +76,7 @@
 1. **先核对轮次。** 在默认分支 `master` 将模板配置为 `.github/workflows/ver-005-nft-backup.yml`。设置 `BS005_GENESIS`、`BS005_WILDLIFE`、`BS005_HABITAT` 和十进制 `BS005_DEPLOY_BLOCK`。起始块用本轮 Genesis 部署区块，不能从之后的区块开始，否则会漏掉铸造记录。
 2. **先试运行再写入。** 保持 `BS005_NFT_BACKUP` 未设置，手动运行 `dry_run=true`。核对链 ID 84532、合约关联、扫描范围和缺图清单。通过后设置 `BS005_NFT_BACKUP=enabled`，由工作流令牌向 `gh-pages` 写入。每 30 分钟计划运行一次，分批扫描变更并轮查已有记录。每批以同一 `finalized` 区块读取元数据并复核区块哈希。索引中的 `through` 是日志扫描进度，每项文件的实际快照区块另记。一次运行不保证覆盖所有资产或每次中间变化。
 3. **定位文件。** 轮次根目录为 `ver-005/nft/backups/84532/<Genesis合约小写地址>/`。根目录下的 `index.json` 映射集合名、合约地址、区块、状态及文件 SHA-256。每个集合按完整十进制编号保存 `<collection>/metadata/<ID>.json` 和 `<collection>/images/<ID>.png`。JSON 使用链上解码原文，不改写 `image`。角色另存 `GenesisCharacters/images/<ID>.svg` 原图并生成 1024 × 1024 PNG。其他 PNG 从同一份 `gh-pages` 工作副本校验后直接复制。
-4. **核对覆盖范围。** ERC-721 跟踪 `GenesisCharacters`、`Houses`、`Farms`、`Wildlife`、`Livestock` 的实际个体。ERC-1155 按类型核对固定的 333 种（Farm 55、Items 7、Apparel 16、Furniture 255），并纳入后续登记的 Items。家具 1065–1255 共 191 种尚无定稿图，先保留可读的类型 JSON，不代填其他款式。
+4. **核对覆盖范围。** ERC-721 跟踪 `GenesisCharacters`、`Houses`、`Farms`、`Wildlife`、`Livestock` 的实际个体。ERC-1155 从 142 种首发类型开始（Farm 55、Items 7、Apparel 16、Furniture 64），另按链上目录增量核对后续类型和 Items 原生登记。目录定义保存到 `catalog/<kind>/<id>.json`，包括没有独立代币的发型、瞳色和骨架。备份不向正式目录写入定义。
 5. **识别缺口与恢复。** `queued` 表示待处理，`complete` 表示已取得配套文件。缺图时记为 `waiting`，已有完整副本就保留上一套 JSON 与图片，没有完整副本时先保存 JSON。后续轮查可补图。确认销毁后标记 `burned`，留存已有文件供追溯。找回历史版本时，从 `gh-pages` 的同一提交取回索引、JSON 和对应图片，逐项核对 SHA-256、集合地址、编号和快照区块。确认当前链上图址仍适用后，才可另行恢复静态原图。角色图可从链上重新生成。历史文件不会使 NFT 复活、修改所有权或自动回滚合约。
 
 ## 游戏内变更
@@ -83,7 +105,7 @@ ERC-721 的显示数据改变时，通过对应 NFT 地址发出 `MetadataUpdate
 
 本节仅适用于 Ver. 005 新合约。[中文白皮书](../MECHANICS.zh-CN.md#v005-sale-contents)与[英文白皮书](../MECHANICS.en.md#v005-sale-contents)说明玩家操作和费用。开发源码尚未部署。
 
-1. **在组装副本核对。** 运行 `node scripts/ver-005/check.mjs`。装修、衣柜、试玩、Studio 和 Dashboard 的共用代码在临时目录中适配，保留 004 原有行为。核对 `Furniture` 构造时创建的 `StudioPortrait` 与 `SaleZone`。先绑定本轮许愿池、衣柜和家具，再通过原有的 `Apparel.installPortraits` 安装图包。渲染器只接受本轮关联衣柜经家具合约转发的安装请求。
+1. **在组装副本核对。** 运行 `node scripts/ver-005/check.mjs`。装修、衣柜、试玩、Studio 和 Dashboard 的共用代码在临时目录中适配，保留 004 原有行为。核对 `Furniture` 构造时创建的 `DesignCatalog`、`StudioPortrait` 与 `SaleZone`。先绑定本轮许愿池、衣柜和家具，再通过原有的 `Apparel.installPortraits` 安装图包。渲染器只接受本轮关联衣柜经家具合约转发的安装请求。
 2. **校验保存。** 对完整房屋编号读取 `Furniture.layout(id)`。位 31 恒为 1，每件家具占用一份库存。直接请求 `arrange` 时即使该位为 0，合约也会设置。对角色读取 `Apparel.look(id)`，两个绑定值分别等于服装和头饰编号是否非零。用户不能单独调整标记。解码房屋 JSON，检查 `Bound Furniture`、`Bed` 和按款合并的属性，例如 `Included #1001 Hearth bed`。核对角色的 `Included Outfit`、`Included Headwear` 与 `Apparel.portrait(id)`。转让后的头像与售前一致。旧版本号、库存不足、接收方拒收都应回滚。
 3. **核对单张封面。** 解码 `tokenURI(id)`，确认房屋与角色均只用 `image`，不含 `animation_url`，默认不生成 `external_url`。如已配置集合参考链接，核对其地址仍指向原配置。移走家具并保存后，房屋 PNG 地址不变，属性中清单应更新。角色头像取已保存造型的链上 SVG。组装时无需复制或部署额外的买家页面。
 4. **锁定。** 先读取 `saleDigest(id)`，以同一摘要调用 `lockSale(id, expectedDigest, until)`。截止时间为 Unix 秒，满足 `block.timestamp < until <= block.timestamp + 30 days`。只有持有人可锁，空清单、旧摘要或未到期的锁均拒绝。核对 `saleLock(id)`，已到期或已过户返回两个零值。保存和锁定均使游戏市场旧挂单失效，锁定不会清除外部订单。链上区块时间决定有效性。

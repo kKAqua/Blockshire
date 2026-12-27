@@ -9,6 +9,7 @@ const {Interface} = createRequire(process.env.BS005_TEST_PACKAGE ??
 const addr = n => '0x'+BigInt(n).toString(16).padStart(40,'0')
 const word = n => '0x'+BigInt(n).toString(16).padStart(64,'0')
 const genesis = addr(10), home = addr(11), policy = addr(12), habitat = addr(13), attributes = addr(14)
+const catalog = addr(15)
 const names = ['GenesisCharacters','Houses','Farms','Wildlife','Livestock','Farm','Items','Apparel','Furniture']
 const c = Object.fromEntries(names.map((name,i)=>[name,addr(i+21)]))
 const env = {
@@ -20,8 +21,11 @@ const data = id => 'data:application/json;base64,'+Buffer.from('{"token_id":"'+i
 const wide = (1n<<200n)+13n
 const abi = new Interface([
   ...['homestead','admission','wildlife','reader','habitat','policy','animalNFT','game','characters',
-    'houses','farms','farmGoods','items','wardrobe','furniture','attributes','registry'].map(
+    'houses','farms','farmGoods','items','wardrobe','furniture','attributes','registry','catalog'].map(
     n=>'function '+n+'() view returns(address)'),
+  'function counts() view returns(uint256[13])',
+  'function idAt(uint8,uint256) view returns(uint256)',
+  'function item(uint8,uint256) view returns(uint16,string,bytes)',
   'function nextItem() view returns(uint256)',
   'function tools() view returns(bool)','function isFarm() view returns(bool)',
   'function supportsInterface(bytes4) view returns(bool)','function metadataDirectory(address) view returns(bool)',
@@ -54,8 +58,9 @@ function mock(opts={}) {
     [c.Livestock]:{policy},
     [c.Farm]:{reader:genesis,tools:false},
     [c.Items]:{reader:genesis,tools:true},
-    [c.Apparel]:{characters:c.GenesisCharacters,game:genesis},
-    [c.Furniture]:{houses:c.Houses,game:genesis}
+    [catalog]:{game:genesis,counts:[12,5,11,8,1,0,0,0,1,0,0,0,0]},
+    [c.Apparel]:{catalog,characters:c.GenesisCharacters,game:genesis},
+    [c.Furniture]:{catalog,houses:c.Houses,game:genesis}
   }
   if (opts.patch) Object.assign(bindings[opts.patch[0]],opts.patch[1])
   const seen = []
@@ -96,7 +101,9 @@ function mock(opts={}) {
             abi.encodeErrorResult('ERC721NonexistentToken',[args[0]+(opts.failure === 'wrongId' ? 1n : 0n)])}
         } else value = name === 'ownerOf' ? addr(99) : (opts.uri || data(args[0]))
       }
-      if (!payload.error) payload.result = abi.encodeFunctionResult(name,[value])
+      if (name === 'idAt') value = args[0] === 9n ? 0xfffffffffffffffen : args[1]+1n
+      if (name === 'item') value = [2n,'New Design','0x800001222222']
+      if (!payload.error) payload.result = abi.encodeFunctionResult(name,name==='item'?value:[value])
     }
     return {ok:true,json:async()=>payload}
   }
@@ -109,6 +116,11 @@ test('nine bound collections, live item registry and exact URI bytes at one fina
   assert.equal(chain.genesis,genesis)
   assert.deepEqual(chain.block,{number:'128',hash:block.hash})
   assert.equal(chain.nextItem,'7011')
+  assert.equal(chain.catalog,catalog)
+  assert.equal(chain.sizes[0],12)
+  assert.deepEqual(await chain.designAt(1,11),{kind:1,id:'12',base:2,name:'New Design',pixels:'0x800001222222'})
+  assert.equal((await chain.designAt(9,0)).id,String(0xfffffffffffffffen))
+  for (const [k,i] of [[0,0],[14,0],[1,12],[9,1],[3,-1]])await assert.rejects(chain.designAt(k,i))
   assert.deepEqual(chain.collections,c)
   for (const name of names) assert.equal(await chain.read(name,String(wide)),data(wide))
   assert.equal(await chain.read('Houses','0'),data(0))
@@ -132,7 +144,8 @@ test('only same-ID ERC721NonexistentToken confirmed by ownerOf means an absent N
 })
 
 test('reject wrong chain, late start, missing bytecode, swapped role, bad standard and stale hash',async()=>{
-  for (const opts of [{chain:'0x1'},{noCode:attributes},{patch:[c.Items,{tools:false}]},
+  for (const opts of [{chain:'0x1'},{noCode:attributes},{noCode:catalog},{patch:[catalog,{game:c.Farms}]},
+    {patch:[c.Apparel,{catalog:c.Farms}]},{patch:[c.Items,{tools:false}]},
     {patch:[c.Furniture,{houses:c.Farms}]},{patch:[habitat,{wildlife:c.Farm}]},
     {patch:[policy,{game:c.Wildlife}]},{patch:[c.Farms,{reader:addr(999)}]},
     {badStandard:c.Livestock},{patch:[genesis,{metadataDirectory:true}]},{nextItem:7006n}]) {

@@ -42,7 +42,6 @@ contract TalentBook {
     }
 
     function raceKey(uint8 race) public pure returns (bytes32) {
-        if (race >= 13) revert InvalidTarget();
         return keccak256(abi.encode("race", race));
     }
 

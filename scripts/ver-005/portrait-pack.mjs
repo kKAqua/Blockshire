@@ -61,6 +61,8 @@ async function art(root) {
   })
   assert.equal(base.length,13)
   const zero=fixedPixels(10,'right',0,false)
+  // DesignCatalog uses this lower bound to disallow invisible custom robots.
+  assert.equal(zero.slice(0,N).filter(Boolean).length,449)
   const first=zero.findIndex(Boolean), stem=first%32+1, dy=(first>>5)-2
   function frame(id,hair,outfit=0,hat=0,dye=probes[0],iris=0) {
     const t={...base[id],outfit,hat}
@@ -120,6 +122,10 @@ export async function packPortraits(root) {
   const {eyes,dyes,iris,hair}=swatches(frame)
   const palette=new Map(), images=new Map(), variants=new Map()
   const rigs=Buffer.alloc(13*11*16)
+  // Retain layer provenance after packing. Equal palette RGBs on the face
+  // and a shirt must not change together when a new shirt is registered.
+  const tags=Buffer.alloc(rigs.length)
+  const slots={outfit:1,underHair:1,hat:2,hair:3,eyes:4,body:5,zero:5,hairBack:6,face:7}
   let maxLayers=0
   function color(c) {
     if (!palette.has(c)) palette.set(c,palette.size+1)
@@ -151,7 +157,8 @@ export async function packPortraits(root) {
       for(const name of keys) {
         const tag=name==='eyes'?iris[id]:hair[h][name]
         const code=layer(L[name],tag)
-        if (!code) continue
+        // Empty hair (Bald) still has a place for a custom hairstyle.
+        if (!code && name!=='hair' && name!=='eyes') continue
         const key=name==='outfit'&&keys.indexOf('hair')>keys.indexOf('outfit')?'underHair':name
         if (!lane.has(key)) {
           order.splice(pos,0,key)
@@ -168,15 +175,16 @@ export async function packPortraits(root) {
     for(const [i,name] of order.entries()) {
       const values=lane.get(name)
       let code=values[0]
-      if (!values.every(b=>b===code)) {
+      if (!code || !values.every(b=>b===code)) {
         const key=values.toString('hex')
         if(!variants.has(key)) variants.set(key,INDIRECT+variants.size)
         code=variants.get(key)
       }
       rigs[(id*11+h)*16+i]=code
+      tags[(id*11+h)*16+i]=slots[name]??0
     }
   }
-  assert(palette.size<EYE && images.size<INDIRECT && variants.size<=256-INDIRECT,
+  assert(palette.size<304 && images.size<INDIRECT && variants.size<=256-INDIRECT,
     'Portrait format bounds '+[palette.size,images.size,variants.size])
   const header=Buffer.alloc(16), parts=[header]
   let offset=header.length
@@ -202,7 +210,8 @@ export async function packPortraits(root) {
   const corrections=roundingCorrections()
   append(6,Buffer.from(corrections.flatMap(u24)))
   header.writeUInt16BE(corrections.length,14)
-  const bytes=Buffer.concat(parts)
+  for(let i=0;i<tags.length;i+=2) tags[i>>1]=tags[i]|(tags[i+1]<<4)
+  const bytes=Buffer.concat([...parts,tags.subarray(0,tags.length/2)])
   assert(bytes.length<65536)
   return {bytes,stats:{length:bytes.length,layers:images.size,maxLayers,variants:variants.size,
     palette:palette.size,iris:eyes.length,dye:dyes.length,corrections:corrections.length}}

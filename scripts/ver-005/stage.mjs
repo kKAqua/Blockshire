@@ -1,3 +1,6 @@
+import {patchCatalogPlayer} from './patch-catalog-player.mjs'
+import {patchCatalogTools} from './patch-catalog-tools.mjs'
+import {patchCatalogGoods} from './patch-catalog-goods.mjs'
 import {patchDecorTests} from './patch-decor-tests.mjs'
 import {patchPlacements} from './patch-placements.mjs'
 import {patchWorn} from './patch-worn.mjs'
@@ -52,6 +55,9 @@ export function stage(){
   patchMailAdmin(root)
   patchSealed(root)
   patchQuestEconomy(root)
+  patchCatalogPlayer(root)
+  patchCatalogGoods(root)
+  patchCatalogTools(root)
   for(const folder of ['tests','supabase/functions']){
     copy(join(repo,'social/ver-005',folder),file('contracts/ver-004/social/'+folder))
   }

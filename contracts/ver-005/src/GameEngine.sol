@@ -123,10 +123,12 @@ contract GameEngine is IGameEngine {
             ",",
             _attribute("Variant", t.variant.toString())
         );
+        uint256 rule = id;
         if (t.category == Traits.Category.Seed || t.category == Traits.Category.Livestock) {
+            if (t.generation > 1) rule = t.variant;
             // The registry's immutable game is the linked Homestead's admission.
             // This is the current design limit, never a planted bed's deadline.
-            uint32 life = IRoundAccess(address(attributes.game())).maxLifespan(id);
+            uint32 life = IRoundAccess(address(attributes.game())).maxLifespan(rule);
             attrs = string.concat(attrs, _number("Maximum Lifespan (ticks)", life));
         }
         Homestead home = _home();
@@ -142,7 +144,7 @@ contract GameEngine is IGameEngine {
         }
         FarmSupport support = _support();
         if (t.category == Traits.Category.Farm || t.category == Traits.Category.House || t.category == Traits.Category.Seed) {
-            attrs = string.concat(attrs, support.estates().extraAttributes(home, id, t.category));
+            attrs = string.concat(attrs, support.estates().extraAttributes(home, rule, t.category));
         }
         if (t.category == Traits.Category.Farm) {
             attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(home.cropland()),

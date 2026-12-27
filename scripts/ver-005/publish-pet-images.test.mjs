@@ -8,6 +8,7 @@ import {batch,folder,planImages,stageImages} from './publish-pet-images.mjs'
 
 const addr = n => '0x'+String(n).repeat(40)
 const [game,home,token,habitat] = [1,2,3,4].map(addr)
+const [attributes,houses,furniture,catalog] = [5,6,7,8].map(addr)
 const env = {BS005_GENESIS:game,BS005_WILDLIFE:token,BS005_HABITAT:habitat}
 const header = {number:'0x100',hash:'0x'+'f'.repeat(64)}
 const root = 'https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/'
@@ -20,10 +21,14 @@ async function site(t) {
 
 function fixture(options = {}) {
   const bindings = new Map([
-    [game,{homestead:home,metadataDirectory:false}],
-    [home,{admission:game,wildlife:token}],
+    [game,{homestead:home,attributes,metadataDirectory:false}],
+    [home,{admission:game,wildlife:token,houses}],
     [token,{reader:game,habitat,issued:options.issued ?? 6n}],
-    [habitat,{wildlife:options.link || token}]
+    [habitat,{registry:attributes,wildlife:options.link || token}],
+    [attributes,{game}],
+    [houses,{reader:game,furniture}],
+    [furniture,{game,houses,catalog}],
+    [catalog,{game:options.catalogOwner || game}]
   ])
   return {
     async rpc(method,params) {
@@ -43,6 +48,17 @@ function fixture(options = {}) {
       if (Object.hasOwn(bindings.get(to),fn)) return bindings.get(to)[fn]
       const id = args.at(-1)
       assert.equal(typeof id,'bigint')
+      if (fn === 'petDesignOf') {
+        assert.equal(to,attributes)
+        assert.equal(id,4n)
+        return options.design ?? 30n
+      }
+      if (fn === 'item') {
+        assert.equal(to,catalog)
+        assert.equal(args[0],9n)
+        assert.equal(id,(2n<<32n)|30n)
+        return options.item ?? [0n,'','0x']
+      }
       assert.equal(to,fn === 'individual' ? habitat : fn === 'imageURI' ? game : token)
       if (fn === 'ownerOf') {
         if (options.fail) throw Error('RPC error')
@@ -79,6 +95,20 @@ test('finalized ERC-721 pets render native and Shimmer coats, reuse later specie
   await stageImages(path,next.changes)
   assert.deepEqual(await readFile(join(dir,'2.png')),changes.get(2n))
   assert.equal(await readFile(join(dir,'keep.json'),'utf8'),'untouched')
+})
+
+test('later pet design uses its own artwork, preserves native coats, and never uses the token as design',async t=>{
+  const path = await site(t)
+  const pixels = '0x00014911bb77'
+  const {changes} = await planImages(fixture({item:[5n,'Jade',pixels]}),env,path)
+  const native = changes.get(1n), custom = changes.get(4n)
+  assert.deepEqual(custom,await renderPet(5,0,false,pixels))
+  assert.notDeepEqual(custom,native)
+  assert.deepEqual(native,await renderPet(5,0,false))
+  for (const options of [{catalogOwner:home},{design:0n},{design:0x100000000n},
+      {item:[5n,'Invalid','0x00']},{item:[6n,'Wrong species',pixels]}])
+    await assert.rejects(planImages(fixture(options),env,path))
+  assert.deepEqual(await readdir(path),[])
 })
 
 test('unmapped species retain administrator PNGs and are never replaced with another species',async t => {

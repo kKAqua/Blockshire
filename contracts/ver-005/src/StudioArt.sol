@@ -22,6 +22,11 @@ library StudioArt {
             folder, "/", Strings.toString(design), ".png");
     }
 
+    function extension(string memory folder, uint256 design) internal pure returns (string memory) {
+        return string.concat("https://kkaqua.github.io/Blockshire/ver-005/nft/images/",
+            folder, "/", Strings.toString(design), ".png");
+    }
+
     function pet(uint256 id) internal pure returns (string memory) {
         return string.concat("https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/",
             Strings.toString(id), ".png");

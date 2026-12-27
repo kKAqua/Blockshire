@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {DesignCatalog} from "./DesignCatalog.sol";
 import {StudioPortrait} from "./StudioPortrait.sol";
 import {SaleZone} from "./SaleZone.sol";
 import {StudioArt} from "./StudioArt.sol";
@@ -25,6 +26,8 @@ interface IRoomRoster { function bedRemoved(address owner, uint256 house) extern
 /// A placed copy remains in its owner's ERC-1155 balance. Only the house hook
 /// may move reserved copies and all saved placements travel with the house.
 contract Furniture is SaleBundle {
+    DesignCatalog public catalog;
+    mapping(address => uint256) private wardrobes;
     string public constant name = "BlockShire Furniture";
     string public constant symbol = "BSFUR";
     IFurnishedHouses public houses;
@@ -62,14 +65,15 @@ contract Furniture is SaleBundle {
     constructor(address collection, address round) ShopCollection(round) {
         houses = IFurnishedHouses(collection);
         saleZone = new SaleZone(round);
+        catalog = new DesignCatalog(round);
     }
 
     function _linked() internal view override returns (bool) {
         return houses.furniture() == address(this);
     }
 
-    function _valid(uint256 item) internal pure override returns (bool) {
-        return item > 1000 && item <= 1255;
+    function _valid(uint256 item) internal view override returns (bool) {
+        return item > 1000 && (item <= 1064 || catalog.exists(5, item - 1000));
     }
 
     function issued(uint256 house) public view returns (bool) {
@@ -77,14 +81,26 @@ contract Furniture is SaleBundle {
     }
 
     function hasWardrobe(address player) external view returns (bool) {
-        return worn[player][1002] != 0 || worn[player][1018] != 0;
+        return wardrobes[player] != 0;
+    }
+
+    function raceName(uint8 race) external view returns (string memory) {
+        if (!catalog.exists(13,race)) revert InvalidPlacement();
+        return catalog.nameOf(13,race);
     }
 
     function hasBed(uint256 house) external view returns (bool) {
         return interiors[house].bed;
     }
 
-    function _starter(uint32 design) private pure returns (uint32[] memory words) {
+    function _floor(uint32 design) private view returns (uint32) {
+        if (design < 3) return design;
+        if (!catalog.exists(7,design)) revert InvalidPlacement();
+        return catalog.baseOf(7,design);
+    }
+
+    function _starter(uint32 design) private view returns (uint32[] memory words) {
+        design = _floor(design);
         words = new uint32[](2);
         // Bedroom templates: Hearth, Royal canopy, Forest bed + Curtain wardrobe.
         if (design == 0) (words[0], words[1]) = (2189646849, 2181264898);
@@ -132,9 +148,18 @@ contract Furniture is SaleBundle {
             ids[i] = 1000 + uint256(uint8(words[i]));
             units[i] = 1;
             ++worn[to][ids[i]];
+            if (_closet(_template(uint8(words[i])))) ++wardrobes[to];
         }
         if (from == address(0)) _mintBatch(to, ids, units, "");
         else _safeBatchTransferFrom(from, to, ids, units, "");
+    }
+
+    function _template(uint8 design) private view returns (uint8) {
+        return design <= 64 ? design : uint8(catalog.baseOf(5,design));
+    }
+
+    function _closet(uint8 design) private pure returns (bool) {
+        return design == 2 || design == 18;
     }
 
     function _bed(uint8 design) private pure returns (bool) {
@@ -142,7 +167,11 @@ contract Furniture is SaleBundle {
     }
 
     function _release(address player, uint32[] memory props) private {
-        for (uint256 i; i < props.length; ++i) --worn[player][1000 + uint256(uint8(props[i]))];
+        for (uint256 i; i < props.length; ++i) {
+            uint8 design = uint8(props[i]);
+            --worn[player][1000 + uint256(design)];
+            if (_closet(_template(design))) --wardrobes[player];
+        }
     }
 
     /// Replace every room atomically. Every saved placement is bound, even for legacy callers.
@@ -157,7 +186,8 @@ contract Furniture is SaleBundle {
         if (props.length > 64) revert InvalidPlacement();
         uint32[] memory next = props;
         _release(msg.sender, prior);
-        uint256 rooms = 1 + uint256(uint32(house)) * 2;
+        uint256 floor = _floor(uint32(house));
+        uint256 rooms = 1 + floor * 2;
         bool bed;
         for (uint256 i; i < props.length; ++i) {
             uint32 word = props[i];
@@ -169,8 +199,10 @@ contract Furniture is SaleBundle {
             }
             uint256 item = 1000 + uint256(design);
             if (++worn[msg.sender][item] > balanceOf(msg.sender, item)) revert Unavailable();
-            if (_bed(design)) {
-                uint256 bedroom = uint32(house) == 0 ? 0 : uint256(uint32(house)) + 1;
+            uint8 template = _template(design);
+            if (_closet(template)) ++wardrobes[msg.sender];
+            if (_bed(template)) {
+                uint256 bedroom = floor == 0 ? 0 : floor + 1;
                 if (((word >> 27) & 7) != bedroom) revert InvalidPlacement();
                 bed = true;
             }
@@ -188,10 +220,10 @@ contract Furniture is SaleBundle {
     function transition(address from, address to, uint256 house) external nonReentrant {
         if (msg.sender != address(houses)) revert Unauthorized();
         if (from == address(0)) {
-            if (uint32(house) > 2) return;
+            if (uint32(house) > 2 && !catalog.exists(7,uint32(house))) return;
             if (to.code.length == 0) _issue(to, house);
             else {
-                try this.issueOriginal{gas: 240_000}(to, house) {}
+                try this.issueOriginal{gas: 300_000}(to, house) {}
                 catch { emit OriginalDeferred(house); }
             }
             return;
@@ -221,9 +253,29 @@ contract Furniture is SaleBundle {
         for (uint256 d = 1; d < counts.length; ++d) {
             if (counts[d] == 0) continue;
             attrs = string.concat(attrs, ',{"trait_type":"Included #', Strings.toString(1000 + d),
-                d > 64 ? "" : string.concat(" ", labels[d-1]), '","value":', Strings.toString(counts[d]), '}');
+                string.concat(" ", d > 64 ? catalog.nameOf(5,d) : labels[d-1]), '","value":', Strings.toString(counts[d]), '}');
         }
         return attrs;
+    }
+
+    // ERC-721 token IDs and ERC-1155 item numbers remain the original ledgers' keys.
+    function decorate(uint8 group, uint32 generation, uint256 design, string memory art, string memory attrs)
+        external view returns (string memory, string memory)
+    {
+        uint8 kind = group < 4 ? 6 + group : group == 9 ? 11 : group == 6 ? 12 : 10;
+        uint256 key = design;
+        if (kind == 6 || kind == 9) {
+            if (design > type(uint32).max) return (art,attrs);
+            key |= uint256(generation) << 32;
+        }
+        string memory label = catalog.nameOf(kind,key);
+        if (bytes(label).length != 0) {
+            attrs = string.concat(attrs, ',{"trait_type":"Studio Design","value":"', label, '"}');
+            if (bytes(art).length == 0 && kind != 6 && kind != 9) {
+                art = StudioArt.extension(kind == 7 ? "Houses" : kind == 8 ? "Farms" : kind == 11 ? "Items" : "Farm", design);
+            }
+        }
+        return (art,attrs);
     }
 
     function _labels() private pure returns (string[64] memory) {
@@ -248,16 +300,21 @@ contract Furniture is SaleBundle {
         ];
     }
 
-    function uri(uint256 item) public pure override returns (string memory) {
+    function uri(uint256 item) public view override returns (string memory) {
         return metadataJSON(item);
     }
 
-    function metadataJSON(uint256 item) public pure returns (string memory) {
-        if (!_valid(item)) revert InvalidPlacement();
+    function metadataJSON(uint256 item) public view returns (string memory) {
+        if (item <= 1000 || item > 1255) revert InvalidPlacement();
         // Keep the original path for the reserved, not-yet-finalized designs.
         string memory art = item <= 1064 ? StudioArt.cover("Furniture", item)
             : string.concat("https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/", Strings.toString(item), ".png");
-        bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture #', Strings.toString(item),
+        string memory label;
+        if (item > 1064 && catalog.exists(5,item-1000)) {
+            label = string.concat(catalog.nameOf(5,item-1000)," ");
+            art = StudioArt.extension("Furniture", item);
+        }
+        bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture ', label, '#', Strings.toString(item),
             '","image":"', art,
             '","description":"Save to bind this piece to its house. Store and save to release it.",',
             '"attributes":[{"trait_type":"Collection","value":"Furniture"},{"trait_type":"Design","value":',

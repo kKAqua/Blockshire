@@ -68,7 +68,10 @@ jobs:
           git add -f -- "$dir"
           git diff --cached --quiet && exit 0
           while IFS= read -r -d '' file; do
-            [[ "$file" == "$dir/index.json" || "$file" =~ ^$dir/(GenesisCharacters|Houses|Farms|Wildlife|Livestock|Farm|Items|Apparel|Furniture)/(metadata/(0|[1-9][0-9]{0,77})\.json|images/(0|[1-9][0-9]{0,77})\.(svg|png))$ ]]
+            [[ "$file" == "$dir/index.json" ||
+               "$file" =~ ^$dir/catalog/([1-9]|1[0-3])/[1-9][0-9]{0,19}\.json$ ||
+               "$file" =~ ^$dir/catalog/(7|8|11)/[1-9][0-9]{0,9}\.png$ ||
+               "$file" =~ ^$dir/(GenesisCharacters|Houses|Farms|Wildlife|Livestock|Farm|Items|Apparel|Furniture)/(metadata/(0|[1-9][0-9]{0,77})\.json|images/(0|[1-9][0-9]{0,77})\.(svg|png))$ ]]
             [[ -f "$file" && ! -L "$file" ]]
           done < <(git diff --cached --name-only --no-renames -z)
           gh auth setup-git

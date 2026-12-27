@@ -30,6 +30,9 @@ async function setup(t) {
   t.after(()=>rm(site,{recursive:true,force:true}))
   const file=path=>join(site,relative,path)
   const chain={genesis,collections,block:{number:'2345',hash:'0x'+'a'.repeat(64)},nextItem:'7008',
+    catalog:address(20), definitions:Array.from({length:13},()=>[]),
+    get sizes(){return this.definitions.map(rows=>rows.length)},
+    async designAt(kind,index){return this.definitions[kind-1][index]},
     events:names.slice(0,5).map(name=>event(name,large)).concat(event('GenesisCharacters','0')),
     async transfers(lo,hi){return BigInt(lo)<=2000n && BigInt(hi)>=2000n?this.events:[]},
     color:'bbbbbb',
@@ -117,8 +120,8 @@ test('no write for a stale final block, unsafe path, link, wrong collection iden
 
 test('resumable 721 discovery, stable repeated runs and coverage of every type including new Items',async t=>{
   const {site,chain,plan}=await setup(t)
-  assert.equal(typeKeys('7007').length,333)
-  assert.equal(new Set(typeKeys('7007')).size,333)
+  assert.equal(typeKeys('7007').length,142)
+  assert.equal(new Set(typeKeys('7007')).size,142)
   chain.block={number:'78900',hash:'0x'+'c'.repeat(64)}
   chain.events=Array.from({length:98},(_,i)=>event('Farms',String(i)))
   const ranges=[]
@@ -138,4 +141,63 @@ test('resumable 721 discovery, stable repeated runs and coverage of every type i
   for(const k of [...typeKeys('7008'),...chain.events.map(e=>'Farms/'+e.id)])assert.equal(final.index.records[k]?.status,'complete',k)
   chain.block={number:'70000',hash:'0x'+'d'.repeat(64)}
   await assert.rejects(plan,/stale/)
+})
+
+
+test('catalog backup discovers sparse types, composite IDs, rig recipes and later property art',async t=>{
+  const {site,chain,plan,file}=await setup(t)
+  const add=(kind,id,base=1,pixels='0x00004c22bbcc')=>{
+    chain.definitions[kind-1].push({kind,id:String(id),base,name:'New Design',pixels})
+  }
+  add(1,1,1,'0x')
+  add(1,100)
+  add(2,255)
+  add(3,14)
+  add(4,10)
+  add(5,149)
+  add(6,0xffffffffffffffffn,13,'0x')
+  add(7,19)
+  add(8,23)
+  add(9,0xfffffffffffffffen)
+  add(10,8250,3000)
+  add(11,7007,7000)
+  add(11,7032,7000)
+  add(12,8289,5000)
+  add(13,13,0)
+  const dir=join(site,'ver-005/nft/images/Houses')
+  await mkdir(dir,{recursive:true})
+  await writeFile(join(dir,'19.png'),png)
+  const first=await plan()
+  await writeBackup(site,first)
+  assert(first.warnings.includes('catalog/8/23'))
+  assert.deepEqual(await readFile(file('catalog/7/19.png')),png)
+  assert.equal(JSON.parse(await readFile(file('catalog/9/18446744073709551614.json'))).pixels,'0x00004c22bbcc')
+  assert.equal(JSON.parse(await readFile(file('catalog/13/13.json'))).base,0)
+  for(const key of ['Apparel/100','Apparel/355','Furniture/1149','Farm/8250','Farm/8289','Items/7007'])
+    assert.equal(first.index.records[key]?.status,'complete',key)
+  assert(!first.index.records['Items/7032'])
+  assert(first.warnings.includes('catalog/11/7032'))
+  assert(!first.index.records['Apparel/14'] && !first.index.records['Furniture/1065'])
+  add(1,12)
+  const next=await plan()
+  assert.equal(next.index.records['Apparel/12'].status,'complete')
+  assert(next.changes.has(relative+'catalog/1/12.json'))
+  chain.catalog=address(21)
+  await assert.rejects(plan,/Mismatched design catalog/)
+})
+
+test('catalog discovery pages by position and aborts on duplicate or malformed definitions',async t=>{
+  const {site,chain,plan}=await setup(t)
+  const row=chain.definitions[4]
+  for(let n=0;n<60;n++)row.push({kind:5,id:String(240-n),base:2,name:'Cup',pixels:'0x'})
+  const first=await plan()
+  assert.equal(first.index.catalog.ids[4].length,48)
+  await writeBackup(site,first)
+  const next=await plan()
+  assert.equal(next.index.catalog.ids[4].length,60)
+  assert.equal(next.index.records['Furniture/1181'].status,'complete')
+  row[59].id='240'
+  await assert.rejects(plan,/Duplicate/)
+  row[59].pixels='0x00'
+  await assert.rejects(plan,/Invalid design/)
 })
