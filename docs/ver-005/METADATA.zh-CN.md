@@ -6,9 +6,9 @@
 
 本版本使用锁文件中的 OpenZeppelin Contracts 5.4.0。SEED 继承 `ERC20`。角色、房屋、农场、宠物及独立动物继承 `ERC721`，其中房屋和农场通过 `ERC721Enumerable` 继承。农牧物品、工具、服装及家具继承 `ERC1155`。所有 ERC-721 使用 OpenZeppelin 的 `IERC4906` 事件。新增代币合约须沿用对应的 OpenZeppelin 基类并加入[标准测试](../../contracts/ver-005/test/assets/OpenZeppelin.t.sol)。测试以实际合约类型检查继承关系，再检查接口、转账授权和接收失败时的回滚。
 
-角色、房屋、农场、宠物和活体动物以链 ID、集合合约地址和完整 token ID 共同标识。即使名称、款式、默认图和其他属性相同，每件的链上 JSON 也包含独立的 `token_id` 和 `Token ID` 属性。二者使用十进制字符串，保留所有有效位。`Design ID` 用于匹配基础规则和 Studio 定稿图。跨集合或跨轮次保存索引时必须保留合约地址。
+角色、房屋、农场、宠物和活体动物以链 ID、集合合约地址和完整 token ID 共同标识。即使名称、款式、默认图和其他属性相同，每件的链上 JSON 也包含独立的 `token_id` 和 `Token ID` 属性。二者使用十进制字符串，保留所有有效位。`Token ID` 位于属性首行，个体属性中移除 `Design ID`，房屋和农场同时移除数字 `Variant`。静态模板仍可用于索引规则和 Studio 定稿图。跨集合或跨轮次保存索引时必须保留合约地址。
 
-房屋和农场各自从 0 按成功铸造顺序编号，跨款式和世代连续。以合集地址和 Token ID 查个体，按同一区块的 `designOf(id)` 取款式，按 `serialOf(id) + 1` 核对同款序号。示例中先铸造平原、海岸、平原，农场 #0 和 #2 共享 0 号定稿图，各自独立生成 JSON。宠物以捕获或铸造时分配的完整 ID 区分。参见[编号测试](../../contracts/ver-005/test/assets/PropertyIds.t.sol)与[个体隔离测试](../../contracts/ver-005/test/assets/TokenIdentity.t.sol)。
+房屋和农场各自从 0 按成功铸造顺序编号，跨款式和世代连续。以合集地址和 Token ID 查个体，按同一区块的 `designOf(id)` 取款式，按 `serialOf(id) + 1` 核对同款序号。依次铸造平原、海岸、平原，农场 #0 和 #2 的 `Climate` 都是 `Plains`，共用封面，分别生成 JSON。图鉴和装配按每枚 Token ID 展示，不补零，未铸造或尚未核实的卡片不显示编号。Dashboard 按个体编号查找。可选发布服务按同一区块的 `tokenURI` 逐字核对房屋和农场的 JSON，链上状态有变化时须重新读取。宠物以捕获或铸造时分配的完整 ID 区分。参见[编号测试](../../contracts/ver-005/test/assets/PropertyIds.t.sol)与[个体隔离测试](../../contracts/ver-005/test/assets/TokenIdentity.t.sol)。
 
 ## 安装链上角色图包
 

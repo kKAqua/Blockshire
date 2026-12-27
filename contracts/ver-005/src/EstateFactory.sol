@@ -64,7 +64,6 @@ contract EstateFactory {
         if (group <= Traits.Category.Pet) {
             // Decimal strings preserve uint256 IDs in clients that use double-precision JSON numbers.
             link = string.concat(',"token_id":"', number, '"', link);
-            attrs = string.concat(attrs, ',{"trait_type":"Token ID","value":"', number, '"}');
             if (group != Traits.Category.Pet) {
                 (bool equipped, uint256 pair) = home.farmRoster().assignment(IERC721(collection).ownerOf(id), uint8(group), id);
                 attrs = string.concat(attrs, ',{"trait_type":"Equipped","value":"', equipped ? "Yes" : "No", '"}');

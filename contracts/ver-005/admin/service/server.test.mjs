@@ -8,7 +8,7 @@ import {challengeMessage} from '../token-challenge.mjs'
 const views = new Interface([
   'function houses() view returns(address)',
   'function farms() view returns(address)',
-  'function designOf(uint256) view returns(uint32)',
+  'function tokenURI(uint256) view returns(string)',
 ])
 const houses='0x'+'2'.repeat(40),farms='0x'+'3'.repeat(40)
 const genesis = '0x' + '1'.repeat(40)
@@ -24,8 +24,9 @@ function item(id = '7002', collection = 'Items') {
   return {path:pages+collection+'/'+BigInt(id).toString(16).padStart(64,'0')+'.json', before:content+'\n', content}
 }
 function mirror(version,collection,id,design = id) {
-  const doc = {name:'A',image:'ipfs://example/1.png',attributes:[trait('Design ID',design)]}
+  const doc = {name:'A',image:'ipfs://example/'+design+'.png',attributes:[]}
   if (version === '005') { doc.token_id = id; doc.attributes.push(trait('Token ID',id)) }
+  else doc.attributes.push(trait('Design ID',design))
   return {path:'ver-'+version+'/nft/metadata/releases/test-V1_2/'+collection+'/'+id+'.json',before:null,content:JSON.stringify(doc)}
 }
 
@@ -38,11 +39,12 @@ async function fixture(t, version = '004') {
       assert.equal(method,'eth_call')
       if (params[1] === '0x99') {
         const {name,args} = views.parseTransaction(params[0])
-        if (name === 'designOf') {
+        if (name === 'tokenURI') {
           const house = params[0].to === houses
           assert.equal(params[0].to,house ? houses : farms)
           assert.equal(args[0],house ? 5n : (1n<<160n)+2n)
-          return views.encodeFunctionResult(name,[house ? (state.houseDesign??0) : 2])
+          const file = mirror('005',house ? 'Houses' : 'Farms',String(args[0]),house ? (state.houseDesign??0) : 2)
+          return views.encodeFunctionResult(name,['data:application/json;base64,'+Buffer.from(file.content).toString('base64')])
         }
         assert.equal(params[0].to,genesis)
         return views.encodeFunctionResult(name,[name === 'houses' ? houses : farms])
@@ -153,9 +155,13 @@ test('005 preserves uint256 identity, rejects mixed versions and disallowed coll
   assert.equal((await s.request('/publish',pending)).status,400)
   s.houseDesign = 0
   assert.equal(s.published.length,1)
-  for (const design of ['5','4294967296','01','-1']){
-    const mismatched = mirror('005','Houses','5',design)
-    assert.equal((await s.request('/challenge',{files:[mismatched]})).status,400)
+  const house = files[1]
+  const record = JSON.parse(house.content)
+  for (const content of [mirror('005','Houses','5','1').content,mirror('005','Houses','6','0').content,
+    JSON.stringify({...record,attributes:[...record.attributes,trait('Design ID','0')]}),
+    JSON.stringify({...record,attributes:[trait('Token ID','0')]}),
+    JSON.stringify({...record,attributes:[]})]) {
+    assert.equal((await s.request('/challenge',{files:[{...house,content}]})).status,400)
   }
   for (const file of [item(),mirror('005','Apparel','1'),mirror('005','Farms','01','1'),
     mirror('005','Houses',String(1n<<256n),'0'),{...farm,content:farm.content.replace(big,'2')},

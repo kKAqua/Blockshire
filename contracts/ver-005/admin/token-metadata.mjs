@@ -434,7 +434,7 @@ export async function mountTokens(root,options) {
     }
   }
   function drawList() {
-    $('#tm-total').textContent = (filter.design==null?'':'款式 #'+filter.design+' · ')+matches.length+' 条'
+    $('#tm-total').textContent = (filter.design==null?'':'已筛选同款 · ')+matches.length+' 条'
     $('#tm-list').innerHTML = matches.map(r=>'<button type="button" data-tm="select" data-key="'+esc(key(r))+
       '" aria-pressed="'+(filter.selected===key(r))+'"><small>'+labels[r.collection]+' · #'+esc(r.id)+'</small><b>'+
       esc(r.name || r.collection)+'</b></button>').join('')
@@ -469,7 +469,7 @@ export async function mountTokens(root,options) {
       return
     }
     current = {row,result,resolved,json}
-    const {base,uri,imageOverride,holder,template,art,design} = {...row,...result}
+    const {base,uri,imageOverride,holder,template,art} = {...row,...result}
     const doc = json?.doc
     const image = typeof doc?.image==='string' ? doc.image : ''
     const inline = isData(uri)
@@ -492,7 +492,7 @@ export async function mountTokens(root,options) {
       field('建议导出路径',exportPath(row,session)),
     ]
     detail.innerHTML = '<div class="tm-head"><div class="tm-art">'+(artPreview || '<span>暂无预览</span>')+'</div><div>'+
-      '<small>'+esc(row.collection)+' · '+row.standard+(design!=null?' · 款式 #'+esc(design):'')+'</small>'+
+      '<small>'+esc(row.collection)+' · '+row.standard+'</small>'+
       '<h2>'+esc(displayName(row,doc))+' <span>#'+row.id+'</span></h2>'+
       '<div class="tm-actions"><b class="tm-pill">'+(result.directory?'固定 URI · 链上动态 JSON':inline?'链上内联':'外部文档')+'</b>'+
       (scan?link(scan+'token/'+addr+'?a='+row.id,'BaseScan ↗'):'')+'</div></div></div>'+

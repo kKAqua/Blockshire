@@ -20,7 +20,12 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         require(_equal(uri, game.metadataURI(collection, id)), "registry mismatch");
         doc = _decode(uri);
         require(_equal(logsVm.parseJsonString(doc, ".token_id"), number), "truncated token_id");
+        require(_equal(logsVm.parseJsonString(doc, ".attributes[0].trait_type"), "Token ID"));
         _label(doc, "Token ID", number);
+        _absent(doc, "Design ID");
+        if (collection == address(home.houses()) || collection == address(home.farms())) {
+            _absent(doc, "Variant");
+        }
         if (bytes(base).length != 0) {
             require(_equal(logsVm.parseJsonString(doc, ".external_url"), string.concat(base, number, ".json")));
         }
@@ -120,8 +125,8 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         require(home.farmKey(ALICE) == 0 && home.farmRoster().houseOf(ALICE, 0) == 0);
         string memory treehouse = _checkId(address(home.houses()), 0, "");
         string memory coast = _checkId(address(home.farms()), 0, "");
-        _label(treehouse, "Design ID", "2");
-        _label(coast, "Design ID", "1");
+        _label(treehouse, "Category", "House");
+        _label(coast, "Climate", "Coast");
         require(_equal(_image(treehouse), "https://kkaqua.github.io/Blockshire/nft/Houses/images/2.png"));
         require(_equal(_image(coast), "https://kkaqua.github.io/Blockshire/nft/Farms/images/1.png"));
         require(home.farms().traits(0).climate == uint8(AssetRegistry.Climate.Coast));
@@ -142,8 +147,7 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         _number(farmA, "Assigned House", 0);
         string memory homeB = _checkId(houses, second, "ipfs://houses/");
         string memory farmB = _checkId(farms, second, "ipfs://farms/");
-        _label(homeB, "Design ID", "0");
-        _label(farmB, "Design ID", "0");
+        require(home.houses().designOf(second) == 0 && home.farms().designOf(second) == 0);
         _number(homeA, "Serial Number", 1);
         _number(farmA, "Serial Number", 1);
         _number(homeB, "Serial Number", 2);

@@ -47,6 +47,8 @@ try{
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
+    'frontend/ver-005/tests/token-display.test.mjs','frontend/ver-005/tests/album.test.mjs',
+    'frontend/ver-005/tests/draw.test.mjs','frontend/ver-005/tests/plaza-wish.test.mjs',
     'frontend/ver-005/tests/property-ids.test.mjs','frontend/ver-005/tests/farm-wallet.test.mjs',
     'frontend/ver-005/tests/first-equip.test.mjs','frontend/ver-005/tests/practice-farms.test.mjs',
     'contracts/ver-005/admin/property-ids.test.mjs','contracts/ver-005/admin/onboarding.test.mjs',

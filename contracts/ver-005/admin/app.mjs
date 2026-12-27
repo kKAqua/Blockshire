@@ -180,10 +180,9 @@ const asset = (r, b = false) =>
   esc(r.zh) +
   '</b><small>' +
   esc(r.zh === r.name ? (r.c === 0 ? races[r.variant] : r.category || kindNames[r.c]) : r.name) +
-  ' · #' +
-  r.id +
+  (unique(r.c) ? '' : ' · #' + r.id) +
   '</small></div></div>'
-const full = (r) => r.collection + ' · ' + gen(r.g) + ' · #' + r.id + ' ' + r.zh
+const full = (r) => r.collection + ' · ' + gen(r.g) + (unique(r.c) ? ' · ' : ' · #' + r.id + ' ') + r.zh
 const nameOf = (c) => captions[groups.indexOf(c)]
 const tip = (r) =>
   r.c === 0
@@ -686,14 +685,17 @@ function hubRows() {
     if (hub.tier && String(r.g) !== hub.tier) return false
     const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,r.c===6 && s.lifespanRevision!=null?'领养券':'',
       r.c === 0 ? races[r.variant] : '',r.studioName].join(' '))
-    return words.every(word =>
-      /^#?\d+$/.test(word) ? word.replace(/^#?0*(?=\d)/,'')===String(r.id) : search.includes(word) || word===r.key)
+    return words.every(word => {
+      if (!/^#?\d+$/.test(word)) return search.includes(word) || word===r.key
+      const id = word.replace(/^#?0*(?=\d)/,'')
+      return unique(r.c) ? r.tokens?.includes(id) : id===String(r.id)
+    })
   })
 }
 function hubList(list) {
   return list.map(r => {
     const chosen = r.key === hub.selected
-    const sub = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c], '#' + r.id, gen(r.g)].join(' · ')
+    const sub = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c], ...(unique(r.c)?[]:['#'+r.id]), gen(r.g)].join(' · ')
     return btn('selectAsset',thumb(r).replace('<img ','<img loading="lazy" decoding="async" ') +
       '<span><b>'+esc(r.zh)+'</b><small>'+esc(sub)+'</small></span>', 'hub-entry', r.key, 'aria-pressed="'+chosen+'"')
   }).join('')
@@ -976,7 +978,7 @@ function recipeList(r) {
 function hubDetail(r) {
   const p = r.price
   const total = obj => num(Object.values(obj).reduce((n,x)=>n+BigInt(x),0n))
-  const subtitle = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c],gen(r.g),'#'+r.id,unique(r.c)?'ERC-721':'ERC-1155']
+  const subtitle = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c],gen(r.g),...(unique(r.c)?[]:['#'+r.id]),unique(r.c)?'ERC-721':'ERC-1155']
   if (r.c === 0) subtitle.push(races[r.variant])
   if (r.c === 2) subtitle.push(masks.climates[r.climate])
   const safety = live && !farmAccess() ? tag('运营参数只读','grey') : ''
@@ -1273,7 +1275,7 @@ function info(r) {
       '<hr>' +
       dl([
         ['标准', unique(r.c) ? 'ERC-721' : 'ERC-1155'],
-        ['款式 ID', r.id],
+        ...(unique(r.c) ? [] : [['类型 ID', r.id]]),
         ['世代', gen(r.g)],
         ['类别', kindNames[r.c]],
         ...(r.c === 0 ? [['种族', races[r.variant]]] : []),
@@ -3121,11 +3123,11 @@ function nameFarm(r){
   const current=r.mapName||''
   if(!farmAccess())return show('农场地图名称',dl([['款式',full(r)],['名称',current||'尚未命名']]))
   const preview=bs?.read?.('farms')?.types.find(t=>t.id===Number(r.id))
-  editor('农场地图名称 · #'+r.id,field('farmName','地图名称',current||preview?.name||'','maxlength="64"')+
+  editor('农场地图名称 · '+r.zh,field('farmName','地图名称',current||preview?.name||'','maxlength="64"')+
     notice('最多 64 个 UTF-8 字节。只改变地图上的名称，NFT 标识、气候和发行量保持不变。'),()=>{
     const name=farmName(r.id,value('farmName'))
     if(name===current)throw Error('名称未变化')
-    return formOp('FarmRoster','nameFarm',[r.id,name],'农场地图名称 · #'+r.id,
+    return formOp('FarmRoster','nameFarm',[r.id,name],'农场地图名称 · '+r.zh,
       [['名称',current||'未命名',name]],{key:r.key,farmRevision:revision})
   })
 }
@@ -3137,7 +3139,7 @@ function editFarmLimits(){
   if(!farmAccess())return show(title,dl([[names[0],limit],[names[1],perType]])+notice(impact))
   const attrs='type="number" min="1" max="8" step="1" inputmode="numeric"'
   editor(title,grid(field('totalFarms',names[0],limit,attrs)+field('sameType',names[1],perType,attrs))+
-    notice(impact)+'<p class="hint">每项可设 1 至 8 个。同款按农场款式 ID 计算，同一气候可有不同款式。</p>',()=>{
+    notice(impact)+'<p class="hint">每项可设 1 至 8 个。同款按登记的农场类型计算，同一气候可有不同款式。</p>',()=>{
     const args=farmLimits(value('totalFarms'),value('sameType'))
     const diff=names.flatMap((name,i)=>s.farmLimits[i]===args[i]?[]:[[name,s.farmLimits[i],args[i]]])
     if(!diff.length)throw Error('装配上限未变化')

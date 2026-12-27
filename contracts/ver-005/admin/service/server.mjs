@@ -9,7 +9,7 @@ import {challengeMessage} from '../token-challenge.mjs'
 const propertyViews = new Interface([
   'function houses() view returns(address)',
   'function farms() view returns(address)',
-  'function designOf(uint256) view returns(uint32)',
+  'function tokenURI(uint256) view returns(string)',
 ])
 const ORIGIN = 'https://kkaqua.github.io'
 const CHAIN = 84532
@@ -77,16 +77,17 @@ function validateFile(file, version, paths) {
   }
   if (Object.hasOwn(doc, 'token_id')) requireValue(validID(doc.token_id, id))
   if (traits.has('Token ID')) requireValue(validID(traits.get('Token ID'), id))
-  if (version === '005' && !type) requireValue(doc.token_id === id)
-  const design = traits.get('Design ID')
-  if (type || collection === 'GenesisCharacters') requireValue(validID(design, id))
+  if (version === '005' && !type) {
+    requireValue(doc.token_id === id && traits.get('Token ID') === id && !traits.has('Design ID'))
+  } else if (type || collection === 'GenesisCharacters') {
+    requireValue(validID(traits.get('Design ID'), id))
+  }
   const property = collection === 'Houses' || collection === 'Farms'
-  if (property) requireValue(validID(design, String(design)) && decimal.test(design) && BigInt(design) <= 0xffffffffn)
   if (version === '004' && type) requireValue(traits.get('Generation ID') === 1)
   for (const [key, expected] of [['Collection', collection], ['Standard', type ? 'ERC-1155' : 'ERC-721']]) {
     if (traits.has(key) || (version === '004' && type)) requireValue(traits.get(key) === expected)
   }
-  if (property) return {name:collection.toLowerCase(),id,design:BigInt(design)}
+  if (property) return {name:collection.toLowerCase(),id,content}
 }
 
 async function readBody(req) {
@@ -118,9 +119,10 @@ export function createPublisher({version, genesis, rpc, publish, now = () => Mat
     requireValue(owner !== ZeroAddress, 403, 'No active owner')
     return owner
   }
-  // Resolve the collection through the verified round. The publication
-  // request can specify a token, never a contract or a substitute design.
-  async function checkDesigns(properties) {
+  // Resolve the collection through the verified round. Compare the original
+  // JSON bytes so a different same-design token or stale assignment cannot
+  // be published under this ID, even for values above the JS integer limit.
+  async function checkProperties(properties) {
     if (!properties.length) return
     const block = await rpc('eth_blockNumber', [])
     requireValue(typeof block === 'string' && /^0x[0-9a-f]+$/i.test(block), 503, 'Invalid block')
@@ -137,8 +139,9 @@ export function createPublisher({version, genesis, rpc, publish, now = () => Mat
       targets.set(name,address)
     }
     for (let i=0;i<properties.length;i+=8) {
-      await Promise.all(properties.slice(i,i+8).map(async ({name,id,design})=>{
-        requireValue(await view(targets.get(name),'designOf',[id]) === design, 400, 'Incorrect property design')
+      await Promise.all(properties.slice(i,i+8).map(async ({name,id,content})=>{
+        const expected = 'data:application/json;base64,' + Buffer.from(content).toString('base64')
+        requireValue(await view(targets.get(name),'tokenURI',[id]) === expected, 400, 'Incorrect property metadata')
       }))
     }
   }
@@ -155,7 +158,7 @@ export function createPublisher({version, genesis, rpc, publish, now = () => Mat
     if (challenge) {
       requireValue(pending.size < 256, 429, 'Too many pending challenges')
       const owner = await readOwner()
-      await checkDesigns(properties)
+      await checkProperties(properties)
       const entry = {nonce:randomBytes(32).toString('hex'), expiresAt:now()+TTL,
         owner, genesis, version, chainId:CHAIN}
       Object.assign(entry, challengeMessage({...entry, files}))
@@ -175,7 +178,7 @@ export function createPublisher({version, genesis, rpc, publish, now = () => Mat
     // publication result needs a fresh review and signature before retrying.
     pending.delete(nonce)
     requireValue(await readOwner() === signer, 403, 'Owner changed')
-    await checkDesigns(properties)
+    await checkProperties(properties)
     requireValue(now() < entry.expiresAt, 401, 'Expired challenge')
     const {sha, changed} = await publish(files, {signal:AbortSignal.timeout(90000)})
     requireValue(typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha) &&

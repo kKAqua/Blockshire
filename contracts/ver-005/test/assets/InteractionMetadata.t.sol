@@ -78,6 +78,17 @@ abstract contract InteractionChecks {
         return string(out);
     }
 
+    function _absent(string memory json, string memory label) internal pure {
+        bytes memory haystack = bytes(json);
+        bytes memory needle = bytes(string.concat('"trait_type":"', label, '"'));
+        for (uint256 i; i + needle.length <= haystack.length; ++i) {
+            if (haystack[i] != needle[0]) continue;
+            uint256 k = 1;
+            while (k < needle.length && haystack[i + k] == needle[k]) ++k;
+            require(k < needle.length, label);
+        }
+    }
+
     function _fieldPath(string memory json, string memory field) private pure returns (string memory) {
         for (uint256 i; i < 80; ++i) {
             string memory base = string.concat(".attributes[", Strings.toString(i), "].");
@@ -282,17 +293,6 @@ abstract contract HomeMetadataFixture is EconomyFixture, InteractionChecks {
         require(bytes(expected).length != 0 && _equal(_image(json), expected), "wrong NFT image");
         require(!logsVm.keyExistsJson(json, ".animation_url"), "unexpected animation");
         require(!logsVm.keyExistsJson(json, ".external_url"), "unexpected external link");
-    }
-
-    function _absent(string memory json, string memory label) internal pure {
-        bytes memory haystack = bytes(json);
-        bytes memory needle = bytes(string.concat('"trait_type":"', label, '"'));
-        for (uint256 i; i + needle.length <= haystack.length; ++i) {
-            if (haystack[i] != needle[0]) continue;
-            uint256 k = 1;
-            while (k < needle.length && haystack[i + k] == needle[k]) ++k;
-            require(k < needle.length, label);
-        }
     }
 }
 

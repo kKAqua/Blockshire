@@ -37,7 +37,9 @@ Existing 004 URLs and saved games remain valid. The 005 contracts, individual im
 
 **Applies only to a new Ver. 005 deployment.** Houses and Farms each start at 0. Within each collection, all designs, generations and issuance paths share one sequence in the order of successful on-chain mints. Reservations, failures and reverts consume no IDs. Transfers, equipment, decoration and trait updates preserve IDs. A wallet may hold only a subset, so its list can have gaps.
 
-Minting a cottage, a villa and another cottage gives house token IDs 0, 1 and 2. The cottages share design 0 and display serial numbers 1 and 2. The first farm still gets its own ID 0. Use the collection address and full token ID for ownership, equipment, trades and individual JSON. Use `designOf(id)` for the design, cover and rules, and `serialOf(id) + 1` for the copy number within that design. A resolved draw identifies only the design until minting.
+Mint Plains, Coast, Plains and Highlands in that order to receive farms #0, #1, #2 and #3. The `Climate` trait records the farm type as `Plains`, `Coast` or `Highlands`. The two Plains farms display #0 and #2. Houses start their own sequence at #0. Collection lists each holding separately. Draws, equipment and Plaza profiles show the full token ID without leading zeros. Unminted previews and cards with unverified IDs omit the number.
+
+For characters, houses, farms, pets and live animals, the on-chain JSON stores `token_id` as a decimal string and uses the same value for the first trait, `Token ID`. Individual traits omit `Design ID` and houses and farms also omit the numeric `Variant`. Contracts still use `designOf(id)` internally for artwork and rules. `Serial Number` records the copy's position within its design. Ownership, equipment and trades use the collection address and token ID. Dashboard searches by token ID. When publishing a house or farm mirror, the service checks the exact JSON against the on-chain response.
 
 Equipment and trades are checked per token. After a farm sale, planted crops keep the farm climate recorded at sowing, bridge repairs persist, and the buyer does not automatically equip the farm. The wishing pool counts inventory by actual ID. If automatic delivery fails, the winner and ID stay fixed. Claiming the award does not mint another token. The internal first-equipment call can use up to 400,000 gas. The external randomness callback limit is unchanged.
 
@@ -92,7 +94,7 @@ The `image` field contains a PNG URL under `https://kkaqua.github.io/Blockshire/
 | Live animals | The 11 breeds share artwork with Farm voucher types 5000–5010. Each animal keeps its own feeding and production records |
 | The four ERC-1155 collections | Each item type has its own image. The character records worn clothing and the house records placed furniture |
 
-For example, mint a Plains farm, a Coast farm and another Plains farm. Farms #0 and #2 share design 0 and its cover. Planting on #2 changes its `Occupied Plots` from 0 to 1 and leaves #0 untouched. The following excerpt shows the decoded JSON for #2.
+Plains farms #0 and #2 share a cover. The `0.png` in the URL names the artwork. Planting on #2 changes its `Occupied Plots` from 0 to 1 and leaves #0 untouched. The following excerpt shows the decoded JSON for #2.
 
 ```json
 {
@@ -100,10 +102,10 @@ For example, mint a Plains farm, a Coast farm and another Plains farm. Farms #0 
   "token_id": "2",
   "image": "https://kkaqua.github.io/Blockshire/nft/Farms/images/0.png",
   "attributes": [
-    {"trait_type": "Design ID", "value": "0"},
+    {"trait_type": "Token ID", "value": "2"},
+    {"trait_type": "Climate", "value": "Plains"},
     {"trait_type": "Serial Number", "value": 2},
-    {"trait_type": "Occupied Plots", "value": 1},
-    {"trait_type": "Token ID", "value": "2"}
+    {"trait_type": "Occupied Plots", "value": 1}
   ]
 }
 ```

@@ -18,7 +18,15 @@ export function patchPropertyAdmin(root){
     requireMethod(name,'designOf','uint256','uint32')
     requireMethod(name,'serialOf','uint256','uint32')`]
   ])
+  edit('../scripts/nft-catalog',[
+    ["assert.equal(value('Design ID'),String(t.typeId))",`if (standard==='ERC-721') {
+          assert.equal(value('Token ID'),String(id))
+          assert.equal(value('Design ID'),undefined)
+        } else assert.equal(value('Design ID'),String(t.typeId))`]
+  ])
   edit('../scripts/rounds.test',[
+    ["assert.equal(attr(display,'Design ID').value,'0')",`assert.equal(attr(display,'Token ID').value,'0')
+  assert.equal(attr(display,'Design ID'),undefined)`],
     ['assert.equal(await a.c.Houses.ownerOf(2),who)',`assert.equal(await a.c.Houses.ownerOf(0),who)
   assert.equal(await a.c.Houses.designOf(0),2n)`],
     ['await send(a.c.Homestead.equip(1,2))','await send(a.c.Homestead.equip(1,0))'],
@@ -35,7 +43,8 @@ export function patchPropertyAdmin(root){
     assert.equal(await c.Houses.serialOf(token),0n)
     assert.equal(await c.Houses.serialOf(duplicate),1n)
     assert.equal(read('Token ID'),String(token))
-    assert.equal(read('Design ID'),String(id))`],
+    assert.equal(await c.Houses.designOf(token),BigInt(id))
+    assert.equal(attributes.some(t=>['Design ID','Variant'].includes(t.trait_type)),false)`],
     ['readGeneration(c.Genesis,a.Houses,id,a.OfficialStore)','readGeneration(c.Genesis,a.Houses,token,a.OfficialStore)'],
     ["assert.equal(await at('Houses').ownerOf(2), who)",`assert.equal(await at('Houses').ownerOf(0), who)
   assert.equal(await at('Houses').designOf(0), 2n)`],
@@ -69,7 +78,7 @@ export function patchPropertyAdmin(root){
       requireState(owner===account&&design>=0n&&design<limit)`],
     ["const label = id => ((pool===0&&j.characterNames?.[id])||row(id)?.name||name)+' #'+id",
      `const label = (id,token) => ((pool===0&&j.characterNames?.[id])||row(id)?.name||name)+
-      (e.tokens&&token==null?' · Design #'+id:' #'+(token??id))`],
+      (token!=null?' #'+token:pool===0&&held.includes(id)?' #'+id:'')`],
     ["'Minted · '+label(tokenId)", "'Minted · '+label(tokenId,e.mintedToken)"],
     ["(row(id&0xffffffffn)?.name||name)+' #'+id","label(e.designs[id],id)"],
     ['featured===undefined?name:label(featured)',`featured===undefined?name:label(featured,e.equippedToken??e.tokens?.find(id=>e.designs[id]===featured))`]

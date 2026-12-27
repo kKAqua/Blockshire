@@ -4,13 +4,27 @@ import {readFileSync} from 'node:fs'
 import {Interface, ZeroAddress} from 'ethers'
 import {propertyHistory,readPropertyDesigns} from './property-ids.mjs'
 import {indexEvents} from './chain.mjs'
-import {prepareStart} from './onboarding.mjs'
+import {onboardingView,prepareStart} from './onboarding.mjs'
 import {applyDemo,design,draftPreview,initial} from './model.mjs'
 
 const json=file=>JSON.parse(readFileSync(new URL(file,import.meta.url)))
 const sample=()=>({plan:json('../config/genesis.dashboard.json'),
   rows:json('./catalog.json').map(([collection,id,category,name,zh])=>({collection,id,category,name,zh}))})
 const at={blockTag:456}
+
+test('a reserved farm has no number and two Plains holdings equip by their minted IDs',()=>{
+  const view=farm=>onboardingView({active:true,journey:{draws:[
+    {pool:0,state:0,held:[]},{pool:1,state:0,held:[]},
+    {pool:2,tokenId:0n,...farm},
+  ]}},[{collection:'Farms',id:'0',name:'Plains'}])
+  const reserved=view({state:3,held:[],tokens:[],designs:{}})
+  assert.match(reserved.html,/Claim Plains/)
+  assert.doesNotMatch(reserved.html,/Design|#/)
+  const minted=view({state:4,mintedToken:7n,held:[0n],tokens:[0n,7n],designs:{0:0n,7:0n}})
+  assert.match(minted.html,/Minted · Plains #7/)
+  assert.doesNotMatch(minted.html,/Design|#000/)
+  assert.deepEqual(minted.ops.map(op=>[op.heading,op.id]),[['Equip Plains #0',0n],['Equip Plains #7',7n]])
+})
 
 test('property designs are deduplicated, block-pinned and bounded before any equip',async()=>{
   const seen=[]

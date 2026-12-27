@@ -114,15 +114,19 @@ contract GameEngine is IGameEngine {
         (string memory category, string memory resources) =
             displayAttributes(t.category, t.waterCapacity, t.waterPerBlock, t.wellCostBps, t.usesPerFill);
         string memory attrs = string.concat(
-            _attribute("Generation", t.generationLabel),
-            _number("Generation ID", t.generation),
-            ",",
-            _attribute("Design ID", t.typeId.toString()),
-            ",",
-            _attribute("Category", category),
-            ",",
-            _attribute("Variant", t.variant.toString())
+            _attribute("Generation", t.generationLabel), _number("Generation ID", t.generation), ","
         );
+        // An ERC-721 card identifies the minted token. The shared design still
+        // selects its artwork and rules. ERC-1155 types keep their existing JSON.
+        if (t.category <= Traits.Category.Pet) {
+            attrs = string.concat(_attribute("Token ID", id.toString()), ",", attrs);
+        } else {
+            attrs = string.concat(attrs, _attribute("Design ID", t.typeId.toString()), ",");
+        }
+        attrs = string.concat(attrs, _attribute("Category", category));
+        if (t.category != Traits.Category.House && t.category != Traits.Category.Farm) {
+            attrs = string.concat(attrs, ",", _attribute("Variant", t.variant.toString()));
+        }
         uint256 rule = id;
         if (t.category == Traits.Category.Seed || t.category == Traits.Category.Livestock) {
             if (t.generation > 1) rule = t.variant;
