@@ -1,7 +1,8 @@
+import {readMined,getHeader,fastRefresh} from './wallet-recovery.mjs?v=38c4a5de5fa82d99'
 import {snapshotContracts,disableSnapshotBatch} from './snapshot-reads.mjs?v=24a49547f54d'
 import {createWorldFeed} from './world-feed.mjs?v=25789b3389a7'
 import {verifyMinedCall} from './rc7-receipt.mjs?v=c1fa6180031a'
-import {refreshAction} from './rc7-refresh.mjs?v=66a3cc8dae8d304b'
+import {refreshAction} from './rc7-refresh.mjs?v=d36d5bfce7912918'
 import {sameKit} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {ids as toolIds} from './tool-actions.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -10,7 +11,7 @@ import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 import {bindMonetary,readMealEffect} from './commodity.mjs?v=3dbdbf28b02f0a67'
 import {readCounts,readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=f34df7d994e7'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=adeb29aa7a02e60b'
 import {aggregate} from './rpc-aggregate.mjs?v=3dbdbf28b02f0a67'
 import {validPlan,verifyTargets} from './rc7-actions.mjs?v=6b215f3ce164'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
@@ -18,12 +19,12 @@ import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActio
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
 import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=b6ffe79fc2510a5b'
+import {readBoard} from './board.mjs?v=a32c59bdd0d8e5b9'
 import {readFarmRules,disableRuleBatch} from './rule-batch.mjs?v=24e178fe942e'
 import {readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './rc7-batch.mjs?v=f7ea3c61690f'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './rc7-batch.mjs?v=c95151ea7b6cae3a'
 
 const chain = '0x14a34'
 const pins = {
@@ -338,7 +339,7 @@ export async function connect(wallet, assets, report, changed) {
   }
   async function canonical(height,hash){
     check(Number.isSafeInteger(height)&&height>0&&/^0x[0-9a-f]{64}$/i.test(hash)&&
-      (await provider.getBlock(height))?.hash?.toLowerCase()===hash.toLowerCase(),
+      (await getHeader(provider,height))?.hash?.toLowerCase()===hash.toLowerCase(),
       'Waiting for a matching Base Sepolia block.')
   }
   async function receipt(record){
@@ -346,10 +347,9 @@ export async function connect(wallet, assets, report, changed) {
     for(let i=0;i<9&&!closed;i++){
       if(i)await new Promise(r=>setTimeout(r,i===1?450:i===2?800:1050))
       if(closed)break
-      const r=await provider.getTransactionReceipt(hash)
-      if(!r||r.hash.toLowerCase()!==hash.toLowerCase())continue
-      const [transaction]=await Promise.all([provider.getTransaction(hash),canonical(r.blockNumber,r.blockHash),identity()])
-      if(!transaction||transaction.blockHash!==r.blockHash)continue
+      const mined=await readMined(provider,hash,identity,i===2||i===8)
+      if(!mined)continue
+      const {transaction,receipt:r}=mined
       if(r.status===0){
         if(lastTx(account)?.hash===hash)rememberTx(account,null)
         flight=undefined
@@ -482,8 +482,7 @@ export async function connect(wallet, assets, report, changed) {
     const lastHeight=Math.max(state?.live?.blockTag??0,state?.blockTag??0,change?.blockNumber??0)
     // A verified receipt already identifies its block. Recheck that hash
     // after the reads. Obtain a fresh height on retries and full reloads.
-    const fast=change?.proofs?.has(lastHeight)&&!change.full&&!change.attempted
-    if(change?.proofs)change.attempted=true
+    const fast=fastRefresh(change,lastHeight)
     const [,height]=await Promise.all([identity(),fast?lastHeight:provider.send('eth_blockNumber',[])])
     const blockTag=Math.max(Number(height),lastHeight)
     check(Number.isSafeInteger(blockTag)&&blockTag>0,'Missing confirmation block.')
@@ -499,7 +498,7 @@ export async function connect(wallet, assets, report, changed) {
     let next
     const proofs=new Map(change?.proofs)
     if(state&&!proofs.has(blockTag)){
-      const header=await provider.getBlock(blockTag)
+      const header=await getHeader(provider,blockTag)
       check(header?.hash,'Waiting for the confirmed block.')
       proofs.set(blockTag,header.hash)
     }

@@ -6,7 +6,8 @@ globalThis.createNoticeBoard=function(onVisible,onRename){
       version:'004',date:'2026-12-27',title:'Switch tools while you wait',
       notes:[
         'Close the panel and tap a tool or seed in your hotbar while your last action confirms.',
-        'Tap your SEED balance to check the previous request. The game checks in the background without repeating the same message.'
+        'Tap your SEED balance to check the previous request. The game checks in the background without repeating the same message.',
+        'If an inventory update fails after confirmation, the game reloads your farm and checks the original block again.'
       ]
     },
     {

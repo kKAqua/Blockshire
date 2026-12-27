@@ -1,5 +1,5 @@
-import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom,supports,isBound,bundleSummary,hasCloset,background,sortObjects} from './furniture.mjs?v=ccfa14d31dbeb46c'
-import {PORTALS,ROOM_PLANS} from './room-plans.mjs?v=ccfa14d31dbeb46c'
+import {FURNITURE,HOMES,pack,unpack,basics,objects,elementary,footprint,bedroom,supports,isBound,bundleSummary,hasCloset,background,sortObjects} from './furniture.mjs?v=c48500a5f82c8acc'
+import {PORTALS,ROOM_PLANS} from './room-plans.mjs?v=c48500a5f82c8acc'
 
 export function inside(poly,x,y){
   let yes=false

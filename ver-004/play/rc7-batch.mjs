@@ -1,3 +1,4 @@
+import {batchReceipt} from './wallet-recovery.mjs?v=38c4a5de5fa82d99'
 // Base Sepolia. EIP-5792 v2 only. A rejected or ambiguous write is never
 // replayed as individual transactions. Only read requests may be repeated.
 // https://eips.ethereum.org/EIPS/eip-5792
@@ -99,10 +100,10 @@ function normalize({to,data,value=0n}) {
   return {to, data, value:'0x0'}
 }
 
-async function included(wallet, receipt) {
+async function included(wallet, receipt, blocks) {
   if (receipt?.status !== '0x1' || !hash(receipt.transactionHash) || !hash(receipt.blockHash))
     throw error('An incomplete or failed receipt was returned.')
-  const mined = await read(wallet,'eth_getTransactionReceipt',[receipt.transactionHash])
+  const mined = await batchReceipt((method,params)=>read(wallet,method,params),receipt,blocks)
   if (mined == null) return false // The RPC node can be behind the wallet.
   if (mined.status !== '0x1' || mined.transactionHash?.toLowerCase() !== receipt.transactionHash.toLowerCase() ||
     mined.blockHash?.toLowerCase() !== receipt.blockHash.toLowerCase())
@@ -112,6 +113,7 @@ async function included(wallet, receipt) {
 
 async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, pollMs=2100}) {
   const deadline = Date.now() + timeoutMs
+  const blocks=new Map()
   let failure,attempt=0
   tell(onStatus,'Waiting for confirmation on Base Sepolia…')
   try {
@@ -137,7 +139,7 @@ async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, 
       if (status >= 200 && status < 300) {
         if (result.atomic !== true || !Array.isArray(receipts) || !receipts.length)
           throw error('Missing atomic confirmation. Check wallet activity before continuing.')
-        const checks = await Promise.all(receipts.map(r => included(wallet,r)))
+        const checks = await Promise.all(receipts.map(r => included(wallet,r,blocks)))
         if (checks.every(Boolean)) {
           if(onMined)await onMined(checks)
           await verifyAccount(wallet,account)

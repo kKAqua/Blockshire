@@ -1,11 +1,11 @@
-import {demandArgs,readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=90e721662b5d'
+import {demandArgs,readFiscal,policyState,villageAbi,mealNames,vitalityArgs,beerArgs} from './fiscal.mjs?v=c2d0d187ddcb'
 // No arbitrary contract calls or keys. A verified manifest and the app's own ABI
 // identify allowed destinations. The target contracts always enforce permissions.
-import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=90e721662b5d'
-import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=90e721662b5d'
-import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=90e721662b5d'
+import { checkTargets, confirmWalletTx } from './wallet-check.mjs?v=c2d0d187ddcb'
+import {readDraw,weightsFor,batchArgs,caps,drawAbi,renameValue} from './draw.mjs?v=c2d0d187ddcb'
+import { rosterAbi, farmLimits, farmName, regrowthArgs } from './farm-roster.mjs?v=c2d0d187ddcb'
 import { BrowserProvider, Contract, ZeroAddress, formatUnits, AbiCoder, keccak256, getAddress, getCreateAddress, zeroPadValue, id as topicHash } from './ethers.min.js'
-import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=90e721662b5d'
+import { verifyLive, network, check, physicalRoles, circleUSDC } from './deploy-core.mjs?v=c2d0d187ddcb'
 import {
   initial, animalTermsArgs, animalStages, units, decimal,
   holders,custody,withdrawalMethods,custodyUnits,
@@ -22,11 +22,11 @@ import {
   ll,
   readable,
   addr,
-} from './model.mjs?v=90e721662b5d'
-import { allFields, effectIds } from './talents.mjs?v=90e721662b5d'
+} from './model.mjs?v=c2d0d187ddcb'
+import { allFields, effectIds } from './talents.mjs?v=c2d0d187ddcb'
 
-import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=90e721662b5d'
-import { decodeSpawnRule } from './spawn.mjs?v=90e721662b5d'
+import { unpackPalette, readWorld, worldMethods, revisionFor } from './world.mjs?v=c2d0d187ddcb'
+import { decodeSpawnRule } from './spawn.mjs?v=c2d0d187ddcb'
 // Discovered only from a verified Genesis. Most releases leave this address
 // unset. Unbound games need neither a manifest entry nor a dummy contract.
 export const wishingAbi=[

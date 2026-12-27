@@ -1,7 +1,7 @@
 // Public pricing suggestions. Neither the wallet nor the admin signer accepts
 // these as chain quotes. Both collections start with all listings closed.
-import {FURNITURE} from './furniture.mjs?v=ccfa14d31dbeb46c'
-import {revenue} from './monetary.mjs?v=ccfa14d31dbeb46c'
+import {FURNITURE} from './furniture.mjs?v=c48500a5f82c8acc'
+import {revenue} from './monetary.mjs?v=c48500a5f82c8acc'
 const outfitPrices=[36,36,36,72,144,144,144,72,72,72,72]
 const hatPrices=[24,12,24,48,12]
 export function shopItems(outfits,headwear){

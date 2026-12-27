@@ -2,7 +2,7 @@
 // Permission prompts, network changes and every write stay outside this transport.
 const repeatable=new Set(['eth_accounts','eth_chainId','eth_getCode','eth_call','eth_blockNumber',
   'eth_getBlockByNumber','eth_getBlockByHash','eth_getTransactionByHash','eth_getTransactionReceipt',
-  'eth_getBalance','eth_getLogs','eth_getStorageAt'])
+  'eth_getBlockReceipts','eth_getBalance','eth_getLogs','eth_getStorageAt'])
 const temporary=/too many requests|rate[ -]?limit|overload|temporar(?:y|ily)|timeout|timed out|failed to fetch|network error|network request failed|gateway|header not found|unknown block|block (?:not found|is not available|out of range)|missing trie node|limit exceeded|(?:^|\D)(?:429|502|503|504)\b/i
 export function readFailure(error){
   // Wallets often put the actual node response under data.originalError.

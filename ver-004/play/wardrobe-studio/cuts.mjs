@@ -1,9 +1,9 @@
-import {shortCurls} from './shortcurls.mjs?v=ccfa14d31dbeb46c'
-import {shortBob} from './bob.mjs?v=ccfa14d31dbeb46c'
-import {frost} from './model.mjs?v=ccfa14d31dbeb46c'
+import {shortCurls} from './shortcurls.mjs?v=c48500a5f82c8acc'
+import {shortBob} from './bob.mjs?v=c48500a5f82c8acc'
+import {frost} from './model.mjs?v=c48500a5f82c8acc'
 // HAIR-04 through HAIR-06 and HAIR-11. One editable palette for the entire hairstyle,
 // with a fixed outline and fixed tooth and eye colors on the bear.
-import {stamp} from './features.mjs?v=ccfa14d31dbeb46c'
+import {stamp} from './features.mjs?v=c48500a5f82c8acc'
 
 const ponySide=[
  [6,'KKKKKKKK'],

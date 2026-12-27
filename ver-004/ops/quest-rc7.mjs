@@ -1,8 +1,8 @@
 // The wallet client and this panel pin exactly the same Base Sepolia release.
 // Do not route this operation through the RC4 sandbox or a user-supplied RPC.
 import {Interface, getAddress, ZeroAddress, sha256} from './ethers.min.js'
-import {endpoints, publicRPC, validateCode} from './token-rc7.mjs?v=90e721662b5d'
-import {prepareTransport} from './token-transport.mjs?v=90e721662b5d'
+import {endpoints, publicRPC, validateCode} from './token-rc7.mjs?v=c2d0d187ddcb'
+import {prepareTransport} from './token-transport.mjs?v=c2d0d187ddcb'
 
 const pin='0x264097cb192a8f697c1c487e464ce9adbbb0ab992bae7bff93e81f67aa6a1aea'
 const chainId=84532, unit=10n**18n

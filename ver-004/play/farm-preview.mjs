@@ -1,4 +1,4 @@
-import {foliage} from './world/foliage.mjs?v=ccfa14d31dbeb46c'
+import {foliage} from './world/foliage.mjs?v=c48500a5f82c8acc'
 
 // Farm NFT covers predate the eastern crossing. A displayed property is a
 // snapshot of its owner, house, plots, season and repair state. Never mutate
@@ -83,7 +83,7 @@ export function createFarmPreviews(art){
       const picture=Promise.all([
         estateArt('estate/'+path),
         estateArt('estate/'+houses[house]+'-'+path),
-        import('./world/farm-paint.mjs?v=ccfa14d31dbeb46c')
+        import('./world/farm-paint.mjs?v=c48500a5f82c8acc')
       ]).then(([terrain,home,p])=>{
         if(!terrain||!home)return null
         const canvas=document.createElement('canvas')
