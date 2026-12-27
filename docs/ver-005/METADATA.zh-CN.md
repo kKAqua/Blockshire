@@ -66,7 +66,7 @@ Genesis 所有者可以通过 `setImageURI(collection,id,uri)` 指定单件图�
 
 所有者核验整个集合后，调用 `setMetadataBaseURI(collection,base)` 开启固定路径模式。链上记录目录，集合的标准查询返回相应 JSON 地址。原有的 `setBaseURI` 保留外链用途，调用后返回内联模式，目录仅用于 `external_url`。两种接口共用 `baseURI(collection)`，`metadataDirectory(collection)` 标记是否开启固定目录。清空后恢复无外链的内联 JSON。五个 ERC-721 集合切换目录会通知索引器，ERC-1155 需逐类型回读。服装、家具和活体动物的目录只通过 `setMetadataBaseURI` 管理。
 
-### 角色 PNG 与独立回读
+### 角色和宠物 PNG 与独立回读
 
 角色目录须为 HTTPS 且以 `/GenesisCharacters/metadata/` 结尾。原装或清空目录后返回 Studio 定稿图，显式单件覆盖优先。换装时合约使用 8 字节的公开造型数据构造相邻的 `images/looks/<16位小写十六进制>.png`。首字节高四位为渲染版本 1，低四位为角色骨架 0–12。随后依次为服装、头饰、发型各 1 字节，RGB 发色 3 字节和瞳色 1 字节。绑定与所有权不参与编码。Yuki 只换背带裤得到 `1b020206d4f6ff03.png`。相同输入可重建同一张图，改变素材或绘画规则需启用新的版本并保留旧版渲染器。
 

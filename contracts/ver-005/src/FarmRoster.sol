@@ -4,7 +4,10 @@ pragma solidity 0.8.30;
 import {IMetadataHome} from "./MetadataNotification.sol";
 import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 
+interface IRosterCharacters { function wardrobe() external view returns (address); }
+interface IRosterAnimals { function animalNFT() external view returns (address); }
 interface IRosterHome {
+    function characters() external view returns (IRosterCharacters);
     function equipped(address player) external view returns (bool active, uint256 character, uint256, uint256, bool, bool);
     function currency() external view returns (IVitalCurrency);
     function owner() external view returns (address);
@@ -56,6 +59,18 @@ contract FarmRoster {
     error MissingAsset();
     error NotEquipped();
     error Unauthorized();
+    error UnknownCollection();
+
+    /// Resolve only the attached shops and livestock of this farm world.
+    /// Only the animal collection implements ERC-4906.
+    function childDirectory(address token) external view returns (bool) {
+        if (token == address(0)) revert UnknownCollection();
+        if (token == home.characters().wardrobe() || token == address(home.houses().furniture())) return false;
+        address policy = home.admission().policy();
+        if (policy != address(0) && token == IRosterAnimals(policy).animalNFT()) return true;
+        revert UnknownCollection();
+    }
+
     event LimitsChanged(uint8 total, uint8 perType);
     event FarmChanged(address indexed player, uint256 indexed key, bool equipped);
     event FarmNamed(uint256 indexed id, string name);

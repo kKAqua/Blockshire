@@ -15,6 +15,7 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 interface InteractionVm {
     struct Log { bytes32[] topics; bytes data; address emitter; }
     function recordLogs() external;
+    function mockCall(address callee, bytes calldata data, bytes calldata result) external;
     function getRecordedLogs() external returns (Log[] memory);
     function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);
     function parseJsonUint(string calldata json, string calldata key) external pure returns (uint256);
@@ -302,6 +303,25 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         require(_equal(home.characters().tokenURI(0),path));
     }
 
+    function testIndividualPetPortraitEncodesOnlyVisibleTraits() public {
+        address pets = address(home.wildlife());
+        game.setMetadataBaseURI(pets, "https://meta.example.org/ver-005/nft/Wildlife/metadata/");
+        address habitat = address(home.wildlife().habitat());
+        // Synthetic coat records isolate the public recipe from random capture.
+        uint256 id = uint256(1) << 65;
+        bytes memory query = abi.encodeWithSignature("individual(uint256)",id);
+        logsVm.mockCall(habitat,query,abi.encode(uint64(99),uint64(1),uint16(950),true));
+        require(_equal(closet.portrait(pets,id,5),""));
+        uint64 ruby = uint64(0xe11f41) << 11;
+        logsVm.mockCall(habitat,query,abi.encode(uint64(99),ruby | 256,uint16(950),true));
+        string memory look = "https://meta.example.org/ver-005/nft/Wildlife/images/looks/15e11f4100000001.png";
+        require(_equal(closet.portrait(pets,id,5),look));
+        logsVm.mockCall(habitat,query,abi.encode(uint64(100),ruby | 257,uint16(600),false));
+        require(_equal(closet.portrait(pets,id,5),look));
+        game.setMetadataBaseURI(pets, "");
+        require(_equal(closet.portrait(pets,id,5),""));
+    }
+
     function testBothShopDirectoriesStillExposeIndependentInlineTypes() public {
         string memory clothes = closet.uri(2);
         string memory decor = room.uri(1002);
@@ -318,6 +338,10 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         closet.uri(12);
         vm.expectRevert();
         game.setBaseURI(address(room), "ipfs://unrelated/");
+        vm.expectRevert();
+        game.setMetadataBaseURI(address(this), "https://example.org/unrelated/");
+        vm.expectRevert();
+        game.setImageURI(address(closet), 2, "ipfs://disallowed");
         game.setMetadataBaseURI(address(closet), "");
         game.setMetadataBaseURI(address(room), "");
         require(_equal(closet.uri(2),clothes) && _equal(room.uri(1002),decor));

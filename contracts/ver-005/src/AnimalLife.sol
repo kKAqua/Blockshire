@@ -434,7 +434,7 @@ contract AnimalNFT is IERC4906, ERC721 {
 
     function tokenURI(uint256 id) public view override returns (string memory) {
         _requireOwned(id);
-        return renderer.animalTokenURI(policy,id);
+        return renderer.animalTokenURI(policy,id,IPolicyIdentity(address(policy)).game());
     }
 }
 
@@ -460,8 +460,8 @@ abstract contract AnimalRenderer {
     }
     // Only stable directories are admitted for Livestock. Keep decimal
     // formatting in the renderer alongside the existing identity encoder.
-    function animalTokenURI(AnimalLife policy,uint256 id) external view returns (string memory) {
-        string memory base = IStableDirectory(IPolicyIdentity(address(policy)).game()).baseURI(msg.sender);
+    function animalTokenURI(AnimalLife policy,uint256 id,address registry) external view returns (string memory) {
+        string memory base = IStableDirectory(registry).baseURI(msg.sender);
         if (bytes(base).length == 0) return animalURI(policy,id);
         return string.concat(base, id.toString(), ".json");
     }
@@ -484,10 +484,11 @@ abstract contract AnimalRenderer {
         ILifeRound round = ILifeRound(IPolicyIdentity(address(policy)).game());
         string memory art = round.imageURI(round.homestead().farmGoods(),5000+uint256(breed));
         if (bytes(art).length == 0) art = StudioArt.cover("Farm",5000+uint256(breed));
+        string memory serial = id.toString();
         return string.concat("data:application/json;base64,", Base64.encode(bytes(string.concat(
-            '{"name":"BlockShire Livestock #',id.toString(),
-            '","token_id":"', id.toString(), '","description":"An individual animal in BlockShire.","image":"',art,
-            '","attributes":[{"trait_type":"Token ID","value":"', id.toString(), '"},',traits,']}'))));
+            '{"name":"BlockShire Livestock #',serial,
+            '","token_id":"', serial, '","description":"An individual animal in BlockShire.","image":"',art,
+            '","attributes":[{"trait_type":"Token ID","value":"', serial, '"},',traits,']}'))));
     }
 }
 

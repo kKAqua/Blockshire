@@ -229,7 +229,7 @@ contract Apparel is ShopCollection {
             key = _visual(rig, look(id));
             if (key == _visual(rig, _original(rig))) return "";
         } else {
-            // GameEngine passes only Genesis pets here. The coat is frozen at mint.
+            // EstateFactory passes only Genesis pets here. The coat is frozen at mint.
             if (design == 0 || design > 15) return "";
             (,uint64 appearance,,) = IStudioCoat(IStudioWildlife(collection).habitat()).individual(id);
             uint24 coat = uint24(appearance >> 11);

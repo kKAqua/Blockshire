@@ -64,7 +64,7 @@ abstract contract Metadata is ITraitReader {
 
     // Keep the allowlist identical for metadata editing and treasury quotes.
     // Share the registry reads so Genesis stays below the initcode limit.
-    enum Collection { Character, House, Farm, Pet, Goods, Item }
+    enum Collection { Character, House, Farm, Pet, Goods, Item, Other }
 
     function _collection(Homestead home, address token) private view returns (Collection) {
         if (token == address(0) || address(home) == address(0)) revert UnknownCollection();
@@ -74,7 +74,7 @@ abstract contract Metadata is ITraitReader {
         if (token == address(home.wildlife())) return Collection.Pet;
         if (token == address(home.farmGoods())) return Collection.Goods;
         if (token == address(home.items())) return Collection.Item;
-        revert UnknownCollection();
+        return Collection.Other;
     }
 
     /// @notice ERC-1155 reads describe registered types even at zero supply.
@@ -82,6 +82,7 @@ abstract contract Metadata is ITraitReader {
     function assetTraits(address collection, uint256 id) public view returns (Traits.Data memory t) {
         Homestead home = _registry();
         Collection group = _collection(home, collection);
+        if (group == Collection.Other) revert UnknownCollection();
         if (group == Collection.Character) {
             (t.generation, t.typeId) = home.characters().designOf(id);
             t.category = Traits.Category.Character;
@@ -200,12 +201,17 @@ abstract contract Metadata is ITraitReader {
     // boolean makes the IR optimizer specialize the entire storage write twice.
     function _directory(address collection, string calldata uri) private {
         _checkEditor();
-        bool stable = msg.sig == this.setMetadataBaseURI.selector;
-        bool notify = engine.directoryNFT(collection, stable);
+        Homestead home = _registry();
+        Collection group = _collection(home, collection);
+        bool notify = group <= Collection.Pet;
+        if (group == Collection.Other) {
+            if (msg.sig != this.setMetadataBaseURI.selector) revert UnknownCollection();
+            notify = home.farmRoster().childDirectory(collection);
+        }
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();
-        metadataDirectory[collection] = stable && path.length != 0;
+        metadataDirectory[collection] = msg.sig == this.setMetadataBaseURI.selector && path.length != 0;
         baseURI[collection] = uri;
         emit BaseURIChanged(collection, uri);
         if (notify) IMetadataNotifier(collection).metadataChanged(type(uint256).max);

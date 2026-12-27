@@ -11,6 +11,7 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 interface IAppearance {
+    function portrait(address collection, uint256 id, uint256 design) external view returns (string memory);
     function extraTraits(uint256 tokenId) external view returns (string memory);
 }
 
@@ -53,7 +54,6 @@ contract EstateFactory {
         IEstateGame g = IEstateGame(address(home.admission()));
         string memory base = g.baseURI(collection);
         if (directory) return StudioArt.metadataPath(base, group, id);
-        if (bytes(art).length == 0 && generation == 1) art = StudioArt.genesis(group, design);
         string memory link = StudioArt.referenceLink(base, group, id);
         string memory number = Strings.toString(id);
         if (group <= Traits.Category.Pet) {
@@ -82,9 +82,15 @@ contract EstateFactory {
                 ',{"trait_type":"Renamed","value":"', changed ? "Yes" : "No", '"}',
                 ',{"trait_type":"Name Status","value":"', changed ? "Named" : "Unnamed", '"}',
                 _number("Renames Remaining", changed ? 0 : 1));
-            address room = home.characters().wardrobe();
-            if (room != address(0)) attrs = string.concat(attrs, IAppearance(room).extraTraits(id));
         }
+        if (group == Traits.Category.Character || group == Traits.Category.Pet) {
+            address room = home.characters().wardrobe();
+            if (room != address(0)) {
+                if (group == Traits.Category.Character) attrs = string.concat(attrs, IAppearance(room).extraTraits(id));
+                if (generation == 1 && bytes(art).length == 0) art = IAppearance(room).portrait(collection, id, design);
+            }
+        }
+        if (bytes(art).length == 0 && generation == 1) art = StudioArt.genesis(group, design);
         string memory imageField = bytes(art).length == 0 ? "" : string.concat(',"image":"', art, '"');
         bytes memory json = abi.encodePacked(
             '{"name":"', name, '","description":"BlockShire ', category,
