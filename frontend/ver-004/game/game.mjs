@@ -207,6 +207,10 @@ function open(section,detail={}){
     onBack:fn=>{if(valid())page.onBack=fn},
     onClock:fn=>{if(valid())page.onClock=fn},
     openPacks:()=>valid()&&setPacks(true),repeatPack:pool=>valid()&&repeatPack(pool),
+    checkCounter:()=>{
+      if(!valid()||!panel.open)throw Error('Return to the merchant and open Trade again.')
+      if(refreshing||submitting||review.open)throw Error('Game update in progress. Review the price again in a moment.')
+    },
     send:plan=>valid()&&send(plan),perform,performMany}
   if(section==='release')page.onBack=()=>open('wish')
   if(section==='vitals'){

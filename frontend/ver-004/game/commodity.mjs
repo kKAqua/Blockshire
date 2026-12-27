@@ -58,9 +58,54 @@ export async function bindMonetary(c,a,provider,Contract,digest){
   return {address,codeHash:digest(code),...(child?{village:child}:{})}
 }
 
-export async function curveTerms(ctx,id,buy,qty){
-  const {c,provider}=ctx
-  const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
+// Monetary checks both ends of a 120-second window against block.timestamp.
+// A phone can be a few seconds ahead of even the newest Base block. Read
+// the height and timestamp together and never go behind the last receipt.
+export async function quoteBlock({provider,state},minimum=0){
+  const floor=Math.max(minimum,state?.blockTag??0,state?.live?.blockTag??0)
+  const unavailable='Waiting for a current market block. Please try again.'
+  let blockTag,timestamp
+  if(provider?.send){
+    const read=tag=>provider.send('eth_getBlockByNumber',[tag,false])
+    let block=await read('latest')
+    if(Number(block?.number)<floor){
+      block=await read('0x'+floor.toString(16))
+      check(Number(block?.number)===floor,unavailable)
+    }
+    blockTag=Number(block?.number)
+    timestamp=Number(block?.timestamp)
+    check(Number.isSafeInteger(blockTag)&&blockTag>0&&blockTag>=floor,unavailable)
+    check(Number.isSafeInteger(timestamp)&&timestamp>0,unavailable)
+  }else if(provider?.getBlockNumber){
+    blockTag=await provider.getBlockNumber()
+    check(blockTag>=floor,unavailable)
+    if(provider.getBlock)timestamp=(await provider.getBlock(blockTag))?.timestamp
+  }
+  const now=Math.floor(Date.now()/1000)
+  const deadline=Math.min(timestamp??now,now)+115
+  check(deadline>Math.max(timestamp??now,now)+10,'Check your device clock and the Base Sepolia connection.')
+  return {at:blockTag==null?{}:{blockTag},timestamp,deadline:BigInt(deadline)}
+}
+
+// A wallet RPC can serve an older "latest" for the simulation. Recheck the
+// identical call at an explicit height once. No signer or send function here.
+export async function simulateTrade(contract,args,options,provider,state){
+  try{return await contract.trade.staticCall(...args,options)}
+  catch(error){if(error?.code!=='CALL_EXCEPTION')throw error}
+  const {at,timestamp}=await quoteBlock({provider,state})
+  check(at.blockTag!=null&&timestamp!=null,'Could not sync the market. Review the price again.')
+  const deadline=args[4]
+  check(deadline>BigInt(timestamp)&&deadline<=BigInt(timestamp)+120n,'Quote expired. Review the latest price.')
+  try{return await contract.trade.staticCall(...args,{...options,...at})}
+  catch(error){
+    if(error?.code!=='CALL_EXCEPTION')throw error
+    throw Error('Trade unavailable after sync. Check the quantity and review the current price.')
+  }
+}
+
+export async function curveTerms(ctx,id,buy,qty,snapshot){
+  const {c}=ctx
+  const {at,timestamp,deadline}=snapshot??await quoteBlock(ctx)
   const [[stock,reserve],[gross,tax,total]]=await Promise.all([c.Monetary.pools(id,at),c.Monetary.quote(id,buy,qty,at)])
   check(stock>0n&&reserve>0n&&qty>0n&&(!buy||qty<stock),'Not enough pool stock.')
   const denominator=buy?stock-qty:stock+qty
@@ -68,7 +113,7 @@ export async function curveTerms(ctx,id,buy,qty){
   check(gross===principal&&tax>=0n&&tax%cent===0n&&total>0n&&total===(buy?gross+tax:gross-tax))
   const impact=qty*10000n/denominator
   const limit=((total/cent*(buy?102n:98n)+(buy?99n:0n))/100n||1n)*cent
-  return {gross,tax,total,impact,limit,deadline:BigInt(Math.floor(Date.now()/1000)+120)}
+  return {stock,reserve,gross,tax,total,impact,limit,deadline,timestamp}
 }
 
 // The board is the authority. A failed optional read or an older release

@@ -2,7 +2,7 @@ import {panelTabs} from './panel-tabs.mjs'
 import {bundleSummary} from './furniture.mjs'
 import {readInterior,showBundle} from './interior.mjs'
 import {currentSecond,orderText,priceText,ingredients} from './tavern.mjs'
-import {commodity,curveTerms,readMealEffect,readDish} from './commodity.mjs'
+import {commodity,curveTerms,quoteBlock,readMealEffect,readDish} from './commodity.mjs'
 import {animalPage,planAnimal,supportsAnimals,availableSpots,lifetime,
   supportsAnimalBuyback,animalBuybackQuote,planAnimalBuyback} from './livestock.mjs?v=buyback1'
 import {materials,readRecipes} from './balance.mjs?v=003rc5'
@@ -68,46 +68,47 @@ function item(ctx,key,id,traits) {
 async function held({account,c},key,id) {
   return unique(key) ? (eq(await c[key].ownerOf(id),account) ? 1n : 0n) : c[key].balanceOf(account,id)
 }
-async function player({c,account},service) {
-  const [active] = await Promise.all([c.Genesis.active(account),c.Genesis.checkOpen(service)])
+async function player({c,account},service,...options) {
+  const [active] = await Promise.all([c.Genesis.active(account,...options),c.Genesis.checkOpen(service,...options)])
   check(active,'Activate your account first.')
 }
-async function payment({c,a,account},operator,total) {
+async function payment({c,a,account},operator,total,...options) {
   check(operators.includes(operator) && (operator==='Monetary'?total>0n&&total%10n**16n===0n:whole(total)))
-  const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account),c.Seed.allowance(account,a[operator])])
+  const [balance,allowance] = await Promise.all([c.Seed.balanceOf(account,...options),c.Seed.allowance(account,a[operator],...options)])
   check(balance >= total,'You need '+price(total)+' to buy this.')
   return allowance < total ? [step('Seed','approve',a[operator],total)] : []
 }
 export async function mealPlan(ctx,shown,vitals=ctx.state?.vitals){
-  const {c,account,provider}=ctx
+  const {c,account}=ctx
   const validate=async()=>{
-    const at=provider?.getBlockNumber?{blockTag:await provider.getBlockNumber()}:{}
+    const {at,deadline,timestamp}=await quoteBlock(ctx)
     const [q,meal,playing]=await Promise.all([readDish(c,shown.id,at),readMealEffect(c,account,at),
       c.Homestead.canPlay(account,at),player(ctx,4),c.NpcBoard.requireService(1,7,0,at)])
     check(playing&&!meal,'A meal is active or your farm is unavailable.')
     check(q.total&&q.total===shown.total&&q.revision===shown.revision,'The menu changed. Review your order.')
-    return q
+    return {...q,deadline,timestamp}
   }
   const q=await validate()
   const steps=await payment(ctx,'Monetary',q.total)
-  steps.push(step('Monetary','buyMeal',q.id,q.revision,q.total,BigInt(currentSecond()+120)))
+  steps.push(step('Monetary','buyMeal',q.id,q.revision,q.total,q.deadline))
   return {title:'Order from the tavern',steps,
-    summary:orderText(q,vitals)+'. '+ingredients(q.units)+'. '+priceText(q)+'. This is your maximum payment for 2 minutes. The effect starts immediately.',
+    summary:orderText(q,vitals)+'. '+ingredients(q.units)+'. '+priceText(q)+'. This is your maximum payment for up to 2 minutes. The effect starts immediately.',
     validate:async()=>{
       check(steps.at(-1).args[3]>BigInt(currentSecond()),'Quote expired. Refresh the menu.')
-      await validate()
+      const fresh=await validate()
+      check(q.deadline>BigInt(fresh.timestamp??currentSecond()),'Quote expired. Refresh the menu.')
       const approvals=await payment(ctx,'Monetary',q.total)
       check(approvals.length===steps.length-1,'Permissions changed. Review the meal again.')
     }}
 }
-async function approval({c,a,account},key,id,operator) {
+async function approval({c,a,account},key,id,operator,...options) {
   check(collections.includes(key) && operators.includes(operator))
-  if (await c[key].isApprovedForAll(account,a[operator])) return 'all'
-  if (unique(key) && eq(await c[key].getApproved(id),a[operator])) return 'one'
+  if (await c[key].isApprovedForAll(account,a[operator],...options)) return 'all'
+  if (unique(key) && eq(await c[key].getApproved(id,...options),a[operator])) return 'one'
   return null
 }
-async function transfer(ctx,key,id,operator) {
-  if (await approval(ctx,key,id,operator)) return {steps:[],warning:''}
+async function transfer(ctx,key,id,operator,...options) {
+  if (await approval(ctx,key,id,operator,...options)) return {steps:[],warning:''}
   if (unique(key)) return {
     steps:[step(key,'approve',ctx.a[operator],id)],
     warning:' This replaces any approval on token #'+id+'.'
@@ -213,7 +214,7 @@ function serves(npc,category,action) {
   return npc.enabled && has(npc.categories,category) && has(npc.actions,action)
 }
 // All three limits reset at UTC midnight. Reserve funds can run out first.
-export async function shopQuote(ctx,npcId,key,tokenId) {
+export async function shopQuote(ctx,npcId,key,tokenId,request) {
   const {c,a} = ctx, id = token(tokenId), npc = uint(npcId)
   check(collections.includes(key) && a[key])
   check(key!=='Farm'||id!==6100n,'Trade Wheat Beer at the player market.')
@@ -221,11 +222,17 @@ export async function shopQuote(ctx,npcId,key,tokenId) {
     'Redeem this voucher at the ranch. Only individual animals can be sold to this merchant.')
   if(key==='Farm'&&commodity(id)&&(c.Monetary||a.Monetary)){
     check(c.Monetary,'Refresh to load the verified commodity market.')
-    const [vendor,traits,[stock,reserve],owned]=await Promise.all([
-      c.NpcBoard.npcs(npc),c.Genesis.assetTraits(a.Farm,id),c.Monetary.pools(id),held(ctx,key,id)])
+    const at=(request?.snapshot??await quoteBlock(ctx)).at
+    const [vendor,traits,pool,owned]=await Promise.all([
+      c.NpcBoard.npcs(npc,at),c.Genesis.assetTraits(a.Farm,id,at),
+      request?curveTerms(ctx,id,request.buy,request.qty,request.snapshot):
+        Promise.resolve(c.Monetary.pools(id,at)).then(([stock,reserve])=>({stock,reserve})),
+      c.Farm.balanceOf(ctx.account,id,at)])
+    const {stock,reserve}=pool
     const category=id>=6000n?7n:5n
     check(a.Monetary&&traits.category===category&&stock>0n&&reserve>0n,'Commodity market unavailable.')
-    return {pooled:true,npc,key,id,category,asset:a.Farm,product:item(ctx,key,id,traits),stock,reserve,owned,
+    return {pooled:true,npc,key,id,category,at,asset:a.Farm,product:item(ctx,key,id,traits),stock,reserve,owned,
+      quote:request?pool:undefined,
       canBuy:serves(vendor,category,0),canSell:serves(vendor,category,1)}
   }
   const asset = a[key], market = c.OfficialStore
@@ -248,26 +255,41 @@ export async function shopQuote(ctx,npcId,key,tokenId) {
     restocks:key==='Farm'&&(category===5n||category===7n),
     stock:min(listed,inventory),product:item(ctx,key,id,traits)}
 }
-async function prepareTrade(ctx,shown,count,action) {
+async function prepareTrade(ctx,shown,count,action,previous) {
   const qty = units(count), {npc,key,id} = shown
-  const live = await shopQuote(ctx,npc,key,id)
-  const {asset,category,terms,product} = live, buy = action==='buy'
-  if(live.pooled){
-    check(shown.pooled&&live.category===shown.category&&eq(asset,shown.asset))
-    check(buy?live.canBuy&&qty<live.stock:action==='sell'&&live.canSell&&qty<=live.owned,'Check the merchant, stock and your inventory.')
-    // Genesis permits only the monetary contract to forward these categories.
-    // Read the board directly and resolve the same default merchant as trade().
-    await Promise.all([player(ctx,4),ctx.c.NpcBoard.requireService(0,category,buy?0:1)])
-    const q=await curveTerms(ctx,id,buy,qty)
-    const {steps,warning}=buy?{steps:await payment(ctx,'Monetary',q.limit),warning:''}:await transfer(ctx,key,id,'Monetary')
+  const buy = action==='buy'
+  if(shown.pooled){
+    check(key==='Farm'&&commodity(id)&&(buy||action==='sell'))
+    // Read one snapshot per review (and a new one before signing). The board
+    // resolves the default merchant used by Monetary.trade, independently
+    // of the selected NPC. Only read calls run in parallel.
+    const snapshot=await quoteBlock(ctx,previous?.blockTag??shown.at?.blockTag)
+    const {at,timestamp}=snapshot
+    if(previous){
+      const deadline=previous.steps.at(-1).args[4]
+      check(deadline>BigInt(Math.max(timestamp??0,currentSecond())),'Quote expired. Please review the latest price.')
+    }
+    const view=ctx.readAt&&at.blockTag!=null?{...ctx,c:ctx.readAt(at.blockTag)}:ctx
+    const [live,sale]=await Promise.all([
+      shopQuote(view,npc,key,id,{buy,qty,snapshot}),
+      buy?null:transfer(view,key,id,'Monetary',at),
+      player(view,4,at),view.c.NpcBoard.requireService(0,shown.category,buy?0:1,at)
+    ])
+    const {quote:q,product}=live
+    check(live.pooled&&live.category===shown.category&&eq(live.asset,shown.asset))
+    check(buy?live.canBuy:live.canSell,'This merchant cannot trade this item right now.')
+    if(!buy)check(qty<=live.owned,live.owned?'You have '+live.owned+' in your wallet. Enter a smaller quantity.':'None left in your wallet. Refresh the shop.')
+    const {steps,warning}=buy?{steps:await payment(view,'Monetary',q.limit,at),warning:''}:sale
     steps.push(step('Monetary','trade',id,buy,qty,q.limit,q.deadline))
     const impact=(q.impact>500n?'High price impact · ':'Price impact · ')+(Number(q.impact)/100).toFixed(2)+'%. '
-    return {title:(buy?'Buy ':'Sell ')+product.name,steps,
+    return {title:(buy?'Buy ':'Sell ')+product.name,steps,blockTag:at.blockTag,
       summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(q.total)+'. Gross '+price(q.gross)+
         ', tax '+price(q.tax)+' included. '+impact+(buy?'Maximum payment ':'Minimum receipt ')+price(q.limit)+
-        ' · 2% tolerance · Quote valid for 2 minutes.'+warning}
+        ' · 2% tolerance · Quote valid for up to 2 minutes.'+warning}
   }
-  check((buy || action==='sell') && eq(asset,shown.asset) && live.hash===shown.hash &&
+  const live = await shopQuote(ctx,npc,key,id)
+  const {asset,category,terms,product} = live
+  check(!live.pooled && (buy || action==='sell') && eq(asset,shown.asset) && live.hash===shown.hash &&
     category===shown.category && ['version','sale','buyback','enabled'].every(k => terms[k]===shown.terms[k]))
   check(!unique(key) || qty===1n)
   if (buy) check(live.canBuy && live.stock>=qty,'There is not enough stock.')
@@ -282,16 +304,27 @@ async function prepareTrade(ctx,shown,count,action) {
   return {title:(buy?'Buy ':'Sell ')+product.name,
     summary:qty+' × '+product.name+'. '+(buy?'Pay ':'Receive ')+price(total)+'.'+resale+details+warning,steps}
 }
+// Only time out a read. The losing promise cannot open checkout, sign or send.
+async function readQuote(read,message='Price check timed out. Nothing sent. Try again.') {
+  let timer
+  try {
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error(message)),12000)
+    })
+    return await Promise.race([read(),timeout])
+  } finally { clearTimeout(timer) }
+}
 export async function shopPlan(ctx,shown,count,action) {
-  const prepare=()=>prepareTrade(ctx,shown,count,action)
+  const prepare=previous=>shown.pooled?readQuote(()=>prepareTrade(ctx,shown,count,action,previous)):
+    prepareTrade(ctx,shown,count,action)
   const plan=await prepare()
   // Another player or an inventory burn can change supply during review.
   return {...plan,validate:async()=>{
     const last=plan.steps.at(-1)
     if(last.target==='Monetary')check(last.args[4]>BigInt(Math.floor(Date.now()/1000)),'Quote expired. Please review the latest price.')
-    const fresh=await prepare()
+    const fresh=await prepare(plan)
     check(fresh.steps.length===plan.steps.length,'Permissions changed. Review the trade again.')
-    check(fresh.summary===plan.summary,'Farm progress changed. Review the trade again.')
+    check(fresh.summary===plan.summary,shown.pooled?'Market price changed. Review the new price.':'Farm progress changed. Review the trade again.')
   }}
 }
 
@@ -365,8 +398,9 @@ function totals(parent,qty,unit,label) {
   qty.addEventListener('input',update)
   update()
 }
-async function permissions(parent,ui,key,id,operator) {
-  const permission = await approval(ui.ctx,key,id,operator)
+async function permissions(parent,ui,key,id,operator,...options) {
+  const read=()=>approval(ui.ctx,key,id,operator,...options)
+  const permission = operator==='Monetary'?await readQuote(read,'Permission check timed out. Refresh the shop.'):await read()
   if (!permission) return
   const text = permission==='all' ? 'this entire collection' : 'token #'+id
   note(parent,operator+' has transfer permission for '+text+'.')
@@ -404,7 +438,9 @@ async function listForm(parent,ui,key,id) {
 }
 
 async function shopForm(parent,ui,npc,key,id) {
-  const {ctx} = ui, q = await shopQuote(ctx,npc.id,key,id), {terms} = q
+  const {ctx}=ui, load=()=>shopQuote(ctx,npc.id,key,id)
+  const q=key==='Farm'&&commodity(id)&&ctx.c.Monetary?await readQuote(load,'Shop sync timed out. Try again.'):await load()
+  const {terms}=q
   product(parent,q.product)
   const details=await transferDetails(ctx,key,id,parent)
   if(details)note(parent,details)
@@ -413,10 +449,20 @@ async function shopForm(parent,ui,npc,key,id) {
     note(parent,'Review the live price, tax and price impact before confirming. One unit must remain in the pool.')
     const qty=field(parent,'Quantity',1)
     const grid=el(parent,'div',null,'grid')
-    if(q.canBuy)button(grid,'Review purchase',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'buy')),q.stock<=1n)
-    if(q.canSell)button(grid,'Review sale',()=>ui.submit(()=>shopPlan(ctx,q,qty.value,'sell')),!q.owned)
+    const feedback=note(parent,'Checking transfer permission…')
+    feedback.setAttribute('role','status')
+    // Do not paint enabled controls inside the still-inert loading pane.
+    await permissions(parent,ui,key,id,'Monetary',q.at)
+    feedback.hidden=true
+    qty.addEventListener('input',()=>{feedback.hidden=true})
+    function review(label,action,disabled){
+      const trigger=button(grid,label,()=>ui.submit(()=>shopPlan(ctx,q,qty.value,action),{
+        trigger,feedback,progress:action==='sell'?'Checking sale…':'Checking price…'
+      }),disabled)
+    }
+    if(q.canBuy)review('Review purchase','buy',q.stock<=1n)
+    if(q.canSell)review('Review sale','sell',!q.owned)
     if(!q.canBuy&&!q.canSell)note(parent,'This merchant no longer trades this item.')
-    await permissions(parent,ui,key,id,'Monetary')
     return
   }
   note(parent,q.owned+' in your wallet · '+q.stock+' for sale')
@@ -767,31 +813,52 @@ export async function renderMarket(host,ctx) {
   }
   let busy = false
   const ui = {ctx}
-  ui.run = async (fn,progress='Checking availability…')=>{
+  ui.run = async (fn,progress='Checking availability…',{trigger,feedback=status}={})=>{
     if (busy || !host.contains(status)) return
     busy = true
-    status.hidden = false
-    status.textContent = progress
+    const label=trigger?.textContent
+    if(trigger){
+      trigger.textContent=progress
+      trigger.setAttribute('aria-busy','true')
+      feedback.hidden=true
+      status.hidden=true
+    }else{
+      status.hidden = false
+      status.textContent = progress
+    }
     const controls = [...host.querySelectorAll('button:enabled,select:enabled,input:enabled')]
     controls.forEach(n=>{ n.disabled=true })
-    content.inert = true
+    content.inert = !trigger
     try {
       await fn()
-      status.hidden = true
+      feedback.hidden = true
     } catch (e) {
-      status.textContent = e.code==='CALL_EXCEPTION'?'This action is unavailable. Refresh to check the latest conditions.':
-        e.shortMessage || e.message || 'Refresh and try again.'
-      status.scrollIntoView?.({block:'nearest'})
+      if(!host.contains(feedback)||host.isConnected===false)return
+      feedback.textContent = e?.code==='CALL_EXCEPTION'?
+        (trigger?'No quote available. Check the quantity or refresh the shop.':'This action is unavailable. Refresh to check the latest conditions.'):
+        e?.shortMessage || e?.message || 'Refresh and try again.'
+      feedback.hidden=false
+      // Nearest-edge scrolling puts the entire message behind the sticky tabs.
+      if(!host.closest?.('[hidden]'))feedback.scrollIntoView?.({block:'center'})
     } finally {
+      if(trigger){
+        trigger.textContent=label
+        trigger.setAttribute('aria-busy','false')
+      }
       content.inert = false
       controls.forEach(n=>{ n.disabled=false })
       busy = false
     }
   }
-  ui.submit = build => ui.run(async()=>{
+  ui.submit = (build,review) => ui.run(async()=>{
     const plan = await build()
-    if (host.contains(status) && host.isConnected!==false && !host.closest?.('[hidden]')) await ctx.send(plan)
-  })
+    if(!host.contains(status)||host.isConnected===false||host.closest?.('[hidden]'))return
+    if(review){
+      if(!host.contains(review.trigger))return
+      ctx.checkCounter?.()
+    }
+    await ctx.send(plan)
+  },review?.progress,review)
   ui.view = (name,end,focus)=>ui.run(async()=>{
     attach(name)
     ctx.onClock?.(null)

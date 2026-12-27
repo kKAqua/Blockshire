@@ -17,6 +17,11 @@ export function bindRecovery(session){
       const {transaction,receipt:r}=mined`)
   edit('await provider.getBlock(height)','await getHeader(provider,height)')
   edit('await provider.getBlock(blockTag)','await getHeader(provider,blockTag)')
+  edit('import {bindMonetary,readMealEffect}', 'import {bindMonetary,readMealEffect,simulateTrade}')
+  edit('      const result=await c[target][method].staticCall(...args,options)',
+    `      const result=target==='Monetary'&&method==='trade'?
+        await simulateTrade(c.Monetary,args,options,provider,session.state):
+        await c[target][method].staticCall(...args,options)`)
   edit(`    const fast=change?.proofs?.has(lastHeight)&&!change.full&&!change.attempted
     if(change?.proofs)change.attempted=true`,
     '    const fast=fastRefresh(change,lastHeight)')

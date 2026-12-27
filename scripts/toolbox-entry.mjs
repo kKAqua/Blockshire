@@ -59,6 +59,9 @@ export function bindConfirmation(wallet,client){
   if(local?.length!==1||live?.length!==1||/pending|submitting/.test(local[0])||
      !local[0].includes('!panel.open&&!review.open'))throw Error('Review hotbar before release')
   edit(live[0],local[0])
+  const counter=client.match(/^    checkCounter:\(\)=>\{[\s\S]*?^    \},\n    send:plan=>valid\(\)&&send\(plan\),perform,performMany\}/gm)
+  if(counter?.length!==1)throw Error('Review the merchant checkout guard before release')
+  edit('    send:plan=>valid()&&send(plan),perform,performMany}',counter[0])
   edit('    if(submitting||refreshing)retryConfirmation(c)\n    else void send()\n  },Math.min(12000,1200*2**Math.min(4,retryCount++)))',
     `    if(document.hidden)return
     if(submitting||refreshing)retryConfirmation(c)

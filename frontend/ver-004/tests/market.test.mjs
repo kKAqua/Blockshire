@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {listPlan,orderPlan,shopQuote,shopPlan,craftPlan,parsePrice,renderMarket} from '../game/market.mjs'
+import {quoteBlock,simulateTrade} from '../game/commodity.mjs'
 
 const unit = 10n**18n
 const addr = i=>'0x'+String(i).repeat(40)
@@ -202,7 +203,7 @@ test('crafting requires current recipe, stock, playable state and merchant servi
   await assert.rejects(make(),/Not offered/)
 })
 
-test('market, store and crafting UI route only selected actions, NPC names remain plain text',async t=>{
+function marketHost(t){
   const prior=globalThis.document
   const make=tag=>({tag,children:[],style:{},value:tag==='select'?'0':'',
     append(el){this.children.push(el)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(){},
@@ -213,6 +214,11 @@ test('market, store and crafting UI route only selected actions, NPC names remai
   t.after(()=>{globalThis.document=prior})
   const ctx=setup(), host=make('main'), byText=label=>host.all().find(el=>el.textContent===label)
   const click=async label=>{const node=byText(label);assert.ok(node && !node.disabled,label);await node.onclick()}
+  return {ctx,host,byText,click}
+}
+
+test('market, store and crafting UI route only selected actions, NPC names remain plain text',async t=>{
+  const {ctx,host,byText,click}=marketHost(t)
   await renderMarket(host,{...ctx,section:'market'})
   await click('Buy')
   assert.equal(ctx.sent.at(-1).steps.at(-1).method,'buy')
@@ -247,6 +253,176 @@ test('market, store and crafting UI route only selected actions, NPC names remai
   await renderMarket(host,{...workshop,section:'craft'})
   await click('Craft')
   assert.equal(workshop.sent.at(-1).steps.at(-1).method,'craftAtCost')
+})
+
+async function tomatoes(t){
+  const ui=marketHost(t),{ctx,host}=ui
+  ctx.rows=[{collection:'Farm',name:'Tomato',id:'4003',category:'Crop'}]
+  ctx.a={...a,Monetary:addr('c')}
+  ctx.section='store'
+  ctx.embedded=true
+  Object.assign(ctx.m,{held:5n,approved:true})
+  ctx.c.NpcBoard.requireService=()=>{}
+  const cent=unit/100n
+  ctx.c.Monetary={
+    pools:()=>[240n,216000n],
+    quote:(_,buy)=>buy?[904n*cent,10n*cent,914n*cent]:[896n*cent,9n*cent,887n*cent]
+  }
+  await renderMarket(host,ctx)
+  assert.ok(ui.byText('5 in your wallet · 240 in pool · 2160 SEED reserve'))
+  return ui
+}
+
+test('Produce Vendor uses one block and one pool read per sale, then rechecks before signing',async t=>{
+  const {ctx,click}=await tomatoes(t)
+  let height=101,pools=0
+  ctx.provider={getBlockNumber:()=>height}
+  ctx.readAt=block=>{
+    assert.equal(block,height)
+    return Object.fromEntries(['Monetary','Genesis','Farm','NpcBoard'].map(key=>[key,
+      Object.fromEntries(Object.entries(ctx.c[key]).map(([name,fn])=>[name,(...args)=>{
+        assert.deepEqual(args.pop(),{blockTag:height},name)
+        if(name==='pools')pools++
+        if(name==='requireService')assert.deepEqual(args,[0,5n,1])
+        if(name==='quote')assert.deepEqual(args,[4003n,false,1n])
+        return fn(...args)
+      }]))]))
+  }
+  await click('Review sale')
+  assert.equal(ctx.sent.length,1)
+  const [plan]=ctx.sent
+  assert.equal(plan.title,'Sell Tomato')
+  assert.match(plan.summary,/Receive 8\.87 SEED.*Gross 8\.96 SEED.*tax 0\.09 SEED.*0\.41%.*Minimum receipt 8\.69 SEED/)
+  assert.equal(plan.steps.length,1)
+  const [step]=plan.steps
+  assert.equal(step.target,'Monetary')
+  assert.equal(step.method,'trade')
+  assert.deepEqual(step.args.slice(0,4),[4003n,false,1n,869n*unit/100n])
+  height++
+  await plan.validate()
+  assert.equal(pools,2)
+  ctx.m.approved=false
+  await assert.rejects(plan.validate,/Permissions changed/)
+  ctx.m.held=0n
+  await assert.rejects(plan.validate,/wallet/)
+  assert.equal(ctx.sent.length,1)
+})
+
+test('a delayed quote unlocks the same form, retry opens one review, late result does nothing',async t=>{
+  const {ctx,host,byText,click}=await tomatoes(t)
+  const button=byText('Review sale'),input=host.all().find(n=>n.tag==='input')
+  const quote=ctx.c.Monetary.quote
+  let expire,finish,reads=0
+  const timeout=setTimeout
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>{
+    if(ms!==12000)return timeout(fn,ms,...args)
+    expire=fn
+  })
+  ctx.c.Monetary.quote=async(...args)=>{
+    if(++reads===1)await new Promise(resolve=>{finish=resolve})
+    return quote(...args)
+  }
+  const first=button.onclick()
+  assert.equal(button.textContent,'Checking sale…')
+  assert.ok(button.disabled&&input.disabled)
+  await button.onclick()
+  assert.equal(reads,1)
+  expire()
+  await first
+  assert.ok(byText('Price check timed out. Nothing sent. Try again.'))
+  assert.ok(!button.disabled&&!input.disabled)
+  assert.equal(ctx.sent.length,0)
+  await click('Review sale')
+  finish()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(ctx.sent.length,1)
+  assert.equal(reads,2)
+})
+
+test('sell one tomato then all four without Refresh, even with a lagging RPC and a fast device clock',async t=>{
+  const {ctx,click}=await tomatoes(t)
+  const now=Math.floor(Date.now()/1000),cent=unit/100n
+  t.mock.method(Date,'now',()=>now*1000)
+  const tags=[]
+  ctx.provider={send:async(method,[tag,full])=>{
+    assert.equal(method,'eth_getBlockByNumber')
+    assert.equal(full,false)
+    tags.push(tag)
+    const number=tag==='latest'?'0x64':tag
+    return {number,timestamp:'0x'+(now-(number==='0x64'?6:4)).toString(16)}
+  }}
+  await click('Review sale')
+  const first=ctx.sent[0]
+  await first.validate()
+  assert.equal(first.steps[0].args[4],BigInt(now-6+115))
+  // The latest node is still at block 100 after the receipt at 101.
+  ctx.state.blockTag=101
+  ctx.m.held=4n
+  ctx.c.Monetary.pools=(_,at)=>{
+    assert.deepEqual(at,{blockTag:101})
+    return [241n,215104n]
+  }
+  ctx.c.Monetary.quote=(_,buy,n,at)=>{
+    assert.deepEqual([buy,n,at],[false,4n,{blockTag:101}])
+    return [3511n*cent,36n*cent,3475n*cent]
+  }
+  const shown=await shopQuote(ctx,3,'Farm',4003)
+  assert.equal(shown.owned,4n)
+  const second=await shopPlan(ctx,shown,4,'sell')
+  await second.validate()
+  assert.match(second.summary,/Receive 34\.75 SEED/)
+  assert.deepEqual(second.steps[0].args,[4003n,false,4n,3405n*cent,BigInt(now-4+115)])
+  assert.deepEqual(tags.slice(-6),Array(3).fill(['latest','0x65']).flat())
+  ctx.provider.send=async()=>({number:'0x64',timestamp:'0x1'})
+  await assert.rejects(second.validate,/current market block/)
+  ctx.provider.send=async()=>({number:'0x65'})
+  await assert.rejects(quoteBlock(ctx),/current market block/)
+})
+
+test('only the failed read-only trade simulation can repeat, with identical terms and an explicit block',async()=>{
+  const account=addr('d'),calls=[],now=Math.floor(Date.now()/1000)
+  const args=[4003n,false,4n,3405n*unit/100n,BigInt(now+100)]
+  const provider={send:async method=>{
+    assert.equal(method,'eth_getBlockByNumber')
+    return {number:'0x65',timestamp:'0x'+now.toString(16)}
+  }}
+  const trade={staticCall:async(...params)=>{
+    calls.push(params)
+    if(!params.at(-1).blockTag)throw Object.assign(Error('stale'),{code:'CALL_EXCEPTION'})
+    return true
+  }}
+  assert.equal(await simulateTrade({trade},args,{from:account},provider,{blockTag:101}),true)
+  assert.deepEqual(calls,[[...args,{from:account}],[...args,{from:account,blockTag:101}]])
+  let attempts=0
+  trade.staticCall=async()=>{attempts++;throw Object.assign(Error('revert'),{code:'CALL_EXCEPTION'})}
+  await assert.rejects(simulateTrade({trade},args,{from:account},provider),/unavailable after sync/)
+  assert.equal(attempts,2)
+  trade.staticCall=async()=>{attempts++;throw Object.assign(Error('declined'),{code:4001})}
+  await assert.rejects(simulateTrade({trade},args,{from:account},provider),/declined/)
+  assert.equal(attempts,3)
+})
+
+test('quote failures stay next to Trade, hidden panels and expired counters cannot open checkout',async t=>{
+  const {ctx,host,byText,click}=await tomatoes(t)
+  const quote=ctx.c.Monetary.quote
+  ctx.c.Monetary.quote=()=>{throw Object.assign(Error('revert'),{code:'CALL_EXCEPTION'})}
+  await click('Review sale')
+  const feedback=byText('No quote available. Check the quantity or refresh the shop.')
+  assert.ok(feedback&&!feedback.hidden)
+  assert.ok(host.all().indexOf(feedback)>host.all().indexOf(byText('Review sale')))
+  ctx.c.Monetary.quote=quote
+  host.closest=()=>({})
+  await click('Review sale')
+  host.closest=()=>null
+  ctx.checkCounter=()=>{throw Error('Reopen Trade.')}
+  await click('Review sale')
+  assert.ok(byText('Reopen Trade.'))
+  assert.equal(ctx.sent.length,0)
+  ctx.checkCounter=()=>{}
+  await click('Review purchase')
+  assert.equal(ctx.sent.length,1)
+  assert.equal(ctx.sent[0].title,'Buy Tomato')
+  assert.deepEqual(ctx.sent[0].steps.map(s=>s.method),['approve','trade'])
 })
 
 test('new recipes name and bind the exact material cost in the wallet',async()=>{

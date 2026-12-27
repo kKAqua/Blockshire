@@ -166,6 +166,15 @@ An explicit pending status, a changed request, account or network, or a failed b
 
 After confirmation, the game updates the affected data first. If this fails, the next check reloads the full farm and verifies the original block again. Recovery is read-only. A timeout never counts as confirmation.
 
+<a id="v004-vendor-review"></a>
+#### Reviewing a merchant quote
+
+Select a crop or animal product in **Trade**, enter a quantity and tap **Review sale** or **Review purchase**. The button shows progress. Errors appear just below the buttons. If the price check takes longer than 12 seconds, you can retry with the same quantity. A late quote cannot open a second review.
+
+The game reads the block time and inventory for each quote and checks again before signing. A follow-up trade reads at least as recent a block as the last synced transaction. The deadline is 115 seconds after the earlier of the block time and device time, leaving five seconds within the two-minute limit. If the pre-signing simulation reverts, the game repeats that read-only simulation once at an explicit block with identical terms. It never retries a wallet submission.
+
+For a sale, check the net proceeds, tax, price impact and minimum receipt. Continuing checks the price and permissions again. Reviewing a quote requires no signature or change to existing approvals. The 12-second limit applies only to price checks. It cannot cancel or resend a wallet request.
+
 <a id="v004-equipment"></a>
 ### 06 and 09　Ownership and management
 

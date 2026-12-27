@@ -4,7 +4,7 @@ import {readInterior} from './interior.mjs'
 import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs'
 import {readBeer} from './beer.mjs'
 import {readVitals} from './vitality.mjs'
-import {bindMonetary,readMealEffect} from './commodity.mjs'
+import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs'
 import {readCounts,readPlanting} from './starter.mjs'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
@@ -344,7 +344,9 @@ export async function connect(wallet, assets, report, changed) {
       const relay=target==='RoundRandomness' && method==='deliver'
       const options=relay?{from:account,gasLimit:2500000n}:{from:account}
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
-      const result=await c[target][method].staticCall(...args,options)
+      const result=target==='Monetary'&&method==='trade'?
+        await simulateTrade(c.Monetary,args,options,provider,session.state):
+        await c[target][method].staticCall(...args,options)
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
