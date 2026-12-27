@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {bindMarketWeather} from './toolbox-weather.mjs'
-import {bindWalletEntry} from './toolbox-entry.mjs'
+import {bindWalletEntry,bindRequestDetails} from './toolbox-entry.mjs'
 import {stageInteriors} from './toolbox-interiors.mjs'
 
 const [buildDir,siteDir]=process.argv.slice(2)
@@ -116,6 +116,8 @@ if(existsSync(join(play,'testnet.html'))){
   repin('chain-arrival.mjs','world/chain-index.mjs')
   repin('chain-game.mjs','chain-arrival.mjs')
   repin('rc7-session.mjs','board.mjs')
+  const panels=join(play,'rc7-panels.mjs')
+  write(panels,bindRequestDetails(read(panels),read(join(play,'panels.mjs'))))
   repin('rc7-panels.mjs','errands.mjs')
   repin('rc7-panels.mjs','field.mjs')
   repin('chain-game.mjs','training.mjs')

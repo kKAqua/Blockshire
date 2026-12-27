@@ -3,6 +3,13 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
+      version:'004',date:'2026-12-27',title:'Switch tools while you wait',
+      notes:[
+        'Close the panel and tap a tool or seed in your hotbar while your last action confirms.',
+        'Tap your SEED balance to check the previous request. The game checks in the background without repeating the same message.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-27',title:'The fitting room is open',
       notes:[
         'Visit the Clothing Shop. Tap the mirror, the red curtain or the tailor to try on outfits and headwear together.',

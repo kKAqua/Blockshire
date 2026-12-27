@@ -241,7 +241,24 @@ export async function renderPanel(host,ctx){
     node(wallet,'code',ctx.account)
     node(wallet,'p',units(s.balance)+' SEED')
     node(wallet,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
-    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())
+    const requestBox=node(wallet,'div',null,'stack')
+    function updateRequest(){
+      const pending=ctx.pending()
+      requestBox.hidden=!pending
+      if(!pending){delete requestBox.dataset.state;requestBox.replaceChildren();return}
+      const text=pending.sync?'Confirmed. Updating your game.':
+        pending.hash?'Waiting for this transaction on Base Sepolia. Check it in your wallet.':
+        pending.id?'Waiting for the group of actions. Check your wallet activity.':
+        'No request ID returned. Check your wallet activity before continuing.'
+      if(requestBox.dataset.state===text+(pending.hash||''))return
+      requestBox.dataset.state=text+(pending.hash||'')
+      requestBox.replaceChildren()
+      node(requestBox,'p',text,'muted')
+      if(pending.hash)node(requestBox,'code',pending.hash)
+      button(requestBox,'Check previous request',()=>ctx.send())
+    }
+    updateRequest()
+    ctx.onRequestChange?.(updateRequest)
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       if(!s.playing&&ctx.c.PaidDraw)button(wallet,'Wishing Pool',()=>open('wish'),'secondary')

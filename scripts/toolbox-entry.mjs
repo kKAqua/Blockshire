@@ -33,5 +33,75 @@ export function bindWalletEntry(wallet,client){
       c.state=next
 ${watch}
       if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true`,refresh+'\n'+watch)
+  return bindConfirmation(wallet,client)
+}
+
+// The deployed checkout has a read-only resume path. Keep automatic checks
+// separate from player requests and leave receipt verification in RC7.
+export function bindConfirmation(wallet,client){
+  function edit(before,after){
+    if(wallet.includes(after)){
+      if(wallet.split(after).length!==2)throw Error('Ambiguous RC7 confirmation binding')
+      return
+    }
+    if(wallet.split(before).length!==2)throw Error('Review RC7 confirmation before release: '+before)
+    wallet=wallet.replace(before,()=>after)
+  }
+  const slots=/^    hotbar\?\?=mountHotbar\([\s\S]*?^    \}\)$/gm
+  const local=client.match(slots),live=wallet.match(slots)
+  if(local?.length!==1||live?.length!==1||/pending|submitting/.test(local[0])||
+     !local[0].includes('!panel.open&&!review.open'))throw Error('Review hotbar before release')
+  edit(live[0],local[0])
+  edit('    if(submitting||refreshing)retryConfirmation(c)\n    else void send()\n  },Math.min(12000,1200*2**Math.min(4,retryCount++)))',
+    `    if(document.hidden)return
+    if(submitting||refreshing)retryConfirmation(c)
+    else void send(undefined,true)
+  },Math.min(60000,1200*2**Math.min(6,retryCount++)))`)
+  edit('      const resume=()=>pulse(true)',`      const resume=event=>{
+        pulse(true)
+        // Focusing a hotbar button from the farm iframe also fires focus.
+        if(event.type==='focus'||document.hidden||!session||submitting)return
+        const p=session.pending()
+        if(!p||p.id===null)return
+        if(refreshing)return retryConfirmation(session)
+        clearTimeout(retryTimer)
+        void send(undefined,true)
+      }`)
+  edit('async function send(plan){','async function send(plan,automatic=false){')
+  edit('  submitting=true\n  const recovering=c.pending(),source=dialog',
+    `  const recovering=c.pending(),source=dialog
+  if(automatic&&(!recovering||recovering.id===null||plan))return false
+  submitting=true`)
+  edit('refresh(true,key,change,source),()=>session===c,notice)',
+    'refresh(true,key,change,source),()=>session===c,automatic?()=>{}:notice)')
+  edit(`      notice(prior?.sync?'Confirmed. Retrying the affected game data…':
+        prior?.id||prior?.hash?'Still confirming automatically. No need to sign again.':message(e))`,
+    `      // Never repeat a pending notice on the timer. A terminal error
+      // or a transition to confirmed-but-stale inventory still matters.
+      if(!prior||prior.id===null)notice(message(e))
+      else if(prior.sync){
+        if(!automatic||!recovering?.sync)notice('Confirmed. Updating your game in the background.')
+      }else if(!automatic)notice(e?.pending?
+        'Still waiting. Check wallet activity. No need to sign again.':
+        'Could not verify the last request. Check your wallet before trying again.')`)
+  edit('      retryConfirmation(c)\n      if(!panel.open)world?.focus()',
+    `      retryConfirmation(c)
+      if(dialog?.section==='account')dialog.updateRequest?.()
+      if(!automatic&&!panel.open)world?.focus()`)
+  edit("  if(section==='account'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)",
+    `  if(section==='account'&&current&&!practiceOnly){
+    ctx.redraw=redrawChoice(current)
+    ctx.onRequestChange=fn=>{page.updateRequest=fn}
+  }`)
   return wallet
+}
+
+// Keep the release-specific wallet tabs. Only share the request details.
+export function bindRequestDetails(wallet,client){
+  const details=/^    const requestBox=node\(wallet,[\s\S]*?^    ctx\.onRequestChange\?\.\(updateRequest\)$/gm
+  const original="    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())"
+  const block=client.match(details),before=wallet.match(details)??[original]
+  if(block?.length!==1||before.length!==1||wallet.split(before[0]).length!==2)
+    throw Error('Review RC7 wallet status before release')
+  return wallet.replace(before[0],()=>block[0])
 }

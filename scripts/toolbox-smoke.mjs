@@ -396,7 +396,72 @@ async function checkGrove(editor){
   }finally{await page.close()}
 }
 
+// Exercise the wallet build in a fresh phone tab with no connected wallet.
+// Serve the released input, retry and checkout functions to this test only.
+async function checkPendingHotbar(){
+  const phone=await browser.newContext({viewport:{width:402,height:676},isMobile:true,hasTouch:true,deviceScaleFactor:3})
+  try{
+    const page=await phone.newPage()
+    page.on('pageerror',e=>errors.push(e.message))
+    const root=base+'/ver-004/play/'
+    const read=async name=>(await page.request.get(root+name)).text()
+    const [game,checkout]=await Promise.all([read('chain-game.mjs'),read('rc7-checkout.mjs')])
+    const slots=game.match(/^    hotbar\?\?=mountHotbar\([\s\S]*?^    \}\)$/m)?.[0]
+    const send=game.match(/^let retryTimer[\s\S]*?(?=^async function performMany)/m)?.[0]
+    const recover=checkout.match(/^export async function checkout\([\s\S]*?^\}/m)?.[0]
+    assert.ok(slots&&send&&recover,'Check the deployed wallet entry')
+    await page.route('**/chain-game.mjs?*',route=>route.fulfill({contentType:'text/javascript',body:`
+      import {mountHotbar} from './hotbar.mjs'
+      const $=id=>document.getElementById(id),panel=$('panel'),review=$('review')
+      const notices=[],notice=text=>notices.push(text),message=e=>e.message,arranging=()=>false
+      const world={update(){},focus(){}}
+      let hotbar,packs=false,refreshing,submitting=false,dialog,checks=0,writes=0,pending=true
+      const session={state:{playing:true},pending:()=>pending?{hash:'test'}:null,changes:()=>null,
+        async resume(){
+          checks++
+          await new Promise(done=>setTimeout(done,500))
+          if(checks<5)throw Object.assign(Error('Waiting'),{pending:true})
+          pending=false
+        },execute(){writes++}}
+      document.body.dataset.arrival='playing'
+      $('splash').hidden=true
+      $('game').hidden=$('dock').hidden=false
+      ${slots}
+      hotbar.update(new Map([[7002,{id:7002,name:'Watering can',count:'1',uses:1}],[3000,{id:3000,name:'Seed',count:'1'}]]))
+      ${recover}
+      ${send}
+      window.checks=()=>({checks,writes,pending,notices,held:hotbar.heldItem()})
+      void send()
+    `}))
+    await page.clock.install({time:new Date('2026-12-27T13:00:00Z')})
+    await page.clock.pauseAt(new Date('2026-12-27T13:00:01Z'))
+    await page.goto(root+'testnet.html',{waitUntil:'domcontentloaded'})
+    const status=()=>page.evaluate(()=>window.checks())
+    const tap=async id=>{
+      const box=await page.locator('#hotbar [data-item="'+id+'"]').boundingBox({timeout:5000})
+      assert.ok(box&&box.y+box.height<=676)
+      await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2)
+      assert.equal((await status()).held,id)
+    }
+    await tap(7002)
+    await page.clock.runFor(800)
+    await tap(3000)
+    await page.clock.runFor(10000)
+    const waiting=await status()
+    assert.ok(waiting.pending&&waiting.checks>=3)
+    assert.equal(waiting.notices.length,1)
+    await page.clock.runFor(20000)
+    const done=await status()
+    assert.equal(done.pending,false)
+    assert.equal(done.writes,0)
+    assert.equal(done.held,3000)
+    assert.equal(done.notices.length,2)
+    console.log('Mobile wallet hotbar verified during and between receipt checks')
+  }finally{await phone.close()}
+}
+
 try{
+  await checkPendingHotbar()
   await checkInteriors().catch(error=>{console.error(error);errors.push(error.message)})
   await checkGrove(false)
   await checkGrove(true)

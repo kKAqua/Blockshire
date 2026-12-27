@@ -147,6 +147,15 @@ Scheduled refreshes pause while the page is hidden. When you return, the game ch
 
 When your first draw arrives during play, you can still reveal each card. The browser remembers which animations you watched. That history has no effect on access to your farm. If you still need to activate, wait for your first draw or finish equipping, the game resumes that step. Switching addresses loads the progress of the newly connected wallet.
 
+<a id="v004-confirmation"></a>
+#### Switching items while a transaction is pending
+
+In Ver. 004 RC7, tap a hotbar slot, press 1–9 or scroll to switch items on the farm. Tap the selected slot again to put the item away. This local choice requires no signature and consumes nothing. Once you close the review screen and other panels, you can switch items while the game waits for a receipt. If you used the last seed in a stack, your hands will be empty after the inventory update.
+
+Tap your **SEED balance** to open **Wallet**. Match the transaction hash against your wallet activity, or check the original wallet for a grouped request. Select **Check previous request** for a manual check. If the wallet returned no request ID, verify that nothing is pending in the wallet before clearing the notice.
+
+The game gradually increases the time between checks. It pauses scheduled checks when the page is hidden and checks again when you return. Background checks never resubmit a transaction or repeat the same pop-up. New transactions stay blocked until the previous result is known and any confirmed changes have synced. Start your next action yourself once the update completes.
+
 <a id="v004-equipment"></a>
 ### 06 and 09　Ownership and management
 

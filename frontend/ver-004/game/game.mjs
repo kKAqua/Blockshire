@@ -473,9 +473,11 @@ function render(){
   showStarter(inGame?starter:null)
   $('dock').hidden=!inGame
   if(inGame){
+    // Choosing what to hold changes the local hand only. Checkout owns the
+    // lock on writes, including while it recovers an earlier transaction.
     hotbar??=mountHotbar($('hotbar'),{
-      enabled:()=>!!session?.state.playing&&!packs&&!submitting&&!panel.open&&!review.open&&
-        !arranging()&&!$('game').inert&&!session.pending(),
+      enabled:()=>!!session?.state.playing&&!packs&&!panel.open&&!review.open&&
+        !arranging()&&!$('game').inert,
       changed:hand=>world?.update(hand),focus:()=>world?.focus()
     })
     hotbar.update(walletStock(design.rows,s))
