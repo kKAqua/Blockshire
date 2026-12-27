@@ -182,3 +182,30 @@ export function backedOffRead(send) {
   }
  }
 }
+
+const events=new Interface(['event ImageChanged(address indexed collection,uint256 indexed id,string uri)'])
+export function matchingChanges(catalog,selected,receipts){
+ const wanted=new Map(selected.map(row=>[catalog.addresses[row.c].toLowerCase()+':'+row.id,row.expected]))
+ requireOk(wanted.size===selected.length&&selected.length>0,'批次编号重复或为空')
+ const seen=new Set()
+ const blocks=new Set()
+ for(const receipt of receipts){
+  requireOk(receipt?.status==='0x1'&&receipt.blockHash&&receipt.transactionHash,'没有成功回执')
+  if(seen.has(receipt.transactionHash))continue
+  seen.add(receipt.transactionHash)
+  blocks.add(receipt.blockHash)
+  for(const log of receipt.logs??[]){
+   if(log.address?.toLowerCase()!==catalog.addresses.Genesis.toLowerCase())continue
+   if(log.topics?.[0]!==events.getEvent('ImageChanged').topicHash)continue
+   const {collection,id,uri}=events.parseLog(log).args
+   const key=collection.toLowerCase()+':'+id
+   requireOk(!log.removed&&wanted.has(key)&&wanted.get(key)===uri,'图片事件与预检内容不一致')
+   wanted.delete(key)
+  }
+ }
+ requireOk(blocks.size===1&&wanted.size===0,'回执未覆盖本批全部图片，请核对交易后重新读链')
+ return receipts[0]
+}
+export function checkGenesis(catalog,code){
+ requireOk(keccak256(code)===catalog.codeHashes.Genesis,'钱包返回的 Genesis 合约不匹配')
+}

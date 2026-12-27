@@ -1,8 +1,9 @@
-import {backedOffRead,inspect,requireOk,rpc,loadCatalog,parallel,verifyImage,preflight,verifyReceipt} from './chain.mjs?v=2'
-import {capability,sendBatch,pendingBatch,resumeBatch} from '../play/rc7-batch.mjs'
+import {backedOffRead,inspect,requireOk,rpc,loadCatalog,parallel,verifyImage,preflight,verifyReceipt,matchingChanges,checkGenesis} from './chain.mjs?v=4'
+import {sources,chooseReadSource,checkWallet,reviewUnknown} from './health.mjs?v=4'
+import {capability,sendBatch,pendingBatch,resumeBatch,acknowledgeUnknown} from '../play/rc7-batch.mjs'
 const el=id=>document.getElementById(id), set=(id,v)=>{el(id).textContent=v}
 const status=s=>set('status',s), plan=s=>set('plan',s)
-let catalog,snapshot,account,wallet,ready,locked=false
+let catalog,snapshot,account,wallet,ready,locked=false,reader,connected=false
 const providers=new Map()
 window.addEventListener('eip6963:announceProvider',e=>{const d=e.detail;if(d?.info?.rdns&&d?.provider?.request)providers.set(d.info.rdns,d.provider)})
 window.dispatchEvent(new Event('eip6963:requestProvider'))
@@ -12,13 +13,22 @@ function reset(){ready=null;el('send').disabled=true;set('send','确认写入')}
 function enable(){
  for(const k of ['read','assets','connect','limit'])el(k).disabled=locked||!catalog
  el('export').disabled=locked||!snapshot
- el('prepare').disabled=locked||!snapshot||!account||account.toLowerCase()!==snapshot.owner.toLowerCase()||(!snapshot.rows.some(r=>r.writable)&&!pendingBatch(account))
- el('send').disabled=locked||!ready
+ const owner=!!account&&account.toLowerCase()===snapshot?.owner?.toLowerCase()
+ const prior=owner?pendingBatch(account):null
+ const unknown=prior?.id===null
+ el('recovery').hidden=!unknown
+ if(!unknown)el('checked').checked=false
+ el('test').disabled=locked||!account||!snapshot
+ el('release').disabled=locked||!unknown||!el('checked').checked
+ el('checked').disabled=locked||!unknown
+ el('prepare').disabled=locked||!owner||unknown||!connected||(!snapshot.rows.some(r=>r.writable)&&!prior)
+ set('prepare',prior?.id?'查询上次批量交易':'预检缺图项')
+ el('send').disabled=locked||!ready||!connected||!!prior
 }
 async function run(id,job){
  if(locked)return
  locked=true;enable()
- try{await job()}catch(e){reset();set(id,'未完成 · '+e.message)}
+ try{await job()}catch(e){reset();set(id,'未完成 · '+(e.pending&&!e.id?'钱包未返回编号，请核对活动记录。':e.message))}
  finally{locked=false;enable()}
 }
 function display(){
@@ -55,41 +65,71 @@ function display(){
 }
 async function refresh(fromWallet=false){
  reset();snapshot=null;set('summary','');set('detail','');el('rows').replaceChildren()
- let errors=[]
- const gateways=fromWallet?[backedOffRead(walletRPC)]:[rpc('https://sepolia.base.org'),rpc('https://base-sepolia-rpc.publicnode.com')]
- for(const send of gateways){
-  try{status('核对网络、合约字节码和 NFT 集合…');snapshot=await inspect(catalog,send,status);break}
-  catch(e){errors.push(e.message)}
+ reader=null;connected=false
+ set('network','')
+ const nodes=sources.map(url=>({name:new URL(url).hostname,send:rpc(url)}))
+ if(fromWallet)nodes.push({name:'钱包节点',send:backedOffRead(walletRPC)})
+ let source
+ try{
+  status('检测 Base Sepolia 读取节点…')
+  const result=await chooseReadSource(nodes,send=>inspect(catalog,send,status),name=>status('正在核验 '+name+' 的合约和集合…'))
+  snapshot=result.snapshot;reader=result.send;source=result.name
+ }catch(e){
+  el('mode').value='design';display()
+  throw Error('链上读取失败，当前显示定稿模板。'+e.message)
  }
- if(!snapshot){el('mode').value='design';display();throw Error('链上读取失败，当前显示定稿模板。'+errors.join(' / '))}
  const {block,owner,rows}=snapshot
- status('Base Sepolia　·　区块 '+block+'　·　'+rows.length+' 份 URI')
+ status('Base Sepolia　·　区块 '+block+'　·　'+rows.length+' 份 URI　·　'+source)
  set('summary','可解析 '+rows.filter(r=>r.json).length+'　缺图可补 '+rows.filter(r=>r.writable).length+'　缺描述 '+rows.filter(r=>r.missing?.includes('description')).length+'　异常 '+rows.filter(r=>r.error).length)
  set('detail','Genesis '+catalog.addresses.Genesis+'　所有者 '+owner)
  el('mode').value='live';display()
+ if(fromWallet&&account)await testWallet()
+}
+async function testWallet(){
+ reset();connected=false
+ const previous=account
+ set('network','正在比对钱包节点与读链结果…')
+ try{
+  const code=await checkWallet(walletRPC,previous,catalog.addresses.Genesis,snapshot)
+  checkGenesis(catalog,code)
+  requireOk(previous===account,'钱包已切换')
+  connected=true
+  set('network','钱包节点正常，区块哈希和 Genesis 合约均匹配。')
+ }catch{
+  set('network','钱包节点不可用或区块不一致。公开读链仍可用。检查 MetaMask 的 Base Sepolia 连接后点击「检测钱包节点」。')
+ }
+}
+async function releaseUnknown(){
+ reset()
+ const original=account
+ requireOk(original&&original.toLowerCase()===snapshot.owner.toLowerCase(),'仅限当前 Genesis 所有者')
+ await reviewUnknown({account:original,send:walletRPC,pending:pendingBatch,acknowledge:acknowledgeUnknown,confirmed:el('checked').checked})
+ el('checked').checked=false
+ plan('已解除本地等待。正在重新读取链上数据，没有发送交易。')
+ await refresh(true)
+ plan('已重新读取。待补项需重新预检并由钱包确认。')
 }
 async function connect(){
- reset()
+ reset();connected=false;el('checked').checked=false;plan('')
  wallet=providers.get('io.metamask')||window.ethereum
  requireOk(wallet,'请在安装钱包的浏览器中打开本页')
  requireOk(BigInt(await walletRPC('eth_chainId'))===84532n,'请切换到 Base Sepolia')
  ;[account]=await walletRPC('eth_requestAccounts')
- const resetAccount=()=>{reset();account=null;set('account','账户或网络已改变，请重新连接');enable()}
+ const resetAccount=()=>{reset();account=null;connected=false;el('checked').checked=false;set('network','');set('account','账户或网络已改变，请重新连接');enable()}
  wallet.on?.('accountsChanged',resetAccount);wallet.on?.('chainChanged',resetAccount)
  set('account',account+' · 正在验证所有者')
  await refresh(true)
  const ok=account?.toLowerCase()===snapshot.owner.toLowerCase()
  set('account',account+(ok?' · Genesis 所有者':' · 只读，当前不是 Genesis 所有者'))
- if(ok&&pendingBatch(account)?.id)set('prepare','查询上次批量交易')
+ if(ok&&pendingBatch(account)?.id===null)plan('请先核对上次请求，未进行重发。')
 }
 async function simulate(list){
  const [active]=await walletRPC('eth_accounts')
  requireOk(active===account&&BigInt(await walletRPC('eth_chainId'))===84532n,'账户或网络已变化')
- const pub=backedOffRead(rpc('https://sepolia.base.org'))
- const pinned=await pub('eth_blockNumber',[]).catch(()=>null)
- const [fromPublic,fromWallet]=!pinned?[null,null]:await Promise.all([pub('eth_getBlockByNumber',[pinned,false]),backedOffRead(walletRPC)('eth_getBlockByNumber',[pinned,false]).catch(()=>null)])
- const same=fromWallet?.hash&&fromWallet.hash===fromPublic?.hash
- const calls=await preflight(catalog,same?pub:backedOffRead(walletRPC),account,list,plan)
+ requireOk(!pendingBatch(account),'请先核对上次钱包请求')
+ await testWallet()
+ requireOk(connected,'钱包节点尚未通过核对，请先恢复连接。')
+ const calls=await preflight(catalog,backedOffRead(reader),account,list,plan)
  requireOk((await walletRPC('eth_accounts'))[0]===account&&BigInt(await walletRPC('eth_chainId'))===84532n,'账户或网络已变化')
  return calls
 }
@@ -98,9 +138,9 @@ async function prepare(){
  if(pendingBatch(account)){
   requireOk(pendingBatch(account).id,'有一笔状态未知的请求，请核对钱包记录，勿重复发送')
   await resumeBatch(wallet,account,pendingBatch(account).id,{onStatus:plan})
-  set('prepare','预检缺图项');await refresh(true);plan('上次批量交易已确认，请核对各项 URI。');return
+  set('prepare','预检缺图项');await refresh(true);plan('钱包上次请求已确认。请在链上列表核对当前 URI。');return
  }
- const supported=await capability(wallet,account)==='supported'
+ const supported=el('limit').value!=='1'&&await capability(wallet,account)==='supported'
  const limit=Number(el('limit').value)
  requireOk([1,4,8,16,32].includes(limit),'请选择每批数量')
  const remaining=snapshot.rows.filter(r=>r.writable)
@@ -120,17 +160,21 @@ async function submit(){
  requireOk(active===account&&BigInt(await walletRPC('eth_chainId'))===84532n,'钱包或网络已变化')
  const again=await simulate(list)
  requireOk(JSON.stringify(calls)===JSON.stringify(again),'数据有变化，请重新确认')
+ requireOk(account===current.account&&!pendingBatch(account),'钱包已变化或有其他请求正在处理')
  let receipt
+ const verify=async receipts=>{
+  receipt=matchingChanges(catalog,list,receipts)
+  await verifyReceipt(catalog,backedOffRead(walletRPC),list,receipt)
+ }
  if(calls.length>1){
-  let result
   try {
-   result=await sendBatch(wallet,account,calls,{expectedCapability:'supported',onStatus:plan})
+   await sendBatch(wallet,account,calls,{expectedCapability:'supported',onStatus:plan,onMined:verify})
   }catch(e){
    if(e.pending||[4001,5750].includes(e.code))throw e
    if(e.code)throw Error('钱包拒收本批请求 ('+e.code+')。请调小每批数量后再次预检。')
    throw e
   }
-  receipt=await walletRPC('eth_getTransactionReceipt',[result.receipts[0].transactionHash])
+  requireOk(receipt,'尚未收到回执，请核对钱包活动。')
  }else{
   requireOk(account===current.account&&BigInt(await walletRPC('eth_chainId'))===84532n,'钱包或网络已变化')
   const hash=await walletRPC('eth_sendTransaction',[{from:account,chainId:'0x14a34',...calls[0]}])
@@ -139,9 +183,9 @@ async function submit(){
    receipt=await walletRPC('eth_getTransactionReceipt',[hash])
    if(!receipt)await new Promise(r=>setTimeout(r,2000))
   }
-  requireOk(receipt,'交易待确认，请先查交易记录 '+hash)
+  requireOk(receipt&&receipt.transactionHash===hash,'交易待确认，请先查交易记录 '+hash)
+  await verify([receipt])
  }
- await verifyReceipt(catalog,backedOffRead(walletRPC),list,receipt)
  const confirmed=Number(BigInt(receipt.blockNumber))
  const link=text('a','查看交易 '+receipt.transactionHash)
  link.href='https://sepolia.basescan.org/tx/'+receipt.transactionHash
@@ -160,6 +204,8 @@ async function submit(){
 const bind=(id,action,target='plan')=>el(id).onclick=()=>run(target,action)
 el('limit').onchange=()=>{reset();plan('已调整每批数量，请重新预检。');enable()}
 bind('connect',connect);bind('read',()=>refresh(!!account),'status')
+el('checked').onchange=enable
+bind('test',testWallet);bind('release',releaseUnknown)
 bind('prepare',prepare);bind('send',submit)
 bind('assets',async()=>{
  let done=0
