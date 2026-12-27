@@ -29,18 +29,10 @@ library CatalogRules {
     }
 }
 
-interface IStylePolicy {
+interface IStyleLookup {
     function designBase(uint256 id) external view returns (uint256);
 }
-interface ICatalogRead {
-    function exists(uint8 kind,uint256 id) external view returns(bool);
-    function baseOf(uint8 kind,uint256 id) external view returns(uint16);
-    function nameOf(uint8 kind,uint256 id) external view returns(string memory);
-}
-interface IDesignRoom { function catalog() external view returns(ICatalogRead); }
-interface IDesignHouses { function furniture() external view returns(IDesignRoom); }
 interface IDesignGame {
-    function houses() external view returns(IDesignHouses);
     function attributes() external view returns(IDesignRegistry);
     function homestead() external view returns(IDesignHome);
 }
@@ -50,11 +42,4 @@ interface IDesignRegistry {
 }
 interface IDesignHome {
     function propertyInfo(uint8 kind,uint256 id) external view returns(uint8,uint32,uint8);
-}
-
-library CatalogLink {
-    function ofGame(address round) internal view returns (ICatalogRead) {
-        IDesignRoom room = IDesignGame(round).houses().furniture();
-        return address(room) == address(0) ? ICatalogRead(address(0)) : room.catalog();
-    }
 }

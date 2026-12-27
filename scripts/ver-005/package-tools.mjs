@@ -87,29 +87,38 @@ export function verifyTools(site){
   requireMethod(data.designCatalog.abi,'item','uint8,uint256')
   requireMethod(data.designCatalog.abi,'idAt','uint8,uint256')
 }
+// Reuse the same artifacts in CI and the standalone build. The only output is
+// the temporary practice site inside the isolated candidate tree.
+export async function buildPracticeSite(root){
+  const contracts=join(root,'contracts/ver-005'),site=join(root,'preview')
+  const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
+  supplement(root)
+  const admin=join(site,'ver-005')
+  execFileSync(process.execPath,['admin/build.mjs',admin],{cwd:contracts,env,stdio:'inherit'})
+  for(const name of ['toolbox','editor'])copyTool(root,site,name)
+  // Keep the compiled module graph together as a standalone practice site.
+  const app=join(admin,'app.mjs')
+  write(app,candidateLinks(read(app)))
+  const revision=createHash('sha256').update(read(join(admin,'data.json'))).digest('hex').slice(0,12)
+  const {stageInteriors}=await import(pathToFileURL(join(root,'scripts/toolbox-interiors.mjs')))
+  stageInteriors(site,revision)
+  verifyTools(site)
+  console.log('Verified Dashboard, NFT Studio, Editor and 005 catalog interfaces')
+  return site
+}
 export async function packageTools(destination){
   assert(destination,'Usage: node scripts/ver-005/package-tools.mjs <new-site-directory>')
   const out=resolve(destination)
   assert(!existsSync(out),'Use a new output directory')
   const {stage}=await import('./stage.mjs')
-  const root=stage(),site=join(root,'preview'),contracts=join(root,'contracts/ver-005')
+  const root=stage(),contracts=join(root,'contracts/ver-005')
   try{
-    supplement(root)
     const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
     const run=(command,args)=>execFileSync(command,args,{cwd:contracts,env,stdio:'inherit'})
     run('npm',['ci','--ignore-scripts'])
     run(process.execPath,['scripts/vrf-deps.mjs'])
     run('forge',['build','--skip','test','--skip','script'])
-    const admin=join(site,'ver-005')
-    run(process.execPath,['admin/build.mjs',admin])
-    for(const name of ['toolbox','editor'])copyTool(root,site,name)
-    // Keep the compiled module graph together as a standalone practice site.
-    const app=join(admin,'app.mjs')
-    write(app,candidateLinks(read(app)))
-    const revision=createHash('sha256').update(read(join(admin,'data.json'))).digest('hex').slice(0,12)
-    const {stageInteriors}=await import(pathToFileURL(join(root,'scripts/toolbox-interiors.mjs')))
-    stageInteriors(site,revision)
-    verifyTools(site)
+    const site=await buildPracticeSite(root)
     mkdirSync(dirname(out),{recursive:true})
     cpSync(site,out,{recursive:true,force:false,errorOnExist:true})
     console.log('Ver. 005 practice tools',out)

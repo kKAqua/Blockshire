@@ -425,16 +425,22 @@ contract Inventory is Tracked1155, ReadableAsset {
     uint256 public genesisDesignsMinted;
 
     /// @notice Player issuance route. Homestead can also issue Genesis stock to the bound store.
+    /// For the constant intervals below, underflow places a smaller ID far
+    /// above the interval width. Only a single comparison is needed per type.
+    function _within(uint256 id, uint256 first, uint256 last) private pure returns (bool) {
+        unchecked { return id - first <= last - first; }
+    }
+
     function mintRoute(uint256 id) public view returns (Route) {
         if (!tools) {
-            if (id >= 3000 && id <= 3015) return Route.SeedShop;
-            if (id >= 4000 && id <= 4015) return Route.Harvest;
-            if (id >= 5000 && id <= 5010) return Route.AnimalShopOrReturn;
-            if (id >= 6000 && id <= 6010) return Route.Collect;
+            if (_within(id, 3000, 3015)) return Route.SeedShop;
+            if (_within(id, 4000, 4015)) return Route.Harvest;
+            if (_within(id, 5000, 5010)) return Route.AnimalShopOrReturn;
+            if (_within(id, 6000, 6010)) return Route.Collect;
             if (id == 6100) return Route.Brew;
         } else {
             if (id == 7000 || id == 7001) return Route.Craft;
-            if (id >= 7002 && id <= 7006) return Route.ToolClaim;
+            if (_within(id, 7002, 7006)) return Route.ToolClaim;
             if (id > 7006 && reader.assetTraits(address(this), id).generation > 1) return Route.LaterItem;
         }
         revert InvalidInventory();
@@ -524,8 +530,9 @@ contract Inventory is Tracked1155, ReadableAsset {
     function exchangeDesign(uint256 id, uint256 units, bool restore) external {
         if (tools || id < 8000 || units == 0) revert InvalidInventory();
         uint256 base = reader.assetTraits(address(this), id).variant;
-        _burn(msg.sender, restore ? id : base, units);
-        _mint(msg.sender, restore ? base : id, units, "");
+        if (restore) (id, base) = (base, id);
+        _burn(msg.sender, base, units);
+        _mint(msg.sender, id, units, "");
     }
 
     function burnHeld(uint256 id, uint256 amount) external {
@@ -590,7 +597,7 @@ contract Inventory is Tracked1155, ReadableAsset {
         uint256[5] memory moved;
         for (uint256 i; i < ids.length; ++i) {
             uint256 id = ids[i];
-            if (id >= 7002 && id <= 7006) moved[id - 7002] += amounts[i];
+            if (_within(id, 7002, 7006)) moved[id - 7002] += amounts[i];
         }
         for (uint256 i; i < moved.length; ++i) {
             if (moved[i] != 0) _moveTools(from, to, 7002 + i, moved[i]);

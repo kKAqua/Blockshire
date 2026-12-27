@@ -102,6 +102,8 @@ Suppose Yuki #11 was minted before outfit 12 and headwear 6 came out.
 
 After confirmation, Dashboard shares the verified design with preview tools in the same browser. A conflicting local draft is preserved for review. The design panel loads only on Editor and NFT Studio pages with a toolbar.
 
+On adoption, the contract checks the voucher’s breed through the catalog bound to this round. The animal records the actual voucher ID. Retirement burns only that backing voucher. The lookup requires no wish or additional SEED payment.
+
 ### Other collections
 
 | Category | Rules for later designs |

@@ -149,12 +149,16 @@ contract AnimalAppraisal {
         for (uint8 i; i < 11; ++i) {
             (GenesisPlan.Breed memory b, uint16 thirst,) = rules.breedRule(i);
             uint256 period = _longest(b.blocks, b.plains, b.coast, b.highlands);
-            if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
+            // Inputs are uint32 blocks × uint8 factor × uint16 thirst.
+            unchecked {
+                if (period * 3 * thirst > uint256(capacity) * 4 / 5) revert InvalidTerms();
+            }
         }
     }
 
     function _longest(uint256 base, uint8 a, uint8 b, uint8 c) private pure returns (uint256) {
-        return (base * Math.max(Math.max(a,b),c) + 9) / 10;
+        // Both crop and breed durations use at most 32 bits.
+        unchecked { return (base * Math.max(Math.max(a,b),c) + 9) / 10; }
     }
 
     /// A fresh lifetime must leave time to finish a cycle in every supported climate.

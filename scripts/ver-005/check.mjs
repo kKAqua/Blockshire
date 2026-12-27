@@ -1,3 +1,4 @@
+import {buildPracticeSite} from './package-tools.mjs'
 import {execFileSync} from 'node:child_process'
 import {copyFileSync,readFileSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -88,6 +89,7 @@ try{
     }
     run(process.execPath,['scripts/check-contracts.mjs'],contracts)
   }
+  await buildPracticeSite(root)
 }finally{
   rmSync(root,{recursive:true,force:true})
 }

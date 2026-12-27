@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {IStylePolicy} from "./CatalogRules.sol";
+import {IStyleLookup} from "./CatalogRules.sol";
 import {TalentBook} from "./TalentBook.sol";
 
 import {GenesisPlan} from "./GenesisPlan.sol";
@@ -25,7 +25,7 @@ interface IGenesisDistributor {
 }
 
 interface IRegistryGame {
-    function policy() external view returns (IStylePolicy);
+    function wishingPool() external view returns (IStyleLookup);
     function paidDraw() external view returns (IGenesisDistributor);
     function homestead() external view returns (IRegistryHome);
 }
@@ -447,8 +447,8 @@ contract AttributeRegistry {
 
     /// @notice Template registration and successful mint counts are independent.
     function designBase(uint256 id) public view returns (uint256) {
-        IStylePolicy policy = game.policy();
-        return address(policy) == address(0) ? 0 : policy.designBase(id);
+        IStyleLookup pool = game.wishingPool();
+        return address(pool) == address(0) ? 0 : pool.designBase(id);
     }
 
     function registerCharacter(uint32 generation, uint256 typeId, uint8 race, Traits.Bonuses calldata bonuses)
