@@ -77,7 +77,8 @@ function practice(t,search=''){
   open('npc',{npcId:2})
   click(/^Claim all five tools/)
   scene('farm')
-  return {open,scene,find,click,hold,slot,plot:(plot=0)=>open('plot',{plot}),pen:()=>open('pen',{pen:0})}
+  const visible=()=>host.all().map(e=>e.textContent).filter(Boolean).join(' ')
+  return {open,scene,find,click,hold,slot,visible,plot:(plot=0)=>open('plot',{plot}),pen:()=>open('pen',{pen:0})}
 }
 
 test('practice needs a held seed even for free planting and a hoe even for an affordable plot',t=>{
@@ -125,6 +126,25 @@ test('practice only plants the selected purchased crop and only a sickle can cle
   hold(7006)
   plot()
   click(/^Clear plot/)
+})
+
+test('Editor crop details show moisture in rain and after clearing skies without a can',t=>{
+  const {open,click,hold,plot,visible}=practice(t)
+  hold(3000)
+  plot()
+  click(/^Plant for free/)
+  hold(7004)
+  open('forecast')
+  click(/^Start rain/)
+  plot()
+  click(/^Crop details$/)
+  assert.match(visible(),/Soil moisture · Full.*rain stops now.*Moisture low.*Yield loss.*Withering/)
+  assert.doesNotMatch(visible(),/Water plot|Water due/)
+  click(/^Time & rain$/)
+  click(/^Stop rain/)
+  click(/^Crop details$/)
+  assert.match(visible(),/Soil moisture · Good.*Moisture low.*Yield loss.*Withering/)
+  assert.doesNotMatch(visible(),/Rain is watering/)
 })
 
 test('the farm well, ripe crop and ranch all respect the active hotbar item',t=>{

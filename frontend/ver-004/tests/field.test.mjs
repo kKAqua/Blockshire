@@ -527,7 +527,7 @@ test('empty plots require a selected seed, even for free starters, and cannot sw
   assert.match(await show(),/different climate/)
 })
 
-test('soil timeline tracks remaining moisture, flags past damage and hides dry deadlines in rain',async t=>{
+test('soil timeline keeps confirmed damage visible through irrigation and rain',async t=>{
   const {ctx,host,show,bed,garden}=plotUI(t)
   const timeline=()=>host.all().find(n=>n.className==='soil-timeline')
   const read=()=>timeline().children.map(cell=>cell.children[1].textContent)
@@ -542,9 +542,63 @@ test('soil timeline tracks remaining moisture, flags past damage and hides dry d
   await show(65000)
   assert.deepEqual(read(),['Safe','Applied','Safe'])
   ctx.state.weather=1
-  await show(65100)
-  assert.equal(timeline().hidden,true)
+  assert.match(await show(65100),/Full · Rain.*Drought damage recorded/)
+  assert.equal(timeline().hidden,false)
+  assert.deepEqual(read(),['Safe','Applied','Safe'])
   assert.ok(!host.all().some(n=>n.tag==='button'&&/Water plot|Rain · Watered/.test(n.textContent)))
+})
+
+for(const weather of [1,2]){
+  test('rain and thunder keep the plot hydrated with no can selected · '+weather,async t=>{
+    const {host,show,ctx,bed,garden,water}=plotUI(t)
+    ctx.heldItem=()=>null
+    ctx.detail.fieldTab='info'
+    const facts=()=>host.all().find(x=>x.className==='field-facts')
+    const cells=()=>facts().all().find(x=>x.className==='soil-timeline')
+    const values=()=>cells().children.map(cell=>cell.children[1].textContent)
+    await show(20000)
+    assert.equal(values()[0],'Now')
+    ctx.state.weather=weather
+    await show(20010)
+    assert.match(facts().all().map(x=>x.textContent).join(' '),/Full · Rain.*rain stops now/)
+    assert.equal(cells().hidden,false)
+    assert.deepEqual(values(),['1h 6m','2h 12m','Safe'])
+    await show(20100)
+    assert.deepEqual(values(),['1h 6m','2h 12m','Safe'])
+    assert.equal(water(),undefined)
+    bed.hydratedAt=garden.plots[0].hydratedAt=bed.plantedAt+20100n
+    ctx.state.weather=3 // Snow is dry.
+    await show(20105)
+    assert.deepEqual(values(),['1h 5m 59s','2h 11m 59s','Safe'])
+    assert.equal(ctx.detail.fieldTab,'info')
+  })
+}
+
+test('a failed plot read clears stale moisture estimates and retries',async t=>{
+  const {ctx,show,host}=plotUI(t)
+  const inspect=ctx.c.Homestead.inspect
+  const line=()=>host.all().find(n=>n.className==='soil-timeline')
+  await show()
+  ctx.c.Homestead.inspect=async()=>{throw Error('offline')}
+  assert.match(await show(200),/Soil moisture unavailable/)
+  assert.equal(line().hidden,true)
+  ctx.c.Homestead.inspect=inspect
+  await show(205)
+  assert.equal(line().hidden,false)
+})
+
+test('ripe and lost crops stop water timers and retain known damage',async t=>{
+  for(const dead of [false,true]){
+    const ui=plotUI(t)
+    readyCrop(ui,{dead})
+    ui.bed.droughtDamaged=true
+    ui.ctx.state.weather=1
+    ui.ctx.heldItem=()=>null
+    await ui.show(80000)
+    const facts=ui.host.all().find(x=>x.className==='field-facts').all()
+    assert.ok(facts.find(x=>x.className==='soil-timeline').hidden)
+    assert.match(facts.map(x=>x.textContent).join(' '),dead?/Crop lost.*Drought damage recorded/:/Mature · No watering needed.*Drought damage recorded/)
+  }
 })
 
 for(const id of [null,7003,3000]){

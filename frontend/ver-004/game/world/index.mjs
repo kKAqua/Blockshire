@@ -215,6 +215,7 @@ export function mountWorld(container,initial,interact,onStageError) {
   const hand=()=>!data.visiting&&!data.sleeping&&hands.has(data.hand)?data.hand:undefined
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
+    const rain=weather==='rain'||weather==='thunder'
     const selected=hand()
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
@@ -224,6 +225,8 @@ export function mountWorld(container,initial,interact,onStageError) {
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
         percent:Number(p?.percent||0),watered:!!p?.watered,
+        soil:!data.visiting&&p?.used&&!p.locked&&!p.dead&&!p.mature&&valid(p.soil?.percent,0,100)?
+          {percent:rain?100:p.soil.percent,low:!rain&&p.soil.low===true,damaged:p.soil.damaged===true,safe:p.soil.safe===true}:undefined,
         short:selected==='can'&&Number(data.canUses)<Number(p?.waterCost??1),
         fertilized:!!p?.fertilized
       })),

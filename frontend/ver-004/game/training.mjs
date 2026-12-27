@@ -1,7 +1,8 @@
 import {mountHotbar,hotbarStock} from './hotbar.mjs?v=slots1'
 import {panelTabs} from './panel-tabs.mjs'
 import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs'
-import {fieldPages} from './field.mjs?v=003rc5'
+import {fieldPages,moistureTimeline} from './field.mjs?v=003rc5'
+import {soilState} from './soil.mjs'
 import {renderBrew,renderDrink} from './beer-ui.mjs'
 import {brewWheat,drinkBeer} from './beer.mjs'
 import {beerMarket} from './beer-market.mjs'
@@ -165,11 +166,17 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       i=>s.crops.some(c=>c.crop===i)?planting(s,i).free:0,
       [],s.seeds.map((_,i)=>goods.get(4000+i)||0),[s.chickens],{milk:s.milk,beer:s.beer.units}))
   }
+  function soilInputs(p){
+    const {reminder,damage,wither}=careTime(p)
+    return {rain:s.rain,elapsed:s.tick-p.lastWater,remaining:p.ready-s.tick,damaged:p.damaged,
+      expiresIn:p.expiresAt-s.tick,care:{reminder,damage,death:wither}}
+  }
   const snapshot=()=>({
     ...hotbar.projection(),onSlot:hotbar.onSlot,
     decor:homes.decor(equippedHouse()),
     restAvailable:farms.playable,sleeping:projected(s.vitals).sleeping&&s.vitals.house===equippedHouse(),
-    plots:s.plots.map(p=>p.used?{...p,waterCost:s.crops.find(c=>c.crop===p.crop)?.water}:p),
+    plots:s.plots.map(p=>p.used?{...p,waterCost:s.crops.find(c=>c.crop===p.crop)?.water,
+      soil:p.dead||p.mature?undefined:soilState(soilInputs(p))}:p),
     pens:s.pens,weather:s.rain?'rain':'fair',night:timing()>=450,
     season:treeSeason(),dayBlock:timing(),lightStep:2000,mail:releases.unread(),hasSickle:s.tools[4]>0,
     followers:farms.pets().slice(0,followLimit).map(species=>({species,image:petRow(species)?.image}))
@@ -1405,7 +1412,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           }
         }else{
           node(info,'h3',spec.name)
+          const can=selected('water')&&s.tools[0]>0
+          const timeline=moistureTimeline(info,time,can)
           if(p.dead||p.mature){
+            timeline.end(p.dead,p.damaged)
             const sickle=selected('harvest')
             entry(sickle?7006:4000+p.crop,p.dead?'Withered '+spec.key:p.units+' '+spec.key+' ready',
               sickle?'Sickle · '+s.tools[4]+' durability left. This uses one point.':s.tools[4]?'Select the sickle in your hotbar.':'Get a sickle from the Workshop.',pane)
@@ -1415,16 +1425,10 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           }else{
             entry(4000+p.crop,spec.name+' · '+p.percent+'% grown',Math.floor(p.progress/10000)+' / '+p.duration+' ticks · Ready in '+time(p.ready-s.tick),pane)
             bar(p.percent,false,pane)
-            const can=selected('water')&&s.tools[0]>0
+            const dry=s.tick-p.lastWater,care=careTime(p),until=care.reminder-dry
+            timeline.update(soilInputs(p))
             if(s.rain)node(pane,'small',can?'Rain is watering this crop. Your can keeps its water and durability.':'Rain keeps this crop moist.','rain-note')
             else{
-              const dry=s.tick-p.lastWater,care=careTime(p),until=care.reminder-dry
-              const days=node(info,'div',null,'soil-timeline')
-              for(const [label,threshold] of [[can?'Water due':'Moisture low',care.reminder],['Yield loss',care.damage],['Withers in',care.wither]]){
-                const cell=node(days,'div')
-                node(cell,'small',label)
-                node(cell,'strong',label==='Yield loss'&&p.damaged?'−25%':threshold<=dry?'Now':time(threshold-dry))
-              }
               const safe=(p.damaged?care.wither:care.damage)-dry>p.ready-s.tick
               const hint=safe?'Moist until harvest.':until<=0?(can&&s.can>=spec.water?'Water now.':'Moisture low.'):'Moist for '+time(until)+'.'
               node(pane,'strong',(p.damaged?'Yield reduced. ':'')+hint,p.damaged||until<=0&&!safe?'warn':'')

@@ -191,6 +191,17 @@ flowchart TD
 
 Default expiry is 864,000 ticks (20 days) after sowing. Strawberries, blueberries and cranberries can yield twice, with regrowth at 125% of the regional duration. Other crops initially yield once. On sale, planted crops travel with the farm and the seller keeps produce already collected. [Regrowth and cleanup](ver-004/MECHANICS.en.md#cycles)
 
+<a id="v004-crop-moisture"></a>
+#### Soil moisture in Crop details
+
+In the Ver. 004 RC7 player and Editor practice, open a planted plot and select **Crop details**. Viewing moisture requires no watering can, signature or fee. While the crop grows, the three columns show time to the moisture reminder, yield loss and withering. The first reads **Water due** with the can selected and **Moisture low** otherwise. **Safe** means the crop should mature before that threshold at its current growth rate. **Applied** means drought has already damaged this crop cycle. Restoring moisture cannot undo that damage.
+
+Rain and thunderstorms keep the soil hydrated. The three estimates assume the rain stops now and the crop receives no more water. Rain uses no can charges or durability. After rain, the timers resume from the last actual hydration. Snow does not water crops. Moisture timers stop at maturity, but the original lifespan still applies. Care ends when the crop dies. The player uses the plot’s on-chain record and the Editor uses practice data. This display change leaves watering conditions, thresholds and settlement rules unchanged.
+
+**Two bars on each plot.** The green bar shows growth. The lower bar shows the time left until the next drought penalty as a percentage of the full dry interval, rounded up. It tracks yield loss first and withering once damage has occurred. The blue bar turns yellow at the reminder and orange-red if 10% or less remains after that reminder. Water refills the bar. A red **!** stays through the damaged cycle. A raindrop means automatic watering.
+
+A green **✓** means the crop should mature at its current growth rate before both the next drought penalty and expiry, even without further water. A tie does not qualify. The check can appear alongside **!** and does not guarantee a harvest. Only the owner sees the moisture bar on growing crops. Farm visitors do not see it. Viewing and hovering never trigger a transaction.
+
 <a id="v004-animals"></a>
 ### 15 and 19　Adoption, withdrawal and pet assignments
 
