@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {bindMarketWeather} from './toolbox-weather.mjs'
+import {bindRecovery,bindBatchRecovery} from './toolbox-recovery.mjs'
 import {bindWalletEntry,bindRequestDetails} from './toolbox-entry.mjs'
 import {stageInteriors} from './toolbox-interiors.mjs'
 
@@ -106,6 +107,15 @@ if(existsSync(join(play,'testnet.html'))){
   }
   repin('rc7-field-refresh.mjs','soil.mjs')
   repin('rc7-refresh.mjs','rc7-field-refresh.mjs')
+  const batch=join(play,'rc7-batch.mjs')
+  write(batch,bindBatchRecovery(read(batch)))
+  repin('rc7-batch.mjs','wallet-recovery.mjs')
+  repin('rc7-session.mjs','rc7-batch.mjs')
+  repin('chain-game.mjs','rc7-batch.mjs')
+  const rc7=join(play,'rc7-session.mjs')
+  write(rc7,bindRecovery(read(rc7)))
+  repin('rc7-session.mjs','wallet-reads.mjs')
+  repin('rc7-session.mjs','wallet-recovery.mjs')
   repin('rc7-session.mjs','rc7-refresh.mjs')
   const wallet=join(play,'chain-game.mjs')
   write(wallet,bindWalletEntry(bindMarketWeather(read(wallet)),read(join(play,'game.mjs'))))

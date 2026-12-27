@@ -156,6 +156,10 @@ Tap your **SEED balance** to open **Wallet**. Match the transaction hash against
 
 The game gradually increases the time between checks. It pauses scheduled checks when the page is hidden and checks again when you return. Background checks never resubmit a transaction or repeat the same pop-up. New transactions stay blocked until the previous result is known and any confirmed changes have synced. Start your next action yourself once the update completes.
 
+If your wallet shows success before the game updates, the game checks the original request, hash, network and block through the same wallet. When transaction details are missing, the game can look for the exact hash in the block identified by the receipt. When a transaction has a block number but its receipt is missing, the game can look up the receipt in that block. A group still requires atomic success from the wallet and a match for every receipt. If the node cannot provide the evidence or the records disagree, the request stays unresolved.
+
+After confirmation, the game updates the affected data first. If this fails, the next check reloads the full farm and verifies the original block again. Recovery is read-only. A timeout never counts as confirmation.
+
 <a id="v004-equipment"></a>
 ### 06 and 09　Ownership and management
 
