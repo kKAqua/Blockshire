@@ -233,21 +233,29 @@ function owner(){
   return s
 }
 const again=pool=>({target:'Genesis',method:'requestAdminDraw',args:[pool]})
-test('one atomic owner draw starts with outstanding grants, then founder, house and farm',()=>{
+test('one atomic owner draw requests only character, house and farm in order',()=>{
   const s=owner(),plan=redrawKit(s)
-  const expected=[wardrobe,furnishings(0n),...toolIds.map(tool),...[0,1,2].map(again)]
+  const expected=[0,1,2].map(again)
   assert.deepEqual(plan.steps,expected)
+  assert.match(plan.notice,/equipment stays unchanged/)
+  assert.ok(isRedrawBatch(expected))
   assert.ok(validPlan(addresses,expected))
   assert.ok(sameKit(s,expected,true))
   assert.equal(sameKit(s,expected),false)
   s.tools[0].claimed=true
-  assert.ok(!sameKit(s,expected,true))
-  for(const bad of [[again(1),again(0),again(2)], [...expected,again(1)], [equip,...expected.slice(-3)],
-     [tool(7002),tool(7002),...expected.slice(-3)],[{target:'Seed',method:'approve',args:['x',1n]},...expected.slice(-3)]]){
+  assert.ok(sameKit(s,expected,true))
+  const routed={...again(0),farmKey:0}
+  assert.ok(!playerAction(addresses,routed))
+  assert.ok(!validPlan(addresses,[routed]))
+  assert.ok(!validPlan(addresses,[{target:'Genesis',method:'requestAdminBundle',args:[]}]))
+  for(const bad of [[again(1),again(0),again(2)], [again(0),again(1),again(1)], expected.slice(1),
+     [routed,again(1),again(2)], [...expected,again(1)], [equip,...expected],
+     [wardrobe,...expected],[furnishings(0n),...expected],[tool(7002),...expected],
+     [claim(0),...expected],[...expected,pair],[{target:'Seed',method:'approve',args:['x',1n]},...expected]]){
     assert.ok(!isRedrawBatch(bad))
     assert.ok(!validPlan(addresses,bad))
   }
-  assert.ok(isRedrawBatch(expected.slice(-3)))
+  assert.ok(!isRedrawBatch([again(0),,again(2)]))
 })
 test('a fresh review is mandatory if owner, eligibility, previous draws, or supply change',async()=>{
   const s=owner(),plan=redrawKit(s)
@@ -276,24 +284,57 @@ function returned(){
   for(const t of s.tools)t.claimed=true
   return s
 }
-test('a complete administrator repeat equips exact new serials without dropping the existing farm',()=>{
-  const s=returned(),p=starterKit(s)
-  assert.deepEqual(p.steps,[wardrobe,equip,pair,furnishings(houseId)])
-  assert.ok(validPlan(addresses,p.steps))
-  assert.equal(p.farm,Number(farmId))
-  assert.equal(p.replace,false)
+test('a complete administrator repeat never proposes a new character, house or farm',()=>{
+  const s=returned(),before=structuredClone(s)
+  assert.ok(repeatTrio(s.journey.draws))
+  assert.equal(firstEquip(s),null)
+  assert.equal(starterKit(s),null)
+  assert.ok(!sameKit(s,[wardrobe,equip,pair,furnishings(houseId)]))
+  assert.deepEqual(s,before)
   s.journey.draws[2].request++
   assert.equal(repeatTrio(s.journey.draws),false)
   assert.equal(starterKit(s),null)
 })
-test('a duplicate farm type requires review before replacing that slot and cannot move an assigned house',()=>{
+test('any owner repeat skips starter grants and leaves even empty slots for manual selection',()=>{
+  for(const pool of [0,1,2]){
+    const s=fresh()
+    const {npcs,tools,journey}=owner()
+    Object.assign(s,{mint:false,npcs,tools})
+    Object.assign(s.journey,{adminSupply:journey.adminSupply,unclaimedFurniture:[Number(houseId)]})
+    assert.deepEqual(starterKit(s).steps,[wardrobe,equip,pair,furnishings(houseId),...toolIds.map(tool)])
+    const d=s.journey.draws[pool]
+    Object.assign(d,{bundled:false,request:99n})
+    assert.equal(firstEquip(s),null)
+    assert.equal(starterKit(s),null)
+    d.state=3
+    assert.deepEqual(starterKit(s).steps,[claim(pool)])
+    assert.ok(sameKit(s,[claim(pool)]))
+    d.state=4
+    assert.equal(sameKit(s,[claim(pool)]),false)
+    delete s.journey.adminSupply
+    assert.deepEqual(firstEquip(s).steps,[wardrobe,equip,pair])
+  }
+})
+test('pending administrator awards only claim reserved cards and never append equipment',()=>{
+  const s=returned()
+  for(const d of s.journey.draws)d.state=3
+  const claims=[claim(0),claim(2),claim(1)]
+  assert.deepEqual(starterKit(s).steps,claims)
+  assert.ok(validPlan(addresses,claims))
+  s.journey.draws[0].state=4
+  assert.deepEqual(starterKit(s).steps,claims.slice(1))
+  s.journey.draws[1].bundled=true
+  assert.deepEqual(starterKit(s).steps,[claim(2)])
+})
+test('a duplicate farm type requires a separate manual replacement',()=>{
   const s=returned()
   Object.assign(s.farmRoster,{equipped:[1,2],bindings:[{key:1,house:1},{key:2,house:0}]})
-  const plan=starterKit(s)
-  assert.equal(plan.replace,true)
-  assert.deepEqual(plan.steps[2],{target:'FarmRoster',method:'replaceWithHouse',args:[1n,farmId,houseId]})
-  assert.ok(validPlan(addresses,plan.steps))
-  assert.ok(!sameKit(s,[wardrobe,equip,pair,furnishings(houseId)]))
-  s.farmRoster.bindings[1].house=Number(houseId)
   assert.equal(starterKit(s),null)
+  const replace={target:'FarmRoster',method:'replaceWithHouse',args:[1n,farmId,houseId]}
+  assert.ok(validPlan(addresses,[replace]))
+  for(const plan of [[wardrobe,equip,replace,furnishings(houseId)],[equip,replace],[replace,tool(7002)]]){
+    assert.ok(!isStarterBatch(plan))
+    assert.ok(!validPlan(addresses,plan))
+    assert.ok(!sameKit(s,plan))
+  }
 })

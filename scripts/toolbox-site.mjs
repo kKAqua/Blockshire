@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import {bindMarketWeather} from './toolbox-weather.mjs'
 import {bindRecovery,bindBatchRecovery} from './toolbox-recovery.mjs'
 import {bindWalletEntry,bindRequestDetails} from './toolbox-entry.mjs'
+import {bindEquipment} from './toolbox-equipment.mjs'
 import {stageInteriors} from './toolbox-interiors.mjs'
 
 const [buildDir,siteDir]=process.argv.slice(2)
@@ -81,7 +82,7 @@ if(existsSync(join(play,'testnet.html'))){
     const path=join(play,parent),digest=sha(join(dirname(path),child)).slice(0,16)
     let count=0
     const source=read(path)
-    const updated=source.replace(/(['"]\.\/)([\w/-]+\.mjs)\?v=[\w.-]+(?=['"])/g,(match,start,name)=>{
+    const updated=source.replace(/(['"]\.\/)([\w/-]+\.(?:mjs|css))\?v=[\w.-]+(?=['"])/g,(match,start,name)=>{
       if(name!==child)return match
       count++
       return start+name+'?v='+digest
@@ -139,12 +140,22 @@ if(existsSync(join(play,'testnet.html'))){
   repin('rc7-session.mjs','board.mjs')
   const panels=join(play,'rc7-panels.mjs')
   write(panels,bindRequestDetails(read(panels),read(join(play,'panels.mjs'))))
+  bindEquipment(name=>read(join(play,name)),(name,code)=>write(join(play,name),code))
+  repin('rc7-actions.mjs','rc7-first-equip.mjs')
+  repin('rc7-session.mjs','rc7-first-equip.mjs')
+  repin('rc7-session.mjs','rc7-actions.mjs')
+  repin('chain-game.mjs','rc7-first-equip.mjs')
+  repin('rc7-panels.mjs','album.mjs')
+  repin('testnet.html','album.css')
   repin('market.mjs','commodity.mjs')
   repin('errands.mjs','market.mjs')
   repin('rc7-panels.mjs','market.mjs')
   repin('rc7-panels.mjs','errands.mjs')
   repin('rc7-panels.mjs','field.mjs')
   repin('chain-game.mjs','training.mjs')
+  repin('rc7-checkout.mjs','rc7-panels.mjs')
+  repin('rc7-checkout.mjs','rc7-session.mjs')
+  repin('chain-game.mjs','rc7-checkout.mjs')
   repin('chain-game.mjs','rc7-session.mjs')
   repin('chain-game.mjs','rc7-panels.mjs')
   repin('testnet.html','rc7-session.mjs')

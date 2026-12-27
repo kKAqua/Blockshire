@@ -286,15 +286,17 @@ export async function renderPanel(host,ctx){
           button(panes.draw,'Open Genesis packs',ctx.openPacks)
         const box=node(panes.draw,'article')
         node(box,'h3','Genesis draw · Administrator')
-        node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        node(box,'p','New draws use shared supply and keep your current equipment. Equip NFTs in Collection.')
         if(ctx.redraw){
           button(box,ctx.redraw.title,ctx.redraw.run)
           node(box,'p','1 wallet request · '+ctx.redraw.notice,'muted')
         }
+        if(draws.some(d=>d.bundled&&(d.state===2||d.state===3)))
+          node(box,'p','A previous bundle can still change equipment on delivery.','warn')
         for(const d of draws){
           const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
           const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
-            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw with character':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
+            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw a character first':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
           if(status)node(box,'p',name+' · '+status,'muted')
           else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
         }

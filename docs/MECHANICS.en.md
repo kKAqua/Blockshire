@@ -180,6 +180,10 @@ flowchart TD
 
 Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). Thirteen complete sets with no other mints leave 26 houses and 26 farms. The administrator can release unreserved inventory in batches. Each batch covers one collection and charges either SEED or test USDC. Any active wallet can choose **Genesis draw** at the Wishing Pool, even without owning or equipping a character. Ordinary wishes award existing assets on a separate quota. [Supply, notices, payments and claims](ver-004/MECHANICS.en.md#draw)
 
+**RC7 administrator redraws.** The active Genesis owner can use **Admin** after the first mint in the relevant pool. New individual and three-pool redraws only request NFTs. Delivery and claims preserve the current character, farms, houses and pet assignments. When all three pools have completed, supply remains in each and minting is open, wallets supporting atomic batches can confirm three ordered `requestAdminDraw` calls together (character, house, farm). Each uses one shared reservation and costs network gas only. Other wallets confirm individual draws. Draw a character first if property rights are missing. Redraws include no claims for earlier clothing, furniture or tools.
+
+First activation with a starter set keeps its original automatic equipment rules. An older page or a direct contract call to `requestAdminBundle` can still switch the entire set on final delivery or claim. Publishing the page cannot cancel submitted requests or undo past replacements.
+
 <a id="v004-pack-reveal"></a>
 #### Opening a pack and revealing a card
 
@@ -228,6 +232,13 @@ For a sale, check the net proceeds, tax, price impact and minimum receipt. Conti
 
 <a id="v004-equipment"></a>
 ### 06 and 09　Ownership and management
+
+<a id="v004-collection-equip"></a>
+**Manual equipment in Collection.** Open a character, farm, house or pet you own. The card shows equipment status. Choose the full token ID when you own several copies. Browsing, choosing an ID and inspecting traits require no signature. Unowned cards are read-only. Editor and practice use temporary characters, farms and houses marked Practice. They do not count toward wallet holdings or submit transactions.
+
+- **Characters and pets.** Select **Equip now**, review the change and confirm in your wallet. Switching characters keeps existing farms and houses. First equip cancels any open listing for that character. A pet takes an existing slot on the current farm. Free a slot in Camp if full.
+- **Farms and houses.** Pair a farm with a free house or equip the farm first and assign a house later. A free house card lets you choose its target farm. Use **Visit farm** to travel to another equipped farm with a house without signing. At the overall or same-type limit, choose the outgoing farm and the house to use, then select **Review replacement**. Replacement detaches the previous house and pets, returns animals to the bag and ends unfinished production.
+- **Confirmation and fees.** Existing permissions and limits apply. Equipment changes take effect after wallet confirmation and a successful transaction. They cost network gas only, with no SEED or USDC charge. Wardrobe remains available for equipment and outfit changes.
 
 ```mermaid
 flowchart TD

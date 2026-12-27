@@ -1,3 +1,4 @@
+import {collectionCopies,equipmentChoice} from './collection-equipment.mjs'
 import {beerId,beerTraits} from './beer.mjs'
 import {liveTraits} from './live-traits.mjs?v=003rc5'
 import {front} from './draw/markup.mjs?v=studio3'
@@ -125,7 +126,61 @@ export function albumCard(row){
   const group=groups.findIndex(([key])=>key===row.collection)
   return {collection:row.collection,kind:group>=0&&group<3?group:3,id:BigInt(row.id),category:row.category,
     standard:group<3||group===5?'ERC-721':'ERC-1155',name:row.name,url:row.image,
-    metadata:row.metadata,traits:row.visualTraits??[]}
+    metadata:row.metadata,traits:row.visualTraits??[],character:row.character,
+    edition:row.character?'Gen '+row.character.generation+' '+row.category:undefined}
+}
+
+function equipment(info,card,ctx,owned,label){
+  if(!ctx||!owned&&!ctx.practice)return
+  const tokens=collectionCopies(card,ctx)
+  if(!tokens.length)return
+  if(ctx.practice)label.textContent='Practice'
+  const controls=el(info,'div','book-equipment')
+  let token=tokens.length===1?tokens[0]:tokens.find(id=>id===ctx.detail?.copy)
+  const choices={}
+  function picker(host,title,options,selected,change){
+    const select=el(host,'select')
+    select.setAttribute('aria-label',title)
+    el(select,'option','',title).value=''
+    for(const o of options)el(select,'option','',o.label).value=String(o.id)
+    select.value=selected==null?'':String(selected)
+    select.onchange=()=>change(options.find(o=>String(o.id)===select.value)?.id)
+  }
+  const noun=['Character','House','Farm','Pet'][card.kind]
+  if(tokens.length>1)picker(controls,'Choose '+noun.toLowerCase()+' ID',tokens.map(id=>{
+    const {status}=equipmentChoice(card,ctx,id)
+    return {id,label:noun+' #'+id+(status?' · '+status:'')}
+  }),token,id=>{
+    token=id
+    for(const key of Object.keys(choices))delete choices[key]
+    if(ctx.detail)ctx.detail.copy=id
+    update()
+  })
+  else if(card.kind!==0)el(controls,'span','',noun+' #'+token)
+  const line=el(controls,'div','book-choice')
+  function update(){
+    line.replaceChildren()
+    if(token==null)return
+    const choice=equipmentChoice(card,ctx,token,choices)
+    if(choice.status)el(line,'span','',choice.status)
+    for(const {key,prompt,options} of choice.fields??[]){
+      picker(line,prompt,options,choices[key],id=>{
+        choices[key]=id
+        if(key==='outgoing')delete choices.home
+        update()
+        line.querySelectorAll?.('select')[choice.fields.findIndex(f=>f.key===key)]?.focus({preventScroll:true})
+      })
+    }
+    if(!choice.run)return
+    const action=button(line,'book-equip',choice.label,async()=>{
+      if(!action.isConnected||action.disabled)return
+      action.disabled=true
+      try{await choice.run()}
+      catch{if(action.isConnected)el(line,'span','','Refresh your collection and try again.')}
+      finally{if(action.isConnected)action.disabled=false}
+    })
+  }
+  update()
 }
 
 export function renderCardDetail(host,row,{onBack,owned,ctx}){
@@ -137,10 +192,11 @@ export function renderCardDetail(host,row,{onBack,owned,ctx}){
   art.innerHTML=front(card)
   const info=el(detail,'section','book-info')
   const caption=el(info,'div','book-caption')
-  el(caption,'span','','Genesis '+card.category+' · #'+String(card.id).padStart(3,'0'))
+  el(caption,'span','',(card.edition??'Genesis '+card.category)+' · #'+String(card.id).padStart(3,'0'))
   const label=el(caption,'span','book-status',owned?'Owned':'Locked')
   badge(label,owned)
   const title=el(info,'h3','',card.name)
+  equipment(info,card,ctx,owned,label)
   const attrs=el(info,'dl','book-attrs')
   attrs.setAttribute('aria-label',card.name+' attributes')
   attrs.tabIndex=0
@@ -209,6 +265,13 @@ export function renderAlbum(host,ctx){
     const name=row.collection==='GenesisCharacters'&&state?.journey?.characterNames?.[row.id]
     return name?{...row,name}:row
   })
+  for(const id of state?.journey?.draws?.find(d=>d.pool===0)?.held??[]){
+    const profile=state.journey.characterProfiles?.[id]
+    if(!profile||rows.some(r=>r.collection==='GenesisCharacters'&&String(r.id)===String(id)))continue
+    const art=catalog.find(r=>r.collection==='GenesisCharacters'&&Number(r.id)===profile.race)
+    if(art)rows.push({...art,id:String(id),name:state.journey.characterNames?.[id]||art.name,
+      character:{...profile,id},metadata:undefined,visualTraits:[]})
+  }
   const [collection]=groups.find(([key])=>key===detail.collection)??groups[0]
   const set=rows.filter(r=>r.collection===collection)
   const row=set.find(r=>String(r.id)===detail.id)

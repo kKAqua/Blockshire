@@ -184,12 +184,15 @@ Ver. 004 RC4 正在准备 Base Sepolia 测试，部署核验前仅开放本机�
 
 ## 图鉴、预报和地图
 
-- **Collection** 在主菜单和游戏底栏。图鉴划分为六类，共 95 款。亮色表示当前持有，动物入栏后仍计入，死亡或转出且没有其他同款时重新置灰。交易后点击刷新。点击任意卡片查看彩色原图、Studio 外观和属性。未连接钱包时标明开服值，连接后根据当前钱包快照显示链上数值。按 Esc 返回之前的分类。
+- **Collection** 在主菜单和游戏底栏。图鉴划分为六类，另列当前持有的后续世代角色。亮色表示当前持有，动物入栏后仍计入，死亡或转出且没有其他同款时重新置灰。装配交易确认后会回读状态。点击任意卡片查看彩色原图、Studio 外观和属性。未连接钱包时标明开服值，连接后根据当前钱包快照显示链上数值。按 Esc 返回之前的分类。
+- **Collection → Characters / Farms / Houses / Pets** 打开已持有卡片，选完整编号，再点 **Equip now**。换农场时明确选择旧农场和房屋。**Visit farm** 只前往已有农场。Editor 使用临时角色和房产，不计入收藏。
 - **Genesis Draw → Album** 展示 19 款创世卡，三类卡包与 Editor 共用同一套美术设计。链上结果决定获得哪一款，选择卡包只控制揭晓动画。
 - **左上角时钟 → Forecast** 或 **Guide → Weather forecast** 可查看当前农场的天气。点击预报日期查看农业影响。每天游戏时间 06:00 更新，个别读取失败时可重试。
-- **[Map](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas11)** 显示所在地。悬停或按方向键可查看地标和路线。每种地形各有一个农庄，点击已装配的农庄可选择 **Farm** 或 **Ranch**。未持有的农庄显示锁标，其他已持有的农庄从 **Bag** 切换。Editor 以当前选中的地形模拟已装配农庄。广场工坊、作物摊、石桥和鱼铺可直接抵达，**Camp** 和 **Player market** 仍打开对应功能。
+- **[Map](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004&map=1&v=atlas11)** 显示所在地。悬停或按方向键可查看地标和路线。每种地形各有一个农庄，点击已装配的农庄可选择 **Farm** 或 **Ranch**。未持有的农庄显示锁标，其他已持有的农庄从 **Collection → Farms** 或 **Wardrobe → Farms** 切换。Editor 以当前选中的地形模拟已装配农庄。广场工坊、作物摊、石桥和鱼铺可直接抵达，**Camp** 和 **Player market** 仍打开对应功能。
 
 ## 管理员抽取
+
+RC7 通过 `scripts/toolbox-equipment.mjs` 将重抽和补领规则同步到独立的钱包入口。支持原子批处理时，三连抽只按角色、房屋、农场的顺序申请三次 `requestAdminDraw`。其他钱包逐项重抽。旧版 `requestAdminBundle` 的在途交付仍可能自动换装。
 
 当前 Genesis 管理员激活并完成某类首次铸造后，可在右上角账户菜单选择 **Draw … again**。每次重抽都占用该类别的共享供应量。已抽完、暂停、待抽取或待领取时，界面会标明当前状态。待交付和待领取的结果可从 **Open Genesis packs** 恢复。重抽保留原装备，不会改变既有角色的播种或命名记录。
 

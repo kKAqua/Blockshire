@@ -6,6 +6,9 @@ const fromDraw=e=>e.state===4&&!e.transferred&&e.request>0n&&e.held.includes(e.t
 const ownsCopy=e=>fromDraw(e)&&property(e.mintedToken)&&(e.mintedToken&0xffffffffn)===e.tokenId&&
   e.tokens?.includes(e.mintedToken)
 const claimOrder=[0,2,1] // Character, farm, then house on the new farm.
+// Individual owner requests may arrive in different blocks and in any order.
+// A single unbundled reservation is enough to keep the entire loadout manual.
+const manualDraws=j=>j.adminSupply&&j.draws.some(e=>e.bundled===false&&e.request>0n)
 
 function pair(farm,house,roster){
   if(!roster||house.equipped!=null||house.equippedToken!=null||!ownsCopy(house)||!ownsCopy(farm))return
@@ -25,6 +28,13 @@ export function firstEquip(state){
   const j=state?.journey,draws=j?.draws
   if(!state?.active||!Array.isArray(draws)||draws.length!==3||
     !draws.every((e,i)=>e?.pool===i&&Array.isArray(e.held)&&e.state!==2))return null
+  const claims=claimOrder.filter(i=>draws[i].state===3&&draws[i].request>0n&&
+    (i===0?founder(draws[i].tokenId):property(draws[i].tokenId)&&draws[i].tokenId<3n))
+  if(manualDraws(j)){
+    const steps=claims.filter(pool=>draws[pool].bundled===false)
+      .map(pool=>({target:'Genesis',method:'claim',args:[pool]}))
+    return steps.length?{title:'Claim packs',summary:'Collect the reserved cards in your wallet. Choose your equipment in Collection.',steps}:null
+  }
   const [character,house,farm]=draws
   const id=character.tokenId,steps=[]
   const own=founder(id)&&fromDraw(character)&&(character.equipped==null||character.equipped===id)
@@ -36,8 +46,6 @@ export function firstEquip(state){
 
   // A reserved property only has a design ID. Mint first and re-read the
   // assigned serial before proposing any explicit equipment change.
-  const claims=claimOrder.filter(i=>draws[i].state===3&&draws[i].request>0n&&
-    (i===0?founder(draws[i].tokenId):property(draws[i].tokenId)&&draws[i].tokenId<3n))
   if(claims.length){
     for(const pool of claims)steps.push({target:'Genesis',method:'claim',args:[pool]})
   }else{
@@ -94,10 +102,10 @@ export function starterKit(state){
   const draws=state?.journey?.draws
   if(!state?.active || !Array.isArray(draws) || draws.length!==3 ||
       !draws.every((e,i)=>e?.pool===i&&Array.isArray(e.held)&&e.state>=3))return null
-  const estate=newEstate(state),base=estate??firstEquip(state)
-  if(draws.some(e=>e.state===3))return base
+  const base=firstEquip(state)
+  if(manualDraws(state.journey)||draws.some(e=>e.state===3))return base
   const steps=base?.steps.slice()??[],house=draws[1]
-  const furniture=ownsCopy(house)&&(estate||house.equippedToken==null||house.equippedToken===house.mintedToken)&&
+  const furniture=ownsCopy(house)&&(house.equippedToken==null||house.equippedToken===house.mintedToken)&&
     state.journey.unclaimedFurniture?.some(key=>BigInt(key)===house.mintedToken)
   if(furniture)steps.push({target:'Furniture',method:'claim',args:[house.mintedToken]})
   const shop=state.npcs?.find(n=>n.id===2n&&n.enabled&&(Number(n.actions)&1))
@@ -119,7 +127,7 @@ export function starterKit(state){
   if(tools.length)parts.push(tools.length+(tools.length===1?' tool':' tools'))
   const summary=[base?.summary,furniture?'Place the original bed and wardrobe in house #'+house.mintedToken+'. This cancels open listings for this house.':'',
     tools.length?'Free tools go into your bag.':'','No USDC or SEED payment. Network fees apply.'].filter(Boolean).join(' ')
-  return {title:estate?'Equip new set':'Equip all',summary,steps,items:parts.join(' · '),farm:estate?.farm,replace:estate?.replace}
+  return {title:'Equip all',summary,steps,items:parts.join(' · ')}
 }
 
 // Only additive, free starter calls. No purchases, approvals, transfers,
@@ -127,13 +135,6 @@ export function starterKit(state){
 export function isStarterBatch(steps){
   if(!Array.isArray(steps)||steps.length<2||steps.length>9||
      !steps.every(s=>s&&s.farmKey===undefined&&Array.isArray(s.args)))return false
-  // A full or duplicate farm type requires an explicit replacement review.
-  const replacement=steps.find(s=>s.target==='FarmRoster'&&s.method==='replaceWithHouse')
-  if(replacement){
-    if(replacement.args.length!==3||!property(replacement.args[0])||
-       replacement.args[0]===replacement.args[1]||steps.filter(s=>s.target==='FarmRoster').length!==1)return false
-    return isStarterBatch(steps.map(s=>s===replacement?{...s,method:'addWithHouse',args:s.args.slice(1)}:s))
-  }
   const split=steps.findIndex(s=>s.target==='Furniture'||s.target==='Workshop')
   if(split===-1)return isFirstEquipBatch(steps)
   const before=steps.slice(0,split)
@@ -175,13 +176,8 @@ export function redrawKit(state){
   if(!state?.active||state.mint!==false||!j?.adminSupply||stock?.length!==3||
      !stock.every(v=>typeof v==='bigint'&&v>0n)||draws?.length!==3||
      !draws.every((e,i)=>e.pool===i&&e.state===4&&e.request>0n))return null
-  const gifts=starterKit(state)?.steps.filter(s=>['Apparel','Furniture','Workshop'].includes(s.target))??[]
-  const steps=gifts.concat([0,1,2].map(pool=>({target:'Genesis',method:'requestAdminDraw',args:[pool]})))
-  const assets=gifts.map(s=>s.target==='Apparel'?'Outfit #'+s.args[0]:s.target==='Furniture'?'Furnish house #'+s.args[0]:null).filter(Boolean)
-  const tools=gifts.filter(s=>s.target==='Workshop').length
-  if(tools)assets.push(tools+' free tool'+(tools===1?'':'s'))
-  const notice='Uses 1 shared slot per pool. Gas only.'+(assets.length?' Includes '+assets.join(' · ')+'.':'')+
-    (gifts.some(s=>s.target!=='Workshop')?' Cancels affected NFT listings.':'')
+  const steps=[0,1,2].map(pool=>({target:'Genesis',method:'requestAdminDraw',args:[pool]}))
+  const notice='Uses 1 shared slot per pool. Gas only. Your equipment stays unchanged. Choose your equipment in Collection.'
   return {title:'Draw all 3 again',summary:'Character + house + farm. '+notice,steps,notice,
     requests:draws.map(e=>e.request),stock:stock.slice()}
 }
@@ -197,43 +193,14 @@ export async function verifyRedraw(c,account,provider,plan){
 }
 
 export function isRedrawBatch(steps){
-  if(!Array.isArray(steps)||steps.length<3||steps.length>10)return false
-  if(!steps.slice(-3).every((s,i)=>s?.target==='Genesis'&&s.method==='requestAdminDraw'&&
-    s.farmKey===undefined&&s.args?.length===1&&s.args[0]===i))return false
-  const prefix=steps.slice(0,-3)
-  if(!prefix.length)return true
-  if(!prefix.every(s=>['Apparel','Furniture','Workshop'].includes(s?.target)&&Array.isArray(s.args)&&s.farmKey===undefined))return false
-  if(prefix.length>1)return isStarterBatch(prefix)
-  const [{target,method,args}]=prefix
-  if(target==='Workshop')return method==='claimToolAt'&&args.length===2&&args[0]===2n&&Number.isInteger(args[1])&&args[1]>=7002&&args[1]<=7006
-  return method==='claim'&&args.length===1&&(target==='Apparel'?founder(args[0]):property(args[0]))
+  return Array.isArray(steps)&&steps.length===3&&[0,1,2].every(pool=>{
+    const step=steps[pool]
+    return step?.target==='Genesis'&&step.method==='requestAdminDraw'&&step.farmKey===undefined&&
+      Array.isArray(step.args)&&step.args.length===1&&step.args[0]===pool
+  })
 }
 
 export function repeatTrio(draws){
   return draws?.length===3&&draws.every((e,i)=>e.pool===i&&e.bundled===false&&
     e.request>0n&&e.request===draws[0].request+BigInt(i))
-}
-
-// Only offer a switch for a complete owner redraw, never for an individual
-// pool, an unrelated property with the same design, or a transferred copy.
-function newEstate(state){
-  const {draws,adminSupply,wardrobe}=state.journey,r=state.farmRoster
-  if(!adminSupply||!repeatTrio(draws)||!r)return
-  const [c,h,f]=draws,id=c.tokenId
-  if(!fromDraw(c)||!founder(id)||!ownsCopy(h)||!ownsCopy(f))return
-  const home=Number(h.mintedToken),farm=Number(f.mintedToken)
-  if(r.equipped.includes(farm)||r.bindings.some(b=>b.house===home))return
-  const same=r.equipped.filter(key=>key%2**32===farm%2**32)
-  const full=r.equipped.length>=r.limit,duplicate=same.length>=r.perType
-  const old=duplicate?(same.includes(r.active)?r.active:same[0]):full?r.active:undefined
-  const steps=[],look=wardrobe?.characters?.find(v=>v.id===id)
-  if(look?.issued===false&&look.hero!==10)steps.push({target:'Apparel',method:'claim',args:[id]})
-  if(c.equipped!==id)steps.push({target:'Homestead',method:'equip',args:[0,id]})
-  const pair=[f.mintedToken,h.mintedToken]
-  steps.push(old==null?{target:'FarmRoster',method:'addWithHouse',args:pair}:
-    {target:'FarmRoster',method:'replaceWithHouse',args:[BigInt(old),...pair]})
-  const warning=old==null?'Existing farms stay equipped.':
-    'Replace farm #'+old+'. Its house and pets detach. Animals return to your bag and keep aging. Unfinished production ends. Unused feed returns. Crops keep growing at base speed.'
-  return {steps,farm,replace:old!=null,summary:'Switch to character #'+id+', farm #'+farm+' and house #'+home+
-    '. '+warning+' All NFTs stay in your wallet. First equip cancels any open character listing.'}
 }

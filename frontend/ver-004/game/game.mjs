@@ -266,7 +266,7 @@ function setPacks(value){
 
 function redrawChoice(current){
   const plan=redrawKit(current.state)
-  if(!plan||current.mode!=='supported')return null
+  if(!plan||current.mode!=='supported'||!current.c.Genesis.interface.hasFunction('requestAdminDraw(uint8)'))return null
   return {...plan,run:async()=>{
     if(session!==current||submitting||review.open||dialog?.section!=='account')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
@@ -429,19 +429,20 @@ function starterChoice(current){
   if(!plan)return null
   const grouped=current.mode==='supported'
   const listed=plan.steps.some(s=>s.target==='Apparel'||s.target==='Furniture'||s.method==='equip')
-  const notice=(plan.replace?'Review farm replacement · ':'')+(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
+  const notice=(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
     ' · Gas only'+(listed?' · Cancels affected NFT listings':'')
   return {label:plan.title,items:plan.items||'Reserved packs',notice,run:async()=>{
     if(session!==current||submitting||review.open)return false
     if(!sameKit(current.state,plan.steps)){toast('Your items changed. Refresh to review them.');return false}
-    const ok=await send({...plan,starter:true,preference:grouped&&!plan.replace?'supported':undefined})
+    const ok=await send({...plan,starter:true,preference:grouped?'supported':undefined})
     if(!ok||session!==current)return false
     const remaining=starterKit(current.state)
     if(remaining&&sameKit(current.state,plan.steps)){
       toast('Check the latest inventory with Refresh. Do not resubmit.')
       return false
     }
-    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated.')
+    toast(remaining?'Packs collected. Your remaining items are ready.':
+      plan.title==='Claim packs'?'Packs collected. Choose your equipment in Collection.':'Equipment updated.')
     return true
   }}
 }

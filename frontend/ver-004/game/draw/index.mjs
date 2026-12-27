@@ -177,7 +177,7 @@ function gallery(host,opts) {
       pools.flatMap(({kind,count})=>Array.from({length:count},(_,i)=>{
         const id=BigInt(i),c=getCard(kind,id)
         const held=list.find(item=>item.e.pool===kind&&item.id===id)
-        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':editor?'Practice':'Owned'
+        const state=!held?'Locked':held.wrapped?'Open pack':activeCopy(held.e,id)?'Equipped':editor?'Practice':'Owned'
         return '<button data-op="view" data-kind="'+kind+'" data-id="'+id+'" class="'+(held?'owned':'locked')+'">'+
           '<img src="'+escapeText(c.url)+'" alt=""><small>'+escapeText(c.name)+'</small><small>'+state+'</small></button>'
       })).join('')+'</div>'

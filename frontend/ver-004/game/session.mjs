@@ -325,11 +325,10 @@ export async function connect(wallet, assets, report, changed) {
       const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
-      if(starter){
-        // A founder reservation creates both property rights. The wallet simulates
-        // those dependent calls together. Simulate the independent calls here.
-        const independent=redraw?routed.slice(0,-2):routed
-        for(let i=1;i<independent.length;i+=4)await Promise.all(independent.slice(i,i+4).map(step=>
+      if(starter&&!redraw){
+        // For a redraw the first call creates both property rights. Only the
+        // wallet can simulate the two dependent requests in the same batch.
+        for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }
       await checkFarmIntent(c,account,selected,routed,provider)

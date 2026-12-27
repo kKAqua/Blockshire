@@ -322,21 +322,22 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     return moving
   }
   const renameCharacter=(id,name)=>open('confirmName',{id,name})
-  function farmControls(host){
+  const showFarmChoice=(album,notice)=>album?open('album',album,notice):open('wardrobe',{wardrobeTab:'farms'},notice)
+  function farmControls(host,album){
     function edit(action){
       if(!host.isConnected||ended)return
       try{
         action()
         applyFarm()
-        open('wardrobe',{wardrobeTab:'farms'})
-      }catch(error){open('wardrobe',{wardrobeTab:'farms'},error.message)}
+        showFarmChoice(album)
+      }catch(error){showFarmChoice(album,error.message)}
     }
     return {
       allowLastRemoval:true,renameCharacter,
       farmStatus:key=>({repaired:!!source.paid(key),plots:s.lands.get(key)?.plots}),
-      removeFarm:key=>open('releaseFarm',{key}),
+      removeFarm:key=>open('releaseFarm',{key,album}),
       equipFarm:(id,home)=>edit(()=>farms.equip(id,home)),
-      replaceFarm:(id,home,key=farms.active)=>open('releaseFarm',{key,id,home}),
+      replaceFarm:(id,home,key=farms.active)=>open('releaseFarm',{key,id,home,album}),
       houseFarm:(key,home)=>edit(()=>farms.bind(key,home)),
       detachHouse:key=>edit(()=>farms.detach(key)),
       visitFarm(key,where){
@@ -621,8 +622,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       }).catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
     if(section==='releaseFarm'){
-      const {key,id,home}=detail
-      back(()=>open('wardrobe',{wardrobeTab:'farms'}))
+      const {key,id,home,album}=detail
+      back(()=>showFarmChoice(album))
       line(farms.label(key),'study-note')
       line('The house and pets become available to assign again. Crops keep growing at their base rate and still need water.')
       line('All animals move to your bag. Finished eggs and unused feed are returned. Unfinished production ends.','warn')
@@ -632,8 +633,8 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
           if(id==null)farms.remove(key)
           else farms.equip(id,home,key)
           applyFarm()
-          open('wardrobe',{wardrobeTab:'farms'})
-        }catch(error){open('wardrobe',{wardrobeTab:'farms'},error.message)}
+          showFarmChoice(album)
+        }catch(error){showFarmChoice(album,error.message)}
       })
       return
     }
@@ -642,7 +643,23 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(['help','album','map'].includes(section)){
       const state=section==='album'?{beer:{rules:s.beer.rules}}:{playing:true,farmRoster:farms.roster(),journey:{characterNames:s.characterNames,usedCharacters:[...s.usedCharacters].map(BigInt),starters:s.starters,starterCounts:s.starterCounts,garden:{plots:s.plots},draws:[{equipped:hero},{equipped:house},{equipped:region}]}}
       if(section==='map')state.calendar={season:treeSeason()}
-      return renderPanel(host,{section,open,state,detail,travel,...farmControls(host),sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode})
+      const ctx={section,open,state,detail,travel,...farmControls(host,section==='album'?detail:undefined),
+        sceneKind:site,rows:design.rows,art:design.art,onBack:back,practice:true,editorMode}
+      if(section==='album'){
+        // The lesson can change its local equipment without unlocking wallet designs.
+        ctx.practiceRoster=farms.roster()
+        ctx.practiceCharacter=id=>{
+          if(ended||!host.isConnected||!design.rows.some(r=>r.collection==='GenesisCharacters'&&String(r.id)===String(id)))return
+          const next=Number(id)
+          if(next===farms.character)return
+          farms.setCharacter(next)
+          hero=next
+          applyFarm()
+          open('album',detail)
+          toast(characterStarter({usedCharacters:[...s.usedCharacters],starters:s.starters},hero))
+        }
+      }
+      return renderPanel(host,ctx)
         .catch(()=>{if(host.isConnected)line('Unable to load this page. Close it and try again.')})
     }
     if(section==='journal'){

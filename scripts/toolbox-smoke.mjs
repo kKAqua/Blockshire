@@ -586,7 +586,57 @@ async function checkWalletPlaza(){
   }finally{await page.close()}
 }
 
+// Use the deployed renderer and its actual dependency pins. No wallet, RPC,
+// signing or chain writes. The only callbacks here record explicit intent.
+async function checkCollection(){
+  const page=await browser.newPage()
+  const root=base+'/ver-004/play/'
+  try{
+    const game=await (await page.request.get(root+'chain-game.mjs')).text()
+    const panels=game.match(/from '([.]\/rc7-panels[.]mjs[?]v=[a-f0-9]{16})'/)?.[1]
+    assert.ok(panels)
+    await page.route('**/chain-game.mjs?*',route=>route.fulfill({contentType:'text/javascript',body:''}))
+    await page.goto(root+'testnet.html',{waitUntil:'domcontentloaded'})
+    await page.evaluate(async path=>{
+      const {renderPanel}=await import(path)
+      const panel=document.querySelector('#panel'),host=document.createElement('div')
+      panel.dataset.section='album'
+      host.className='stack'
+      document.querySelector('#body').replaceChildren(host)
+      panel.showModal()
+      const rows=['GenesisCharacters','Farms'].map(collection=>({collection,category:collection,
+        id:'0',image:'./sprout.svg',name:collection}))
+      const state={active:true,playing:true,journey:{draws:[
+        {pool:0,held:[0n,1n],equipped:1n},{pool:2,held:[0n],tokens:[0n,4294967296n]}]},
+        farmRoster:{character:1,active:0,equipped:[0],bindings:[{key:0,house:0}],limit:3,perType:1,
+          owned:[{id:0,tokens:[0,4294967296]}],houses:[{id:0,name:'Cabin'}]}}
+      window.intents=[]
+      window.card=collection=>{
+        host.replaceChildren()
+        return renderPanel(host,{section:'album',detail:{collection,id:'0'},rows,state,c:{},
+          perform:op=>window.intents.push([op.action,String(op.id)]),
+          replaceFarm:(...args)=>window.intents.push(args)})
+      }
+    },panels)
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:800})
+      await page.evaluate(()=>{window.intents=[];return window.card('GenesisCharacters')})
+      await page.getByRole('button',{name:'Equip now',exact:true}).click({timeout:5000})
+      await page.evaluate(()=>window.card('Farms'))
+      await page.getByLabel('Choose farm ID').selectOption('4294967296')
+      await page.getByLabel('Choose a farm to replace').selectOption('0')
+      await page.getByLabel('Choose a house').selectOption('0')
+      assert.deepEqual(await page.evaluate(()=>window.intents),[['equip','0']])
+      await page.getByRole('button',{name:'Review replacement'}).click({timeout:5000})
+      assert.deepEqual(await page.evaluate(()=>window.intents),[['equip','0'],[4294967296,0,0]])
+      assert.ok(await page.locator('#panel').evaluate(p=>p.scrollWidth<=p.clientWidth+1))
+    }
+    console.log('RC7 Collection verified at 1280, 390 and 320px')
+  }finally{await page.close()}
+}
+
 try{
+  await checkCollection()
   await checkPendingHotbar()
   await checkPendingPack()
   await checkWalletPlaza()
