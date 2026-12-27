@@ -1,0 +1,54 @@
+name: Ver. 005 social sync
+on:
+  push:
+    branches: ['work/ver-005/social', 'ver-005']
+    paths:
+      - '.github/workflows/ver-005-social.yml'
+      - 'social/ver-005/**'
+      - 'frontend/ver-005/**'
+      - 'contracts/ver-005/admin/**'
+      - 'scripts/ver-005/**'
+permissions:
+  contents: read
+jobs:
+  social:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: social_job_only
+          POSTGRES_DB: social_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d social_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: social_job_only
+      PGDATABASE: social_test
+      SOCIAL_PG_TEST: '1'
+      BLOCKSHIRE_SOCIAL_URL: https://test.example/functions/v1/blockshire-social
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check repository and candidate staging
+        run: |
+          node scripts/check-repository.mjs
+          node scripts/ver-005/stage.mjs > "$RUNNER_TEMP/social-stage"
+      - name: Verify migration, access and delivery
+        working-directory: social/ver-005/supabase
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'create role anon nologin; create role authenticated nologin; create role service_role nologin;'
+          psql -X -v ON_ERROR_STOP=1 -f migrations/202612270001_social.sql -f tests/social.sql
+      - name: Check authenticated clients against PostgreSQL
+        shell: bash
+        run: |
+          cd "$(cat "$RUNNER_TEMP/social-stage")"
+          npm ci --prefix contracts/ver-005 --ignore-scripts --no-fund --no-audit
+          for file in contracts/ver-005/admin/{app,chain,mail,social,build}.mjs frontend/ver-005/game/{game,session,training,mailbox,plaza,plaza-profile,friends}.mjs; do node --check "$file"; done
+          node --test contracts/ver-005/social/tests/social.test.mjs contracts/ver-005/admin/{mail,token-metadata,token-session,world,wallet-check}.test.mjs frontend/ver-005/tests/{friends,mailbox,plaza-profile,plaza-network,practice-release,release}.test.mjs

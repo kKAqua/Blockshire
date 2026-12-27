@@ -1,0 +1,6 @@
+project_id = "blockshire-ver-005"
+
+[functions.blockshire-social]
+# The handler verifies a wallet challenge and short-lived opaque session.
+# A Supabase user JWT is neither required nor accepted as a social session.
+verify_jwt = false
