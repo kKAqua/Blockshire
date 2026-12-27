@@ -34,6 +34,7 @@ try{
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
+    'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
     'contracts/ver-005/admin/water-sync.test.mjs','frontend/ver-005/tests/field.test.mjs',
     'frontend/ver-005/tests/practice.test.mjs','frontend/ver-005/tests/practice-water.test.mjs',
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
