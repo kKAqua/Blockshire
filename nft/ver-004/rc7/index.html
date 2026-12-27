@@ -4,11 +4,11 @@
 <title>BlockShire · NFT 元数据</title><link rel="stylesheet" href="review.css?v=5"></head>
 <body><main><header><div><b>BLOCKSHIRE　 /　 VER. 004　 RC7</b><h1>NFT 元数据</h1></div><div class="pill">Base Sepolia　·　84532</div></header>
 <section><p id="status" role="status">核对 Studio 目录…</p><p id="summary"></p><p id="detail"></p>
-<div class="actions"><button id="read">重新读链</button><button id="export" disabled>导出链上 JSON</button><button id="assets">验证所有文件</button><a href="designs.json">来源清单</a></div></section>
-<section id="admin"><h2>设置集合元数据目录</h2>
-<p>农牧物品与工具使用两条 <code>setBaseURI</code> 调用。已登记的 62 款物品都从对应的 JSON 读取名称、描述、默认图和类型属性。</p>
+<div class="actions"><button id="read">重新读链</button><button id="export" disabled>导出链上 JSON</button><button id="assets">验证所有文件</button><a href="designs.json">来源清单</a><a href="https://github.com/kKAqua/Blockshire/blob/master/nft/ver-004/rc7/checks/rc7-77126221.md" target="_blank" rel="noopener">12 月 27 日 BaseScan 逐项核验</a></div></section>
+<section id="admin"><h2>链上 baseURI</h2>
+<p>同一区块读取 Genesis 管理的 6 个集合。服装、家具和活体动物由独立合约生成元数据。</p>
 <div id="bases"></div>
-<p class="hint">每个目录覆盖整个集合。交易不会改动游戏数值。目录保存的是类型参数快照，管理员改参数后需要同步发布 JSON。房屋、农场、角色和宠物保留个体数据。</p>
+<p class="hint">只有农牧物品和工具支持在本页设置目录。JSON 保存类型参数快照，管理员改参数后需要同步发布文件。</p>
 <div class="actions"><button id="dry" disabled>验证目录并模拟</button><button id="connect">连接管理员钱包</button><button disabled id="test">检测钱包节点</button></div>
 <p id="account">查看和模拟无需钱包。写入需由 Genesis 所有者签名。</p>
 <p id="network" role="status"></p><section id="recovery" hidden>
@@ -22,4 +22,4 @@
 <div id="verified" role="status"></div><p id="plan" role="status"></p></section>
 <section><div class="actions"><select id="mode" aria-label="视图"><option value="live">链上 URI</option><option value="missing">链上缺图</option><option value="design">Studio 定稿</option></select><select id="filter" aria-label="集合"><option value="">全部集合</option></select><input id="find" placeholder="名称或编号" aria-label="名称或编号"></div>
 <p class="hint">左侧缩略图来自 Studio。展开每行查看标准 URI 和对应 JSON。ERC-1155 按已登记款式读取，包含零库存物品。ERC-721 只列已铸造且未销毁的个体。</p>
-<div id="rows"></div></section></main><script type="module" src="review.mjs?v=5"></script></body></html>
+<div id="rows"></div></section></main><script type="module" src="review.mjs?v=6"></script></body></html>
