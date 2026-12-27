@@ -86,7 +86,7 @@ For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bi
 <a id="v005-sale-contents"></a>
 ## Ver. 005 · Decorating, dressing and items included in a sale
 
-[简体中文](MECHANICS.zh-CN.md#v005-sale-contents) · [Contract and preview checks](ver-005/METADATA.zh-CN.md#sale-checks)
+[简体中文](MECHANICS.zh-CN.md#v005-sale-contents) · [Contract and cover checks](ver-005/METADATA.zh-CN.md#sale-checks)
 
 **In development, pending deployment.** A buyer receives every piece in the saved house layout or the outfit and headwear worn in the saved character look. Spare inventory stays with the sender. Gifts follow the same transfer rules. Ver. 004 is unchanged.
 
@@ -96,24 +96,26 @@ For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bi
 2. **Save once.** The house owner submits the whole layout in one transaction, up to 64 pieces. A character owner submits one transaction for the entire look at the wardrobe. Both saves cost network gas and no SEED. The contract checks ownership, revision, available inventory and placement or clothing rules. A rejected signature, failed transaction or stale draft leaves confirmed state intact.
 3. **Update the contents.** Every placed or worn item binds on a successful save. Legacy client flags cannot exclude an item. Store, take off or replace an item and save to release it. Reserved copies remain in the owner's ERC-1155 balance and cannot be reused or transferred separately. The contract delivers the items in the same transaction as the house or character. A rejected delivery reverts the entire transfer.
 
-For example, a house contains one bed and two identical chairs. Putting one chair away in a draft still leaves both chairs in the sale. Once the transaction succeeds, the list, preview and delivery all include one bed and one chair.
+For example, a house contains one bed and two identical chairs. Putting one chair away in a draft still leaves both chairs in the sale. Once the transaction succeeds, the list and delivery both include one bed and one chair.
 
 ### What the buyer can check
 
-| Asset | On-chain attributes for the full ID | Wallet-free preview |
-| --- | --- | --- |
-| House | Layout revision, total pieces, bed status and a count per design with its item ID and published name. Reserved designs use their ID | Switch floors and rooms and select individual pieces. The transfer preserves room, coordinates, orientation and order |
-| Character | `Included Outfit` and `Included Headwear` identify the two slots. An empty slot reads `None` | View the current on-chain SVG with item IDs and names |
+Each NFT displays a single cover in `image`. Buyers can read the included items in the attributes.
 
-The contract returns on-chain JSON through `tokenURI` and emits `MetadataUpdate` on a successful save. Houses retain their design covers. Characters use their saved appearance. The public interactive page appears in `animation_url` and, unless another link is configured, `external_url`. Buyers can check the full ID, collection and inventory addresses, contents and lock deadline at one block. The page only reads confirmed public state. The RPC sees the queries and the static host sees asset requests. Platforms may cache stale attributes or omit embedded pages. Verify the addresses against the round.
+| Asset | Cover | Sale contents |
+| --- | --- | --- |
+| House | The PNG for its design stays the same when furniture is placed, moved or stored | Layout revision, total pieces, bed status and a count per design with its item ID and published name. Reserved designs use their ID |
+| Character | One on-chain SVG portrait of the saved appearance. It updates when an outfit change succeeds | `Included Outfit` and `Included Headwear` identify the two slots. Empty slots read `None` |
+
+The contract returns on-chain JSON through `tokenURI` and emits `MetadataUpdate` on a successful save. Metadata omits `animation_url` and generates no preview link. An explicitly configured collection reference can still appear in `external_url`. Marketplaces may cache older attributes. A house transfer preserves the room, coordinates, orientation and order of each piece.
 
 ### Optional sale lock
 
-The owner can open **Sale details** for a house or character in the bag, review the contents and choose 1 hour, 1 day, 7 days or 30 days. The default is 1 day. Locking requires a separate transaction with network gas and no SEED charge. Ordinary saves need no lock. An empty list cannot be locked. The contract accepts future deadlines up to 30 days from the block timestamp. Only the owner can lock, even if an operator has transfer approval.
+The owner can open **Sale details** for a house or character in the bag, review the contents and choose 1 hour, 1 day, 7 days or 30 days. The default is 1 day. The deadline shown before signing adds the selected duration to the timestamp of the block used to read the contents. Editing resumes at that exact second. Locking requires a separate transaction with network gas and no SEED charge. Ordinary saves need no lock. An empty list cannot be locked. The contract accepts future deadlines up to 30 days from the block timestamp. Only the owner can lock, even if an operator has transfer approval.
 
 The lock prevents layout and appearance saves, early release and renewal. A successful transfer clears the lock. Editing resumes at expiry. Ownership can change and character names remain editable. Saving or locking invalidates the old in-game listing, so lock before listing. Check `Sale Locked` and `Locked Until` at the latest block. Expiry alone emits no refresh event.
 
-**Settlement.** The game market checks the listing version. The transfer hook checks the contents against any active lock. A compatible Seaport restricted order can commit to the delivery digest and use the project's zone to verify it before and after transfer. An ordinary OpenSea listing does not automatically use this check or cancel when the game changes. An old preview cannot guarantee delivery after expiry, a change of owner or without a lock. Ver. 005 has not been tested on OpenSea.
+**Settlement.** The game market checks the listing version. The transfer hook checks the contents against any active lock. A compatible Seaport restricted order can commit to the delivery digest and use the project's zone to verify it before and after transfer. An ordinary OpenSea listing does not automatically use this check or cancel when the game changes. Cached attributes cannot guarantee delivery after expiry, a change of owner or without a lock. Ver. 005 has not been tested on OpenSea.
 
 <a id="v005-nft-sync"></a>
 ### Ver. 005 · From a wardrobe transaction to the wallet display

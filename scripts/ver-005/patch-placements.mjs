@@ -17,8 +17,7 @@ export function patchPlacements(root) {
   const game=area+'game/'
 
   // New placements always carry bit 31. Old drafts are normalized on save.
-  // Keep unpack/isBound literal so a read-only buyer preview can never count
-  // an unbound bit as proof of transfer.
+  // Preserve the actual bit when reading existing layouts.
   edit(game+'furniture.mjs',[
     ['pack({id,x,y,room,flip,bound,turn})','pack({id,x,y,room,flip,turn})'],
     ['(+!!bound<<31)','0x80000000'],

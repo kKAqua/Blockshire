@@ -238,11 +238,6 @@ contract Apparel is SaleBundle {
     function _collection() internal view override returns (address) { return address(characters); }
     function _notify(uint256 id) internal override { characters.appearanceChanged(id); }
 
-    /// Every saved worn item travels with the NFT, so the two images coincide.
-    function salePortrait(uint256 id) external view returns (string memory) {
-        return portrait(id);
-    }
-
     function saleDigest(uint256 id) public view override returns (bytes32) {
         Look memory v = look(id);
         if (v.outfit == 0 && v.headwear == 0) return 0;

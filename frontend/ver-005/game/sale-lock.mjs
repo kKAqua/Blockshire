@@ -71,8 +71,7 @@ export async function readSale(session,kind,token,minimum=0){
     if(active)check(BigInt(locked)!==0n&&locked===digest,'The active lock does not match the items. Recheck before listing.')
     const result=contents(house,data)
     check(!result.lines.length||BigInt(digest)!==0n)
-    const preview='../sale/?'+new URLSearchParams({chain:'84532',collection,id:String(id),kind,source})
-    return {kind,id,target,collection,source,owner,preview,digest,until,timestamp,active,block:at.blockTag,
+    return {kind,id,target,collection,source,owner,digest,until,timestamp,active,block:at.blockTag,
       title:(house?'House':'Character')+' #'+id,...result}
   })
   await session.identity()
@@ -136,10 +135,6 @@ export async function showSaleLock({host,node,button,session,kind,id,valid,send,
       const card=node(body,'article')
       node(card,'h3',s.title)
       node(card,'strong',s.active?'Locked until '+when(s.until):s.until?'Lock expired · '+when(s.until):'Unlocked',s.active?'':'warn')
-      const link=node(card,'a','Open buyer preview ↗','text')
-      link.href=s.preview
-      link.target='_blank'
-      link.rel='noopener noreferrer'
       node(card,'strong','Transfers with this NFT · '+s.lines.length+(kind==='house'?' placed':' worn'))
       if(s.lines.length){
         const list=node(card,'ul')

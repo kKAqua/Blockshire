@@ -51,7 +51,7 @@ try{
     'contracts/ver-005/admin/service/server.test.mjs','contracts/ver-005/admin/service/portrait.test.mjs',
     'contracts/ver-005/admin/service/pet-portrait.test.mjs',
     'frontend/ver-005/tests/confirmed-refresh.test.mjs',
-    'frontend/ver-005/sale/snapshot.test.mjs','frontend/ver-005/tests/sale-lock.test.mjs',
+    'frontend/ver-005/tests/sale-lock.test.mjs',
     'frontend/ver-005/tests/placements.test.mjs','frontend/ver-005/tests/worn.test.mjs',
     'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
     'frontend/ver-005/tests/sealed-crypto.test.mjs','frontend/ver-005/tests/sealed-wallet.test.mjs','frontend/ver-005/tests/sealed-ui.test.mjs',

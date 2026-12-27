@@ -50,14 +50,4 @@ abstract contract SaleBundle is ShopCollection {
         return string.concat(',{"trait_type":"Sale Locked","value":"Yes"},',
             '{"display_type":"date","trait_type":"Locked Until","value":', Strings.toString(until), '}');
     }
-
-    function saleLinks(uint256 id, bool house, bool includeExternal) external view returns (string memory) {
-        string memory url = string.concat(
-            "https://kkaqua.github.io/Blockshire/ver-005/sale/?chain=", Strings.toString(block.chainid),
-            "&collection=", Strings.toHexString(_collection()), "&id=", Strings.toString(id),
-            house ? "&kind=house" : "&kind=character", "&source=", Strings.toHexString(address(this))
-        );
-        return string.concat(',"animation_url":"', url, '"',
-            includeExternal ? string.concat(',"external_url":"', url, '"') : "");
-    }
 }

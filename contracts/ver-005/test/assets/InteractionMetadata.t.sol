@@ -22,6 +22,7 @@ interface InteractionVm {
     function recordLogs() external;
     function mockCall(address callee, bytes calldata data, bytes calldata result) external;
     function getRecordedLogs() external returns (Log[] memory);
+    function keyExistsJson(string calldata json, string calldata key) external view returns (bool);
     function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);
     function parseJsonUint(string calldata json, string calldata key) external pure returns (uint256);
 }
@@ -277,15 +278,10 @@ abstract contract HomeMetadataFixture is EconomyFixture, InteractionChecks {
         require(closet.portraits().ready());
     }
 
-    function _preview(string memory json, uint256 id, bool house) internal view {
-        string memory url = string.concat(
-            "https://kkaqua.github.io/Blockshire/ver-005/sale/?chain=", Strings.toString(block.chainid),
-            "&collection=", Strings.toHexString(house ? address(home.houses()) : address(home.characters())),
-            "&id=", Strings.toString(id), house ? "&kind=house" : "&kind=character",
-            "&source=", Strings.toHexString(house ? address(room) : address(closet))
-        );
-        require(_equal(logsVm.parseJsonString(json, ".animation_url"), url), "wrong preview");
-        require(_equal(logsVm.parseJsonString(json, ".external_url"), url), "wrong external link");
+    function _imageOnly(string memory json, string memory expected) internal view {
+        require(bytes(expected).length != 0 && _equal(_image(json), expected), "wrong NFT image");
+        require(!logsVm.keyExistsJson(json, ".animation_url"), "unexpected animation");
+        require(!logsVm.keyExistsJson(json, ".external_url"), "unexpected external link");
     }
 
     function _absent(string memory json, string memory label) internal pure {
@@ -383,11 +379,10 @@ contract HomeInteractionMetadataTest is HomeMetadataFixture {
         game.setImageURI(nft, 0, "https://kkaqua.github.io/Blockshire/static.png");
         require(_equal(home.characters().tokenURI(0), game.metadataURI(nft,0)));
         string memory original = _decode(home.characters().tokenURI(0));
-        _preview(original, 0, false);
+        _imageOnly(original, closet.portrait(0));
         _label(original, "Included Outfit", "Farmer");
         _label(original, "Included Headwear", "None");
         string memory first = _image(original);
-        require(_equal(first, closet.salePortrait(0)));
         require(sha256(bytes(first)) == 0x55546ebee4a371922692cb910da604352b90446fa102708f96d3d4e870d3ab68);
         uint256 starterCopies = closet.balanceOf(ALICE, 3);
         closet.mint(ALICE, 2, 1);
@@ -409,7 +404,7 @@ contract HomeInteractionMetadataTest is HomeMetadataFixture {
         look.bindHeadwear = true;
         closet.save(0, look, closet.revision(0));
         require(closet.look(0).bindOutfit && !closet.look(0).bindHeadwear);
-        require(closet.saleDigest(0) == digest && _equal(closet.salePortrait(0), overalls));
+        require(closet.saleDigest(0) == digest && _equal(closet.portrait(0), overalls));
         string memory normalized = _decode(home.characters().tokenURI(0));
         _label(normalized, "Outfit Bound", "Yes");
         _label(normalized, "Headwear Bound", "No");
@@ -465,7 +460,7 @@ contract HomeInteractionMetadataTest is HomeMetadataFixture {
         uint256 id = home.houses().tokensOf(ALICE)[0];
         address nft = address(home.houses());
         string memory initial = _decode(home.houses().tokenURI(id));
-        _preview(initial, id, true);
+        _imageOnly(initial, "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png");
         _number(initial, "Interior Revision", 1);
         _absent(initial, "Furniture Count");
         _number(initial, "Bound Furniture", 2);
@@ -505,9 +500,16 @@ contract HomeInteractionMetadataTest is HomeMetadataFixture {
         _number(sold, "Bound Furniture", 1);
         _number(sold, "Included #1001 Hearth bed", 1);
         _absent(sold, "Included #1002 Curtain wardrobe");
-        require(_equal(_image(initial), _image(sold)), "interior changed cover");
+        _imageOnly(sold, _image(initial));
         require(room.balanceOf(ALICE, 1002) == 1 && room.balanceOf(BOB, 1002) == 0);
         require(_equal(room.uri(1002), typeUri), "personal state leaked into shared SKU");
+
+        // An explicit collection reference is independent of the image and delivery.
+        game.setBaseURI(nft, "ipfs://houses/");
+        string memory linked = _decode(home.houses().tokenURI(id));
+        require(_equal(logsVm.parseJsonString(linked, ".external_url"),
+            string.concat("ipfs://houses/", Strings.toString(id), ".json")));
+        require(!logsVm.keyExistsJson(linked, ".animation_url") && _equal(_image(linked), _image(sold)));
     }
 }
 
@@ -598,7 +600,7 @@ contract DeliveryLockTest is HomeMetadataFixture {
         string memory undressed = _decode(home.characters().tokenURI(0));
         _label(undressed, "Included Outfit", "None");
         _label(undressed, "Included Headwear", "None");
-        require(_equal(_image(undressed), closet.salePortrait(0)));
+        _imageOnly(undressed, closet.portrait(0));
         string memory json = _decode(home.houses().tokenURI(0));
         _number(json, "Bound Furniture", 0);
         _label(json, "Bed", "No");
@@ -643,6 +645,7 @@ contract DeliveryLockTest is HomeMetadataFixture {
         room.lockSale(0, digest, end);
         _updated(address(home.houses()), 0);
         string memory locked = _decode(home.houses().tokenURI(0));
+        _imageOnly(locked, _image(json));
         _label(locked, "Sale Locked", "Yes");
         _number(locked, "Locked Until", end);
         (uint256 version, uint32[] memory saved) = room.layout(0);
@@ -697,7 +700,7 @@ contract DeliveryLockTest is HomeMetadataFixture {
         logsVm.recordLogs();
         closet.lockSale(0, digest, end);
         _updated(address(home.characters()), 0);
-        string memory expected = closet.salePortrait(0);
+        string memory expected = closet.portrait(0);
         uint256 version = closet.revision(0);
         // No-op saves are blocked too. An old client cannot use the legacy flags
         // to free an item while the token is advertised with a locked delivery.
@@ -735,13 +738,13 @@ contract DeliveryLockTest is HomeMetadataFixture {
         _label(json, "Headwear", "Golden Eggshell");
         _label(json, "Included Outfit", "Overalls");
         _label(json, "Included Headwear", "Golden Eggshell");
-        require(_equal(expected, closet.salePortrait(0)) && _equal(expected, _image(json)));
+        _imageOnly(json, expected);
         home.characters().transferFrom(ALICE, BOB, 0);
         vm.stopPrank();
         _checkLock(closet, 0, 0);
         string memory delivered = _decode(home.characters().tokenURI(0));
         _label(delivered, "Sale Locked", "No");
-        require(_equal(expected, _image(delivered)), "delivery differs from preview");
+        _imageOnly(delivered, expected);
         require(closet.look(0).outfit == 2 && closet.look(0).headwear == 1);
         require(closet.balanceOf(ALICE, 3) == 1 && closet.worn(ALICE, 3) == 0);
         require(closet.balanceOf(ALICE, 2) == 0 && closet.balanceOf(ALICE, 101) == 0);

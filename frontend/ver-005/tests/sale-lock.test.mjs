@@ -36,7 +36,7 @@ test('house review preserves the serial, duplicate pieces, placement and a recei
     assert.deepEqual(args.at(-1),{blockTag:85})
     if(args.length===2)assert.equal(args[0],houseId)
   }
-  assert.equal(s.preview,'../sale/?chain=84532&collection='+adr(1)+'&id=4294967297&kind=house&source='+adr(2))
+  assert.equal(s.title,'House #'+houseId)
   assert.equal(s.lines.length,2)
   assert.match(s.lines[0],/#1002 · Room 3 · \(320, 210\) · Facing 0/)
   assert.match(s.lines[1],/\(384, 210\) · Facing 1/)
@@ -59,7 +59,7 @@ test('headwear alone can transfer and stale reviews fail',async()=>{
   const s=await readSale(session,'character',String(id))
   assert.deepEqual(s.lines,['Crescent #103'])
   assert.match(s.appearance,/Short Bob · #D4F6FF · Sapphire/)
-  assert.equal(new URLSearchParams(s.preview.split('?')[1]).get('id'),String(id))
+  assert.equal(s.title,'Character #'+id)
   const plan=salePlan(session,s,3600,ok)
   assert.equal(plan.steps[0].target,'Apparel')
   assert.equal(plan.steps[0].args[0],id)
@@ -136,6 +136,18 @@ function node(parent,tag,text){const e=element(tag,text);parent.append(e);return
 function button(parent,label,run){const e=node(parent,'button',label);e.onclick=run;return e}
 function nodes(e){return [e,...e.children.flatMap(nodes)]}
 
+test('seller reviews show transfer contents and lock controls without external links',async()=>{
+  for(const [kind,id,label] of [['house',houseId,'2 placed'],['character',11n,'1 worn']]){
+    const {session}=fixture()
+    const host=element('div')
+    await showSaleLock({host,node,button,session,kind,id,valid:ok})
+    const view=nodes(host)
+    assert(view.some(n=>n.textContent==='Transfers with this NFT · '+label))
+    assert(view.some(n=>n.textContent==='Review lock'))
+    assert(!view.some(n=>n.tag==='a'||n.href))
+  }
+})
+
 test('recheck and post-submit recovery reread only, hide duplicate writes and show the confirmed lock',async()=>{
   const {f,session}=fixture()
   const host=element('div'),find=text=>nodes(host).find(n=>n.textContent===text)
@@ -148,7 +160,7 @@ test('recheck and post-submit recovery reread only, hide duplicate writes and sh
   }
   await showSaleLock({host,node,button,session,kind:'house',id:houseId,valid:ok,send})
   assert.equal(sends,0)
-  assert(find('Open buyer preview ↗').href.includes('id=4294967297'))
+  assert(find('House #'+houseId))
   await find('Review lock').onclick()
   assert(!find('Review lock'))
   f.pending=null
@@ -159,6 +171,6 @@ test('recheck and post-submit recovery reread only, hide duplicate writes and sh
   assert(!find('Review lock'))
   f.changed=true
   await find('Recheck on chain').onclick()
-  assert(!find('Open buyer preview ↗'))
+  assert(!find('House #'+houseId))
   assert.equal(sends,1)
 })

@@ -71,17 +71,6 @@ export function stage(){
   }
   for(const area of ['contracts','frontend'])renameSync(file(area+'/ver-004'),file(area+'/ver-005'))
 
-  copy(join(repo,'frontend/ver-005/sale'),file('frontend/ver-005/sale'))
-  // The NFT links point to /sale/ beside /play/. Publish only the public
-  // preview files, never the test fixtures or the rest of the source folder.
-  const builder=file('contracts/ver-005/admin/build.mjs')
-  const client="const client = '../../frontend/ver-004/game'"
-  if(text(builder).split(client).length!==2)throw Error('Review the buyer preview output path')
-  writeFileSync(builder,text(builder).replace(client,client+`
-for (const name of ['index.html','sale.css','sale.mjs','snapshot.mjs']) {
-  write('sale/'+name,readFileSync(join(client,'../sale',name)))
-}`))
-
   // Practice previously read an RC4 snapshot. All Ver. 005 operating
   // records must now use the same key as the Dashboard and toolbox bridge.
   for(const name of ['game/practice.mjs','game/training.mjs','tests/practice.test.mjs']){
