@@ -114,13 +114,13 @@ test('prepare the complete collection and never submit a URI before publication 
 })
 test('005 disallows external JSON publishing and fixed directories, including forged plans',async()=>{
   const s={...session,tag:'ver-005-dev',inlineOnly:true}
-  assert.throws(()=>planDirectory(s,[record(farm)],'Farms','https://nft.example.org/ver-005/nft/Farms/metadata/'),/内联/)
+  assert.throws(()=>planDirectory(s,[record(farm)],'Farms','https://nft.example.org/nft/Farms/metadata/'),/内联/)
   assert.throws(()=>planDirectory(s,[record(farm)],'Farms',''),/内联/)
   assert.equal(canManageDirectory(s,farm),false)
   await assert.rejects(executePlan(twoFiles(),{session:s,signal,publish:()=>assert.fail()}),/链上图片/)
   assert.equal(canEdit(s,farm),true)
   const source=editableEntry(s,farm,record(farm))
-  const root=pagesRoot+'ver-005/nft/Farms/images/'
+  const root=pagesRoot+'nft/Farms/images/'
   for(const image of ['https://example.org/x.png',root+'../x.png',root+'%2E%2E/x.png',root+'x.svg',root+'x.png?t=1',root+'x.png#bad']){
     assert.equal(repositoryPNG(image),false)
     assert.throws(()=>planEdits(s,[source],[{...source.draft,image}],validateDraft),/PNG/)

@@ -8,7 +8,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url'
 import {parsePixels} from '../../frontend/ver-005/game/catalog-definitions.mjs'
 import {characterFiles,checkPNG} from './backup-art.mjs'
 
-export const root = 'ver-005/nft/backups/84532'
+export const root = 'nft/backups/84532'
 const pages = 'https://kkaqua.github.io/Blockshire/'
 const prefix = 'data:application/json;base64,'
 const unique = ['GenesisCharacters','Houses','Farms','Wildlife','Livestock']
@@ -102,7 +102,7 @@ async function imageFiles(site,name,image) {
   if(image===undefined || image==='')return {}
   check(typeof image==='string' && image.length<=512 && image.startsWith(pages),'Untrusted image')
   const relative=image.slice(pages.length)
-  check(/^(?:[\w-]+\/)*[\w-]+\.png$/.test(relative) && !relative.startsWith('ver-005/nft/backups/'),'Invalid image path')
+  check(/^(?:[\w-]+\/)*[\w-]+\.png$/.test(relative) && !/^(?:ver-\d+\/)?nft\/backups\//i.test(relative),'Invalid image path')
   const png=await read(site,relative)
   if(!png)return {}
   checkPNG(png)
@@ -157,7 +157,7 @@ async function archiveCatalog(chain,index,site,folder,stage,warnings,epoch) {
     // A property or item design can be published long before its first token.
     if(kind===7 || kind===8 || kind===11){
       const collection=kind===7?'Houses':kind===8?'Farms':'Items'
-      const png=await read(site,'ver-005/nft/images/'+collection+'/'+id+'.png')
+      const png=await read(site,'nft/'+collection+'/images/'+id+'.png')
       if(!png)warnings.push('catalog/'+kind+'/'+id)
       else if(!(await read(site,path+'.png'))?.equals(checkPNG(png)))stage(path+'.png',png)
     }
@@ -269,6 +269,7 @@ export async function planBackup(chain,site,deployed) {
 }
 
 export async function writeBackup(site,plan) {
+  check(address(plan.index.genesis) && plan.index.chainId===84532,'Invalid backup destination')
   for(const [path,data] of plan.changes) {
     check(path.startsWith(root+'/'+plan.index.genesis+'/'),'Outside backup directory')
     const {file,stat}=await localFile(site,path,true)

@@ -4,14 +4,16 @@ import {mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile} from 'node:fs
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {renderPet} from '../../contracts/ver-005/admin/service/pet-portrait.mjs'
-import {batch,folder,planImages,stageImages} from './publish-pet-images.mjs'
+import {batch,petFolder,planImages,stageImages} from './publish-pet-images.mjs'
 
 const addr = n => '0x'+String(n).repeat(40)
 const [game,home,token,habitat] = [1,2,3,4].map(addr)
 const [attributes,houses,furniture,catalog] = [5,6,7,8].map(addr)
 const env = {BS005_GENESIS:game,BS005_WILDLIFE:token,BS005_HABITAT:habitat}
 const header = {number:'0x100',hash:'0x'+'f'.repeat(64)}
-const root = 'https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/'
+const folder = 'nft/Wildlife/tokens/84532/'+token+'/images'
+const pages = 'https://kkaqua.github.io/Blockshire/'
+const root = pages + folder + '/'
 
 async function site(t) {
   const path = await mkdtemp(join(tmpdir(),'bs-pet-images-'))
@@ -20,6 +22,7 @@ async function site(t) {
 }
 
 function fixture(options = {}) {
+  const token = options.wildlife ?? env.BS005_WILDLIFE
   const bindings = new Map([
     [game,{homestead:home,attributes,metadataDirectory:false}],
     [home,{admission:game,wildlife:token,houses}],
@@ -84,7 +87,7 @@ test('finalized ERC-721 pets render native and Shimmer coats, reuse later specie
   assert.deepEqual(changes.get(2n),await renderPet(5,0xe11f41,true))
   assert.deepEqual(changes.get(4n),changes.get(1n))
   assert.deepEqual(changes.get(6n),changes.get(1n))
-  await stageImages(path,changes)
+  await stageImages(path,{wildlife:token,changes})
   const dir = join(path,folder)
   assert.deepEqual((await readdir(dir)).sort(),['1.png','2.png','4.png','6.png'])
   assert.equal((await planImages(fixture(),env,path)).changes.size,0)
@@ -92,9 +95,32 @@ test('finalized ERC-721 pets render native and Shimmer coats, reuse later specie
   await writeFile(join(dir,'keep.json'),'untouched')
   const next = await planImages(fixture(),env,path)
   assert.deepEqual([...next.changes.keys()],[2n])
-  await stageImages(path,next.changes)
+  await stageImages(path,next)
   assert.deepEqual(await readFile(join(dir,'2.png')),changes.get(2n))
   assert.equal(await readFile(join(dir,'keep.json'),'utf8'),'untouched')
+})
+
+test('same pet ID on two verified collections uses distinct folders, separate from design art',async t=>{
+  const path = await site(t)
+  const other = addr('a')
+  const otherEnv = {...env,BS005_WILDLIFE:addr('A')}
+  const dir = 'nft/Wildlife/tokens/84532/'+other+'/images'
+  const options = {wildlife:other,issued:1n}
+  assert.equal(petFolder(otherEnv.BS005_WILDLIFE),dir)
+  await mkdir(join(path,'nft/Wildlife/images'),{recursive:true})
+  const design = join(path,'nft/Wildlife/images/1.png')
+  await writeFile(design,'unchanged')
+  const first = await planImages(fixture({issued:1n}),env,path)
+  await stageImages(path,first)
+  await assert.rejects(planImages(fixture(options),otherEnv,path),/Unexpected image path/)
+  const second = await planImages(fixture({...options,species:6n,image:pages+dir+'/1.png'}),otherEnv,path)
+  assert.equal(second.wildlife,other)
+  await stageImages(path,second)
+  assert.notDeepEqual(first.changes.get(1n),second.changes.get(1n))
+  assert.deepEqual(await readFile(join(path,folder,'1.png')),first.changes.get(1n))
+  assert.deepEqual(await readFile(join(path,dir,'1.png')),second.changes.get(1n))
+  assert.equal(await readFile(design,'utf8'),'unchanged')
+  await assert.rejects(stageImages(path,{...first,wildlife:'../x'}),/invalid contract/)
 })
 
 test('later pet design uses its own artwork, preserves native coats, and never uses the token as design',async t=>{
@@ -128,7 +154,7 @@ test('full-width decimal IDs are independent of the design and are never convert
   const path = await site(t)
   const {changes} = await planImages(fixture({issued:id}),{...env,BS005_PET_START:String(id)},path)
   assert.deepEqual([...changes.keys()],[id])
-  await stageImages(path,changes)
+  await stageImages(path,{wildlife:token,changes})
   assert.deepEqual(await readdir(join(path,folder)),[String(id)+'.png'])
   assert.ok(batch(id,new Set(),0x456n).length <= 64)
   assert.deepEqual(batch(0n,new Set(),0n),[])
@@ -148,13 +174,13 @@ test('connection, binding, metadata and finality errors fail before staging',asy
 test('the output path rejects directory links, file links and user-controlled names',async t => {
   const path = await site(t), elsewhere = await site(t)
   const {changes} = await planImages(fixture({issued:1n}),env,path)
-  await symlink(elsewhere,join(path,'ver-005'),'dir')
-  await assert.rejects(stageImages(path,changes),/linked/)
-  await rm(join(path,'ver-005'))
+  await symlink(elsewhere,join(path,'nft'),'dir')
+  await assert.rejects(stageImages(path,{wildlife:token,changes}),/linked/)
+  await rm(join(path,'nft'))
   const dir = join(path,folder)
   await mkdir(dir,{recursive:true})
   await symlink(join(elsewhere,'trap'),join(dir,'1.png'))
-  await assert.rejects(stageImages(path,changes),/linked/)
-  await assert.rejects(stageImages(path,new Map([['../x',changes.get(1n)]])),/Invalid PNG/)
+  await assert.rejects(stageImages(path,{wildlife:token,changes}),/linked/)
+  await assert.rejects(stageImages(path,{wildlife:token,changes:new Map([['../x',changes.get(1n)]])}),/Invalid PNG/)
   assert.deepEqual(await readdir(elsewhere),[])
 })

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {draftKey,decode,encode,keyId,unpack,validate,validateRegistration,
-  shopId,withGoods,readDrafts,saveDraft,shareConfirmed,editionRow,kinds} from './catalog-codec.mjs'
+  shopId,designPaths,withGoods,readDrafts,saveDraft,shareConfirmed,editionRow,kinds} from './catalog-codec.mjs'
 import {confirmed,registration,readCatalog,requiredEdition,labelEditions} from './catalog-read.mjs'
 
 const ink=encode({edits:[[0,'#010203']]})
@@ -39,6 +39,16 @@ test('Zero replacement cannot erase the entire visible bust',()=>{
   assert.doesNotThrow(()=>validate(row(13,13,0,encode({blank:true,edits:[[1120,'#abcdef']]}))))
 })
 
+test('Studio and Dashboard use the same decimal design files for launch and added designs',()=>{
+  for(const [kind,id,key,file] of [[1,1,'Apparel',1],[1,12,'Apparel',12],[2,6,'Apparel',106],
+    [5,1,'Furniture',1001],[5,65,'Furniture',1065],[7,3,'Houses',3],[8,3,'Farms',3],
+    [10,8001,'Farm',8001],[11,7007,'Items',7007],[12,8011,'Farm',8011],
+    [6,'18446744073709551615','GenesisCharacters','18446744073709551615'],[9,2,'Wildlife',2]]){
+    assert.deepEqual(designPaths({kind,id}),{image:'nft/'+key+'/images/'+file+'.png',
+      metadata:'nft/'+key+'/metadata/'+file+'.json'})
+  }
+  for(const kind of [3,4,13])assert.equal(designPaths({kind,id:44}),undefined)
+})
 test('All 13 design types validate with native slot and template bounds',()=>{
   assert.deepEqual(records.map(validate),records)
   assert.equal(kinds.length,14)

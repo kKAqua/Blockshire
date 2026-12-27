@@ -2,6 +2,17 @@
 
 **Ver. 005** · [NPC 委托额度](#v005-quest-budget) · [NFT 元数据](#v005-metadata) · [后续款式](#v005-design-catalog) · [装修与随售清单](#v005-sale-contents) · [好友、邮件与官方反馈](#v005-mailbox)
 
+<a id="nft-library"></a>
+## NFT 共用设计库与个体数据
+
+[English](MECHANICS.en.md#nft-library) · [九个合集](../nft/README.md) · [家具 #1001 的模板](../nft/Furniture/metadata/1001.json)
+
+**同一款式在各游戏版本使用同一份定稿。** 以家具为例，首发 #1001 的图位于 `nft/Furniture/images/1001.png`。将来第 65 款使用同一目录下的 `1065.png`。设计模板分别为 `nft/Furniture/metadata/1001.json` 和 `1065.json`。示例编号不代表已发行。首批 9 个合集有 187 份模板与 176 张图，其中 11 种活体动物与对应领养券共图。
+
+静态设计只描述款式。实际所有权、绑定、库存及可变属性按相应合约读取。部署这版 005 后，ERC-721 读完整个体编号的 `tokenURI`，ERC-1155 按类型读 `uri`。角色保存后的造型继续由链上 SVG 表达。个体宠物图按链 ID、Wildlife 合约地址和完整编号隔离，链上备份按链、Genesis 地址和合集隔离。发布文件不触发铸造、登记或玩家交易。
+
+已部署的 004 网址与旧版存档继续可用。005 合约、个体出图和备份任务尚未启用。旧版的在线合约目录与本次统一的模板用途不同，均保留原有读取规则。
+
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC 委托奖励额度
 
@@ -62,17 +73,17 @@
 | 资产 | 如何确定图片 |
 | --- | --- |
 | 房屋、农场地产 | 按款式选用已发布的 Studio 图。季节、家具、播种和浇水不重绘封面 |
-| 宠物 | 创世 15 个物种按个体取图，路径为 `ver-005/nft/Wildlife/images/{完整十进制 token ID}.png`。物种、毛色和闪光变异决定外观。天赋、装配和跟随状态独立记录 |
+| 宠物 | 创世 15 个物种按个体取图，路径为 `nft/Wildlife/tokens/84532/<Wildlife合约小写地址>/images/{完整十进制 token ID}.png`。物种、毛色和闪光变异决定外观。天赋、装配和跟随状态独立记录 |
 | 活体动物 | 使用对应领养券的图片，首发 11 种动物对应 Farm 类型 5000–5010。个体的饲喂和生产记录各自保留 |
 | 四个 ERC-1155 集合 | 按物品类型取图。角色穿戴和房屋布置分别记在角色和房屋上 |
 
-例如两座平原农场 #0 和 #4294967296 的低 32 位都是款式 0，高位区分同款个体。它们共用现有的 004 定稿图。只在第二座农场播种时，它的 `Occupied Plots` 从 0 变成 1，第一座农场不受影响。第二座农场的 JSON 节选如下。
+例如两座平原农场 #0 和 #4294967296 的低 32 位都是款式 0，高位区分同款个体。它们共用设计库中的定稿图。只在第二座农场播种时，它的 `Occupied Plots` 从 0 变成 1，第一座农场不受影响。第二座农场的 JSON 节选如下。
 
 ```json
 {
   "name": "BlockShire Farm #4294967296",
   "token_id": "4294967296",
-  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farms/0.png",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Farms/images/0.png",
   "attributes": [
     {"trait_type": "Design ID", "value": "0"},
     {"trait_type": "Occupied Plots", "value": 1},
@@ -169,7 +180,7 @@
 
 九个集合都可备份，包括角色。独立任务启用后，计划每 30 分钟运行一次。每批只读 Base Sepolia 的同一个最终确认区块，分批处理变更与轮查。备份可能落后于链上状态，也可能跳过两次检查之间的中间造型。它不参与游戏、MetaMask 或 OpenSea 的读取，不改变原有的一种元数据读取方式和两种图片读取方式。无需钱包私钥、玩家签名、Gas 或 SEED。
 
-`gh-pages` 上每轮的根目录是 `ver-005/nft/backups/84532/<Genesis合约小写地址>/`。根目录的 `index.json` 记录各集合实际合约地址、备份区块、文件 SHA-256 和状态。进入对应集合目录后，按完整十进制编号查找 ERC-721 个体或 ERC-1155 类型。
+`gh-pages` 上每轮的根目录是 `nft/backups/84532/<Genesis合约小写地址>/`。根目录的 `index.json` 记录各集合实际合约地址、备份区块、文件 SHA-256 和状态。进入对应集合目录后，按完整十进制编号查找 ERC-721 个体或 ERC-1155 类型。
 
 | 文件 | 备份内容 |
 | --- | --- |

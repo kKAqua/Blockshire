@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {installDesigns,registered,parsePixels,getDesign,baseSlot,paintDesign,texture,characterDesign,propertyRows} from '../game/catalog-definitions.mjs'
+import {installDesigns,registered,parsePixels,getDesign,baseSlot,paintDesign,texture,characterDesign,propertyRows,petURL} from '../game/catalog-definitions.mjs'
 import {catalogReader,practiceDesigns} from '../game/catalog-reader.mjs'
 import {designFrame,initialLook,paintLook,headwear,outfits,eyeColors,hairStyles} from '../game/wardrobe-art.mjs'
 import {readWardrobe,wardrobePlan,clothing} from '../game/wardrobe-wallet.mjs'
@@ -31,6 +31,17 @@ const canvas=()=>{
   const frame=[]
   return {frame,getContext:()=>({fillRect(x,y){frame[y*32+x]=this.fillStyle}})}
 }
+
+test('static designs share one library and pet instances are isolated by contract',t=>{
+  install(t)
+  const root=new URL('../../nft/',import.meta.url).href
+  assert.deepEqual(propertyRows([]).map(r=>r.image),[root+'Houses/images/18.png',root+'Farms/images/11.png'])
+  const address='0x'+'Aa'.repeat(20),id=(1n<<250n)+7n
+  assert.equal(petURL(address,id),root+'Wildlife/tokens/84532/'+address.toLowerCase()+'/images/'+id+'.png')
+  assert.notEqual(petURL(address,id),petURL('0x'+'bb'.repeat(20),id))
+  assert.equal(petURL(address,'../../wrong'),undefined)
+  assert.equal(petURL('practice',id),undefined)
+})
 
 test('pinned catalog reads skip the original recipes and reuse only canonical, append-only rows',async()=>{
   let hash='first',reads=0,height=80

@@ -10,7 +10,7 @@
 
 | 分支 | 内容 | 更新方式 |
 | --- | --- | --- |
-| [master](https://github.com/kKAqua/Blockshire/tree/master) | 当前维护的前端与工具、按轮次保存的合约、NFT 和部署证据 | 经验证的变更合入主干 |
+| [master](https://github.com/kKAqua/Blockshire/tree/master) | 当前维护的前端与工具、按合集管理的 NFT、按轮次保存的合约与部署证据 | 经验证的变更合入主干 |
 | [gh-pages](https://github.com/kKAqua/Blockshire/tree/gh-pages) | 在线游戏与工具箱的静态文件 | 独立发布，保留原有 URL |
 
 仓库长期只保留这两个分支。版本按 `Ver. 001`、`Ver. 002 RC1` 展示，历史源码和素材以固定提交收录在[版本归档](docs/versions.md)。已部署轮次的原始标识（如 `qa-001`）和素材清单中的逻辑路径保持不变。每个轮次的部署清单单独保存在 [deployments/](deployments/)。
@@ -38,13 +38,13 @@
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
 | 普通目录、新增脚本与资源 | 小写英文，单词用连字符分隔 | `tools/character-studio/`、`scripts/asset-paths.mjs` |
-| 合约与资产轮次 | 目录使用 ver- 加三位流水号，展示名称使用 Ver. 加空格和三位流水号 | `contracts/ver-002/`、Ver. 002 |
+| 合约与部署轮次 | 目录使用 ver- 加三位流水号，展示名称使用 Ver. 加空格和三位流水号 | `contracts/ver-002/`、Ver. 002 |
 | Solidity 合约与测试 | 文件名与类型名一致，遵循 Foundry 测试后缀 | `NpcBoard.sol`、`Admin.t.sol` |
-| NFT | 保留合集大小写、既有组件 ID 和代际编号 | `metadata/GenesisCharacters/0.json` |
+| NFT | 按合集和十进制编号管理静态图及模板，保留组件 ID 和代际编号 | `nft/GenesisCharacters/metadata/0.json` |
 | 部署记录 | 链 ID 与轮次分层，当前指针独立维护 | `deployments/84532/qa-001/` |
 | 文档 | 模块入口使用 README，双语文档使用语言后缀 | `README.md`、`MECHANICS.zh-CN.md` |
 
-ERC-1155 展示文件保留 64 位小写十六进制 ID。ERC-721 的文件遵循对应合集约定。已公开的文件名、钱包引用、固定提交、IPFS 路径、组件包内部路径和第三方许可证不做批量改名。
+[统一设计库](nft/README.md)不按游戏版本分目录。用 `node --test scripts/nft-library.test.mjs` 验证图片与模板。已部署的 ERC-1155 外部展示文件保留 64 位小写十六进制 ID。ERC-721 的文件遵循对应合集约定。已公开的文件名、钱包引用、固定提交、IPFS 路径、组件包内部路径和第三方许可证不做批量改名。
 
 ## 提交前检查
 

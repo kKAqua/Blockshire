@@ -41,9 +41,9 @@ contract AnimalViewStub {
 
 contract StudioMetadataTest is FarmScenario {
     MetadataVM private constant reader = MetadataVM(address(uint160(uint256(keccak256("hevm cheat code")))));
-    string private constant root = "https://kkaqua.github.io/Blockshire/ver-004/nft/images/";
+    string private constant root = "https://kkaqua.github.io/Blockshire/nft/";
 
-    string private constant custom = "https://kkaqua.github.io/Blockshire/ver-005/nft/Farms/images/1.png";
+    string private constant custom = "https://kkaqua.github.io/Blockshire/nft/Farms/overrides/1.png";
 
     function _same(string memory a, string memory b) private pure {
         require(keccak256(bytes(a)) == keccak256(bytes(b)), "metadata mismatch");
@@ -103,7 +103,7 @@ contract StudioMetadataTest is FarmScenario {
         address farm = address(home.farms());
         require(home.farms().supportsInterface(0x49064906));
         string memory initial = home.farms().tokenURI(id);
-        _check(initial, string.concat(root, "Farms/", Strings.toString(uint32(id)), ".png"));
+        _check(initial, string.concat(root, "Farms/images/", Strings.toString(uint32(id)), ".png"));
         bytes32 originalTraits = keccak256(abi.encode(game.assetTraits(farm, id)));
         reader.recordLogs();
         game.setImageURI(farm, id, custom);
@@ -117,7 +117,7 @@ contract StudioMetadataTest is FarmScenario {
         (uint256 start, uint256 end) = abi.decode(evt.data, (uint256,uint256));
         require(start == 0 && end == type(uint256).max);
         string memory doc = _check(home.farms().tokenURI(id),
-            string.concat(root, "Farms/", Strings.toString(uint32(id)), ".png"));
+            string.concat(root, "Farms/images/", Strings.toString(uint32(id)), ".png"));
         _same(reader.parseJsonString(doc, ".external_url"), string.concat("ipfs://reference/", Strings.toString(id), ".json"));
         require(keccak256(abi.encode(game.assetTraits(farm, id))) == originalTraits);
         require(home.farms().ownerOf(id) == ALICE);
@@ -150,26 +150,26 @@ contract StudioMetadataTest is FarmScenario {
         _same(home.characters().tokenURI(0), uri);
         _houses();
         uint256 id = home.houses().tokensOf(ALICE)[0];
-        _check(home.houses().tokenURI(id), string.concat(root, "Houses/", Strings.toString(uint32(id)), ".png"));
+        _check(home.houses().tokenURI(id), string.concat(root, "Houses/images/", Strings.toString(uint32(id)), ".png"));
     }
 
     function testERC1155ActualURIAndAuthorization() public {
         address items = address(home.items());
-        _check(home.farmGoods().uri(6100), string.concat(root, "Farm/6100.png"));
-        _check(home.items().uri(7002), string.concat(root, "Items/7002.png"));
+        _check(home.farmGoods().uri(6100), string.concat(root, "Farm/images/6100.png"));
+        _check(home.items().uri(7002), string.concat(root, "Items/images/7002.png"));
         reader.recordLogs();
-        game.setImageURI(items, 7002, "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
+        game.setImageURI(items, 7002, "https://kkaqua.github.io/Blockshire/nft/Items/overrides/7002.png");
         MetadataVM.Log memory evt = _log(items, "URI(string,uint256)");
         require(evt.topics[1] == bytes32(uint256(7002)));
         _same(abi.decode(evt.data, (string)), home.items().uri(7002));
-        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
+        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/nft/Items/overrides/7002.png");
         string[10] memory invalid = [
             "http://kkaqua.github.io/Blockshire/image.png",
             "ipfs://image.png",
             "https://example.org/can.png",
             "https://kkaqua.github.io/Blockshire-other/image.png",
             "https://kkaqua.github.io/Other/image.png",
-            "https://kkaqua.github.io/Blockshire/ver-005/../escape.png",
+            "https://kkaqua.github.io/Blockshire/nft/../escape.png",
             "https://kkaqua.github.io/Blockshire/%2e%2e/escape.png",
             "https://kkaqua.github.io/Blockshire/image?other.png",
             "https://kkaqua.github.io/Blockshire/image#other.png",
@@ -179,14 +179,21 @@ contract StudioMetadataTest is FarmScenario {
             vm.expectRevert(Metadata.InvalidImage.selector);
             game.setImageURI(items, 7002, invalid[i]);
         }
-        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
+        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/nft/Items/overrides/7002.png");
         game.setImageURI(items, 7002, "");
-        _check(home.items().uri(7002), string.concat(root, "Items/7002.png"));
+        _check(home.items().uri(7002), string.concat(root, "Items/images/7002.png"));
+    }
+
+    function testPetImagesUseChainAddressAndFullSerial() public view {
+        string memory prefix = string.concat(root, "Wildlife/tokens/", Strings.toString(block.chainid));
+        uint256 sameId = (uint256(1) << 65) + 11;
+        _same(StudioArt.pet(address(0xabcd), sameId), string.concat(prefix,
+            "/0x000000000000000000000000000000000000abcd/images/36893488147419103243.png"));
+        _same(StudioArt.pet(address(type(uint160).max), sameId), string.concat(prefix,
+            "/0xffffffffffffffffffffffffffffffffffffffff/images/36893488147419103243.png"));
     }
 
     function testReferenceLinksRetainFullSerialAndTypeIds() public pure {
-        _same(StudioArt.pet((uint256(1) << 65) + 11),
-            "https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/36893488147419103243.png");
         _same(StudioArt.referenceLink("ipfs://pets/", Traits.Category.Pet, 400),
             ',"external_url":"ipfs://pets/400.json"');
         _same(StudioArt.referenceLink("ipfs://plots/", Traits.Category.Farm, 1 << 32),
@@ -214,9 +221,9 @@ contract StudioMetadataTest is FarmScenario {
     function testShopCollections() public {
         Apparel clothes = Apparel(vm.deployCode("Apparel.sol:Apparel", abi.encode(home.characters(), game)));
         Furniture furniture = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(home.houses(), game)));
-        _check(clothes.uri(105), string.concat(root, "Apparel/105.png"));
-        _check(furniture.uri(1064), string.concat(root, "Furniture/1064.png"));
-        _check(furniture.uri(1255), "https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/1255.png");
+        _check(clothes.uri(105), string.concat(root, "Apparel/images/105.png"));
+        _check(furniture.uri(1064), string.concat(root, "Furniture/images/1064.png"));
+        _check(furniture.uri(1255), string.concat(root, "Furniture/images/1255.png"));
         _same(clothes.uri(105), clothes.metadataJSON(105));
         _same(furniture.uri(1064), furniture.metadataJSON(1064));
         vm.expectRevert(Furniture.InvalidPlacement.selector);
@@ -226,15 +233,15 @@ contract StudioMetadataTest is FarmScenario {
     function testAnimalInheritsBreedArt() public {
         AnimalLife mock = AnimalLife(address(new AnimalViewStub(address(game))));
         AnimalRenderer renderer = AnimalRenderer(address(home.balanceRules().planner()));
-        _check(renderer.animalURI(mock, 123), string.concat(root, "Farm/5007.png"));
-        game.setImageURI(address(home.farmGoods()), 5007, "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5007.png");
-        _check(renderer.animalURI(mock, 123), "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5007.png");
+        _check(renderer.animalURI(mock, 123), string.concat(root, "Farm/images/5007.png"));
+        game.setImageURI(address(home.farmGoods()), 5007, "https://kkaqua.github.io/Blockshire/nft/Farm/overrides/5007.png");
+        _check(renderer.animalURI(mock, 123), "https://kkaqua.github.io/Blockshire/nft/Farm/overrides/5007.png");
     }
 
     // Exercise every registered ERC-1155 design through its standard entry point,
     // even for zero-supply IDs. Keep the expected URI independent of StudioArt.
     function _cover(string memory group, uint256 id) private pure returns (string memory) {
-        return string.concat(root, group, "/", Strings.toString(id), ".png");
+        return string.concat(root, group, "/images/", Strings.toString(id), ".png");
     }
 
     function testAllSeedAndProduceURIs() public view {

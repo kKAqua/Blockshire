@@ -1,0 +1,43 @@
+{
+  "name": "Fertilizer",
+  "description": "Apply fertilizer to a planted plot to speed up crop growth.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Items/images/7000.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7000"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Fertilizer"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Fertilizer credit"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 2000
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Items"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}

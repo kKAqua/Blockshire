@@ -1,3 +1,4 @@
+import {stageLibrary} from '../nft-library.mjs'
 // Build an isolated practice site from the candidate. No wallet kit, round
 // manifest, Pages checkout, signing credentials or deployment is involved.
 import {execFileSync} from 'node:child_process'
@@ -41,8 +42,7 @@ function supplement(root){
   assert.equal(source.split(target).length,2,'Review the Dashboard asset resolver')
   write(path,source.replace(target,"const art='repo',checkout="+JSON.stringify(repo))
     .replaceAll("join('../..', assetPath(","join(checkout, assetPath(")
-    .replaceAll("join('../..',assetPath(","join(checkout,assetPath(")
-    .replace("readFileSync('../../nft/ver-004/'+path)","readFileSync(join(checkout,'nft/ver-004',path))"))
+    .replaceAll("join('../..',assetPath(","join(checkout,assetPath("))
   cpSync(join(repo,'tools/editor'),join(root,'tools/editor'),{recursive:true,
     filter:file=>!/(?:^|\/)(?:node_modules|\.git|\.env|deployments)$/.test(file)})
 }
@@ -75,6 +75,13 @@ export function verifyTools(site){
   assert(read(join(site,'toolbox/studio/shops.mjs')).includes('../../ver-005/play/wardrobe-art.mjs'))
   assert(read(join(play,'editor-session.mjs')).includes("'manifest.json': 'editor'"))
   const data=JSON.parse(read(join(admin,'data.json')))
+  for(const row of [...data.rows,data.beer]){
+    for(const [key,kind,suffix] of [['metadata','metadata','json'],['image','images','png']]){
+      const file='nft/'+row.collection+'/'+kind+'/'+row.id+'.'+suffix
+      assert.equal(row[key],'../'+file)
+      assert(existsSync(join(site,file)),'Missing Dashboard file '+file)
+    }
+  }
   function requireMethod(abi,name,types){
     assert(abi.some(fn=>fn.type==='function'&&fn.name===name&&fn.inputs.map(p=>p.type).join(',')===types),
       'Missing '+name+'('+types+')')
@@ -93,6 +100,7 @@ export async function buildPracticeSite(root){
   const contracts=join(root,'contracts/ver-005'),site=join(root,'preview')
   const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
   supplement(root)
+  stageLibrary(site)
   const admin=join(site,'ver-005')
   execFileSync(process.execPath,['admin/build.mjs',admin],{cwd:contracts,env,stdio:'inherit'})
   for(const name of ['toolbox','editor'])copyTool(root,site,name)

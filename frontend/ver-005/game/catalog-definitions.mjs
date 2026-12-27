@@ -78,12 +78,23 @@ export function characterDesign(profile){
   if(profile?.generation>=2&&profile.design!=null)
     return getDesign(6,(BigInt(profile.generation)<<32n)|BigInt(profile.design))
 }
+// Resolve relative to the installed site. This works at /Blockshire/ and
+// at the root of an offline practice bundle without a hardcoded deployment.
+const nftRoot=new URL('../../nft/',import.meta.url)
+export function coverURL(collection,id){
+  check(['Houses','Farms','Farm','Items'].includes(collection)&&/^(0|[1-9]\d*)$/.test(String(id)))
+  return new URL(collection+'/images/'+id+'.png',nftRoot).href
+}
+export function petURL(address,id){
+  if(!/^0x[0-9a-f]{40}$/i.test(address)||!/^([1-9]\d{0,77})$/.test(String(id))||BigInt(id)>=1n<<256n)return
+  return new URL('Wildlife/tokens/84532/'+address.toLowerCase()+'/images/'+id+'.png',nftRoot).href
+}
 export function propertyRows(rows){
   const list=rows.slice()
   for(const [kind,collection] of [[7,'Houses'],[8,'Farms']]){
     for(const {id,name} of registered(kind)){
       if(rows.some(r=>r.collection===collection&&String(r.id)===id))continue
-      const path='/Blockshire/ver-005/nft/images/'+collection+'/'+id+'.png'
+      const path=coverURL(collection,id)
       list.push({collection,id,name,image:path,category:kind===7?'House':'Farm'})
     }
   }

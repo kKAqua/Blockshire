@@ -27,6 +27,10 @@ interface IPetData {
 abstract contract PetMetadata {
     using Strings for uint256;
 
+    function petImage(address collection, uint256 id) external view returns (string memory) {
+        return StudioArt.pet(collection,id);
+    }
+
     function terrain(TalentBook book, GenesisPlan plan, uint32 g, uint256 design, uint64 version, uint8 climate)
         external view returns (uint16)
     {

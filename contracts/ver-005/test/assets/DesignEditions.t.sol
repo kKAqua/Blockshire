@@ -5,7 +5,7 @@ import {HomeMetadataFixture} from "./InteractionMetadata.t.sol";
 import {DesignCatalog} from "../../src/DesignCatalog.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Traits} from "../../src/Traits.sol";
-import {StudioArt} from "../../src/StudioArt.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Inventory} from "../../src/GenesisAssets.sol";
 
 contract DesignEditionsTest is HomeMetadataFixture {
@@ -32,10 +32,11 @@ contract DesignEditionsTest is HomeMetadataFixture {
         _series(HOUSE);
         catalog.register(7,3,1,"Blue Villa","");
         uint256 id = _release(HOUSE,home.registerProperty(AssetRegistry.Kind.House,2,AssetRegistry.Climate.None));
-        _imageOnly(_decode(home.houses().tokenURI(id)),StudioArt.extension("Houses",3));
+        _imageOnly(_decode(home.houses().tokenURI(id)),"https://kkaqua.github.io/Blockshire/nft/Houses/images/3.png");
         require(room.issued(id) && room.hasBed(id));
         catalog.register(5,65,17,"Cloud Bed","");
         catalog.register(5,66,2,"Blue Closet","");
+        _imageOnly(_decode(room.uri(1065)),"https://kkaqua.github.io/Blockshire/nft/Furniture/images/1065.png");
         room.mint(ALICE,1065,1);
         room.mint(ALICE,1066,1);
         (uint256 rev,uint32[] memory props) = room.layout(id);
@@ -54,7 +55,7 @@ contract DesignEditionsTest is HomeMetadataFixture {
         vm.stopPrank();
         catalog.register(8,3,1,"New Coast","");
         id = _release(FARM,_farm());
-        _imageOnly(_decode(home.farms().tokenURI(id)),StudioArt.extension("Farms",3));
+        _imageOnly(_decode(home.farms().tokenURI(id)),"https://kkaqua.github.io/Blockshire/nft/Farms/images/3.png");
         require(home.farms().traits(id).climate == 2);
     }
 
@@ -75,13 +76,14 @@ contract DesignEditionsTest is HomeMetadataFixture {
         _series(ITEM);
         catalog.register(11,7007,7000,"New Supply","");
         _release(ITEM,reg.registerItem(2));
-        _imageOnly(_decode(home.items().uri(7007)),StudioArt.extension("Items",7007));
+        _imageOnly(_decode(home.items().uri(7007)),"https://kkaqua.github.io/Blockshire/nft/Items/images/7007.png");
         _series(PET);
         catalog.register(9,(2<<32)|1,1,"New Pet","");
         id = _release(PET,reg.registerPet(2,1,820));
         json = _decode(wild.tokenURI(id));
         _label(json,"Studio Design","New Pet");
-        _imageOnly(json,StudioArt.pet(id));
+        _imageOnly(json,string.concat("https://kkaqua.github.io/Blockshire/nft/Wildlife/tokens/",
+            Strings.toString(block.chainid), "/", Strings.toHexString(address(wild)), "/images/", Strings.toString(id), ".png"));
     }
 
     function testFarmConversionPreservesSupplyAndRejectsUnknownOrWrongCollection() public {
@@ -100,7 +102,7 @@ contract DesignEditionsTest is HomeMetadataFixture {
         items.exchangeDesign(8000,2,false);
         require(items.balanceOf(ALICE,8000)==2 && items.balanceOf(ALICE,3001)==1);
         string memory json = _decode(items.uri(8000));
-        _imageOnly(json,StudioArt.extension("Farm",8000));
+        _imageOnly(json,"https://kkaqua.github.io/Blockshire/nft/Farm/images/8000.png");
         _label(json,"Studio Design","Summer Seeds");
         items.exchangeDesign(8000,2,true);
         require(items.balanceOf(ALICE,8000)==0 && items.balanceOf(ALICE,3001)==3);
@@ -120,6 +122,6 @@ contract DesignEditionsTest is HomeMetadataFixture {
         string memory json = _decode(game.policy().animalNFT().tokenURI(1));
         _number(json,"Voucher Design",8001);
         _number(json,"Breed",0);
-        _imageOnly(json,StudioArt.extension("Farm",8001));
+        _imageOnly(json,"https://kkaqua.github.io/Blockshire/nft/Farm/images/8001.png");
     }
 }

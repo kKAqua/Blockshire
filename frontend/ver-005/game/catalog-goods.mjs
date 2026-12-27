@@ -1,4 +1,4 @@
-import {getDesign,registered} from './catalog-definitions.mjs'
+import {getDesign,registered,coverURL} from './catalog-definitions.mjs'
 
 export function styleRows(rows){
   const result=rows.slice()
@@ -6,7 +6,7 @@ export function styleRows(rows){
     const collection=kind===11?'Items':'Farm'
     for(const {id,base,name} of registered(kind)){
       if(rows.some(r=>r.collection===collection&&String(r.id)===id))continue
-      result.push({collection,id,base,name,kind,image:'/Blockshire/ver-005/nft/images/'+collection+'/'+id+'.png'})
+      result.push({collection,id,base,name,kind,image:coverURL(collection,id)})
     }
   }
   return result

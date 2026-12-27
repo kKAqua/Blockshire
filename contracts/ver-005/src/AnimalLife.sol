@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
+import {StudioArt} from "./StudioArt.sol";
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
 
@@ -482,9 +483,7 @@ abstract contract AnimalRenderer {
         uint256 voucher = policy.animalVoucher(id);
         ILifeRound round = ILifeRound(IPolicyIdentity(address(policy)).game());
         string memory art = round.imageURI(round.homestead().farmGoods(),voucher);
-        if (bytes(art).length == 0) art = string.concat(
-            "https://kkaqua.github.io/Blockshire/ver-00",voucher >= 8000 ? "5" : "4",
-            "/nft/images/Farm/",voucher.toString(),".png");
+        if (bytes(art).length == 0) art = StudioArt.cover("Farm",voucher);
         if (voucher >= 8000) traits = string.concat(traits,",",_number("Voucher Design",voucher));
         string memory serial = id.toString();
         return string.concat("data:application/json;base64,", Base64.encode(bytes(string.concat(

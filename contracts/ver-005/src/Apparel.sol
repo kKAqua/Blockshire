@@ -225,8 +225,7 @@ contract Apparel is SaleBundle {
 
     function metadataJSON(uint256 item) public view returns (string memory) {
         if (!_valid(item)) revert InvalidLook();
-        bool original = item <= 11 || (item > 100 && item <= 105);
-        string memory art = original ? StudioArt.cover("Apparel", item) : StudioArt.extension("Apparel",item);
+        string memory art = StudioArt.cover("Apparel", item);
         bytes memory json = abi.encodePacked('{"name":"', _name(item),
             '","image":"', art,
             '","description":"BlockShire cosmetic. No gameplay effects.","attributes":[{"trait_type":"Collection","value":"Apparel"},{"trait_type":"Slot","value":"',

@@ -11,7 +11,13 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const key = row => row.collection + ':' + row.id
 const is721 = row => row.standard === 'ERC-721'
 const filename = row => (is721(row) ? row.id : BigInt(row.id).toString(16).padStart(64,'0')) + '.json'
-export const exportPath = row => 'metadata/' + row.collection + '/' + filename(row)
+// A token dump belongs to its deployment. Design templates have their own
+// directory and are never replaced with the JSON of an individual token.
+export const exportPath = (row,session) => {
+  const scope=session?.addresses?.Genesis
+  const root=scope?'nft/backups/'+session.chainId+'/'+scope.toLowerCase()+'/':''
+  return root+row.collection+'/metadata/'+row.id+'.json'
+}
 export const draftKey = (session, row) => ['blockshire.metadata.v1',session.chainId,session.addresses[row.collection].toLowerCase(),row.id].join(':')
 const isData = uri => /^data:application\/json(?:;[^,]*)?,/i.test(uri)
 const https = s => {
@@ -85,16 +91,18 @@ function mirrorPath(origin,row) {
   const u = new URL(origin)
   if (u.protocol!=='https:' || u.origin!==origin || !/^(0|[1-9]\d{0,77})$/.test(row.id) || BigInt(row.id)>=1n<<256n)
     throw Error('服务或编号无效')
-  return origin+'/ver-005/nft/'+row.collection+'/metadata/'+filename(row)
+  return origin+'/nft/'+row.collection+'/metadata/'+filename(row)
 }
 export function trustedArt(image,origin=resolver) {
   if (typeof image!=='string' || !image) return false
-  const studio = 'https://kkaqua.github.io/Blockshire/ver-004/nft/images/'
+  const studio = 'https://kkaqua.github.io/Blockshire/nft/'
   if (image.startsWith(studio)) {
-    const parts = /^([A-Za-z]+)\/(0|[1-9]\d{0,77})\.png$/.exec(image.slice(studio.length))
+    const path=image.slice(studio.length)
+    if(/^Wildlife\/tokens\/84532\/0x[0-9a-f]{40}\/images\/[1-9]\d{0,77}\.png$/.test(path))return true
+    const parts = /^([A-Za-z]+)\/images\/(0|[1-9]\d{0,77})\.png$/.exec(path)
     return !!parts && Object.hasOwn(labels,parts[1])
   }
-  const prefix=origin+'/ver-005/nft/'
+  const prefix=origin+'/nft/'
   return !!origin && image.startsWith(prefix) &&
     /^(GenesisCharacters|Wildlife)\/images\/looks\/[\da-f]{16}\.png$/.test(image.slice(prefix.length))
 }
@@ -301,7 +309,7 @@ export async function collectMetadata(session,selected,signal,onProgress=()=>{})
     const batch = await Promise.all(part.map(async (row,n)=>{
       const {uri,base,imageOverride,holder,design,template,art} = {...row,...results[n]}
       const record = {contract:addresses[row.collection],collection:row.collection,standard:row.standard,
-        token_id:row.id,design,holder,uri,baseURI:base,imageOverride,directory:results[n].directory,template,defaultImage:art,exportPath:exportPath(row)}
+        token_id:row.id,design,holder,uri,baseURI:base,imageOverride,directory:results[n].directory,template,defaultImage:art,exportPath:exportPath(row,session)}
       try {
         const resolved = resolveURI(row,uri)
         const inline = isData(uri)
@@ -481,7 +489,7 @@ export async function mountTokens(root,options) {
       field('图片覆盖值',imageOverride,imageOverride===null?'不支持单件换图':'未覆盖'),
       doc?.external_url ? field('external_url',doc.external_url) : '',
       template ? field('Studio 模板',template) : '',art ? field('Studio 默认图',art) : '',
-      field('建议导出路径',exportPath(row)),
+      field('建议导出路径',exportPath(row,session)),
     ]
     detail.innerHTML = '<div class="tm-head"><div class="tm-art">'+(artPreview || '<span>暂无预览</span>')+'</div><div>'+
       '<small>'+esc(row.collection)+' · '+row.standard+(design!=null?' · 款式 #'+esc(design):'')+'</small>'+
@@ -493,7 +501,7 @@ export async function mountTokens(root,options) {
       (manage && (session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(row.collection)||base)?action('base','管理集合目录'):'')+
       (auditEnabled?action('audit','核对本件'):'')+'</div>'+
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
-      (session.inlineOnly&&row.collection==='Wildlife'?hint('宠物默认使用 GitHub Pages 上按完整 Token ID 命名的 PNG。每只宠物保留独立的链上 JSON。'):'')+
+      (session.inlineOnly&&row.collection==='Wildlife'?hint('宠物个体图按网络、宠物合约地址与完整 Token ID 定位。物种模板和个体图分开。'):'')+
       (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('角色图片与属性由合约按当前穿戴生成。首次配装与手动换装使用同一规则。'):'')+
       (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
         !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):
@@ -563,7 +571,7 @@ export async function mountTokens(root,options) {
       }
       if (code==='index') {
         const entries = matches.map(row=>({contract:addresses[row.collection],collection:row.collection,standard:row.standard,
-          token_id:row.id,design:row.design,name:row.name,template:row.template,defaultImage:row.art,exportPath:exportPath(row)}))
+          token_id:row.id,design:row.design,name:row.name,template:row.template,defaultImage:row.art,exportPath:exportPath(row,session)}))
         return save(tag+'-'+block+'-index.json',{chainId,tag,block,entries})
       }
       if (!current) return
@@ -572,12 +580,12 @@ export async function mountTokens(root,options) {
         await navigator.clipboard.writeText(code==='raw'?json.raw:el.dataset.copy)
         return notify('已复制')
       }
-      if (code==='download') return save(filename(row),json.raw)
+      if (code==='download') return save(row.id+'.json',json.raw)
       if (code==='reset') { $('#tm-work textarea').value=json.raw;return }
       if (code==='export'||code==='save') {
         const text = $('#tm-work textarea').value
         validateDraft(text,row)
-        if (code==='export') return save(filename(row),text)
+        if (code==='export') return save(row.id+'.json',text)
         localStorage.setItem(draftKey(session,row),text)
         return notify('已保存到当前浏览器')
       }

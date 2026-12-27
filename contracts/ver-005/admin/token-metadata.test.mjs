@@ -15,8 +15,8 @@ test('exact full IDs, same design, different contracts and token zero',()=>{
   assert.deepEqual(filterRows(rows,{query:'#0'}),[house,farm])
   assert.deepEqual(filterRows(rows,{query:higher.id}),[higher])
   assert.deepEqual(filterRows(rows,{query:'cab',design:'0',collection:'Houses'}),[house,higher])
-  assert.equal(exportPath(higher),'metadata/Houses/'+higher.id+'.json')
-  assert.equal(exportPath(house),'metadata/Houses/0.json')
+  assert.equal(exportPath(higher),'Houses/metadata/'+higher.id+'.json')
+  assert.equal(exportPath(house),'Houses/metadata/0.json')
   assert.equal(new Set([house,higher,farm].map(r=>draftKey(session,r))).size,3)
   assert.notEqual(draftKey(session,house),draftKey({...session,chainId:31337},house))
 })
@@ -24,7 +24,11 @@ test('ERC-1155 substitutes 64 lowercase hex digits only in a URI template',()=>{
   const file='0'.repeat(61)+'bb8.json'
   const path='https://example.org/{id}.json'
   assert.equal(resolveURI(seed,path),'https://example.org/'+file)
-  assert.equal(exportPath(seed),'metadata/Farm/'+file)
+  assert.equal(exportPath(seed),'Farm/metadata/3000.json')
+  const addresses={Genesis:'0x'+'AB'.repeat(20)}
+  const expected='nft/backups/84532/'+addresses.Genesis.toLowerCase()+'/Farm/metadata/3000.json'
+  assert.equal(exportPath(seed,{addresses,chainId:84532}),expected)
+  assert.notEqual(exportPath(seed,{addresses:{Genesis:'0x'+'ac'.repeat(20)},chainId:84532}),expected)
   assert.equal(resolveURI(house,path),path)
   assert.throws(()=>resolveURI(house,''))
 })
@@ -70,11 +74,11 @@ test('batch preserves original JSON, IDs and unresolved URIs without substitutin
 })
 
 const origin='https://meta.example'
-const portrait=origin+'/ver-005/nft/GenesisCharacters/images/looks/1b0b0206d4f6ff03.png'
+const portrait=origin+'/nft/GenesisCharacters/images/looks/1b0b0206d4f6ff03.png'
 const controller=new AbortController()
 function auditFixture() {
-  const image='https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png'
-  const base=origin+'/ver-005/nft/Houses/metadata/0.json'
+  const image='https://kkaqua.github.io/Blockshire/nft/Houses/images/0.png'
+  const base=origin+'/nft/Houses/metadata/0.json'
   const body=JSON.stringify({...doc,image}).replace(']}',',{"trait_type":"Huge","value":9007199254740993}]}')
   const hash='0x'+'ac'.repeat(32)
   const contract='0x'+'ab'.repeat(20)
@@ -116,7 +120,7 @@ test('read-only refresh reloads the public path and image then verifies both aga
   sample.body=sample.body.replace(sample.image,portrait)
   assert.equal((await auditToken(runner,house,options)).directory,false)
   assert.equal(calls.at(-1)[0],portrait)
-  assert.equal(trustedArt(origin+'/ver-005/nft/Wildlife/images/looks/15e11f4100000001.png',origin),true)
+  assert.equal(trustedArt(origin+'/nft/Wildlife/images/looks/15e11f4100000001.png',origin),true)
 })
 
 test('no false success on stale, wrong identity, differing high-precision traits, tampered JSON or image',async()=>{
@@ -137,7 +141,7 @@ test('no false success on stale, wrong identity, differing high-precision traits
     assert.ok(calls.every(([url])=>url.startsWith(origin+'/')||url===sample.image))
   }
   for(const url of [portrait+'?rev=1',portrait.replace('/looks/','/../'),portrait.replace('meta.','meta.bad.'),
-    'https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png#bad','javascript:1'])
+    'https://kkaqua.github.io/Blockshire/nft/Houses/images/0.png#bad','javascript:1'])
     assert.equal(trustedArt(url,origin),false)
 })
 
@@ -201,7 +205,9 @@ test('005 inline character audit checks full identity, direct chain bytes and de
 
 test('005 pets use the full individual ID for GitHub PNGs and never fetch a JSON mirror',async()=>{
   const row={...higher,collection:'Wildlife'}
-  const image='https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/'+row.id+'.png'
+  const image='https://kkaqua.github.io/Blockshire/nft/Wildlife/tokens/84532/0x'+'ab'.repeat(20)+'/images/'+row.id+'.png'
+  assert.equal(trustedArt(image),true)
+  assert.equal(trustedArt(image.replace('/84532/','/84532/../')),false)
   const uri=encodeDoc({...doc,image,token_id:row.id,attributes:[{trait_type:'Token ID',value:row.id}]})
   const {options,calls}=auditFixture()
   const s={...session,inlineOnly:true,auditBlock:async()=>({height:456,hash:'abc'}),

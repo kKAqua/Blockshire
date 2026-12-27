@@ -16,7 +16,30 @@ export function patchCatalogTools(root){
   const admin='contracts/ver-004/admin/',tool='tools/toolbox/'
   for(const name of ['catalog-codec.mjs','catalog-read.mjs','catalog-ui.mjs','catalog.css'])
     copyFileSync(join(root,tool,name),join(root,admin,name))
+  // Both the player and Dashboard resolve ../nft from the site root.
+  // Keep the admin's names and gameplay categories, use the shared art and
+  // static JSON. Values for this round are applied by metadata() at export.
+  const build=readFileSync(join(root,admin,'build.mjs'),'utf8')
+  function section(start,end){
+    const from=build.indexOf(start),to=build.indexOf(end,from)
+    if(from<0||to<=from)throw Error('Review catalog build before '+end)
+    return build.slice(from,to)
+  }
   edit(admin+'build.mjs',[
+    [section("const rows = json('admin/catalog.json')","import {shopItems}"),`function sharedDesign(collection,id) {
+  const path='nft/'+collection+'/metadata/'+id+'.json'
+  return {path,metadata:'../'+path,image:'../nft/'+collection+'/images/'+id+'.png'}
+}
+const rows = json('admin/catalog.json').map(([collection,id,category,name,zh])=>({
+  collection,id:String(id),category,name,zh,...sharedDesign(collection,id)
+}))
+`],
+    ["image:beverageAsset('items/6100.svg'),metadata:beverageAsset(beerPath),path:beerPath","...sharedDesign('Farm',6100)"],
+    [section('// Snapshot the candidate defaults','if (assetList) writeFileSync'),''],
+    ["import { initial, metadata } from './model.mjs'",""],
+    ["import { livestockSnapshot } from '../scripts/nft-catalog.mjs'",""],
+    [section('  if (animal !== undefined) {','  if (assetList) return artRoot'),''],
+    ['function material(path,animal)', 'function material(path)'],
     ["  'image-uri.mjs',","  'image-uri.mjs',\n  'catalog-codec.mjs','catalog-read.mjs','catalog-ui.mjs','catalog.css',"],
     ["  const entries=goods.filter(","  if(name==='DesignCatalog')return {abi:compiled.abi,codeHash:keccak256(compiled.deployedBytecode.object)}\n  const entries=goods.filter("],
     ["  furniture:merchandise('Furniture'),","  furniture:merchandise('Furniture'),\n  designCatalog:merchandise('DesignCatalog'),"]
@@ -64,7 +87,7 @@ export function patchCatalogTools(root){
     ["(x.key || races[x.race])","(x.key || raceLabel(x.race))"],
     ["    const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0 })",
       "    const definition=requiredEdition(catalogRows(),c,g,id,variant)\n        const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0, name:definition.name, zh:definition.name, raceLabel:c===0?raceLabel(variant):undefined })"]
-  ],"import {openCatalog} from './catalog-ui.mjs'\nimport {draftKey,editionKinds,kinds as designKinds,readDrafts,shareConfirmed,shopId,withGoods} from './catalog-codec.mjs'\nimport {confirmed,requiredEdition} from './catalog-read.mjs'\n")
+  ],"import {openCatalog} from './catalog-ui.mjs'\nimport {draftKey,designPaths,editionKinds,kinds as designKinds,readDrafts,shareConfirmed,shopId,withGoods} from './catalog-codec.mjs'\nimport {confirmed,requiredEdition} from './catalog-read.mjs'\n")
   edit(tool+'bridge.js',[
     ["  if(script.dataset.bar==='off')return",launchHook],
     ["  const shopId=key=>/^(?:[1-9]|1[01]|10[1-5]|1[012]\\d\\d)$/.test(key)&&Number(key)<=1255&&key!=='1000'",
@@ -151,6 +174,8 @@ function launchCatalog(){
       ['名称','—',name],['像素数据','—',(pixels.length-2)/2+' 字节']
     ]
     if(shopId(record))changes.push(['ERC-1155 商品编号','—',shopId(record)])
+    const paths=designPaths(record)
+    if(paths)changes.push(['素材库封面','—',paths.image],['款式模板','—',paths.metadata])
     editor('登记设计 · '+name,notice(esc(impact),true)+dl(changes.map(([a,,b])=>[a,esc(b)])),()=>{
       if(!current())throw Error('会话已变化，请重新核对设计')
       return formOp('DesignCatalog','register',[kind,id,base,name,pixels],'登记设计 · '+name,changes,{impact,warning:true})

@@ -172,7 +172,8 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         uint256 b = ctrl.mint(PET, 2, design, 1);
         require(a != b && wild.traits(a).typeId == wild.traits(b).typeId);
         string memory other = _checkId(address(wild), b, "ipfs://pets/");
-        string memory artRoot = "https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/";
+        string memory artRoot = string.concat("https://kkaqua.github.io/Blockshire/nft/Wildlife/tokens/",
+            Strings.toString(block.chainid), "/", Strings.toHexString(address(wild)), "/images/");
         require(_equal(_image(other), string.concat(artRoot, Strings.toString(b), ".png")));
         logsVm.recordLogs();
         wild.habitat().setEquipped(a, true);
@@ -192,12 +193,12 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
 
 contract StableMetadataTest is EconomyFixture, InteractionChecks {
     string private constant base = "https://metadata.example.org/farms/";
-    string private constant sibling = "https://kkaqua.github.io/Blockshire/ver-005/nft/Farms/images/4294967296.png";
+    string private constant sibling = "https://kkaqua.github.io/Blockshire/nft/Farms/overrides/4294967296.png";
 
     function _rejectDirectory(address collection) private {
         string memory previous = game.baseURI(collection);
         vm.expectRevert(Metadata.InvalidImage.selector);
-        game.setMetadataBaseURI(collection, "https://kkaqua.github.io/Blockshire/ver-005/nft/metadata/");
+        game.setMetadataBaseURI(collection, "https://kkaqua.github.io/Blockshire/nft/Items/metadata/");
         require(!game.metadataDirectory(collection) && _equal(previous, game.baseURI(collection)));
     }
 
@@ -271,7 +272,7 @@ contract StableMetadataTest is EconomyFixture, InteractionChecks {
         require(_equal(home.farmGoods().uri(3000), game.metadataURI(goods, 3000)));
         _label(_decode(home.farmGoods().uri(3000)), "Design ID", "3000");
         string memory beforeEdit = home.items().uri(7002);
-        string memory image = "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png";
+        string memory image = "https://kkaqua.github.io/Blockshire/nft/Items/overrides/7002.png";
         logsVm.recordLogs();
         game.setImageURI(tools, 7002, image);
         InteractionVm.Log[] memory events = logsVm.getRecordedLogs();

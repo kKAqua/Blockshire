@@ -14,7 +14,7 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
     // The wallet must receive JSON numbers, including the original lifetime after edits.
     function _checkChicken(uint256 born, uint256 fed, uint256 stage, uint256 ready, uint256 place) private view {
         string memory json = string.concat(
-            '{"name":"BlockShire Livestock #1","token_id":"1","description":"An individual animal in BlockShire.","image":"https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5000.png","attributes":[{"trait_type":"Token ID","value":"1"},',
+            '{"name":"BlockShire Livestock #1","token_id":"1","description":"An individual animal in BlockShire.","image":"https://kkaqua.github.io/Blockshire/nft/Farm/overrides/5000.png","attributes":[{"trait_type":"Token ID","value":"1"},',
             '{"trait_type":"Breed","value":0},',
             '{"trait_type":"Adopted at (tick)","value":', born.toString(), '},',
             '{"trait_type":"Maximum Lifespan (ticks)","value":6048000},',
@@ -48,12 +48,12 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
 
     function testMetadataTracksMealsAndAgeAcrossApprovedTransferUntilRetirement() public {
         _prepareFarm(1);
-        game.setImageURI(address(items), 5000, "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5000.png");
+        game.setImageURI(address(items), 5000, "https://kkaqua.github.io/Blockshire/nft/Farm/overrides/5000.png");
         _ticks(11);
         uint256 born = home.gameTick();
         _adopt(0, LIFE);
         vm.expectRevert();
-        game.setMetadataBaseURI(address(livestock), "https://kkaqua.github.io/Blockshire/ver-005/nft/Livestock/metadata/");
+        game.setMetadataBaseURI(address(livestock), "https://kkaqua.github.io/Blockshire/nft/Livestock/metadata/");
         _checkChicken(born, born, 0, 0, 1);
 
         policy.setMaxLifespan(5000, 1200, 0);

@@ -136,7 +136,7 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, ",", _attribute("Race", home.raceName(uint8(t.variant))));
         }
         if (t.category == Traits.Category.Pet) {
-            attrs = string.concat(attrs, IPetBoost(home.wildlife().habitat()).tokenAttributes(id));
+            attrs = string.concat(attrs, IPetBoost(IWildlife(collection).habitat()).tokenAttributes(id));
         }
         if (t.climate != 0) {
             string memory climate = StudioArt.label("None|Plains|Coast|Highlands|", hex"00050c121c", t.climate);
@@ -151,7 +151,7 @@ contract GameEngine is IGameEngine {
                 address(home.animalAppraisal()), id));
         }
         attrs = string.concat(attrs, _effectAttributes(t), resources);
-        if (t.category == Traits.Category.Pet && bytes(art).length == 0) art = StudioArt.pet(id);
+        if (t.category == Traits.Category.Pet && bytes(art).length == 0) art = support.petImage(collection,id);
         return support.estates().inlineJSON(home, id, category, art, attrs,
             t.category, t.generation, t.typeId, collection);
     }

@@ -28,7 +28,7 @@
 
 1. **核对地址。** 从已核验的本轮房屋合约取得 `furniture()`。家具和服装合约的 `catalog()` 必须相同，目录的 `game()` 必须等于本轮 Genesis。属性注册表通过本轮已绑定的 `WishingPool.designBase()` 读取新骨架和 Farm 款式模板，这是一项只读查询，不触发许愿。用 `count(kind)`、`idAt(kind,index)` 和 `item(kind,id)` 逐项读取，编号可不连续。首发服饰、发型和瞳色已经在表内，空的增量数据表示直接使用基础图层。
 2. **制作草稿。** 在 NFT Studio 或 Editor 打开「设计目录」。同源工具的草稿保存在本机，可导出 JSON 跨设备导入。画布为 32 × 42，单层最多 16 组换色、512 处像素修改和 16 种新增颜色。使用透明底可直接绘制新轮廓。静态封面导出为 1024 × 1024 PNG。核对侧身头像、正背面、动作、遮挡和商品封面。角色款式本身引用骨架，骨架的像素单独登记。
-3. **准备静态文件。** 衣服、头饰和家具的独立商品图使用 `ver-005/nft/images/{Apparel|Furniture}/{商品编号}.png`。房屋、农场地产使用 `Houses`、`Farms` 目录和款式号。其他物品使用 `Farm`、`Items` 目录和类型号。编号使用十进制。导出后须将 PNG 放入对应 Pages 路径，核对能加载后再开售。角色的链上 SVG 无需此文件。宠物仍按完整个体号生成，后续设计在原物种和个体配色上应用已登记的像素。
+3. **准备静态文件。** 衣服、头饰和家具的独立商品图使用 `nft/{Apparel|Furniture}/images/{商品编号}.png`。房屋、农场地产使用 `Houses`、`Farms` 目录和款式号。其他物品使用 `Farm`、`Items` 目录和类型号。编号使用十进制。把定稿图和设计模板放入[统一设计库](../../nft/README.md)，模板使用 `nft/<合集>/metadata/<十进制编号>.json`。发布并确认文件可用后再开售。角色的链上 SVG 无需此文件。宠物仍按完整个体号生成，后续设计在原物种和个体配色上应用已登记的像素。
 4. **登记和发行。** Dashboard 打开「设计目录」，本轮所有者核对后调用 `register(kind,id,base,name,pixels)`。名称限 1–48 个可打印 ASCII 字符，不能有首尾空格、双引号、反斜杠或尖括号。核对交易回执、`Registered` 和读回的全部字段。编号不可重用或改写。登记只增加定义，不增发、改造旧角色或自动上架。服装、头饰、家具沿用商店配置与管理员发放。角色、房屋、农场、宠物及 Items 要先登记设计，再在 NFT 管理里按原有世代、数量与发行流程启用。核对原生注册返回的编号、物种、种族或气候。直接调用原生接口时也应保持一致。
 5. **验收老角色。** 记录角色编号、合约地址和 `Apparel.revision`。登记不应改变它们。取得新款，衣柜保存后核对 `look`、`worn`、`MetadataUpdate`、解码后的 `tokenURI` 和交付清单。旧款恢复可用。核对锁定期间保存回滚、过户带走已穿物品。参考[服饰测试](../../contracts/ver-005/test/assets/ExtendedWear.t.sol)和[其他集合测试](../../contracts/ver-005/test/assets/DesignEditions.t.sol)。
 
@@ -47,13 +47,13 @@
 
 对 ERC-721 调用 `tokenURI(完整编号)`，对 ERC-1155 调用 `uri(类型编号)`。所有集合的返回值都以 `data:application/json;base64,` 开头。把逗号后的 Base64 还原为 UTF-8 JSON 后，既可查看属性，也可取得 `image`。角色的 `image` 是 `data:image/svg+xml;base64,` 加完整 SVG 的 Base64，其他已配置图片的资产使用本项目 GitHub Pages 下的 HTTPS PNG 地址。读取时不经过专用 JSON 服务。角色与农场的解码示例见[白皮书](../MECHANICS.zh-CN.md#v005-metadata)。
 
-下表中的常规 PNG 目录位于 `https://kkaqua.github.io/Blockshire/ver-004/nft/images/`。005 复用这些已发布图片，不改写 004 资产。季节、地块、室内布局和钱包地址不参与静态封面选择。后续世代需核实各自素材，不按编号猜测封面。
+首发和追加款的常规 PNG 目录统一为 `https://kkaqua.github.io/Blockshire/nft/<合集>/images/`。原 004 网址保持兼容。季节、地块、室内布局和钱包地址不参与静态封面选择。后续世代需核实各自素材，不按编号猜测封面。
 
 | 集合 | 图片或目录 | 读取规则 |
 | --- | --- | --- |
 | 角色 | 内嵌 SVG | 13 个创世骨架 0–12，按当前造型合成 |
 | 房屋、农场地产 | `Houses`、`Farms` | 款式 0–2。不同序号可使用同一张图 |
-| 宠物 | `https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/{完整十进制 token ID}.png` | 每只宠物一张图，按物种、毛色和闪光变异绘制 |
+| 宠物 | `https://kkaqua.github.io/Blockshire/nft/Wildlife/tokens/84532/<Wildlife合约小写地址>/images/{完整十进制 token ID}.png` | 每只宠物一张图，按物种、毛色和闪光变异绘制 |
 | 农牧物品 | `Farm` | 3000–3015、4000–4015、5000–5010、6000–6010、6100 |
 | 工具、肥料与饲料 | `Items` | 7000–7006 |
 | 活体动物 | `Farm` | 5000 加品种序号，继承对应领养券图片。11 种动物分别按完整个体编号读取状态 |
@@ -66,7 +66,7 @@
 
 1. 核实新轮次、网络和地址后，再在默认分支 `master` 单独启用模板，目标为 `.github/workflows/ver-005-pet-images.yml`。设置仓库变量 `BS005_GENESIS`、`BS005_WILDLIFE`、`BS005_HABITAT`。保持 `BS005_PET_IMAGES` 未设置，先手动以 `dry_run=true` 核对结果。只需仓库自动提供的工作流令牌，无需玩家或管理员私钥。
 2. 核对通过后将 `BS005_PET_IMAGES` 设为 `enabled` 开放写入。模板计划每 10 分钟运行一次，每批最多 64 个编号，兼顾最新铸造、漏图和轮换检查。手动指定起始编号可核查或修补连续 64 个编号。计划频率不保证图片在 10 分钟内上线。
-3. 任务在同一个 Base Sepolia 最终确认区块核验合约关系、持有状态、物种及个体记录、链上 JSON 和图片路径，最后复核区块哈希。只把变更的 PNG 提交到 `gh-pages` 的 `ver-005/nft/Wildlife/images/`，再请求 Pages 构建。工作流需要 `contents: write` 和 `pages: write`。不要在工作流、网页或聊天中提交钱包私钥或个人访问令牌。
+3. 任务在同一个 Base Sepolia 最终确认区块核验合约关系、持有状态、物种及个体记录、链上 JSON 和图片路径，最后复核区块哈希。只把变更的 PNG 提交到 `gh-pages` 的 `nft/Wildlife/tokens/84532/<Wildlife合约小写地址>/images/`，再请求 Pages 构建。工作流需要 `contents: write` 和 `pages: write`。不要在工作流、网页或聊天中提交钱包私钥或个人访问令牌。
 4. 物种 1–15 按 Studio 原画、个体 RGB 毛色和 Shimmer 标记绘制。后续世代复用已知物种的原画。新物种需管理员准备并指定本项目 PNG，不能用别的物种代替。任务尊重明确覆盖的图址并跳过已销毁的编号。天赋变化、装配和转让无需重绘。外部平台缓存可能在 Pages 已发布后仍保留旧图。
 
 ## 九个集合的 GitHub 备份
@@ -75,7 +75,7 @@
 
 1. **先核对轮次。** 在默认分支 `master` 将模板配置为 `.github/workflows/ver-005-nft-backup.yml`。设置 `BS005_GENESIS`、`BS005_WILDLIFE`、`BS005_HABITAT` 和十进制 `BS005_DEPLOY_BLOCK`。起始块用本轮 Genesis 部署区块，不能从之后的区块开始，否则会漏掉铸造记录。
 2. **先试运行再写入。** 保持 `BS005_NFT_BACKUP` 未设置，手动运行 `dry_run=true`。核对链 ID 84532、合约关联、扫描范围和缺图清单。通过后设置 `BS005_NFT_BACKUP=enabled`，由工作流令牌向 `gh-pages` 写入。每 30 分钟计划运行一次，分批扫描变更并轮查已有记录。每批以同一 `finalized` 区块读取元数据并复核区块哈希。索引中的 `through` 是日志扫描进度，每项文件的实际快照区块另记。一次运行不保证覆盖所有资产或每次中间变化。
-3. **定位文件。** 轮次根目录为 `ver-005/nft/backups/84532/<Genesis合约小写地址>/`。根目录下的 `index.json` 映射集合名、合约地址、区块、状态及文件 SHA-256。每个集合按完整十进制编号保存 `<collection>/metadata/<ID>.json` 和 `<collection>/images/<ID>.png`。JSON 使用链上解码原文，不改写 `image`。角色另存 `GenesisCharacters/images/<ID>.svg` 原图并生成 1024 × 1024 PNG。其他 PNG 从同一份 `gh-pages` 工作副本校验后直接复制。
+3. **定位文件。** 轮次根目录为 `nft/backups/84532/<Genesis合约小写地址>/`。根目录下的 `index.json` 映射集合名、合约地址、区块、状态及文件 SHA-256。每个集合按完整十进制编号保存 `<collection>/metadata/<ID>.json` 和 `<collection>/images/<ID>.png`。JSON 使用链上解码原文，不改写 `image`。角色另存 `GenesisCharacters/images/<ID>.svg` 原图并生成 1024 × 1024 PNG。其他 PNG 从同一份 `gh-pages` 工作副本校验后直接复制。
 4. **核对覆盖范围。** ERC-721 跟踪 `GenesisCharacters`、`Houses`、`Farms`、`Wildlife`、`Livestock` 的实际个体。ERC-1155 从 142 种首发类型开始（Farm 55、Items 7、Apparel 16、Furniture 64），另按链上目录增量核对后续类型和 Items 原生登记。目录定义保存到 `catalog/<kind>/<id>.json`，包括没有独立代币的发型、瞳色和骨架。备份不向正式目录写入定义。
 5. **识别缺口与恢复。** `queued` 表示待处理，`complete` 表示已取得配套文件。缺图时记为 `waiting`，已有完整副本就保留上一套 JSON 与图片，没有完整副本时先保存 JSON。后续轮查可补图。确认销毁后标记 `burned`，留存已有文件供追溯。找回历史版本时，从 `gh-pages` 的同一提交取回索引、JSON 和对应图片，逐项核对 SHA-256、集合地址、编号和快照区块。确认当前链上图址仍适用后，才可另行恢复静态原图。角色图可从链上重新生成。历史文件不会使 NFT 复活、修改所有权或自动回滚合约。
 

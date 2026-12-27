@@ -218,7 +218,12 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     const id = decimal(value)
     const key = collection + ':' + id
     check(!index.has(key), '重复的 Token ID · ' + key)
-    index.set(key, Object.freeze({collection, id, standard, ...info}))
+    const n=info.source?.g
+    const templateId=n>1&&['GenesisCharacters','Wildlife'].includes(collection)?
+      String((BigInt(n)<<32n)|BigInt(info.design)):info.design
+    const prefix='https://kkaqua.github.io/Blockshire/nft/'+collection+'/'
+    const links=templateId==null?{}:{template:prefix+'metadata/'+templateId+'.json',art:prefix+'images/'+templateId+'.png'}
+    index.set(key, Object.freeze({collection, id, standard, ...info,...links}))
   }
   // The brewery lists #6100 in custody separately from the sale presets.
   const inventory = state.beerStock && !state.rows.some(r=>r.collection==='Farm' && String(r.id)==='6100')
@@ -238,6 +243,16 @@ export async function openSession({live, state, data, releaseTag, signal}) {
   for (const {id, collection, name} of data?.wardrobe?.goods ?? []) {
     if (shops.includes(collection) && readers.has(collection))
       add(collection, id, 'ERC-1155', {design:decimal(id), name})
+  }
+
+  // Add registered ERC-1155 types after the base inventory. New Items may
+  // already be present in a generation snapshot, so keep their native rows.
+  for(const {kind,id,name} of state.designCatalog??[]) {
+    const collection=({1:'Apparel',2:'Apparel',5:'Furniture',10:'Farm',11:'Items',12:'Farm'})[kind]
+    if(!collection||!readers.has(collection))continue
+    const design=decimal(BigInt(id)+(kind===5?1000n:kind===2?100n:0n))
+    if(!index.has(collection+':'+design))
+      add(collection,design,'ERC-1155',{design,name})
   }
 
   // The custody table only covers vaults. liveCount is a high-water mark,

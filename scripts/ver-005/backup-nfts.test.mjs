@@ -78,6 +78,31 @@ test('archive original JSON and two character files, overwrite just changed asse
   assert.equal(second.index.records['Wildlife/'+large].status,'complete')
 })
 
+test('a shared design has a single public PNG and independent recovery copies for each deployment',async t=>{
+  const {site,chain,plan,file}=await setup(t)
+  chain.definitions[4].push({kind:5,id:'65',base:1,name:'New Bed',pixels:'0x'})
+  const shared='nft/Furniture/images/1065.png'
+  const read=chain.read.bind(chain)
+  await mkdir(join(site,'nft/Furniture/images'),{recursive:true})
+  await writeFile(join(site,shared),png)
+  chain.read=async (name,id)=>name==='Furniture'&&id==='1065'?uri(name,id,website+shared):read(name,id)
+  const first=await plan()
+  await writeBackup(site,first)
+  assert.equal(root,'nft/backups/84532')
+  const copy='Furniture/images/1065.png'
+  const metadata='Furniture/metadata/1065.json'
+  assert.equal(JSON.parse(await readFile(file(metadata))).image,website+shared)
+  assert.deepEqual(await readFile(file(copy)),png)
+  chain.genesis=address(99)
+  const second=await plan()
+  assert([...second.changes.keys()].every(path=>path.startsWith(root+'/'+chain.genesis+'/')))
+  await writeBackup(site,second)
+  assert.deepEqual(await readFile(join(site,root,chain.genesis,copy)),png)
+  await assert.rejects(writeBackup(site,{...second,index:first.index}),/Outside backup directory/)
+  assert.deepEqual(await readFile(file(copy)),png)
+  assert.deepEqual(await readFile(join(site,shared)),png)
+})
+
 test('preserve a matched pair if its image disappears, keep the last copy for a burn, repair corrupt files',async t=>{
   const {site,chain,plan,file}=await setup(t)
   await writeBackup(site,await plan())
@@ -98,7 +123,7 @@ test('preserve a matched pair if its image disappears, keep the last copy for a 
 test('no write for a stale final block, unsafe path, link, wrong collection identity or malformed response',async t=>{
   const {site,chain,plan}=await setup(t)
   const read=chain.read.bind(chain)
-  for(const image of ['https://example.com/nft.png',website+'../file.png',website+'cover.png?a',website+relative+'Farms/images/1.png']) {
+  for(const image of ['https://example.com/nft.png',website+'../file.png',website+'cover.png?a',website+relative+'Farms/images/1.png',website+'ver-005/'+relative+'Farms/images/1.png']) {
     chain.read=async (n,id)=>n==='Farms'?uri(n,id,image):read(n,id)
     await assert.rejects(plan,/image/i)
   }
@@ -110,7 +135,7 @@ test('no write for a stale final block, unsafe path, link, wrong collection iden
   await symlink(join(site,'cover.png'),join(site,'pet.png'))
   await assert.rejects(plan,/Unsafe file/)
   await mkdir(join(site,'unsafe'))
-  await symlink(join(site,'unsafe'),join(site,'ver-005'))
+  await symlink(join(site,'unsafe'),join(site,'nft'))
   await assert.rejects(plan,/Unsafe directory/)
   assert.throws(()=>decodeRecord('Farm','3000',uri('Farm','3001',website+'cover.png')),/Wrong ID/)
   assert.throws(()=>decodeRecord('Houses','0',uri('Houses',large,website+'cover.png')),/Wrong ID/)
@@ -164,7 +189,7 @@ test('catalog backup discovers sparse types, composite IDs, rig recipes and late
   add(11,7032,7000)
   add(12,8289,5000)
   add(13,13,0)
-  const dir=join(site,'ver-005/nft/images/Houses')
+  const dir=join(site,'nft/Houses/images')
   await mkdir(dir,{recursive:true})
   await writeFile(join(dir,'19.png'),png)
   const first=await plan()

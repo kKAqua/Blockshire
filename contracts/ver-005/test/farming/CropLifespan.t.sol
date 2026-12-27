@@ -78,7 +78,7 @@ contract LegacyCropLifespanTest is FarmScenario {
         bytes memory header = abi.encodePacked(
             '{"name":"BlockShire ', kind, ' #', id.toString(),
             '","description":"BlockShire ', kind, ' from generation 1.",',
-            '"image":"https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/', id.toString(), '.png","attributes":[',
+            '"image":"https://kkaqua.github.io/Blockshire/nft/Farm/images/', id.toString(), '.png","attributes":[',
             '{"trait_type":"Generation","value":"Genesis"},{"trait_type":"Generation ID","value":1},',
             '{"trait_type":"Design ID","value":"', id.toString(), '"},',
             '{"trait_type":"Category","value":"', kind, '"},',

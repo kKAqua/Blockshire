@@ -116,7 +116,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
         const help=batch?(session.inlineOnly?'可删除不修改的条目。仅修改 image 覆盖值，留空恢复合约自动选图。游戏属性由相应的链上操作更新。':'可删除不修改的条目。metadata 是原路径文件，只有 image 的条目为合约图片设置。'):
           first.file?'原路径 · '+first.record.jsonURL:'仅设置此编号的链上图片覆盖值。留空恢复合约自动选图。'
         $('#sync-fields').innerHTML='<p>'+e(help)+'</p>'+
-          '<p class="tm-note">'+(session.inlineOnly?'请使用 https://kkaqua.github.io/Blockshire/ 下的 PNG。':'外部文件 '+files+' 份 · ')+
+          '<p class="tm-note">'+(session.inlineOnly?'建议使用 https://kkaqua.github.io/Blockshire/nft/ 下的合集图片。':'外部文件 '+files+' 份 · ')+
           '链上图片 '+(sources.length-files)+' 条'+
           (rows.length!==sources.length?' · 已排除 '+(rows.length-sources.length)+' 条只读记录':'')+
           '。游戏数值由合约决定，修改图片不会改变结算。'+

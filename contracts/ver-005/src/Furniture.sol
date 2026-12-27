@@ -272,7 +272,7 @@ contract Furniture is SaleBundle {
         if (bytes(label).length != 0) {
             attrs = string.concat(attrs, ',{"trait_type":"Studio Design","value":"', label, '"}');
             if (bytes(art).length == 0 && kind != 6 && kind != 9) {
-                art = StudioArt.extension(kind == 7 ? "Houses" : kind == 8 ? "Farms" : kind == 11 ? "Items" : "Farm", design);
+                art = StudioArt.cover(kind == 7 ? "Houses" : kind == 8 ? "Farms" : kind == 11 ? "Items" : "Farm", design);
             }
         }
         return (art,attrs);
@@ -306,13 +306,10 @@ contract Furniture is SaleBundle {
 
     function metadataJSON(uint256 item) public view returns (string memory) {
         if (item <= 1000 || item > 1255) revert InvalidPlacement();
-        // Keep the original path for the reserved, not-yet-finalized designs.
-        string memory art = item <= 1064 ? StudioArt.cover("Furniture", item)
-            : string.concat("https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/", Strings.toString(item), ".png");
+        string memory art = StudioArt.cover("Furniture", item);
         string memory label;
         if (item > 1064 && catalog.exists(5,item-1000)) {
             label = string.concat(catalog.nameOf(5,item-1000)," ");
-            art = StudioArt.extension("Furniture", item);
         }
         bytes memory json = abi.encodePacked('{"name":"BlockShire Furniture ', label, '#', Strings.toString(item),
             '","image":"', art,

@@ -115,6 +115,8 @@ export function characterCard(row,token){
     ['item.id%100','item.id>100?item.id-100:item.id'],
   ])
   change('furniture','onDesigns,registered,baseSlot',[
+    ["const url=new URL('./furniture-items/'+name+'.png',import.meta.url)",
+     "if(typeof name==='number'&&!import.meta.url.startsWith('file:'))return new URL('../../nft/Furniture/images/'+name+'.png',import.meta.url).href\n  const url=new URL('./furniture-items/'+name+'.png',import.meta.url)"],
     ['export const stock=id=>FURNITURE[id-1]',`onDesigns(()=>{
   FURNITURE.splice(64,FURNITURE.length,...registered(5).map(({id,base,name,angles})=>{
     const template=FURNITURE[base-1]
@@ -170,7 +172,7 @@ export const stock=id=>FURNITURE.find(row=>row.id===Number(id))`],
     ((card.kind===1||card.kind===2)&&getDesign(card.kind+6,id)?
       Number((await c.Homestead.propertyInfo(card.kind,id,at))[1]):1)`],
   ])
-  change('market','characterDesign,getDesign,baseSlot',[
+  change('market','characterDesign,getDesign,baseSlot,petURL',[
     ["import {characterTransfer}", "import {characterCard} from './wardrobe-art.mjs'\nimport {readLook} from './wardrobe-wallet.mjs'\nimport {characterTransfer}"],
     [`  const row = (unique(key) && !traits) || (traits && traits.generation !== 1n) ? null :
     ctx.rows.find(r => r.collection === key && String(r.id) === String(design))`,
@@ -178,16 +180,15 @@ export const stock=id=>FURNITURE.find(row=>row.id===Number(id))`],
     ['function item(ctx,key,id,traits) {',`function listingRow(ctx,key,id,design,traits){
   const generation=traits?.generation
   const find=slot=>ctx.rows.find(r=>r.collection===key&&String(r.id)===String(slot))
+  if(key==='Wildlife'&&generation){
+    const entry=generation===1n?find(design):getDesign(9,(BigInt(generation)<<32n)|BigInt(design))
+    return {name:entry?.name,image:petURL(ctx.a.Wildlife,id)??entry?.image}
+  }
   if(!generation||generation===1n)return find(design)
   if(key==='GenesisCharacters'){
     const entry=characterDesign({generation,design})
     if(!entry)return
     return {name:entry.name}
-  }
-  if(key==='Wildlife'){
-    const entry=getDesign(9,(BigInt(generation)<<32n)|BigInt(design))
-    if(!entry)return
-    return {name:entry.name,image:'/Blockshire/ver-005/nft/Wildlife/images/'+id+'.png'}
   }
   return find(design)
 }

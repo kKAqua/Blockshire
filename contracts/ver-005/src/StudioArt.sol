@@ -17,19 +17,24 @@ library StudioArt {
         unchecked { return string(Bytes.slice(bytes(table), start, end - 1)); }
     }
 
+    // The public design number, including its item offset, is shared by every edition.
     function cover(string memory folder, uint256 design) internal pure returns (string memory) {
-        return string.concat("https://kkaqua.github.io/Blockshire/ver-004/nft/images/",
-            folder, "/", Strings.toString(design), ".png");
+        return string.concat("https://kkaqua.github.io/Blockshire/nft/",
+            folder, "/images/", Strings.toString(design), ".png");
     }
 
-    function extension(string memory folder, uint256 design) internal pure returns (string memory) {
-        return string.concat("https://kkaqua.github.io/Blockshire/ver-005/nft/images/",
-            folder, "/", Strings.toString(design), ".png");
-    }
-
-    function pet(uint256 id) internal pure returns (string memory) {
-        return string.concat("https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/",
-            Strings.toString(id), ".png");
+    // Wildlife token numbers may repeat across contracts and chains. Use a
+    // fixed-width lowercase address, preserving all 20 bytes and leading zeroes.
+    function pet(address collection, uint256 id) internal view returns (string memory) {
+        bytes memory digits = new bytes(40);
+        uint160 value = uint160(collection);
+        unchecked {
+            for (uint256 i = 40; i != 0; value >>= 4) {
+                digits[--i] = bytes16("0123456789abcdef")[value & 15];
+            }
+        }
+        return string.concat("https://kkaqua.github.io/Blockshire/nft/Wildlife/tokens/",
+            Strings.toString(block.chainid), "/0x", string(digits), "/images/", Strings.toString(id), ".png");
     }
 
     function genesis(Traits.Category group, uint256 design) internal pure returns (string memory) {
@@ -55,9 +60,10 @@ library StudioArt {
             file = Strings.toString(id);
         } else {
             bytes memory digits = new bytes(64);
-            for (uint256 i = 64; i != 0;) {
-                digits[--i] = bytes16("0123456789abcdef")[id & 15];
-                id >>= 4;
+            unchecked {
+                for (uint256 i = 64; i != 0; id >>= 4) {
+                    digits[--i] = bytes16("0123456789abcdef")[id & 15];
+                }
             }
             file = string(digits);
         }

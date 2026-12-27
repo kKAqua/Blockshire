@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GENESIS" =~ ^0x[0-9a-fA-F]{40}$ ]]
-          dir="ver-005/nft/backups/84532/${GENESIS,,}"
+          dir="nft/backups/84532/${GENESIS,,}"
           git add -f -- "$dir"
           git diff --cached --quiet && exit 0
           while IFS= read -r -d '' file; do

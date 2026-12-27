@@ -7,8 +7,11 @@ import {join} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {renderPet} from '../../contracts/ver-005/admin/service/pet-portrait.mjs'
 
-export const folder = 'ver-005/nft/Wildlife/images'
-const prefix = 'https://kkaqua.github.io/Blockshire/' + folder + '/'
+// The same token number can belong to distinct pets on different contracts.
+export function petFolder(wildlife) {
+  return 'nft/Wildlife/tokens/84532/' + address(wildlife) + '/images'
+}
+const pages = 'https://kkaqua.github.io/Blockshire/'
 const inline = 'data:application/json;base64,'
 const maxId = (1n << 256n) - 1n
 const valid = (ok, message) => { if (!ok) throw Error(message) }
@@ -128,7 +131,7 @@ async function portrait(round,id) {
   valid(inline + bytes.toString('base64') === uri, 'Invalid metadata encoding')
   const doc = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
   valid(doc.token_id === String(id), 'Unexpected token ID')
-  if (doc.image !== prefix + id + '.png') {
+  if (doc.image !== pages + petFolder(wildlife) + '/' + id + '.png') {
     const override = await call(genesis,'imageURI',wildlife,id)
     valid(Boolean(override) && override === doc.image, 'Unexpected image path')
     return // respect explicit administrator overrides
@@ -157,7 +160,8 @@ async function info(path) {
   try { return await lstat(path) }
   catch (e) { if (e.code !== 'ENOENT') throw e }
 }
-async function imageDirectory(site,create) {
+async function imageDirectory(site,wildlife,create) {
+  const folder = petFolder(wildlife)
   let dir = site
   const root = await info(dir)
   if (!root && !create) return
@@ -174,7 +178,7 @@ async function imageDirectory(site,create) {
 
 export async function planImages(client,env,site) {
   const round = await verifiedRound(client,env)
-  const dir = await imageDirectory(site,false)
+  const dir = await imageDirectory(site,round.wildlife,false)
   const existing = new Set(dir ? await readdir(dir) : [])
   const ids = batch(round.issued,existing,BigInt(round.header.number),env.BS005_PET_START)
   const changes = new Map()
@@ -191,12 +195,12 @@ export async function planImages(client,env,site) {
   }
   const check = await client.rpc('eth_getBlockByNumber',[round.header.number,false])
   valid(check?.hash === round.header.hash && check.number === round.header.number, 'Finalized block changed')
-  return {header:round.header,issued:round.issued,examined:ids.length,changes}
+  return {wildlife:round.wildlife,header:round.header,issued:round.issued,examined:ids.length,changes}
 }
 
-export async function stageImages(site,changes) {
+export async function stageImages(site,{wildlife,changes}) {
   if (!changes.size) return
-  const dir = await imageDirectory(site,true)
+  const dir = await imageDirectory(site,wildlife,true)
   for (const [id,png] of changes) {
     valid(typeof id === 'bigint' && id > 0n && id <= maxId && Buffer.isBuffer(png)
       && png.toString('hex',0,8) === '89504e470d0a1a0a', 'Invalid PNG or token ID')
@@ -213,7 +217,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const {Interface} = createRequire(new URL('../../contracts/ver-004/package.json',import.meta.url))('ethers')
   const site = fileURLToPath(new URL('../../.site',import.meta.url))
   const result = await planImages(baseClient(Interface),process.env,site)
-  if (stage) await stageImages(site,result.changes)
+  if (stage) await stageImages(site,result)
   console.log(stage ? 'Staged' : 'Dry run', 'block',result.header.number,result.header.hash,
     'issued',String(result.issued),'checked',result.examined,'changed IDs',[...result.changes.keys()].join(',') || 'none')
 }

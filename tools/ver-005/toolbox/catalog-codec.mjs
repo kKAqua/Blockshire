@@ -21,6 +21,16 @@ export const kinds=[null,
 ]
 export const packed=kind=>kind===6||kind===9
 export const shopId=({kind,id})=>kind===1?Number(id):kind===2?Number(id)+100:kind===5?Number(id)+1000:null
+// The registration recipe, a static design template and a token snapshot
+// serve separate purposes. Hair, iris and rig layers have no standalone NFT.
+const collections={1:'Apparel',2:'Apparel',5:'Furniture',6:'GenesisCharacters',
+  7:'Houses',8:'Farms',9:'Wildlife',10:'Farm',11:'Items',12:'Farm'}
+export function designPaths({kind,id}){
+  const collection=collections[kind]
+  if(!collection)return
+  const base='nft/'+collection+'/',file=shopId({kind,id})??id
+  return {image:base+'images/'+file+'.png',metadata:base+'metadata/'+file+'.json'}
+}
 export const keyOf=row=>row.kind+'/'+row.id
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const decimal=value=>/^(?:0|[1-9][0-9]{0,19})$/.test(String(value))

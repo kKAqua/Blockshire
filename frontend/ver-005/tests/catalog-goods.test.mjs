@@ -16,6 +16,8 @@ test('Farm and Items retain separate holdings for equal type numbers',async()=>{
   installDesigns(designs)
   const rows=styleRows([])
   assert.equal(rows.length,3)
+  const library=new URL('../../nft/',import.meta.url).href
+  assert.deepEqual(rows.map(row=>row.image),['Farm/images/8000.png','Items/images/8000.png','Farm/images/8001.png'].map(file=>library+file))
   assert.equal(styleRows(rows).length,3)
   const at={blockTag:37}
   function token(units){

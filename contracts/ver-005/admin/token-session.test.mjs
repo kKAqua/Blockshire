@@ -77,6 +77,24 @@ function fixture() {
   return {live, state, data, releaseTag, calls}
 }
 
+test('registered styles and original types share one library without colliding with token IDs',async()=>{
+  const inputs=fixture()
+  inputs.state.designCatalog=[
+    {kind:1,id:'12',name:'Coat'},{kind:2,id:'6',name:'Ribbon'},{kind:5,id:'65',name:'Lamp'},
+    {kind:10,id:'8000',name:'Beans'},{kind:11,id:'8000',name:'Axe'},{kind:12,id:'8001',name:'Sheep'}]
+  const {rows}=await openSession(inputs)
+  for(const [collection,id] of [['Apparel',1],['Apparel',12],['Apparel',106],['Furniture',1001],['Furniture',1065],
+    ['Farm',8000],['Items',8000],['Farm',8001]]){
+    const matching=rows.filter(r=>r.collection===collection&&r.id===String(id))
+    assert.equal(matching.length,1)
+    const base='https://kkaqua.github.io/Blockshire/nft/'+collection+'/'
+    assert.equal(matching[0].template,base+'metadata/'+id+'.json')
+    assert.equal(matching[0].art,base+'images/'+id+'.png')
+  }
+  assert.equal(rows[2].template,rows[1].template)
+  assert.notEqual(rows[2].id,rows[1].id)
+})
+
 test('indexes issued ERC-721 IDs and all ERC-1155 designs without conflating collections', async () => {
   const inputs = fixture()
   const session = await openSession(inputs)
@@ -285,7 +303,7 @@ async function writer() {
   return {mock, session, sent, simulated, images, bases, stable, log, base, image, a}
 }
 
-const projectImage='https://kkaqua.github.io/Blockshire/ver-005/nft/Houses/images/'+packed+'.png'
+const projectImage='https://kkaqua.github.io/Blockshire/nft/Houses/images/'+packed+'.png'
 test('005 atomic mode verifies independent external_url and image, full IDs and ERC-1155 padding', async () => {
   const {mock, session, sent, simulated, images, bases, base, image, a} = await writer()
   image.next=projectImage
@@ -313,7 +331,7 @@ test('005 sequential mode stops on a stale URI and preserves confirmed results',
   const {mock, session, sent, base, image, images, a} = await writer()
   image.next=projectImage
   const prepared = await session.prepareBatch([base, image,
-    {row:session.rows[3], kind:'image', prior:'', next:'https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/3.png'}], mock)
+    {row:session.rows[3], kind:'image', prior:'', next:'https://kkaqua.github.io/Blockshire/nft/Wildlife/images/3.png'}], mock)
   assert.equal(prepared.mode, 'sequential')
   const {results} = await prepared.send(({status}) => {
     if (status === 'confirmed') images.set(a.Houses + ':' + packed, 'ipfs://changed')
@@ -383,7 +401,7 @@ test('historical fixed URI inspection still reads directly from the same block',
 test('005 rejects all fixed JSON directories and character overrides before wallet calls',async()=>{
   const {mock,session,image,log}=await writer()
   for(const row of session.rows) {
-    const next='https://meta.example/ver-005/nft/'+row.collection+'/metadata/'
+    const next='https://meta.example/nft/'+row.collection+'/metadata/'
     await assert.rejects(session.prepareBatch([{row,kind:'directory',prior:'',next}],mock),/外部 JSON/)
     if(['Apparel','Furniture','Livestock','GenesisCharacters'].includes(row.collection))
       await assert.rejects(session.prepareBatch([{...image,row,prior:'',next:projectImage}],mock),/角色图片|不开放/)

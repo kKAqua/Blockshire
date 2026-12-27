@@ -65,14 +65,16 @@ jobs:
         working-directory: .site
         env:
           GH_TOKEN: ${{ github.token }}
+          WILDLIFE: ${{ vars.BS005_WILDLIFE }}
         run: |
           set -euo pipefail
-          dir=ver-005/nft/Wildlife/images
+          [[ "$WILDLIFE" =~ ^0x[0-9a-fA-F]{40}$ ]]
+          dir="nft/Wildlife/tokens/84532/${WILDLIFE,,}/images"
           [[ -d "$dir" ]] || exit 0
           git add -- "$dir"
           git diff --cached --quiet && exit 0
           while IFS= read -r -d '' file; do
-            [[ "$file" =~ ^ver-005/nft/Wildlife/images/[1-9][0-9]{0,77}\.png$ ]]
+            [[ "$file" =~ ^$dir/[1-9][0-9]{0,77}\.png$ ]]
             [[ -f "$file" && ! -L "$file" ]]
           done < <(git diff --cached --name-only --no-renames -z)
           gh auth setup-git

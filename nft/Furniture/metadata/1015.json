@@ -1,0 +1,35 @@
+{
+  "name": "Drying herbs",
+  "description": "Drying herbs is a furnishing for a BlockShire home.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Furniture/images/1015.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "1015"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Furniture"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    },
+    {
+      "trait_type": "Category",
+      "value": "wall"
+    },
+    {
+      "trait_type": "Design",
+      "value": 15
+    }
+  ]
+}

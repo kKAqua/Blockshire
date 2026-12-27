@@ -1000,14 +1000,11 @@ export function validatePlan(p, template) {
       throw Error('请检查工具次数与取水比例，比例须为 25 基点的正整数倍')
 }
 
-export function pathOf(r, id) {
-  return (
-    'metadata/' +
-    r.collection +
-    '/' +
-    (r.c === 3 ? r.g + '/' + r.id : r.c === 0 ? id : BigInt(r.id).toString(16).padStart(64, '0')) +
-    '.json'
-  )
+// These are static design files. Only character and pet design numbers
+// restart each generation. Token exports use their verified round address.
+export function pathOf(r) {
+  const id=r.g>1&&(r.c===0||r.c===3)?(BigInt(r.g)<<32n)|BigInt(r.id):r.id
+  return 'nft/'+r.collection+'/metadata/'+id+'.json'
 }
 export async function metadata(s, r, doc) {
   if (!doc)
@@ -1019,6 +1016,7 @@ export async function metadata(s, r, doc) {
       : { name: r.name, attributes: [] }
   if (!Array.isArray(doc.attributes)) throw Error('缺少 attributes 数组')
   const prev = structuredClone(doc)
+  doc.image='https://kkaqua.github.io/Blockshire/'+pathOf(r).replace('/metadata/','/images/').replace(/\.json$/,'.png')
   doc.attributes = doc.attributes.filter(x=>x.trait_type!==lifespanTrait)
   const put = (k, v) => {
     const prior = doc.attributes.find((x) => x.trait_type === k)

@@ -103,6 +103,8 @@ contract ExtendedWearTest is HomeMetadataFixture {
         closet.mint(ALICE,106,1);
         catalog.register(1,12,3,"New Farmer",hex"00034c123456");
         catalog.register(2,6,1,"New Tiara",hex"0000662bbcc3");
+        _imageOnly(_decode(closet.uri(12)),"https://kkaqua.github.io/Blockshire/nft/Apparel/images/12.png");
+        _imageOnly(_decode(closet.uri(106)),"https://kkaqua.github.io/Blockshire/nft/Apparel/images/106.png");
         closet.configure(12,3,1,true);
         closet.configure(106,2,1,true);
         _earn(ALICE,5 ether);

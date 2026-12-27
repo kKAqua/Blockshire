@@ -8,8 +8,8 @@ import {initialLook} from '../../../../frontend/ver-004/game/wardrobe-art.mjs'
 
 const address = i => '0x' + String(i).padStart(40,'0')
 const genesis = address(1), home = address(2), policy = address(3)
-const artRoot = 'https://metadata.example.org/ver-005/nft/'
-const original = 'https://kkaqua.github.io/Blockshire/ver-004/nft/images/'
+const artRoot = 'https://metadata.example.org/nft/'
+const original = 'https://kkaqua.github.io/Blockshire/nft/'
 const roles = ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items','Livestock','Furniture','Apparel']
 const collections = Object.fromEntries(roles.map((c,i) => [c,address(10+i)]))
 const slots = ['characters','houses','farms','wildlife','farmGoods','items']
@@ -21,8 +21,8 @@ const abi = new Interface([
   'function metadataJSON(uint256) view returns(string)',
 ])
 const hex = n => BigInt(n).toString(16).padStart(64,'0')
-const path = (c,id) => '/ver-005/nft/' + c + '/metadata/' + id + '.json'
-const picture = (c,id) => '/ver-005/nft/' + c + '/images/' + id + '.png'
+const path = (c,id) => '/nft/' + c + '/metadata/' + id + '.json'
+const picture = (c,id) => '/nft/' + c + '/images/' + id + '.png'
 const dataURI = text => 'data:application/json;base64,' + Buffer.from(text).toString('base64')
 const hash = '0x' + 'ab'.repeat(32)
 const huge = String(2n ** 200n + 1n)
@@ -69,7 +69,7 @@ function setup() {
     if (state.failure) throw state.failure
     const unique = ['GenesisCharacters','Houses','Farms','Wildlife'].includes(c)
     const design = c === 'Livestock' ? '3' : unique ? '1' : id
-    const image = state.image ?? original + (c === 'Livestock' ? 'Farm/5003' : c + '/' + design) + '.png'
+    const image = state.image ?? original + (c === 'Livestock' ? 'Farm/images/5003' : c + '/images/' + design) + '.png'
     const doc = {
       name:'BlockShire #' + id, image, token_id:unique || c === 'Livestock' ? state.token ?? id : undefined,
       attributes:[{trait_type:c === 'Livestock' ? 'Breed' : 'Design ID',value:design},
@@ -104,7 +104,7 @@ test('renders the full ERC-721 ID at a consistent block, with fresh state on eve
     const doc = JSON.parse(text)
     assert.equal(doc.token_id,huge)
     assert.equal(doc.attributes[1].value,height)
-    assert.equal(doc.image,original + 'Houses/1.png')
+    assert.equal(doc.image,original + 'Houses/images/1.png')
     assert.deepEqual(state.renders.at(-1),{to:genesis,c:'Houses',name:'metadataURI',id:huge})
   }
 })
@@ -119,7 +119,7 @@ test('uses Genesis for six collections and independent inline renderers for the 
     assert.equal(res.headers.get('x-blockshire-collection'),collections[c])
     assert.match(res.headers.get('access-control-expose-headers'),/X-BlockShire-Collection/)
     const image = (await res.json()).image
-    assert.equal(image,original + (c==='Livestock' ? 'Farm/5003' : c + '/' + (i < 4 ? '1' : id)) + '.png')
+    assert.equal(image,original + (c==='Livestock' ? 'Farm/images/5003' : c + '/images/' + (i < 4 ? '1' : id)) + '.png')
     assert.deepEqual(state.renders.at(-1),{c,id,to:i < 6 ? genesis : collections[c],
       name:i < 6 ? 'metadataURI' : 'metadataJSON'})
   }
@@ -127,19 +127,19 @@ test('uses Genesis for six collections and independent inline renderers for the 
 
 test('default, custom and reserved artwork remain exactly as returned by the contract', async t => {
   const {state,get} = await setup(t)
-  for (const image of ['ipfs://example/custom','https://cdn.example.org/foo.png',original+'Houses/2.png',
-    original+'Houses/1.png?custom=1',original+'Farms/1.png']) {
+  for (const image of ['ipfs://example/custom','https://cdn.example.org/foo.png',original+'Houses/images/2.png',
+    original+'Houses/images/1.png?custom=1',original+'Farms/images/1.png']) {
     state.image = image
     const res = await get(path('Houses',huge))
     assert.equal((await res.json()).image,image)
   }
-  state.image = original + 'Furniture/1065.png'
+  state.image = original + 'Furniture/images/1065.png'
   assert.equal((await (await get(path('Furniture',hex(1065)))).json()).image,state.image)
 })
 
 test('only known Studio designs redirect and no RPC is made for images or malformed paths', async t => {
   const {state,get} = await setup(t)
-  for (const [c,id,source] of [['Livestock',3,'Farm/5003'],['Farm',6100,'Farm/6100'],['Apparel',101,'Apparel/101']]) {
+  for (const [c,id,source] of [['Livestock',3,'Farm/images/5003'],['Farm',6100,'Farm/images/6100'],['Apparel',101,'Apparel/images/101']]) {
     const response = await get(picture(c,id),'HEAD')
     assert.equal(response.status,302)
     assert.equal(response.headers.get('location'),original + source + '.png')
@@ -178,7 +178,7 @@ test('fixed JSON follows changing on-chain looks and old PNG URLs remain reprodu
   const initial = '1b0b0206d4f6ff03'
   const first = '1b020206d4f6ff03'
   const second = '1b010206d4f6ff03'
-  const png = key=>'/ver-005/nft/'+dir+key+'.png'
+  const png = key=>'/nft/'+dir+key+'.png'
   for (const [n,key] of [initial,first,second,initial].entries()) {
     const url=artRoot+dir+key+'.png'
     state.block='0x'+(100+n).toString(16)
@@ -208,7 +208,7 @@ test('fixed JSON follows changing on-chain looks and old PNG URLs remain reprodu
 
 test('pet recipe follows the individual coat and mutation without using the character renderer',async()=>{
   const {get} = setup()
-  const png = key => '/ver-005/nft/Wildlife/images/looks/'+key+'.png'
+  const png = key => '/nft/Wildlife/images/looks/'+key+'.png'
   const ruby = await get(png('15e11f4100000000'))
   const shimmer = await get(png('15e11f4100000001'))
   assert.equal(ruby.status,200)
@@ -221,6 +221,6 @@ test('pet recipe follows the individual coat and mutation without using the char
 test('invalid configuration never starts a resolver', () => {
   for (const patch of [{genesis:ZeroAddress},{collections:{}},{collections:{Unexpected:address(9)}},
     {collections:{Houses:genesis}},{collections:{Houses:address(10),Farms:address(10)}},
-    {artRoot:'http://example.org/ver-005/nft/'},{artRoot:artRoot + '?other=1'}])
+    {artRoot:'http://example.org/nft/'},{artRoot:artRoot + '?other=1'}])
     assert.throws(() => createResolver({genesis,collections,artRoot,rpc:async () => {},...patch}))
 })

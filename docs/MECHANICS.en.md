@@ -2,6 +2,17 @@
 
 **Ver. 005** · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
+<a id="nft-library"></a>
+## Shared NFT designs and individual tokens
+
+[简体中文](MECHANICS.zh-CN.md#nft-library) · [All nine collections](../nft/README.md) · [Furniture #1001 template](../nft/Furniture/metadata/1001.json)
+
+**Each design keeps one approved image and template across game releases.** The launch cover for Furniture #1001 lives at `nft/Furniture/images/1001.png`. A future 65th design would use `1065.png` in that folder. Their templates use `nft/Furniture/metadata/1001.json` and `1065.json`. The example does not imply issuance. The initial library contains 187 templates and 176 images across nine collections. Eleven livestock breeds share their adoption voucher art.
+
+Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
+
+Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
+
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC task rewards
 
@@ -62,17 +73,17 @@ The `image` field contains a PNG URL under `https://kkaqua.github.io/Blockshire/
 | Asset | How the image is selected |
 | --- | --- |
 | Houses and farmland | Each design has an approved Studio cover. Seasons, furniture, planting and watering leave it unchanged |
-| Pets | Each individual across the 15 Genesis species has a `ver-005/nft/Wildlife/images/{full decimal token ID}.png` path. Species, coat color and the Shimmer mutation determine the picture. Talent, equipment and follower status are separate |
+| Pets | Each individual across the 15 Genesis species has a `nft/Wildlife/tokens/84532/<lowercase Wildlife address>/images/{full decimal token ID}.png` path. Species, coat color and the Shimmer mutation determine the picture. Talent, equipment and follower status are separate |
 | Live animals | The 11 breeds share artwork with Farm voucher types 5000–5010. Each animal keeps its own feeding and production records |
 | The four ERC-1155 collections | Each item type has its own image. The character records worn clothing and the house records placed furniture |
 
-For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bits. The upper bits distinguish individual farms. Both use the same approved 004 cover. Planting only on the second farm changes its `Occupied Plots` from 0 to 1 and leaves the first farm untouched. The following excerpt shows the second farm’s decoded JSON.
+For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bits. The upper bits distinguish individual farms. Both use the same cover in the shared library. Planting only on the second farm changes its `Occupied Plots` from 0 to 1 and leaves the first farm untouched. The following excerpt shows the second farm’s decoded JSON.
 
 ```json
 {
   "name": "BlockShire Farm #4294967296",
   "token_id": "4294967296",
-  "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farms/0.png",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Farms/images/0.png",
   "attributes": [
     {"trait_type": "Design ID", "value": "0"},
     {"trait_type": "Occupied Plots", "value": 1},
@@ -169,7 +180,7 @@ OpenSea documents [on-chain JSON](https://docs.opensea.io/docs/metadata-storage)
 
 All nine collections, including characters, can be backed up. Once enabled, a separate job runs on a 30-minute schedule. Each batch reads contract state at one finalized Base Sepolia block and checks changes alongside a rotating sample. The archive may lag the chain and skip looks worn between checks. The game, MetaMask and OpenSea keep using the same metadata query and two image methods independently of the archive. No wallet private key, player signature, gas or SEED is required.
 
-Each round has its own folder on `gh-pages` at `ver-005/nft/backups/84532/<lowercase Genesis address>/`. Its `index.json` records the actual collection addresses, snapshot blocks, file SHA-256 hashes and status. Within a collection folder, use the full decimal ERC-721 token ID or ERC-1155 type ID.
+Each round has its own folder on `gh-pages` at `nft/backups/84532/<lowercase Genesis address>/`. Its `index.json` records the actual collection addresses, snapshot blocks, file SHA-256 hashes and status. Within a collection folder, use the full decimal ERC-721 token ID or ERC-1155 type ID.
 
 | File | Contents |
 | --- | --- |

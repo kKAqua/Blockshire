@@ -185,7 +185,7 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         vm.roll(home.epochBlock() + 2 * home.BLOCKS_PER_DAY());
         uint256 id = home.farmKey(ALICE);
         address farm = address(home.farms());
-        string memory base = "https://meta.example.org/ver-005/nft/Farms/metadata/";
+        string memory base = "https://meta.example.org/nft/Farms/metadata/";
         vm.expectRevert();
         game.setMetadataBaseURI(farm, base);
         _sow(ALICE, 0, 0);
@@ -460,7 +460,7 @@ contract HomeInteractionMetadataTest is HomeMetadataFixture {
         uint256 id = home.houses().tokensOf(ALICE)[0];
         address nft = address(home.houses());
         string memory initial = _decode(home.houses().tokenURI(id));
-        _imageOnly(initial, "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png");
+        _imageOnly(initial, "https://kkaqua.github.io/Blockshire/nft/Houses/images/0.png");
         _number(initial, "Interior Revision", 1);
         _absent(initial, "Furniture Count");
         _number(initial, "Bound Furniture", 2);

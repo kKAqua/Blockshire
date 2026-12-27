@@ -4,10 +4,10 @@
 // BLOCKSHIRE_RPC_URL=https://sepolia.base.org
 // BLOCKSHIRE_GENESIS=<Genesis address>
 // BLOCKSHIRE_COLLECTIONS_JSON='{"GenesisCharacters":"<address>","Houses":"<address>","Farms":"<address>","Wildlife":"<address>","Farm":"<address>","Items":"<address>","Livestock":"<address>","Furniture":"<address>","Apparel":"<address>"}'
-// BLOCKSHIRE_ART_ROOT=https://metadata.example.org/ver-005/nft/
+// BLOCKSHIRE_ART_ROOT=https://metadata.example.org/nft/
 // PORT=8788
 // node --env-file=.env.resolver service/resolver.mjs
-// Reverse proxy the exact /ver-005/nft/ prefix over HTTPS to 127.0.0.1:8788.
+// Reverse proxy the exact /nft/ prefix over HTTPS to 127.0.0.1:8788.
 // Disable JSON caching at the proxy. Test a minted ID and the image redirect
 // before activating a collection's .../<Collection>/metadata/ directory.
 // This process needs no private key, publication access or wallet connection.
@@ -17,8 +17,8 @@ import {createServer} from 'node:http'
 import {pathToFileURL} from 'node:url'
 import {getAddress, Interface, ZeroAddress} from 'ethers'
 
-const prefix = '/ver-005/nft/'
-const studio = 'https://kkaqua.github.io/Blockshire/ver-004/nft/images/'
+const prefix = '/nft/'
+const studio = 'https://kkaqua.github.io/Blockshire/nft/'
 const inline = 'data:application/json;base64,'
 const decimal = /^(0|[1-9][0-9]{0,77})$/
 const token721 = new Set(['GenesisCharacters','Houses','Farms','Wildlife','Livestock'])
@@ -40,7 +40,7 @@ const designs = {
 }
 function originalArt(c, design) {
   if (!decimal.test(design) || !designs[c].some(([min,max]) => +design >= min && +design <= max)) return
-  return studio + (c === 'Livestock' ? 'Farm/' + (5000 + Number(design)) : c + '/' + design) + '.png'
+  return studio + (c === 'Livestock' ? 'Farm/images/' + (5000 + Number(design)) : c + '/images/' + design) + '.png'
 }
 
 class Missing extends Error {}
@@ -110,9 +110,9 @@ function portraitCache() {
 }
 
 function parseRoute(url, targets) {
-  const look = /^\/ver-005\/nft\/(GenesisCharacters|Wildlife)\/images\/looks\/([0-9a-f]{16})\.png$/.exec(url)
+  const look = /^\/nft\/(GenesisCharacters|Wildlife)\/images\/looks\/([0-9a-f]{16})\.png$/.exec(url)
   if (look && targets.has(look[1])) return {c:look[1],key:look[2]}
-  const match = /^\/ver-005\/nft\/([A-Za-z]+)\/(metadata|images)\/([0-9a-f]{1,78})\.(json|png)$/.exec(url)
+  const match = /^\/nft\/([A-Za-z]+)\/(metadata|images)\/([0-9a-f]{1,78})\.(json|png)$/.exec(url)
   if (!match || !targets.has(match[1])) throw new Missing()
   const [,c,kind,file,ext] = match
   if (kind === 'images') {

@@ -1,4 +1,4 @@
-import {kinds,keyOf,shopId,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,shareConfirmed,draftKey,
+import {kinds,keyOf,shopId,designPaths,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,shareConfirmed,draftKey,
   validate,validateRegistration} from './catalog-codec.mjs'
 
 const templates={7:'Houses',8:'Farms',9:'Wildlife',10:'Farm',11:'Items',12:'Farm'}
@@ -28,7 +28,8 @@ const markup='<dialog aria-labelledby="catalogHeading">'+
     '<label>初始模板<select id="base"></select></label>'+
     '<small id="key"></small><p id="hint"></p><small id="mode"></small></section>'+
   '<section class="preview"><div class="frame"><canvas width="32" height="42" id="paper"></canvas></div>'+
-    '<small id="stats"></small><button id="png">导出 PNG · 1024 × 1024</button></section>'+
+    '<small id="stats"></small><button id="png">导出 PNG · 1024 × 1024</button>'+
+    '<small id="files" style="overflow-wrap:anywhere"></small></section>'+
   '<section><fieldset id="tools"><legend>图层 · 32 × 42</legend>'+
     '<label class="inline"><input type="checkbox" id="blank">从透明图层绘制</label>'+
     '<label>画笔<select id="tool"><option value="paint">画笔</option><option value="erase">橡皮</option>'+
@@ -41,7 +42,7 @@ const markup='<dialog aria-labelledby="catalogHeading">'+
     '<label>导入设计 JSON<input id="file" type="file" accept=".json,application/json"></label>'+
     '<small>只导入款式字段。不会导入合约地址或交易参数。</small></section></main>'+
   '<footer><output role="status"></output><div class="actions">'+
-    '<button id="json">导出 JSON</button><button id="save">保存本机草稿</button>'+
+    '<button id="json">导出登记配方 JSON</button><button id="save">保存本机草稿</button>'+
     '<button id="register" class="primary">预览上链登记</button><a id="dashboard">前往 Dashboard ↗</a></div></footer></dialog>'
 
 function download(href,name){
@@ -137,8 +138,11 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
     if(i>=0)el('saved').value=String(i)
   }
   function keyInfo(){
+    el('files').textContent=''
     try{
-      const item=shopId({kind:kind(),id:id()})
+      const record={kind:kind(),id:id()},item=shopId(record),paths=designPaths(record)
+      el('files').textContent=paths?'素材库封面 '+paths.image+' · 款式模板 '+paths.metadata:
+        '此图层没有独立 NFT。PNG 仅供预览。'
       el('key').textContent='目录键 '+kind()+' / '+id()+(item?' · ERC-1155 #'+item:'')
     }catch(error){el('key').textContent=error.message}
   }
@@ -277,13 +281,15 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
   canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>{drawing=false}
   el('png').onclick=guard(()=>{
     if(!background)throw Error('请稍候，正在载入模板')
-    const item=shopId({kind:kind(),id:id()})
-    download(copyScaled(canvas),(item??id())+'.png')
+    const paths=designPaths({kind:kind(),id:id()})
+    download(copyScaled(canvas),paths?paths.image.split('/').pop():'layer-'+kind()+'-'+id()+'.png')
+    success(paths?'请将封面保存到 '+paths.image+'。导出不会自动发布文件。':'已导出图层预览。')
   })
   el('json').onclick=guard(()=>{
     const record=row()
     download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(record,null,2)),
-      'BlockShire-005-'+record.kind+'-'+record.id+'.json')
+      'BlockShire-recipe-'+record.kind+'-'+record.id+'.json')
+    success('已导出登记配方。请勿用配方覆盖 NFT 模板。')
   })
   el('save').onclick=guard(async()=>{
     const record=row(),expected=prior&&keyOf(record)===keyOf(prior)?prior:undefined
