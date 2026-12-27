@@ -9,8 +9,12 @@ import {Traits} from "./Traits.sol";
 library StudioArt {
     // Pipe-delimited ASCII labels keep one copy of each table in bytecode.
     // Offset pairs include the trailing separator. check.mjs verifies every boundary.
-    function label(string memory table, bytes memory offsets, uint256 index) internal pure returns (string memory) {
-        return string(Bytes.slice(bytes(table), uint8(offsets[index]), uint8(offsets[index + 1]) - 1));
+    function label(string memory table, bytes32 offsets, uint256 index) internal pure returns (string memory) {
+        // Static offsets fit one word. All call sites use a bounded enum or design.
+        uint256 start = uint8(offsets[index]);
+        uint256 end = uint8(offsets[index + 1]);
+        require(end > start);
+        unchecked { return string(Bytes.slice(bytes(table), start, end - 1)); }
     }
 
     function cover(string memory folder, uint256 design) internal pure returns (string memory) {

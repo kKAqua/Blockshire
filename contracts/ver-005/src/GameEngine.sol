@@ -2,6 +2,7 @@
 pragma solidity 0.8.30;
 
 import {VaultFactory} from "./VaultFactory.sol";
+import {TalentLogic} from "./TalentLogic.sol";
 import {FarmSupport} from "./FarmSupport.sol";
 import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
 import {Bestiary} from "./Bestiary.sol";
@@ -128,11 +129,12 @@ contract GameEngine is IGameEngine {
             uint32 life = IRoundAccess(address(attributes.game())).maxLifespan(id);
             attrs = string.concat(attrs, _number("Maximum Lifespan (ticks)", life));
         }
+        Homestead home = _home();
         if (t.category == Traits.Category.Character) {
-            attrs = string.concat(attrs, ",", _attribute("Race", _home().raceName(uint8(t.variant))));
+            attrs = string.concat(attrs, ",", _attribute("Race", home.raceName(uint8(t.variant))));
         }
         if (t.category == Traits.Category.Pet) {
-            attrs = string.concat(attrs, IPetBoost(_home().wildlife().habitat()).tokenAttributes(id));
+            attrs = string.concat(attrs, IPetBoost(home.wildlife().habitat()).tokenAttributes(id));
         }
         if (t.climate != 0) {
             string memory climate = StudioArt.label("None|Plains|Coast|Highlands|", hex"00050c121c", t.climate);
@@ -140,15 +142,14 @@ contract GameEngine is IGameEngine {
         }
         FarmSupport support = _support();
         if (t.category == Traits.Category.Farm || t.category == Traits.Category.House || t.category == Traits.Category.Seed) {
-            attrs = string.concat(attrs, support.estates().extraAttributes(_home(), id, t.category));
+            attrs = string.concat(attrs, support.estates().extraAttributes(home, id, t.category));
         }
         if (t.category == Traits.Category.Farm) {
-            Homestead home = _home();
             attrs = string.concat(attrs, support.paidFactory().plotAttributes(address(home.cropland()),
                 address(home.animalAppraisal()), id));
         }
         attrs = string.concat(attrs, _effectAttributes(t), resources);
-        return support.estates().inlineJSON(_home(), id, category, art, attrs,
+        return support.estates().inlineJSON(home, id, category, art, attrs,
             t.category, t.generation, t.typeId, collection);
     }
 
@@ -241,8 +242,9 @@ contract GameEngine is IGameEngine {
             petBps = pets * (Traits.BASE + total.amplifier) / Traits.BASE;
         }
         growthBps = Traits.BASE + total.growth + petBps;
-        firstWaterBps = home.talentLogic().effectBps(7002) * (Traits.BASE + total.water) / Traits.BASE;
-        fertilizerBps = home.talentLogic().effectBps(7000) * (Traits.BASE + total.fertilizer) / Traits.BASE;
+        TalentLogic talent = home.talentLogic();
+        firstWaterBps = talent.effectBps(7002) * (Traits.BASE + total.water) / Traits.BASE;
+        fertilizerBps = talent.effectBps(7000) * (Traits.BASE + total.fertilizer) / Traits.BASE;
         if (firstWaterBps > Traits.BASE) firstWaterBps = Traits.BASE;
         if (fertilizerBps > Traits.BASE) fertilizerBps = Traits.BASE;
         tamingMultiplierBps = Traits.BASE + total.taming;
