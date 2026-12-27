@@ -136,6 +136,13 @@ flowchart TD
 
 Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). Thirteen complete sets with no other mints leave 26 houses and 26 farms. The administrator can release unreserved inventory in batches. Each batch covers one collection and charges either SEED or test USDC. Any active wallet can choose **Genesis draw** at the Wishing Pool, even without owning or equipping a character. Ordinary wishes award existing assets on a separate quota. [Supply, notices, payments and claims](ver-004/MECHANICS.en.md#draw)
 
+<a id="v004-wallet-entry"></a>
+#### Returning on another device
+
+Connect the same Base Sepolia wallet address in Ver. 004 RC7. Once the game verifies that your character, house and farm are equipped and `Homestead.canPlay` returns true, select **Enter** to go straight to your farm. Changing phones or browsers or clearing site data requires no extra pack reveals, equipment changes or signatures.
+
+When your first draw arrives during play, you can still reveal each card. The browser remembers which animations you watched. That history has no effect on access to your farm. If you still need to activate, wait for your first draw or finish equipping, the game resumes that step. Switching addresses loads the progress of the newly connected wallet.
+
 <a id="v004-equipment"></a>
 ### 06 and 09　Ownership and management
 

@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {bindMarketWeather} from './toolbox-weather.mjs'
+import {bindWalletEntry} from './toolbox-entry.mjs'
 import {stageInteriors} from './toolbox-interiors.mjs'
 
 const [buildDir,siteDir]=process.argv.slice(2)
@@ -107,7 +108,7 @@ if(existsSync(join(play,'testnet.html'))){
   repin('rc7-refresh.mjs','rc7-field-refresh.mjs')
   repin('rc7-session.mjs','rc7-refresh.mjs')
   const wallet=join(play,'chain-game.mjs')
-  write(wallet,bindMarketWeather(read(wallet)))
+  write(wallet,bindWalletEntry(bindMarketWeather(read(wallet)),read(join(play,'game.mjs'))))
   repin('chain-game.mjs','market-weather.mjs')
   repin('chain-game.mjs','rc7-field-refresh.mjs')
   // Both entries use the same isolated renderer. Keep the wallet entry URL.

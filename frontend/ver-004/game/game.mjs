@@ -536,8 +536,13 @@ async function refresh(force=false,key){
       if(c!==session||ticket!==revision)return
       const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
+      if(entering){
+        // Only a new delivery can open packs. Equipping an old card cannot.
+        const previous=c.state.journey.draws
+        const delivered=next.journey.draws.filter((e,i)=>previous?.[i]?.state!==4||previous[i].request!==e.request)
+        packs=unopenedBundle(c.account,delivered)
+      }
       c.state=next
-      if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
       else if(dialog&&!['plaza','discard','decorate'].includes(dialog.section)&&
@@ -697,10 +702,8 @@ async function enterWallet(){
     waitingWallet=null
     session=wallet
     selectedWallet=entry.provider
-    const j=wallet.state.journey
-    const ownerPacks=j.adminSupply&&repeatTrio(j.draws)
-    packs=wallet.state.playing&&(unopenedBundle(wallet.account,j.draws,ownerPacks)||
-      !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
+    // syncWelcome verified the loadout. Reveal history is local to this device.
+    packs=false
     lastClock=waiting=Date.now()
     render()
     if(wallet.pending())await send()
