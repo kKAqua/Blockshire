@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · Ver. 005 NPC 委托额度与接单提示
+
+- Ver. 005 开发版在新轮绑定货币政策时将全服和每钱包日限设为 78 / 72 SEED，保留管理员调额及锁款规则。尚未发布页面或部署合约，不影响 Ver. 004。
+- Tasks 与 NPC 对话显示可用额、预留和差额，在引导玩家前核对新单。已接委托交付、到期和 UTC 重置规则不变。Dashboard 保留自定义额度，Editor 提供示例。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v005-quest-budget) · [English](docs/MECHANICS.en.md#v005-quest-budget)
+
 ## 2026-12-27 · NFT 逐件管理与固定目录
 
 - Ver. 004 的 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) 增加单项与批量编辑、文件版本检查、按原路径提交和公开回读。外部文件更新无需重设同一 URI。目录或链上图片变更由管理员签名，按钱包能力原子提交或逐笔确认。已部署合约保持不变。
