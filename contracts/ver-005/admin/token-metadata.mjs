@@ -435,7 +435,7 @@ export async function mountTokens(root,options) {
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
       (session.inlineOnly&&!auditEnabled?hint('未连接 005 动态读取服务，仅展示链上快照。'):'')+
       (session.inlineOnly&&row.collection==='Wildlife'?hint('创世宠物按物种、毛色和闪光变异选图。相同外观可共用图片，每只宠物保留独立 JSON。'):'')+
-      (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('衣柜交易更新外观。初始搭配使用 Studio 定稿图，外观相同可复用图片。管理员覆盖图需单独管理。'):'')+
+      (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('启用动态目录后，初始配装和手动换装都按当前穿戴生成图片。相同外观复用同一张图。管理员指定的图片优先。'):'')+
       (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
         !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):
         !editable ? hint('该集合的原文由独立合约生成，可管理集合目录，未开放单件换图。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+

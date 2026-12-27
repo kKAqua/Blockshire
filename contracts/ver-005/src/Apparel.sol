@@ -218,8 +218,8 @@ contract Apparel is ShopCollection {
         return bytes8(abi.encodePacked(uint8(0x10 | rig), v.outfit, v.headwear, v.hair, v.dye, v.iris));
     }
 
-    /// The registered HTTPS collection directory and pixel recipe fully determine
-    /// the URL. The original look always reuses the archived Studio portrait.
+    /// The directory and equipped visual slots determine the portrait URL.
+    /// The starter set is only used to initialize the character's wardrobe.
     function portrait(address collection, uint256 id, uint256 design) external view returns (string memory) {
         IStableDirectory hub = IStableDirectory(address(game));
         if (!hub.metadataDirectory(collection)) return "";
@@ -227,7 +227,6 @@ contract Apparel is ShopCollection {
         if (collection == address(characters)) {
             (,uint256 rig) = characters.identity(id);
             key = _visual(rig, look(id));
-            if (key == _visual(rig, _original(rig))) return "";
         } else {
             // EstateFactory passes only Genesis pets here. The coat is frozen at mint.
             if (design == 0 || design > 15) return "";

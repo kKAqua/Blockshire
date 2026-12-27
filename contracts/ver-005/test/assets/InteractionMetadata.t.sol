@@ -289,7 +289,7 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         vm.stopPrank();
     }
 
-    function testStablePortraitFollowsVisualSlotsAndRestoresOriginal() public {
+    function testStablePortraitUsesTheSameRuleAtIssueAndAfterEachSave() public {
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(ALICE, Genesis.Category.House, 0);
         address nft = address(home.characters());
@@ -298,7 +298,9 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         game.setMetadataBaseURI(nft, string.concat(root, "metadata/"));
         require(_equal(home.characters().tokenURI(0), path));
         string memory first = _image(_decode(game.metadataURI(nft, 0)));
-        require(_equal(first,"https://kkaqua.github.io/Blockshire/ver-004/nft/images/GenesisCharacters/0.png"));
+        require(_equal(first, string.concat(root, "images/looks/100300038d4d3601.png")));
+        require(_equal(closet.portrait(nft,0,0),first));
+        uint256 starterCopies = closet.balanceOf(ALICE, 3);
         closet.mint(ALICE, 2, 1);
         vm.startPrank(ALICE);
         Apparel.Look memory look = closet.look(0);
@@ -314,9 +316,20 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         closet.save(0, look, closet.revision(0));
         _label(_decode(game.metadataURI(nft, 0)), "Outfit Bound", "No");
         require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
+        // Reuse the item already in the player's inventory. Saving this
+        // combination must respect the player's binding flag and current dye.
         look.outfit = 3;
+        look.dye = 0x43ed12;
         closet.save(0, look, closet.revision(0));
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))), first));
+        require(_equal(_image(_decode(game.metadataURI(nft, 0))),
+            string.concat(root, "images/looks/1003000343ed1201.png")));
+        look.dye = 0x8d4d36;
+        closet.save(0, look, closet.revision(0));
+        string memory same = _decode(game.metadataURI(nft, 0));
+        _label(same, "Outfit", "Farmer");
+        _label(same, "Outfit Bound", "No");
+        require(_equal(_image(same), first));
+        require(closet.balanceOf(ALICE, 3) == starterCopies && closet.worn(ALICE, 3) == 1);
         look.outfit = 2;
         closet.save(0, look, closet.revision(0));
         require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));

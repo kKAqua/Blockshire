@@ -13,6 +13,15 @@ export function patchPlayer(root){
     writeFileSync(path,source)
   }
 
+  // Only the uncommitted draft is discarded. A deferred first grant has
+  // separate eligibility checks and never equips extra copies on a save.
+  edit('game/wardrobe.mjs',[
+    ["button(actions,'','Reset',", "button(actions,'','Discard edits',"]
+  ])
+  edit('game/wardrobe-wallet.mjs',[
+    ["title:'Claim original outfit',summary:'Receive the original set for character #",
+     "title:'Claim starter outfit',summary:'Receive the starter set for character #"]
+  ])
   edit('game/practice.mjs',[
     ['if(s.character!==id&&s.vitals.sleeping)wakeUp(s.vitals)',
      'if((id!=null&&s.vitals.fresh)||(s.character!==id&&s.vitals.sleeping))wakeUp(s.vitals)']

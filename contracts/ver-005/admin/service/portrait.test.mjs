@@ -40,7 +40,7 @@ test('all 13 original looks match Studio’s right-facing crop and palette',asyn
   }
 })
 
-test('Yuki’s slots change real PNG content and the original outfit is reproducible',async()=>{
+test('Yuki’s visible slots determine pixels regardless of how the look was equipped',async()=>{
   const look = Object.freeze(initialLook(11))
   assert.equal(look.outfit,11)
   const base = decode(await renderPortrait(11,look))
@@ -50,9 +50,9 @@ test('Yuki’s slots change real PNG content and the original outfit is reproduc
     const other = decode(await renderPortrait(11,{...look,...patch}))
     assert.ok(!base.palette.equals(other.palette) || !base.pixels.equals(other.pixels),JSON.stringify(patch))
   }))
-  const restored = await renderPortrait(11,{...look,revision:90,bindOutfit:false,bindHeadwear:false,
+  const sameSlots = await renderPortrait(11,{...look,revision:90,bindOutfit:false,bindHeadwear:false,
     race:10,skin:0,background:'#000000'})
-  assert.deepEqual(decode(restored),base)
+  assert.deepEqual(decode(sameSlots),base)
 })
 
 test('Automata clothing uses the fixed rig with no mutable face palette',async()=>{

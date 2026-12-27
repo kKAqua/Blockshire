@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {ServerResponse} from 'node:http'
 import {Interface, ZeroAddress} from 'ethers'
 import {createResolver} from './resolver.mjs'
+import {renderPortrait} from './portrait.mjs'
+import {initialLook} from '../../../../frontend/ver-004/game/wardrobe-art.mjs'
 
 const address = i => '0x' + String(i).padStart(40,'0')
 const genesis = address(1), home = address(2), policy = address(3)
@@ -173,11 +175,12 @@ test('fixed JSON follows changing on-chain looks and old PNG URLs remain reprodu
   const {state,get} = setup()
   const file = path('GenesisCharacters','11')
   const dir = 'GenesisCharacters/images/looks/'
-  const originalYuki = original + 'GenesisCharacters/11.png'
+  const initial = '1b0b0206d4f6ff03'
   const first = '1b020206d4f6ff03'
   const second = '1b010206d4f6ff03'
   const png = key=>'/ver-005/nft/'+dir+key+'.png'
-  for (const [n,url] of [originalYuki,artRoot+dir+first+'.png',artRoot+dir+second+'.png',originalYuki].entries()) {
+  for (const [n,key] of [initial,first,second,initial].entries()) {
+    const url=artRoot+dir+key+'.png'
     state.block='0x'+(100+n).toString(16)
     state.image=url
     const res=await get(file)
@@ -186,11 +189,14 @@ test('fixed JSON follows changing on-chain looks and old PNG URLs remain reprodu
     assert.equal(res.headers.get('x-blockshire-block'),String(100+n))
   }
   state.calls=[]
+  const issued=Buffer.from(await (await get(png(initial))).arrayBuffer())
+  assert.deepEqual(issued,await renderPortrait(11,initialLook(11)))
   const a=await get(png(first)), b=await get(png(second))
   assert.equal(a.headers.get('content-type'),'image/png')
   assert.match(a.headers.get('cache-control'),/immutable/)
   const bytes=Buffer.from(await a.arrayBuffer())
   assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a')
+  assert.notDeepEqual(bytes,issued)
   assert.notDeepEqual(bytes,Buffer.from(await b.arrayBuffer()))
   assert.deepEqual(bytes,Buffer.from(await (await get(png(first))).arrayBuffer()))
   assert.equal((await (await get(png(first),'HEAD')).arrayBuffer()).byteLength,0)
