@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {draftKey,decode,encode,keyId,unpack,validate,validateRegistration,
-  shopId,designPaths,withGoods,readDrafts,saveDraft,shareConfirmed,editionRow,kinds} from './catalog-codec.mjs'
+  shopId,designPaths,designTemplate,withGoods,readDrafts,saveDraft,shareConfirmed,editionRow,kinds} from './catalog-codec.mjs'
 import {confirmed,registration,readCatalog,requiredEdition,labelEditions} from './catalog-read.mjs'
 
 const ink=encode({edits:[[0,'#010203']]})
@@ -48,6 +48,35 @@ test('Studio and Dashboard use the same decimal design files for launch and adde
       metadata:'nft/'+key+'/metadata/'+file+'.json'})
   }
   for(const kind of [3,4,13])assert.equal(designPaths({kind,id:44}),undefined)
+})
+test('the downloaded metadata template has exactly the identity and PNG path used by the shared library',()=>{
+  const expected=[
+    ['Apparel','12'],['Apparel','106'],null,null,['Furniture','1065'],
+    ['GenesisCharacters','18446744073709551615'],['Houses','3'],['Farms','3'],
+    ['Wildlife','12884901889'],['Farm','8000'],['Items','7007'],['Farm','8001'],null,
+  ]
+  const templates=records.with(1,row(2,6,1,ink)).with(5,row(6,'18446744073709551615',1))
+  for(const [i,record] of templates.entries()){
+    if(!expected[i]){
+      assert.throws(()=>designTemplate(record))
+      continue
+    }
+    const [collection,id]=expected[i],{doc,path}=designTemplate(record)
+    const standard=[6,7,8,9].includes(record.kind)?'ERC-721':'ERC-1155'
+    assert.equal(path,'nft/'+collection+'/metadata/'+id+'.json')
+    assert.equal(doc.image,'https://kkaqua.github.io/Blockshire/nft/'+collection+'/images/'+id+'.png')
+    assert.equal(doc.name,record.name)
+    assert.ok(doc.description.trim())
+    assert.equal(doc.token_id,undefined)
+    assert.equal(doc.pixels,undefined)
+    for(const [key,value] of [['Collection',collection],['Standard',standard],['Design ID',id]])
+      assert.deepEqual(doc.attributes.filter(a=>a.trait_type===key).map(a=>a.value),[value])
+  }
+  const animal=designTemplate(records[11],true)
+  assert.equal(animal.path,'nft/Livestock/metadata/8001.json')
+  assert.equal(animal.doc.image,designTemplate(records[11]).doc.image)
+  assert.equal(animal.doc.attributes.find(a=>a.trait_type==='Voucher ID').value,'8001')
+  assert.throws(()=>designTemplate(records[0],true))
 })
 test('All 13 design types validate with native slot and template bounds',()=>{
   assert.deepEqual(records.map(validate),records)

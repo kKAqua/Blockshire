@@ -9,6 +9,8 @@
 
 **Each design keeps one approved image and template across game releases.** The launch cover for Furniture #1001 lives at `nft/Furniture/images/1001.png`. A future 65th design would use `1065.png` in that folder. Their templates use `nft/Furniture/metadata/1001.json` and `1065.json`. The example does not imply issuance. The initial library contains 187 templates and 176 images across nine collections. Eleven livestock breeds share their adoption voucher art.
 
+NFT Studio and Editor export the design template JSON and item PNG using the same decimal file stem. Keep registration data separate from display attributes. Dashboard reads the same library.
+
 Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
 
 Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.

@@ -1002,9 +1002,9 @@ export function validatePlan(p, template) {
 
 // These are static design files. Only character and pet design numbers
 // restart each generation. Token exports use their verified round address.
+const designId=r=>String(r.g>1&&(r.c===0||r.c===3)?(BigInt(r.g)<<32n)|BigInt(r.id):r.id)
 export function pathOf(r) {
-  const id=r.g>1&&(r.c===0||r.c===3)?(BigInt(r.g)<<32n)|BigInt(r.id):r.id
-  return 'nft/'+r.collection+'/metadata/'+id+'.json'
+  return 'nft/'+r.collection+'/metadata/'+designId(r)+'.json'
 }
 export async function metadata(s, r, doc) {
   if (!doc)
@@ -1016,7 +1016,8 @@ export async function metadata(s, r, doc) {
       : { name: r.name, attributes: [] }
   if (!Array.isArray(doc.attributes)) throw Error('缺少 attributes 数组')
   const prev = structuredClone(doc)
-  doc.image='https://kkaqua.github.io/Blockshire/'+pathOf(r).replace('/metadata/','/images/').replace(/\.json$/,'.png')
+  doc.image='https://kkaqua.github.io/Blockshire/nft/'+r.collection+'/images/'+designId(r)+'.png'
+  if(typeof doc.description!=='string'||!doc.description.trim())doc.description=doc.name+' is part of the BlockShire '+r.collection+' collection.'
   doc.attributes = doc.attributes.filter(x=>x.trait_type!==lifespanTrait)
   const put = (k, v) => {
     const prior = doc.attributes.find((x) => x.trait_type === k)
@@ -1025,7 +1026,8 @@ export async function metadata(s, r, doc) {
   }
   put('Generation', r.g === 1 ? 'Genesis' : String(r.g))
   put('Generation ID', r.g)
-  put('Design ID', r.id)
+  put('Collection', r.collection)
+  put('Design ID', designId(r))
   put('Category', kinds[r.c])
   put('Standard', unique(r.c) ? 'ERC-721' : 'ERC-1155')
   put(

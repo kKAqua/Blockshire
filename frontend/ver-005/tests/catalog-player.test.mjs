@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {installDesigns,registered,parsePixels,getDesign,baseSlot,paintDesign,texture,characterDesign,propertyRows,petURL} from '../game/catalog-definitions.mjs'
+import {composeDesign} from '../game/design.mjs'
 import {catalogReader,practiceDesigns} from '../game/catalog-reader.mjs'
 import {designFrame,initialLook,paintLook,headwear,outfits,eyeColors,hairStyles} from '../game/wardrobe-art.mjs'
 import {readWardrobe,wardrobePlan,clothing} from '../game/wardrobe-wallet.mjs'
@@ -41,6 +42,20 @@ test('static designs share one library and pet instances are isolated by contrac
   assert.notEqual(petURL(address,id),petURL('0x'+'bb'.repeat(20),id))
   assert.equal(petURL(address,'../../wrong'),undefined)
   assert.equal(petURL('practice',id),undefined)
+})
+
+test('composing scene sprites preserves library covers and permits explicit Studio edits',()=>{
+  const image=new URL('../../nft/Items/images/7000.png',import.meta.url).href
+  const base={id:'7000',collection:'Items',image}
+  const composed=composeDesign([base])
+  const key='Items/1/7000'
+  assert.equal(composed.rows[0].image,image)
+  assert.equal(composed.art['studio/'+key+'/image'],image)
+  const updated='data:image/png;base64,AA=='
+  const record={topic:'final',id:'final:'+key,key,value:[{key,id:7000,collection:'Items',
+    generation:1,revision:99999,image:updated}]}
+  assert.equal(composeDesign([base],null,[record]).rows[0].image,updated)
+  assert.equal(composeDesign([base]).rows[0].image,image)
 })
 
 test('pinned catalog reads skip the original recipes and reuse only canonical, append-only rows',async()=>{

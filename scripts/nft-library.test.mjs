@@ -41,7 +41,9 @@ test('launch and appended items share one path and invalid cross-references fail
   const tmp=scratch(t),src=join(tmp,'source'),site=join(tmp,'site')
   const {entries}=inventory()
   for(const collection of new Set(entries.map(x=>x.collection)))cpSync(join(library,collection),join(src,collection),{recursive:true})
-  const folder=join(src,'Furniture'),id='1255'
+  const folder=join(src,'Furniture')
+  let id='1065'
+  while(existsSync(join(folder,'metadata',id+'.json')))id=String(BigInt(id)+1n)
   const json=join(folder,'metadata',id+'.json')
   assert(!existsSync(json))
   const doc=JSON.parse(readFileSync(join(folder,'metadata/1001.json')))

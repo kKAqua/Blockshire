@@ -1,4 +1,4 @@
-import {kinds,keyOf,shopId,designPaths,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,shareConfirmed,draftKey,
+import {kinds,keyOf,shopId,designPaths,designTemplate,packed,keyId,unpack,encode,decode,readDrafts,saveDraft,shareConfirmed,draftKey,
   validate,validateRegistration} from './catalog-codec.mjs'
 
 const templates={7:'Houses',8:'Farms',9:'Wildlife',10:'Farm',11:'Items',12:'Farm'}
@@ -29,6 +29,8 @@ const markup='<dialog aria-labelledby="catalogHeading">'+
     '<small id="key"></small><p id="hint"></p><small id="mode"></small></section>'+
   '<section class="preview"><div class="frame"><canvas width="32" height="42" id="paper"></canvas></div>'+
     '<small id="stats"></small><button id="png">导出 PNG · 1024 × 1024</button>'+
+    '<button id="template" hidden>导出款式模板 JSON</button>'+
+    '<button id="animal" hidden>导出对应活体模板 JSON</button>'+
     '<small id="files" style="overflow-wrap:anywhere"></small></section>'+
   '<section><fieldset id="tools"><legend>图层 · 32 × 42</legend>'+
     '<label class="inline"><input type="checkbox" id="blank">从透明图层绘制</label>'+
@@ -139,8 +141,11 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
   }
   function keyInfo(){
     el('files').textContent=''
+    el('template').hidden=el('animal').hidden=true
     try{
       const record={kind:kind(),id:id()},item=shopId(record),paths=designPaths(record)
+      el('template').hidden=!paths
+      el('animal').hidden=kind()!==12
       el('files').textContent=paths?'素材库封面 '+paths.image+' · 款式模板 '+paths.metadata:
         '此图层没有独立 NFT。PNG 仅供预览。'
       el('key').textContent='目录键 '+kind()+' / '+id()+(item?' · ERC-1155 #'+item:'')
@@ -285,6 +290,14 @@ export async function openCatalog({root=new URL('../ver-005/',import.meta.url),d
     download(copyScaled(canvas),paths?paths.image.split('/').pop():'layer-'+kind()+'-'+id()+'.png')
     success(paths?'请将封面保存到 '+paths.image+'。导出不会自动发布文件。':'已导出图层预览。')
   })
+  function exportTemplate(animal){
+    const {path,doc}=designTemplate(row(),animal)
+    download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(doc,null,2)+'\n'),
+      path.split('/').pop())
+    success('请将模板保存到 '+path+'。导出不会发布文件或修改链上属性。')
+  }
+  el('template').onclick=guard(()=>exportTemplate(false))
+  el('animal').onclick=guard(()=>exportTemplate(true))
   el('json').onclick=guard(()=>{
     const record=row()
     download('data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(record,null,2)),

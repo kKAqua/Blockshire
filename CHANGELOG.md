@@ -6,6 +6,7 @@
 
 - 9 个合集的 187 份设计模板与 176 张定稿图改由 [NFT 目录](nft/README.md) 统一管理，用合集与十进制编号定位。首发和后续款式共用路径。活体动物复用领养券图片。
 - 旧网址继续服务 004 已部署合约。静态文件不改变所有权或游戏进度。005 尚未部署，个体出图和备份任务未启用。
+- Studio 和 Editor 支持导出与 PNG 同号的款式 JSON。设计登记文件单独导出。玩家端保留独立场景动画，图鉴使用共用封面。
 - 005 合约、玩家、Dashboard、Studio、Editor、出图和备份脚本改用共用目录。宠物图片按链和合约地址隔离。
 - [中文白皮书](docs/MECHANICS.zh-CN.md#nft-library) · [English](docs/MECHANICS.en.md#nft-library)
 

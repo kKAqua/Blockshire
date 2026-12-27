@@ -149,6 +149,16 @@ export const stock=id=>FURNITURE.find(row=>row.id===Number(id))`],
     ['args.every(property)','property(args[0],8)&&property(args[1],7)'],
     ['!property(args[0])||edit','!property(args[0],7)||edit'],
   ])
+  // Studio's compositing pass also supplies the original scene sprites.
+  // Keep those sprites intact while retaining the canonical cover on cards.
+  change('design','',[
+    ['    const update=updates.get(key)',`    const update=updates.get(key)
+    if(row.image===new URL('../../nft/'+row.collection+'/images/'+row.id+'.png',import.meta.url).href&&
+       !(raster(revisions.get(key)?.image)&&update?.image===revisions.get(key).image)){
+      art['studio/'+key+'/image']=row.image
+      return {...row,...update,image:row.image}
+    }`],
+  ])
   change('game','baseSlot,propertyRows',[
     ['const hero=activeOutfit(s)?.hero??s.journey.characterProfiles?.[token]?.race??token',
      'const hero=activeOutfit(s)?.hero??baseSlot(13,s.journey.characterProfiles?.[token]?.race??token)'],

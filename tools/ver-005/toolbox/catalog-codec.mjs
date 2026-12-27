@@ -31,6 +31,34 @@ export function designPaths({kind,id}){
   const base='nft/'+collection+'/',file=shopId({kind,id})??id
   return {image:base+'images/'+file+'.png',metadata:base+'metadata/'+file+'.json'}
 }
+const descriptions={
+  1:'An outfit for a BlockShire character.',2:'Headwear for a BlockShire character.',
+  5:'A furnishing for a BlockShire home.',6:'A BlockShire character design.',
+  7:'A home in BlockShire.',8:'A farm in BlockShire.',9:'A companion species in BlockShire.',
+  10:'A farm resource in BlockShire.',11:'An item for use in BlockShire.',
+  12:'An adoption voucher for a BlockShire farm animal.'
+}
+// Export only shared design identity. The chain adds holder-specific traits,
+// equipment and individual token numbers after minting.
+export function designTemplate(input,animal=false){
+  const row=validate(input),{kind,name,id}=row
+  const paths=designPaths(row)
+  check(paths&&(!animal||kind===12),'此图层没有可单独发布的 NFT 模板')
+  const collection=animal?'Livestock':collections[kind]
+  const design=String(shopId(row)??id)
+  const standard=['Apparel','Furniture','Items','Farm'].includes(collection)?'ERC-1155':'ERC-721'
+  const attributes=[
+    {trait_type:'Collection',value:collection},
+    {trait_type:'Standard',value:standard},
+    {trait_type:'Design ID',value:design}
+  ]
+  if(packed(kind))attributes.push({trait_type:'Generation ID',value:unpack(row).generation})
+  if(animal)attributes.push({trait_type:'Voucher ID',value:design})
+  const path=animal?'nft/Livestock/metadata/'+design+'.json':paths.metadata
+  const description=animal?'A live animal from a BlockShire adoption voucher.':descriptions[kind]
+  const image='https://kkaqua.github.io/Blockshire/'+paths.image
+  return {path,doc:{name,description,image,attributes}}
+}
 export const keyOf=row=>row.kind+'/'+row.id
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const decimal=value=>/^(?:0|[1-9][0-9]{0,19})$/.test(String(value))
