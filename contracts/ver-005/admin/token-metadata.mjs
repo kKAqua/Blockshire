@@ -1,3 +1,6 @@
+import {createEditor} from './token-editor.mjs'
+import {canEdit} from './token-sync.mjs'
+import {resolver} from './token-endpoints.mjs'
 import {openSession} from './token-session.mjs'
 
 const labels = {
@@ -65,7 +68,7 @@ export async function readJSON(uri,signal) {
   } else {
     if (!https(uri)) throw Error('当前浏览器不能直读该协议，请按原始 URI 核对外部文件')
     const u = new URL(uri)
-    if (![location.origin,'https://kkaqua.github.io','https://raw.githubusercontent.com'].includes(u.origin))
+    if (![location.origin,'https://kkaqua.github.io','https://raw.githubusercontent.com',resolver].includes(u.origin))
       throw Error('此站点不在可自动读取的来源中，请打开外部文档核对')
     const res = await fetch(u,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
     if (!res.ok) throw Error('外部 JSON 请求失败 · HTTP '+res.status)
@@ -102,14 +105,15 @@ export async function collectMetadata(session,selected,signal,onProgress=()=>{})
     const batch = await Promise.all(part.map(async (row,n)=>{
       const {uri,base,imageOverride,holder,design,template,art} = {...row,...results[n]}
       const record = {contract:addresses[row.collection],collection:row.collection,standard:row.standard,
-        token_id:row.id,design,holder,uri,baseURI:base,imageOverride,template,defaultImage:art,exportPath:exportPath(row)}
+        token_id:row.id,design,holder,uri,baseURI:base,imageOverride,directory:results[n].directory,template,defaultImage:art,exportPath:exportPath(row)}
       try {
         const resolved = resolveURI(row,uri)
         const inline = isData(uri)
         record.storage = inline ? 'inline' : 'external'
         record.jsonURL = inline ? null : resolved
-        const {doc,raw} = await readJSON(resolved,signal)
-        if (!inline) record.retrievedAt = new Date().toISOString()
+        const {doc,raw} = await readJSON(results[n].liveURI || resolved,signal)
+        if (record.directory) record.storage='dynamic'
+        else if (!inline) record.retrievedAt = new Date().toISOString()
         record.image = doc.image ?? null
         record.external_url = doc.external_url ?? null
         record.rawJSON = raw
@@ -172,7 +176,8 @@ export async function mountTokens(root,options) {
   root.innerHTML = '<section class="panel tm-panel"><div class="tm-bar"><div><strong>'+esc(tag)+'</strong> · '+
     esc(chainId===84532?'Base Sepolia':chainId)+' · '+link(scan && scan+'block/'+block,'区块 #'+block)+
     '<small>ERC-721 · '+counts+' 件　ERC-1155 · '+(rows.length-counts)+' 种</small></div>'+
-    action('reload','刷新链上数据')+'</div><div class="tm-grid"><aside class="tm-rail">'+
+    '<div class="tm-actions">'+(session.prepareBatch?action('bulk','批量编辑','primary'):'')+action('reload','刷新链上数据')+
+    '</div></div><section id="tm-sync" hidden></section><div class="tm-grid"><aside class="tm-rail">'+
     '<select aria-label="筛选 NFT 集合" id="tm-collection"><option value="">全部集合</option>'+
     collections.map(c=>'<option value="'+c+'">'+labels[c]+' · '+c+' ('+rows.filter(x=>x.collection===c).length+')</option>').join('')+
     '</select><input type="search" id="tm-query" aria-label="查找 Token" placeholder="完整 Token ID 或名称" autocomplete="off">'+
@@ -181,7 +186,8 @@ export async function mountTokens(root,options) {
     '<div id="tm-detail" aria-live="polite"></div></div></section>'
   $('#tm-collection').value = filter.collection
   $('#tm-query').value = filter.query
-  let current, matches, request=0, send, locked=false, exporting=false
+  let current, matches, request=0, exporting=false
+  const sync=createEditor({host:$('#tm-sync'),session,signal,collectMetadata,validateDraft,readJSON,reload,notify})
   const detail = $('#tm-detail')
   function drawList() {
     $('#tm-total').textContent = (filter.design==null?'':'款式 #'+filter.design+' · ')+matches.length+' 条'
@@ -194,7 +200,7 @@ export async function mountTokens(root,options) {
     const row = matches.find(r=>key(r)===filter.selected) || matches[0]
     if (!row) {
       request++
-      current = send = null
+      current = null
       filter.selected = ''
       drawList()
       detail.innerHTML = hint('本轮没有符合条件的编号。ERC-721 仅列出已铸造且存续的个体。')+action('clear','查看全部')
@@ -204,14 +210,14 @@ export async function mountTokens(root,options) {
   async function select(row) {
     const n = ++request
     filter.selected = key(row)
-    send = current = null
+    current = null
     drawList()
     detail.innerHTML = hint('正在读取 '+row.collection+' #'+row.id+'…')
     let result, resolved, error, json
     try {
       result = await session.read(row)
       resolved = resolveURI(row,result.uri)
-      json = await readJSON(resolved,signal)
+      json = await readJSON(result.liveURI || resolved,signal)
     } catch (e) { error = e.message }
     if (!active() || n!==request) return
     if (!result) {
@@ -226,12 +232,13 @@ export async function mountTokens(root,options) {
     const addr = addresses[row.collection]
     const attributes = Array.isArray(doc?.attributes) ? doc.attributes : []
     const artPreview = safeImage(image) ? '<img alt="当前 JSON 图片" referrerpolicy="no-referrer" src="'+esc(image)+'">' : ''
-    const canEdit = !!(session.prepare || (row.source && options.onEdit))
-    const manage = canEdit && typeof base==='string'
+    const editable = canEdit(session,row)
+    const manage = editable && typeof base==='string'
     const info = [
       field('合约地址',addr),holder ? field('持有人',holder) : '',
       field(is721(row)?'tokenURI('+row.id+')':'uri('+row.id+')',uri,'合约返回空值'),
-      field('JSON 保存位置',!inline ? resolved : '',inline ? '链上生成 · 无独立文件' : '无法解析'),
+      ...(result.liveURI ? [field('链上原始 JSON',result.liveURI)] : []),
+      field(result.directory?'动态 JSON 地址':'JSON 保存位置',!inline ? resolved : '',inline ? '链上生成 · 无独立文件' : '无法解析'),
       field('Base URI',base,base===null?'合约无此接口':'未设置'),
       field('image URL',image,doc?'JSON 未提供图片地址':'未取得 JSON'),
       field('图片覆盖值',imageOverride,imageOverride===null?'合约无此接口':'未覆盖'),
@@ -242,13 +249,15 @@ export async function mountTokens(root,options) {
     detail.innerHTML = '<div class="tm-head"><div class="tm-art">'+(artPreview || '<span>暂无预览</span>')+'</div><div>'+
       '<small>'+esc(row.collection)+' · '+row.standard+(design!=null?' · 款式 #'+esc(design):'')+'</small>'+
       '<h2>'+esc(displayName(row,doc))+' <span>#'+row.id+'</span></h2>'+
-      '<div class="tm-actions"><b class="tm-pill">'+(inline?'链上内联':'外部文档')+'</b>'+
+      '<div class="tm-actions"><b class="tm-pill">'+(result.directory?'固定 URI · 链上动态 JSON':inline?'链上内联':'外部文档')+'</b>'+
       (scan?link(scan+'token/'+addr+'?a='+row.id,'BaseScan ↗'):'')+'</div></div></div>'+
       (error?hint('未读取 JSON · '+error,true)+action('retry','重试'):'')+
-      '<div class="tm-actions">'+(json?action('json','查看 JSON','primary')+action('draft','编辑本地草稿')+action('download','下载原文'):'')+
-      (manage?action('base','管理集合目录'):'')+(manage && inline && typeof imageOverride==='string'?action('image',is721(row)?'管理单件图片':'管理类型图片'):'')+'</div>'+
+      '<div class="tm-actions">'+(json? (editable?action('edit','编辑并同步','primary'):'')+action('json','查看 JSON')+action('draft','本地副本')+action('download','下载原文'):'')+
+      (manage && (session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(row.collection)||base)?action('base','管理集合目录'):'')+'</div>'+
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
-      (!inline ? hint('外部 JSON 取自本次请求，内容可能在链上区块之后变化。要更换图片，请修改该文件的 image 并发布。') : '')+
+      (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
+        !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):
+        !editable ? hint('该集合由独立合约生成 JSON，没有可直接设置的图片或目录接口。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+
       (attributes.length?'<h3>属性 · '+attributes.length+'</h3><div class="tm-traits">'+attributes.map(a=>'<div><small>'+esc(a?.trait_type || '属性')+'</small><b>'+
         esc(typeof a?.value==='object'?JSON.stringify(a.value):a?.value)+'</b></div>').join('')+'</div>':'')
     const img = detail.querySelector('img')
@@ -259,7 +268,6 @@ export async function mountTokens(root,options) {
   }
   function work(mode) {
     const {row,result,json} = current
-    send = null
     const area = $('#tm-work')
     const done = action('close','收起')
     if (mode==='json') {
@@ -267,61 +275,21 @@ export async function mountTokens(root,options) {
     } else if (mode==='draft') {
       area.innerHTML = hint('草稿保存在当前浏览器，按链、合约和完整编号隔离。保存或导出不会发布文件，也不会改变链上属性。')+
         '<textarea aria-label="编辑草稿 JSON" spellcheck="false"></textarea><div class="tm-actions">'+
-        action('save','保存草稿','primary')+action('export','导出草稿')+action('reset','载入当前原文')+done+'</div>'
+        action('save','仅保存到本机')+action('export','导出草稿')+action('reset','载入当前原文')+done+'</div>'
       area.querySelector('textarea').value = localStorage.getItem(draftKey(session,row)) ?? json.raw
-    } else if (mode==='base'||mode==='image') {
-      if (!session.prepare) return options.onEdit(mode,row)
-      const base = mode==='base'
-      const prior = base ? result.base : result.imageOverride
-      const scopeText = base ? '整个 '+row.collection+' 集合 · 所有世代' : row.collection+' #'+row.id
-      const warning = base ? (row.collection==='GenesisCharacters'?'此目录仅影响 external_url。':
-        '设置后会使用外部 JSON，清空恢复内联。'+(is721(row)?'此版本按款式生成外部路径，同款个体可能共用一份文档并遮蔽动态属性。':'请先发布完整目录。')) :
-        '仅更改内联 JSON 的 image。留空恢复合约默认图。'
-      area.innerHTML = '<strong>'+esc(scopeText)+'</strong>'+hint(warning,base)+
-        field('Genesis 合约',addresses.Genesis)+field('管理员',session.owner)+field('当前值',prior)+
-        '<label>'+(base?'新 Base URI · 以 / 结尾':'新图片地址')+'<input id="tm-next" type="text" autocomplete="off" placeholder="https:// 或 ipfs://"></label>'+
-        '<div class="tm-actions">'+action('check','连接管理员钱包并模拟','primary')+done+'</div><div id="tm-confirm"></div>'
-      $('#tm-next').value = prior
-      $('#tm-next').dataset.kind = mode
-      $('#tm-next').oninput = () => { send=null; $('#tm-confirm').textContent='' }
     } else area.replaceChildren()
-  }
-  async function wallet(phase) {
-    const n = request
-    const {row,result} = current
-    const input = $('#tm-next')
-    const box = $('#tm-confirm')
-    const next = input.value.trim()
-    const kind = input.dataset.kind
-    const prior = kind==='base'?result.base:result.imageOverride
-    const run = send
-    send = null
-    locked = true
-    root.inert = true
-    box.innerHTML = hint('等待钱包响应…')
-    try {
-      if (phase==='check') {
-        const submit = await session.prepare(row,kind,next,prior,window.ethereum)
-        if (!active() || request!==n || !input.isConnected) return
-        send = {submit,next,kind}
-        box.innerHTML = field('拟提交值',next,'清空')+hint('模拟通过。请核对修改范围和新值，下一步将请求钱包签名。')+
-          action('send',kind==='base'?'确认修改整个集合':'确认修改此编号','primary')
-      } else {
-        if (!run || run.next!==next || run.kind!==kind) throw Error('请重新模拟')
-        const hash = await run.submit()
-        if (active()) box.innerHTML = hint('已提交，请待交易确认后刷新链上数据。')+link(scan+'tx/'+hash,hash)
-      }
-    } catch (e) { if (active()) box.innerHTML = hint(e.message,true) }
-    finally { locked = false; root.inert = false }
   }
   $('#tm-query').oninput = e => { filter.query=e.target.value;filter.design=null;search() }
   $('#tm-collection').onchange = e => { filter.collection=e.target.value;filter.design=null;search() }
   root.onclick = async event => {
     const el = event.target.closest('button[data-tm]')
-    if (!el || locked || !active()) return
+    if (!el || sync.busy() || !active()) return
     const code = el.dataset.tm
     try {
       if (code==='reload') return await reload()
+      if (code==='bulk') return await sync.open('batch',matches.slice())
+      if (code==='edit' && current) return await sync.open('one',[current.row],current)
+      if (code==='base' && current) return await sync.open('directory',[current.row],current)
       if (code==='clear') {
         filter.design = null
         filter.query = $('#tm-query').value = ''
@@ -357,7 +325,6 @@ export async function mountTokens(root,options) {
         await navigator.clipboard.writeText(code==='raw'?json.raw:el.dataset.copy)
         return notify('已复制')
       }
-      if (code==='check' || code==='send') return await wallet(code)
       if (code==='download') return save(filename(row),json.raw)
       if (code==='reset') { $('#tm-work textarea').value=json.raw;return }
       if (code==='export'||code==='save') {

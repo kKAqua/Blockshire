@@ -47,12 +47,14 @@ contract EstateFactory {
     }
 
     function inlineJSON(Homestead home, uint256 id, string calldata category, string memory art,
-        string memory attrs, Traits.Category group, uint32 generation, uint256 design, address collection)
+        string memory attrs, Traits.Category group, uint32 generation, uint256 design, address collection, bool directory)
         external view returns (string memory)
     {
         IEstateGame g = IEstateGame(address(home.admission()));
+        string memory base = g.baseURI(collection);
+        if (directory) return StudioArt.metadataPath(base, group, id);
         if (bytes(art).length == 0 && generation == 1) art = StudioArt.genesis(group, design);
-        string memory link = StudioArt.referenceLink(g.baseURI(collection), group, id);
+        string memory link = StudioArt.referenceLink(base, group, id);
         string memory number = Strings.toString(id);
         if (group <= Traits.Category.Pet) {
             // Decimal strings preserve uint256 IDs in clients that use double-precision JSON numbers.
