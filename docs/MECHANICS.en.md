@@ -99,6 +99,20 @@ OpenSea documents [on-chain JSON](https://docs.opensea.io/docs/metadata-storage)
 
 **Permissions.** The on-chain appearance determines each character portrait. Administrators cannot replace it with an external image. The Genesis owner can use `setImageURI` to assign a PNG from this project’s Pages site to a house, farm, pet, farm goods type or tool, or clear the override to restore the default. The change requires an owner transaction and leaves gameplay attributes intact. Apparel, furniture and live animals have no separate override. Changing a voucher image affects its animals. The `setBaseURI` function only affects the optional `external_url` field. The legacy `setMetadataBaseURI` rejects nonempty directories, so it cannot switch metadata to external JSON.
 
+#### Public GitHub backups
+
+All nine collections, including characters, can be backed up. Once enabled, a separate job runs on a 30-minute schedule. Each batch reads contract state at one finalized Base Sepolia block and checks changes alongside a rotating sample. The archive may lag the chain and skip looks worn between checks. The game, MetaMask and OpenSea keep using the same metadata query and two image methods independently of the archive. No wallet private key, player signature, gas or SEED is required.
+
+Each round has its own folder on `gh-pages` at `ver-005/nft/backups/84532/<lowercase Genesis address>/`. Its `index.json` records the actual collection addresses, snapshot blocks, file SHA-256 hashes and status. Within a collection folder, use the full decimal ERC-721 token ID or ERC-1155 type ID.
+
+| File | Contents |
+| --- | --- |
+| `metadata/<ID>.json` | The exact decoded contract JSON, with its original `image` value |
+| `images/<ID>.png` | A 1024 × 1024 PNG rendered from each character’s on-chain SVG, or a direct copy of the original PNG from `gh-pages` for other assets |
+| `images/<ID>.svg` | The original on-chain SVG bytes for characters only |
+
+A missing image sets the status to `waiting`. The last complete JSON and image pair stays together. Without a previous pair, the job saves the JSON first. A confirmed burn sets `burned` and retains any archived files. To recover a prior copy, retrieve the index and files from the same Git commit and verify the hashes. No backup can automatically roll back the chain. The [backup script](../scripts/ver-005/backup-nfts.mjs) is available, but the job has not been enabled and no live-chain assets have been archived.
+
 **Legacy 004 administration.** The 004 static JSON workflow still checks file revisions, previews changes, commits to `gh-pages` and reads the original URLs back. Use an authorized publishing service or short-lived credentials scoped to this repository. Keep credentials out of chat. Before changing a 004 directory, publish and verify the collection, then confirm the network, contracts and owner. Wallets that support atomic batches can sign once. Otherwise confirm each transaction separately. Check published files and receipts before retrying.
 
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.

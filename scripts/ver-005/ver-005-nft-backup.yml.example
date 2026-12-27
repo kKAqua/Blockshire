@@ -1,0 +1,80 @@
+# Inactive until the 005 round exists. See docs/ver-005/METADATA.zh-CN.md.
+# This workflow only commits public recovery copies. No wallet keys or PAT.
+name: Ver. 005 NFT recovery copies
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        description: Compare only
+        default: true
+  schedule:
+    - cron: '14,44 * * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: ver-005-nft-backup
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: >-
+      github.repository == 'kKAqua/Blockshire' && github.ref == 'refs/heads/master' &&
+      github.event.repository.default_branch == 'master' &&
+      vars.BS005_GENESIS != '' && vars.BS005_WILDLIFE != '' &&
+      vars.BS005_HABITAT != '' && vars.BS005_DEPLOY_BLOCK != '' &&
+      (vars.BS005_NFT_BACKUP == 'enabled' || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the backup tools offline
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit --prefix contracts/ver-004
+          node --test scripts/ver-005/backup-*.test.mjs
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: gh-pages
+          path: .site
+          persist-credentials: false
+      - name: Read one finalized block and compare with the GitHub copy
+        env:
+          BS005_GENESIS: ${{ vars.BS005_GENESIS }}
+          BS005_WILDLIFE: ${{ vars.BS005_WILDLIFE }}
+          BS005_HABITAT: ${{ vars.BS005_HABITAT }}
+          BS005_DEPLOY_BLOCK: ${{ vars.BS005_DEPLOY_BLOCK }}
+          BS005_NFT_BACKUP: ${{ vars.BS005_NFT_BACKUP }}
+          STAGE: ${{ vars.BS005_NFT_BACKUP == 'enabled' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+        run: |
+          if [[ "$STAGE" == true ]]; then
+            node scripts/ver-005/backup-nfts.mjs --stage
+          else
+            node scripts/ver-005/backup-nfts.mjs
+          fi
+      - name: Commit only this round's validated recovery files
+        if: vars.BS005_NFT_BACKUP == 'enabled' && (github.event_name == 'schedule' || !inputs.dry_run)
+        working-directory: .site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GENESIS: ${{ vars.BS005_GENESIS }}
+        run: |
+          set -euo pipefail
+          [[ "$GENESIS" =~ ^0x[0-9a-fA-F]{40}$ ]]
+          dir="ver-005/nft/backups/84532/${GENESIS,,}"
+          git add -f -- "$dir"
+          git diff --cached --quiet && exit 0
+          while IFS= read -r -d '' file; do
+            [[ "$file" == "$dir/index.json" || "$file" =~ ^$dir/(GenesisCharacters|Houses|Farms|Wildlife|Livestock|Farm|Items|Apparel|Furniture)/(metadata/(0|[1-9][0-9]{0,77})\.json|images/(0|[1-9][0-9]{0,77})\.(svg|png))$ ]]
+            [[ -f "$file" && ! -L "$file" ]]
+          done < <(git diff --cached --name-only --no-renames -z)
+          gh auth setup-git
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/gh-pages | cut -f1)" = "$(git rev-parse HEAD)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Archive Ver. 005 NFT data and images from $GITHUB_SHA"
+          git push origin HEAD:gh-pages

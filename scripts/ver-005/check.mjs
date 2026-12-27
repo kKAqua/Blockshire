@@ -38,6 +38,8 @@ try{
   assert.deepEqual(defaults,vitalityDefaults,'player defaults differ from the deployed constructor')
   assert.deepEqual(defaults,defaultVitality,'Dashboard defaults differ from the deployed constructor')
   run('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],contracts)
+  execFileSync(process.execPath,['--test',...['art','chain','nfts'].map(n=>'scripts/ver-005/backup-'+n+'.test.mjs')],
+    {stdio:'inherit',env:{...process.env,BS005_TEST_PACKAGE:join(contracts,'package.json')}})
   copyFileSync(join(contracts,'node_modules/ethers/dist/ethers.min.js'),join(root,'frontend/ver-005/ethers.min.js'))
   for(const p of ['tools/toolbox/bridge.js','tools/toolbox/economy-ui.mjs','contracts/ver-005/admin/app.mjs',
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',

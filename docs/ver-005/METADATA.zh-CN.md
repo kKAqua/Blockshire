@@ -47,6 +47,16 @@
 3. 任务在同一个 Base Sepolia 最终确认区块核验合约关系、持有状态、物种及个体记录、链上 JSON 和图片路径，最后复核区块哈希。只把变更的 PNG 提交到 `gh-pages` 的 `ver-005/nft/Wildlife/images/`，再请求 Pages 构建。工作流需要 `contents: write` 和 `pages: write`。不要在工作流、网页或聊天中提交钱包私钥或个人访问令牌。
 4. 物种 1–15 按 Studio 原画、个体 RGB 毛色和 Shimmer 标记绘制。后续世代复用已知物种的原画。新物种需管理员准备并指定本项目 PNG，不能用别的物种代替。任务尊重明确覆盖的图址并跳过已销毁的编号。天赋变化、装配和转让无需重绘。外部平台缓存可能在 Pages 已发布后仍保留旧图。
 
+## 九个集合的 GitHub 备份
+
+[备份脚本](../../scripts/ver-005/backup-nfts.mjs)与 [GitHub Actions 模板](../../scripts/ver-005/ver-005-nft-backup.yml.example)独立于宠物图片发布任务。当前未上线、未执行真实链上备份。备份内容和 Git 历史公开，无需玩家签名、钱包私钥或链上写入。备份不改 `tokenURI`、`uri`、游戏属性或外部平台展示。
+
+1. **先核对轮次。** 在默认分支 `master` 将模板配置为 `.github/workflows/ver-005-nft-backup.yml`。设置 `BS005_GENESIS`、`BS005_WILDLIFE`、`BS005_HABITAT` 和十进制 `BS005_DEPLOY_BLOCK`。起始块用本轮 Genesis 部署区块，不能从之后的区块开始，否则会漏掉铸造记录。
+2. **先试运行再写入。** 保持 `BS005_NFT_BACKUP` 未设置，手动运行 `dry_run=true`。核对链 ID 84532、合约关联、扫描范围和缺图清单。通过后设置 `BS005_NFT_BACKUP=enabled`，由工作流令牌向 `gh-pages` 写入。每 30 分钟计划运行一次，分批扫描变更并轮查已有记录。每批以同一 `finalized` 区块读取元数据并复核区块哈希。索引中的 `through` 是日志扫描进度，每项文件的实际快照区块另记。一次运行不保证覆盖所有资产或每次中间变化。
+3. **定位文件。** 轮次根目录为 `ver-005/nft/backups/84532/<Genesis合约小写地址>/`。根目录下的 `index.json` 映射集合名、合约地址、区块、状态及文件 SHA-256。每个集合按完整十进制编号保存 `<collection>/metadata/<ID>.json` 和 `<collection>/images/<ID>.png`。JSON 使用链上解码原文，不改写 `image`。角色另存 `GenesisCharacters/images/<ID>.svg` 原图并生成 1024 × 1024 PNG。其他 PNG 从同一份 `gh-pages` 工作副本校验后直接复制。
+4. **核对覆盖范围。** ERC-721 跟踪 `GenesisCharacters`、`Houses`、`Farms`、`Wildlife`、`Livestock` 的实际个体。ERC-1155 按类型核对固定的 333 种（Farm 55、Items 7、Apparel 16、Furniture 255），并纳入后续登记的 Items。家具 1065–1255 共 191 种尚无定稿图，先保留可读的类型 JSON，不代填其他款式。
+5. **识别缺口与恢复。** `queued` 表示待处理，`complete` 表示已取得配套文件。缺图时记为 `waiting`，已有完整副本就保留上一套 JSON 与图片，没有完整副本时先保存 JSON。后续轮查可补图。确认销毁后标记 `burned`，留存已有文件供追溯。找回历史版本时，从 `gh-pages` 的同一提交取回索引、JSON 和对应图片，逐项核对 SHA-256、集合地址、编号和快照区块。确认当前链上图址仍适用后，才可另行恢复静态原图。角色图可从链上重新生成。历史文件不会使 NFT 复活、修改所有权或自动回滚合约。
+
 ## 游戏内变更
 
 005 的ERC-721 `tokenURI(id)` 和 ERC-1155 `uri(id)` 返回 `data:application/json;base64,…`。读取时从当前链上状态构造 JSON，无需另开交易、上传副本或逐次设置图片。下列交互在同一笔交易中同时修改游戏状态并通知相应集合。交易回滚时，这些改动和事件也会回滚。
