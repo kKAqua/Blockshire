@@ -19,7 +19,8 @@ const short=a=>a.slice(0,6)+'…'+a.slice(-4)
 const safe=text=>text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'�')
 const stamp=(seconds,full=false)=>new Date(Number(seconds)*1000).toLocaleString('en-US',{
   ...(full?{year:'numeric'}:{}),month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
-const folders={inbox:'Inbox',sent:'Sent',notices:'Notices',friends:'Friends',sealed:'Sealed'}
+const folders={inbox:'Inbox',sent:'Sent',notices:'Notices',friends:'Friends',sealed:'Sealed',feedback:'Feedback'}
+const onChain=k=>k==='sealed'||k==='feedback'
 export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
   const {practice,account}=ctx
   const service=practice?ctx.demoMail:ctx.social
@@ -29,7 +30,8 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
   nav.setAttribute('aria-label','Mailbox folders')
   const screen=add(root,'div',null,'mail-screen')
   const tabs={},counts={},markers={},feeds={}
-  let folder=(practice?service:service?.configured)?'inbox':'notices',generation=0,draft=null,sending=false
+  const home=(practice?service:service?.configured)?'inbox':'notices'
+  let folder=home,generation=0,draft=null,sending=false
   const alive=()=>root.isConnected!==false&&host.isConnected!==false&&(!root.closest?.('dialog')||root.closest('dialog').open)
   const unread=k=>!practice&&k==='inbox'?(connected()?service.unread:0):markers[k]?.unread(counts[k])||0
   const friendOf=address=>listFriends(ctx).find(f=>f.address===address.toLowerCase())
@@ -258,7 +260,7 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     add(copy,'span',news?value.body:safe(body),'mail-excerpt')
     add(card,'span',fresh?'●':'›','mail-dot').setAttribute('aria-label',fresh?'Unread':'Open')
   }
-  async function show(k,flash=''){
+  async function show(k,flash='',startSent=false){
     if(sending||!alive())return
     reset(k)
     const token=generation
@@ -275,10 +277,15 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     }
     // House notices are independent of the cloud inbox and its login.
     if(k!=='notices')notices().catch(()=>{})
-    if(k==='sealed')return renderSealed(screen,{...ctx,onLeave:leave=>{leaveSealed=leave},onBusy:locked=>{
-      if(!valid())return
-      for(const tab of Object.values(tabs))tab.disabled=locked
-    }})
+    if(onChain(k))return renderSealed(screen,{
+      ...ctx,feedbackCompose:k==='feedback',startSent,
+      closeFeedback:()=>valid()&&show(home),viewSent:()=>valid()&&show('sealed','',true),
+      onLeave:leave=>{leaveSealed=leave},
+      onBusy:locked=>{
+        if(!valid())return
+        for(const tab of Object.values(tabs))tab.disabled=locked
+      }
+    })
     if(k!=='notices'&&!connected())return signIn(()=>show(k))
     if(k==='friends')return renderFriends(screen,ctx,address=>{if(valid())return write(address)},()=>{
       if(!valid())return
@@ -400,14 +407,14 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     await load()
   }
   for(const [key,name] of Object.entries(folders)){
-    if(key==='sealed'?practice||!ctx.sealed:!service&&key!=='notices')continue
-    tabs[key]=action(nav,name,()=>show(key),'')
+    if(onChain(key)?practice||!ctx.sealed:!service&&key!=='notices')continue
+    tabs[key]=action(nav,name,()=>show(key),key==='feedback'?'bs-feedback-entry':'')
   }
   // The game's heartbeat refreshes the shared client. Follow its badge and
   // session without replacing a letter, scroll position or in-progress draft.
   if(!practice&&service)ctx.onClock?.(()=>{
     if(!alive()||sending)return
-    if(shownConnected&&!connected()&&folder!=='notices'&&folder!=='sealed'){
+    if(shownConnected&&!connected()&&folder!=='notices'&&!onChain(folder)){
       reset(folder)
       return signIn(()=>folder==='write'?write():show(folder))
     }

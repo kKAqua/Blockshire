@@ -71,3 +71,19 @@ test('without a sealed deployment it stays unavailable, independently of ordinar
   assert.equal(createSealed({account,genesis,ethers}).configured,false)
   assert.equal(createSealed({account,genesis,ethers,config:{address:genesis,codeHash:config.codeHash}}).configured,false)
 })
+test('feedback submits only the reviewed target and envelope and checks the exact receipt',async()=>{
+  const expected=abi.encodeFunctionData('sendFeedback',[genesis,key,blockHash,'0x1234'])
+  const {opts,sent,tx}=fixture()
+  tx.data=expected
+  assert.equal(await walletDelivery(opts)({to:address,data:expected}),true)
+  assert.deepEqual(sent,[{method:'eth_sendTransaction',params:[{from:account,to:address,chainId:'0x14a34',data:expected}]}])
+  tx.data=abi.encodeFunctionData('sendFeedback',[address,key,blockHash,'0x1234'])
+  await assert.rejects(walletDelivery(opts)({to:address,data:expected}),{code:'CALL_MISMATCH'})
+})
+test('only the administrator sees the Dashboard feedback inbox, even without social sync',async()=>{
+  const {mailPanel}=await import('../../../contracts/ver-005/admin/mail.mjs')
+  const panel=owner=>mailPanel({s:{account,owners:{Genesis:owner}},live:{account,social:{configured:false}},
+    btn:(cmd,title)=>cmd+' '+title,head:(_,tools)=>tools,tag:()=>''})
+  assert.match(panel(account),/mailFeedback 玩家反馈/)
+  assert.doesNotMatch(panel(address),/mailFeedback/)
+})

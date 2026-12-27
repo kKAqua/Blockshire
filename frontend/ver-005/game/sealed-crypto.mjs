@@ -80,7 +80,9 @@ function unpack(to,payload,from){
 function context(meta,head){
   const {scope,from,to,keyIndex,sessionId}=meta
   bytes(sessionId,32);bytes(keyIndex,32)
-  return aad('BlockShire/letter/v1',scope,from.toLowerCase(),to.toLowerCase(),keyIndex,sessionId,hex(head))
+  // A feedback envelope cannot be re-labelled as a normal player letter.
+  const purpose=meta.feedback?'BlockShire/feedback/v1':'BlockShire/letter/v1'
+  return aad(purpose,scope,from.toLowerCase(),to.toLowerCase(),keyIndex,sessionId,hex(head))
 }
 // The recipient and sender each get an independently wrapped copy of one
 // random content key. The role label separates keys even for the same public key.

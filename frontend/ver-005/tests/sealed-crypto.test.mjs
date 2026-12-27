@@ -60,3 +60,11 @@ test('Unicode lengths use bytes and each padded packet fits the contract',async(
     await assert.rejects(seal(meta,alice,bob,title,body))
   await assert.rejects(seal(meta,alice,other,'x','y'))
 })
+test('administrator feedback has an authenticated purpose separate from generic sealed letters',async()=>{
+  const addressed={...meta,feedback:true}
+  const cipher=await seal(addressed,alice,bob,subject,body)
+  assert.deepEqual(await unseal(addressed,cipher,bob.privateKey,false),{subject,body})
+  assert.deepEqual(await unseal(addressed,cipher,alice.privateKey,true),{subject,body})
+  await assert.rejects(unseal(meta,cipher,bob.privateKey,false))
+  await assert.rejects(unseal(addressed,await msg(),bob.privateKey,false))
+})

@@ -56,6 +56,7 @@ contract SealedPost is IERC7627 {
         address from;
         uint64 timestamp;
         bool official;
+        bool feedback;
         address to;
         bytes32 keyIndex;
         bytes32 sessionId;
@@ -64,6 +65,7 @@ contract SealedPost is IERC7627 {
     Letter[] private letters;
     mapping(address => uint256[]) private inbox;
     mapping(address => uint256[]) private sent;
+    mapping(address => uint256[]) private feedbackInbox;
 
     constructor(address genesis_) {
         if (genesis_.code.length == 0) revert InvalidGenesis();
@@ -110,14 +112,34 @@ contract SealedPost is IERC7627 {
         emit KeyRevoked(msg.sender, keyIndex);
     }
 
+    /// @notice Resolve the current destination before encrypting a feedback letter.
+    function feedbackTarget() public view returns (address) {
+        return ISealedGenesis(genesis).owner();
+    }
+
+    /// @notice An ownership change between encryption and inclusion must fail
+    /// instead of forwarding ciphertext to a wallet it was never sealed for.
+    function sendFeedback(address expectedAdmin, bytes32 keyIndex, bytes32 sessionId, bytes calldata encryptedMessage)
+        external
+    {
+        _deliver(expectedAdmin, keyIndex, sessionId, encryptedMessage, true);
+    }
+
     /// @notice The recipient index is explicit. The envelope pins the sender's
     /// index, so rotating either key before inclusion rejects a stale letter.
     function sendMessage(address to, bytes32 keyIndex, bytes32 sessionId, bytes calldata encryptedMessage)
         external override
     {
+        _deliver(to, keyIndex, sessionId, encryptedMessage, false);
+    }
+
+    function _deliver(address to, bytes32 keyIndex, bytes32 sessionId, bytes calldata encryptedMessage, bool feedback)
+        private
+    {
         if (to == address(0) || to == msg.sender) revert InvalidRecipient();
         ISealedGenesis game = ISealedGenesis(genesis);
-        address admin = game.owner();
+        address admin = feedbackTarget();
+        if (feedback && to != admin) revert InvalidRecipient();
         bool official = msg.sender == admin;
         if (!official && !game.active(msg.sender)) revert NotAuthorized();
         if (to != admin && !game.active(to)) revert InvalidRecipient();
@@ -136,7 +158,8 @@ contract SealedPost is IERC7627 {
         uint64 stamp = uint64(block.timestamp);
         lastSent[msg.sender] = stamp;
         uint256 id = letters.length;
-        letters.push(Letter(msg.sender, stamp, official, to, keyIndex, sessionId, encryptedMessage));
+        letters.push(Letter(msg.sender, stamp, official, feedback, to, keyIndex, sessionId, encryptedMessage));
+        if (feedback) feedbackInbox[to].push(id);
         inbox[to].push(id);
         sent[msg.sender].push(id);
         emit MessageSent(msg.sender, to, keyIndex, sessionId, encryptedMessage);
@@ -145,22 +168,34 @@ contract SealedPost is IERC7627 {
     function inboxCount(address player) external view returns (uint256) { return inbox[player].length; }
     function sentCount(address player) external view returns (uint256) { return sent[player].length; }
 
+    /// @notice Feedback is indexed by the actual recipient at delivery.
+    /// A new administrator never inherits the former wallet's mailbox.
+    function feedbackCount(address player) external view returns (uint256) { return feedbackInbox[player].length; }
+
+    function feedbackAt(address player, uint256 index) external view returns (
+        address from, address to, bytes32 keyIndex, bytes32 sessionId,
+        uint64 sentAt, bool official, bytes memory encryptedMessage, bool feedback
+    ) {
+        return _read(feedbackInbox[player][index]);
+    }
+
     function inboxAt(address player, uint256 index) external view returns (
         address from, address to, bytes32 keyIndex, bytes32 sessionId,
-        uint64 sentAt, bool official, bytes memory encryptedMessage
+        uint64 sentAt, bool official, bytes memory encryptedMessage, bool feedback
     ) {
         return _read(inbox[player][index]);
     }
 
     function sentAt(address player, uint256 index) external view returns (
         address from, address to, bytes32 keyIndex, bytes32 sessionId,
-        uint64 sentAt, bool official, bytes memory encryptedMessage
+        uint64 sentAt, bool official, bytes memory encryptedMessage, bool feedback
     ) {
         return _read(sent[player][index]);
     }
 
-    function _read(uint256 id) private view returns (address,address,bytes32,bytes32,uint64,bool,bytes memory) {
+    function _read(uint256 id) private view returns (address,address,bytes32,bytes32,uint64,bool,bytes memory,bool) {
         Letter storage entry = letters[id];
-        return (entry.from, entry.to, entry.keyIndex, entry.sessionId, entry.timestamp, entry.official, entry.envelope);
+        return (entry.from, entry.to, entry.keyIndex, entry.sessionId, entry.timestamp, entry.official,
+            entry.envelope, entry.feedback);
     }
 }

@@ -4,6 +4,7 @@ const short=s=>s.slice(0,8)+'…'+s.slice(-6)
 const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase()
 const when=n=>new Date(Number(n)*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const networkNote='Your device encrypts the subject and text. Addresses, time and ciphertext are public on-chain. Sending costs gas.'
+const feedbackNote='Feedback is encrypted on your device. Your wallet address and the fact that you sent feedback are public. Sending costs gas.'
 const backupNote='Keep each backup and its code in separate, safe places. You need both to read old letters on another device.'
 function make(host,tag,text,cls){
   const n=document.createElement(tag)
@@ -32,6 +33,7 @@ function fileDownload(root,backup,key){
 export async function renderSealed(host,ctx){
   if(ctx.practice)return
   const service=ctx.sealed,account=ctx.account
+  const officialForm=ctx.feedbackCompose===true
   const root=make(host,'section',null,'bs-sealed')
   let page,view=0,busy=false,status,notice,pending
   const dialog=root.closest?.('dialog')
@@ -86,7 +88,9 @@ export async function renderSealed(host,ctx){
   function tabs(folder){
     const buttons=make(page,'nav',null,'bs-tools')
     buttons.setAttribute('aria-label','Sealed letters')
-    for(const [key,label] of [['inbox','Received'],['sent','Sent'],['keys','Keys']]){
+    const folders=[['inbox','Received'],['sent','Sent'],['keys','Keys']]
+    if(ctx.feedbackInbox)folders.splice(1,0,['feedback','Feedback'])
+    for(const [key,label] of folders){
       const tab=button(buttons,label,()=>load(key))
       tab.setAttribute('aria-pressed',String(folder===key))
     }
@@ -262,50 +266,116 @@ export async function renderSealed(host,ctx){
     make(paper,'h3',subject)
     make(paper,'p',body)
   }
+  function feedbackActions(retry=false){
+    const bar=row()
+    if(ctx.closeFeedback)button(bar,'Back to mailbox',ctx.closeFeedback)
+    if(ctx.viewSent)button(bar,'View sent',ctx.viewSent)
+    if(retry)button(bar,'Retry',()=>startFeedback())
+  }
+  // The official destination comes only from the bound deployment. Never
+  // replace it with an address from the DOM or a saved contact.
+  async function startFeedback(flash=''){
+    const token=begin(ctx.closeFeedback)
+    notice.textContent='Checking the official mailbox…'
+    try{
+      const target=await service.feedbackTarget()
+      if(!active(token))return
+      if(!isAddress(target.address))throw Error()
+      notice.textContent=''
+      if(same(target.address,account)){
+        heading('Official feedback','This wallet receives player feedback. You cannot send feedback to yourself.')
+        return feedbackActions()
+      }
+      if(!target.ready){
+        heading('Feedback unavailable','The current administrator has no active letter key. No message will be sent.')
+        return feedbackActions(true)
+      }
+      status=await service.status()
+      if(!active(token))return
+      if(status.ready)return compose(target.address,'','',flash)
+      heading('Official feedback','Send BlockShire an idea or report a problem. The team can reply with a sealed letter.')
+      if(flash)make(page,'small',flash,'bs-success')
+      note(feedbackNote)
+      keyHeading()
+      keyActions()
+      feedbackActions()
+    }catch{
+      if(!active(token))return
+      notice.textContent=''
+      heading('Feedback unavailable','Could not verify the official mailbox. Check your network and try again.')
+      feedbackActions(true)
+    }
+  }
+  async function deliverFeedback(to,subject,body){
+    const token=view
+    const target=await service.feedbackTarget()
+    if(!active(token))return
+    if(!target.ready||!same(target.address,to)||same(to,account))
+      throw Error('The official mailbox changed or has no active key. Nothing was sent. Reopen Feedback to check the address.')
+    if(await service.sendFeedback(to,subject,body)!==true)
+      throw Error('Delivery could not be confirmed. Check Sent before trying again.')
+    return true
+  }
+  function sentFeedback(){
+    begin(ctx.closeFeedback)
+    heading('Feedback sent','Thank you for helping improve BlockShire. Look for a reply in Sealed → Received.')
+    feedbackActions()
+  }
   function review(to,subject,body){
     const edit=()=>compose(to,subject,body)
     begin(edit)
-    heading('Review sealed letter','Check the full recipient address before signing.')
-    letter(page,subject,body,to,'To')
-    note(networkNote+' Once confirmed, this letter cannot be recalled.')
+    heading(officialForm?'Review feedback':'Review sealed letter','Check the full recipient address before signing.')
+    letter(page,subject,body,to,officialForm?'BlockShire · Official feedback':'To')
+    note((officialForm?feedbackNote:networkNote)+' Once confirmed, this letter cannot be recalled.')
     const controls=row()
     button(controls,'Edit',edit)
-    button(controls,'Seal & send',()=>perform('Encrypting and waiting for your wallet…',
-      ()=>service.send(to,subject,body),()=>load('sent','Sealed letter sent.'),'Delivery was not confirmed. Check Sent before retrying.'),'bs-primary')
+    button(controls,officialForm?'Seal & send feedback':'Seal & send',()=>perform('Encrypting and waiting for your wallet…',
+      ()=>officialForm?deliverFeedback(to,subject,body):service.send(to,subject,body),
+      officialForm?sentFeedback:()=>load('sent','Sealed letter sent.'),'Delivery was not confirmed. Check Sent before retrying.'),'bs-primary')
   }
-  function compose(to='',subject='',body=''){
-    begin(()=>load('inbox'))
-    heading('Write a sealed letter','Both wallets need a registered letter key.')
+  function compose(to='',subject='',body='',flash=''){
+    const cancel=officialForm?ctx.closeFeedback:()=>load('inbox')
+    begin(cancel)
+    if(flash)make(page,'small',flash,'bs-success')
+    if(officialForm)heading('Official feedback','Share an idea or report a problem. The BlockShire team can reply with a sealed letter.')
+    else heading('Write a sealed letter','Both wallets need a registered letter key.')
     const form=stack()
-    const friends=ctx.social?.connected&&Array.isArray(ctx.social.friends)?ctx.social.friends.filter(f=>isAddress(f.address)&&!same(f.address,account)):[]
-    let select
+    const friends=!officialForm&&ctx.social?.connected&&Array.isArray(ctx.social.friends)?ctx.social.friends.filter(f=>isAddress(f.address)&&!same(f.address,account)):[]
+    let select,receiver
     if(friends.length){
       select=make(form,'select')
       select.setAttribute('aria-label','Choose friend')
       make(select,'option','Choose a friend or enter an address').value=''
       for(const f of friends)make(select,'option',(f.name||'Player')+' · '+short(f.address)).value=f.address
     }
-    const receiver=field(form,'Recipient wallet','text')
-    receiver.value=to
-    receiver.placeholder='0x…'
-    receiver.className='bs-address'
+    if(officialForm){
+      make(form,'small','To · BlockShire administrator · Locked','bs-locked')
+      address(form,to)
+    }else{
+      receiver=field(form,'Recipient wallet','text')
+      receiver.value=to
+      receiver.placeholder='0x…'
+      receiver.className='bs-address'
+    }
     const title=field(form,'Subject','text')
     title.value=subject
     const text=field(form,'Message','textarea')
     text.rows=4
     text.value=body
     const meter=make(form,'small')
-    note(networkNote+' Verify the full recipient address.')
+    note(officialForm?feedbackNote:networkNote+' Verify the full recipient address.')
     const actions=row()
-    button(actions,'Cancel',()=>load('inbox'))
-    const next=button(actions,'Review sealed letter',()=>{
+    if(cancel)button(actions,'Cancel',cancel)
+    if(officialForm&&ctx.viewSent)button(actions,'View sent',ctx.viewSent)
+    const next=button(actions,officialForm?'Review feedback':'Review sealed letter',()=>{
       const recipient=check()
       if(!next.disabled)review(recipient,title.value,text.value)
     },'bs-primary')
     function check(){
-      const value=receiver.value.trim()
+      const value=officialForm?to:receiver.value.trim()
       let recipient
-      try{recipient=ctx.getAddress(value)}catch{}
+      if(officialForm)recipient=to
+      else try{recipient=ctx.getAddress(value)}catch{}
       if(select)select.value=friends.find(f=>same(f.address,value))?.address||''
       const sizes=[byteLength(title.value),byteLength(text.value)]
       meter.textContent='Subject '+sizes[0]+' / 96 · Message '+sizes[1]+' / 512 bytes'
@@ -318,30 +388,33 @@ export async function renderSealed(host,ctx){
       return recipient
     }
     if(select)select.onchange=()=>{receiver.value=select.value;check()}
-    receiver.oninput=title.oninput=text.oninput=check
+    if(receiver)receiver.oninput=check
+    title.oninput=text.oninput=check
     check()
-    if(to)title.focus?.()
+    if(to&&!officialForm)title.focus?.()
   }
   function read(folder,item){
     const back=()=>load(folder)
     const sent=folder==='sent'
     const token=begin(back)
-    button(row(),sent?'‹ Sent':'‹ Received',back)
+    button(row(),sent?'‹ Sent':folder==='feedback'?'‹ Feedback':'‹ Received',back)
     if(item.locked){
-      heading('Key required','Restore the key used for this letter.')
+      heading('Key required',item.feedback?'Restore the key used for this player feedback.':'Restore the key used for this letter.')
       address(page,item.keyIndex)
       button(page,'Restore backup',()=>restore(item.keyIndex),'bs-primary')
       return
     }
     return perform('Opening on this device…',async()=>{
       const m=await service.open(folder,item.id)
-      if(!same(m.to,item.to)||!same(m.from,item.from)||!validLetter([m.to,m.subject,m.body],m.from))
+      if(!same(m.to,item.to)||!same(m.from,item.from)||!!item.feedback!==!!m.feedback||!validLetter([m.to,m.subject,m.body],m.from))
         throw Error('This letter could not be verified.')
       return m
     },m=>{
       if(!active(token))return
       const other=sent?m.to:m.from
-      letter(page,m.subject,m.body,other,(sent?'To':item.official?'From BlockShire · Official':'From')+' · '+when(item.sentAt))
+      const who=sent?'To':item.official?'From BlockShire · Official':'From'
+      letter(page,m.subject,m.body,other,(m.feedback?'Player feedback · ':'')+who+' · '+when(item.sentAt))
+      if(sent&&m.feedback)return
       if(status.ready){
         const subject=/^Re: /i.test(m.subject)?m.subject:'Re: '+m.subject
         button(page,sent?'Write again':'Reply sealed',()=>compose(other,sent||byteLength(subject)>96?'':subject),'bs-primary')
@@ -355,11 +428,13 @@ export async function renderSealed(host,ctx){
     make(el,'span',null,'bs-seal').setAttribute('aria-hidden','true')
     const info=make(el,'span')
     make(info,'strong',sent?'To '+short(other):item.official?'BlockShire · Official':'From '+short(other))
-    make(info,'small',(item.locked?'Key required':'Sealed letter')+' · '+when(item.sentAt))
+    const kind=item.feedback?'Player feedback':'Sealed letter'
+    make(info,'small',(item.locked?kind+' · Key required':kind)+' · '+when(item.sentAt),item.feedback?'bs-locked':'')
     make(el,'span','›').setAttribute('aria-hidden','true')
   }
   async function load(folder,flash=''){
     if(!here())return
+    if(officialForm)return startFeedback(flash)
     const token=begin(folder==='inbox'?null:()=>load('inbox'))
     notice.textContent='Checking your letter key…'
     try{
@@ -389,11 +464,11 @@ export async function renderSealed(host,ctx){
           const result=await service.page(folder,cursor,5)
           if(!active(token))return
           const sent=folder==='sent'
-          if(!result.items.every(item=>same(sent?item.from:item.to,account)&&isAddress(sent?item.to:item.from)))
+          if(!result.items.every(item=>(folder!=='feedback'||item.feedback===true)&&same(sent?item.from:item.to,account)&&isAddress(sent?item.to:item.from)))
             throw Error('Unable to verify this page.')
           for(const item of result.items)itemRow(list,folder,item)
-          count.textContent=(sent?'Sent':'Received')+' · '+result.total
-          if(result.total===0)make(list,'small',sent?'No sealed letters sent yet.':'No sealed letters yet.','bs-empty')
+          count.textContent=(sent?'Sent':folder==='feedback'?'Player feedback':'Received')+' · '+result.total
+          if(result.total===0)make(list,'small',sent?'No sealed letters sent yet.':folder==='feedback'?'No player feedback yet.':'No sealed letters yet.','bs-empty')
           older.textContent='Older letters'
           cursor=result.next
           older.hidden=cursor==null
@@ -414,8 +489,9 @@ export async function renderSealed(host,ctx){
   }
   if(!service?.configured||!same(service.account,account)){
     begin()
-    heading('Sealed letters unavailable','Connect to a game with a configured sealed mailbox.')
+    heading(officialForm?'Feedback unavailable':'Sealed letters unavailable','Connect to a game with a configured sealed mailbox.')
+    if(officialForm&&ctx.closeFeedback)button(page,'Back to mailbox',ctx.closeFeedback)
     return
   }
-  return load('inbox')
+  return load(ctx.feedbackInbox?'feedback':ctx.startSent?'sent':'inbox')
 }

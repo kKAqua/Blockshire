@@ -38,26 +38,26 @@ export function patchSealed(root){
       state,`]
   ])
   edit(admin+'mail.mjs',[
-    ["  return '<section class=\"panel\">'+head('玩家信箱',",`  if(admin(scope))tools+=btn('mailSealed','加密信','mini')
+    ["  return '<section class=\"panel\">'+head('玩家信箱',",`  if(admin(scope))tools+=btn('mailSealed','加密信','mini')+btn('mailFeedback','玩家反馈','mini primary')
   return '<section class="panel">'+head('玩家信箱',`]
   ])
   edit(admin+'index.html',[
     ['</head>','  <link rel="stylesheet" href="./play/sealed.css?v=1" />\n  </head>']
   ])
   edit(admin+'app.mjs',[
-    ['function adminMail(action,v){',`async function sealedMailbox(){
+    ['function adminMail(action,v){',`async function sealedMailbox(feedbackInbox=false){
   const session=live,ticket=nonce
   if(!session||pending||s.owners?.Genesis!==session.account)throw Error('请先连接本轮管理员钱包')
   const [{renderSealed},{createWalletSealed},{getAddress}]=await Promise.all([
     import('./play/sealed-ui.mjs'),import('./play/sealed-wallet.mjs'),import('./ethers.min.js')])
   if(session!==live||ticket!==nonce||pending)return
-  show('加密信','<div id="sealed-admin"></div>')
+  show(feedbackInbox?'玩家反馈 · 加密收件箱':'加密信','<div id="sealed-admin"></div>')
   const host=document.getElementById('sealed-admin')
   const valid=()=>session===live&&ticket===nonce&&host.isConnected&&dialog.open
-  return renderSealed(host,{account:session.account,getAddress,social:session.social,
+  return renderSealed(host,{feedbackInbox,account:session.account,getAddress,social:session.social,
     sealed:session.sealedFor(createWalletSealed,valid)})
 }
 function adminMail(action,v){`],
-    ["      case 'mailConnect':","      case 'mailSealed':return sealedMailbox()\n      case 'mailConnect':"]
+    ["      case 'mailConnect':","      case 'mailFeedback':return sealedMailbox(true)\n      case 'mailSealed':return sealedMailbox()\n      case 'mailConnect':"]
   ])
 }

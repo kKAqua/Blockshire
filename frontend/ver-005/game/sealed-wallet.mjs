@@ -1,4 +1,4 @@
-// A separate, zero-value transaction path. It only accepts the three sealed
+// A separate, zero-value transaction path. It only accepts the four sealed
 // mail writes and never uses token approvals or a social-service credential.
 import * as ethers from '../ethers.min.js'
 import {verifyMinedCall} from './receipt.mjs'
@@ -9,7 +9,7 @@ const inFlight=new Set(),pending=new Map()
 const check=(ok,msg)=>{if(!ok)throw Object.assign(Error(msg),{sealed:true})}
 const wrong='Sealed mail deployment or wallet changed. Reconnect first.'
 const waiting='A previous sealed transaction is still pending. Check your wallet before retrying.'
-const methods=['updatePublicKey','revokeKey','sendMessage']
+const methods=['updatePublicKey','revokeKey','sendMessage','sendFeedback']
 
 function record(key,value){
   if(value)pending.set(key,value)

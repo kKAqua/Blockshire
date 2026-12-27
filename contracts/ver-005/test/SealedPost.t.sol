@@ -25,29 +25,29 @@ contract SealedMockGenesis {
     function setActive(address player, bool status) external { active[player] = status; }
 }
 
-contract SealedPostTest {
-    SealedVm private constant vm = SealedVm(address(uint160(uint256(keccak256("hevm cheat code")))));
-    uint64 private constant T = 1_800_000_000;
-    uint64 private constant NEVER = type(uint64).max;
-    address private constant ADMIN = address(0xad11);
-    address private constant ALICE = address(0xa11ce);
-    address private constant BOB = address(0xb0b);
-    address private constant GUEST = address(0xbad);
-    bytes32 private constant ONE = bytes32(uint256(1));
-    bytes32 private constant TWO = bytes32(uint256(2));
-    SealedMockGenesis private game;
-    SealedPost private post;
-    bytes32 private aliceIndex;
-    bytes32 private bobIndex;
-    bytes32 private adminIndex;
+abstract contract SealedFixture {
+    SealedVm internal constant vm = SealedVm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    uint64 internal constant T = 1_800_000_000;
+    uint64 internal constant NEVER = type(uint64).max;
+    address internal constant ADMIN = address(0xad11);
+    address internal constant ALICE = address(0xa11ce);
+    address internal constant BOB = address(0xb0b);
+    address internal constant GUEST = address(0xbad);
+    bytes32 internal constant ONE = bytes32(uint256(1));
+    bytes32 internal constant TWO = bytes32(uint256(2));
+    SealedMockGenesis internal game;
+    SealedPost internal post;
+    bytes32 internal aliceIndex;
+    bytes32 internal bobIndex;
+    bytes32 internal adminIndex;
 
     event KeyRevoked(address indexed user, bytes32 indexed keyIndex);
 
-    function _key(uint256 seed, uint64 until) private pure returns (IERC7627.PublicKey memory) {
+    function _key(uint256 seed, uint64 until) internal pure returns (IERC7627.PublicKey memory) {
         return IERC7627.PublicKey(abi.encode(seed), until, IERC7627.PublicKeyAlgorithm.X25519);
     }
 
-    function _register(address who, uint256 seed, uint64 until) private returns (bytes32 index) {
+    function _register(address who, uint256 seed, uint64 until) internal returns (bytes32 index) {
         IERC7627.PublicKey memory key = _key(seed, until);
         index = sha256(key.public_key);
         vm.prank(who);
@@ -56,11 +56,11 @@ contract SealedPostTest {
 
     // Synthetic framing here. The separate client integration test encrypts
     // real messages and decrypts bytes returned from both mailbox views.
-    function _frame(bytes32 index, uint256 length) private pure returns (bytes memory) {
+    function _frame(bytes32 index, uint256 length) internal pure returns (bytes memory) {
         return abi.encodePacked(hex"42534c01", index, new bytes(length - 36));
     }
 
-    function _send(address from, address to, bytes32 index, bytes32 session, bytes memory payload) private {
+    function _send(address from, address to, bytes32 index, bytes32 session, bytes memory payload) internal {
         vm.prank(from);
         post.sendMessage(to, index, session, payload);
     }
@@ -74,6 +74,9 @@ contract SealedPostTest {
         adminIndex = _register(ADMIN, 13, NEVER);
     }
 
+}
+
+contract SealedPostTest is SealedFixture {
     function testDeploymentAndERC7627Events() public {
         vm.expectRevert(SealedPost.InvalidGenesis.selector);
         new SealedPost(address(0));
@@ -98,13 +101,13 @@ contract SealedPostTest {
         require(post.lastSent(GUEST) == T);
         require(post.inboxCount(BOB) == 1 && post.sentCount(GUEST) == 1);
         require(post.sentCount(BOB) == 0 && post.inboxCount(GUEST) == 0);
-        (address from, address to, bytes32 keyId, bytes32 session, uint64 stamp, bool official, bytes memory data) =
+        (address from, address to, bytes32 keyId, bytes32 session, uint64 stamp, bool official, bytes memory data, bool feedback) =
             post.inboxAt(BOB, 0);
         require(from == GUEST && to == BOB && keyId == bobIndex && session == ONE);
-        require(!official && stamp == T && keccak256(data) == keccak256(payload));
-        (from, to, keyId, session, stamp, official, data) = post.sentAt(GUEST, 0);
+        require(!official && !feedback && stamp == T && keccak256(data) == keccak256(payload));
+        (from, to, keyId, session, stamp, official, data, feedback) = post.sentAt(GUEST, 0);
         require(from == GUEST && to == BOB && keyId == bobIndex && session == ONE);
-        require(!official && stamp == T && keccak256(data) == keccak256(payload));
+        require(!official && !feedback && stamp == T && keccak256(data) == keccak256(payload));
         vm.expectRevert();
         post.inboxAt(BOB, 1);
         vm.expectRevert();
@@ -171,9 +174,9 @@ contract SealedPostTest {
         _send(ALICE, BOB, newBob, TWO, oldFrame);
         require(post.lastSent(ALICE) == T && post.inboxCount(BOB) == 1);
         _send(ALICE, BOB, newBob, TWO, _frame(newAlice, 832));
-        (,, bytes32 oldIndex,,,, bytes memory oldData) = post.inboxAt(BOB, 0);
+        (,, bytes32 oldIndex,,,, bytes memory oldData,) = post.inboxAt(BOB, 0);
         require(oldIndex == bobIndex && keccak256(oldData) == keccak256(oldFrame));
-        (,, bytes32 newIndex,,,, bytes memory newData) = post.sentAt(ALICE, 1);
+        (,, bytes32 newIndex,,,, bytes memory newData,) = post.sentAt(ALICE, 1);
         require(newIndex == newBob && newData.length == 832);
         IERC7627.PublicKey memory past = post.getUserPublicKey(BOB, oldIndex);
         require(sha256(past.public_key) == bobIndex && past.valid_before == T + 30);
@@ -222,9 +225,9 @@ contract SealedPostTest {
         _send(ALICE, BOB, bobIndex, ONE, aliceFrame);
         game.setOwner(ALICE);
         _send(ALICE, BOB, bobIndex, TWO, aliceFrame);
-        (,,,,,bool first,) = post.inboxAt(BOB, 0);
-        (,,,,,bool player,) = post.inboxAt(BOB, 2);
-        (,,,,,bool promoted,) = post.inboxAt(BOB, 3);
+        (,,,,,bool first,,) = post.inboxAt(BOB, 0);
+        (,,,,,bool player,,) = post.inboxAt(BOB, 2);
+        (,,,,,bool promoted,,) = post.inboxAt(BOB, 3);
         require(first && !player && promoted);
         vm.expectRevert(SealedPost.NotAuthorized.selector);
         _send(ADMIN, BOB, bobIndex, bytes32(uint256(3)), adminFrame);
@@ -277,5 +280,99 @@ contract SealedPostTest {
         );
         require(!accepted && address(post).balance == 0);
         require(post.inboxCount(BOB) == 0 && post.sentCount(ALICE) == 0 && post.lastSent(ALICE) == 0);
+    }
+}
+
+contract SealedFeedbackTest is SealedFixture {
+    function _feedback(address from, address expected, bytes32 index, bytes32 session, bytes memory payload) internal {
+        vm.prank(from);
+        post.sendFeedback(expected, index, session, payload);
+    }
+
+    function testFeedbackIsIndexedOnceAndOrdinaryLettersCannotClaimItsFlag() public {
+        bytes memory payload = _frame(aliceIndex, 256);
+        _send(ALICE, ADMIN, adminIndex, ONE, payload);
+        require(post.feedbackCount(ADMIN) == 0);
+        (,,,,,,, bool tagged) = post.inboxAt(ADMIN, 0);
+        require(!tagged);
+        vm.warp(T + 30);
+        vm.expectEmit(true, true, true, true, address(post));
+        emit IERC7627.MessageSent(ALICE, ADMIN, adminIndex, TWO, payload);
+        _feedback(ALICE, ADMIN, adminIndex, TWO, payload);
+        require(post.inboxCount(ADMIN) == 2 && post.sentCount(ALICE) == 2);
+        require(post.feedbackCount(ADMIN) == 1 && post.feedbackCount(ALICE) == 0);
+        (address from, address to, bytes32 keyId, bytes32 session, uint64 timestamp,
+            bool official, bytes memory ciphertext, bool feedback) = post.feedbackAt(ADMIN, 0);
+        require(from == ALICE && to == ADMIN && keyId == adminIndex && session == TWO);
+        require(timestamp == T + 30 && !official && feedback && keccak256(ciphertext) == keccak256(payload));
+        (,,, bytes32 inboxId,,, bytes memory inboxData, bool inFeedback) = post.inboxAt(ADMIN, 1);
+        (,,, bytes32 sentId,,, bytes memory sentData, bool outFeedback) = post.sentAt(ALICE, 1);
+        require(inFeedback && outFeedback && inboxId == session && sentId == session);
+        require(keccak256(inboxData) == keccak256(sentData) && keccak256(sentData) == keccak256(payload));
+        vm.expectRevert();
+        post.feedbackAt(ADMIN, 1);
+    }
+
+    function testAdminChangeRejectsStaleTargetEvenWhenOldWalletRemainsActive() public {
+        bytes memory payload = _frame(aliceIndex, 256);
+        address expected = post.feedbackTarget();
+        require(expected == ADMIN);
+        _feedback(ALICE, expected, adminIndex, ONE, payload);
+        vm.warp(T + 30);
+        game.setActive(ADMIN, true);
+        game.setOwner(BOB);
+        require(post.feedbackTarget() == BOB);
+        vm.expectRevert(SealedPost.InvalidRecipient.selector);
+        _feedback(ALICE, expected, adminIndex, TWO, payload);
+        vm.expectRevert(SealedPost.InactiveKey.selector);
+        _feedback(ALICE, BOB, adminIndex, TWO, payload);
+        require(post.feedbackCount(ADMIN) == 1 && post.feedbackCount(BOB) == 0 && post.sentCount(ALICE) == 1);
+        _feedback(ALICE, BOB, bobIndex, TWO, payload);
+        require(post.feedbackCount(ADMIN) == 1 && post.feedbackCount(BOB) == 1);
+        (,address oldTo,,bytes32 oldSession,,,,) = post.feedbackAt(ADMIN, 0);
+        (,address newTo,,bytes32 newSession,,,,) = post.feedbackAt(BOB, 0);
+        require(oldTo == ADMIN && oldSession == ONE && newTo == BOB && newSession == TWO);
+        game.setOwner(address(0));
+        vm.expectRevert(SealedPost.InvalidRecipient.selector);
+        _feedback(ALICE, address(0), bobIndex, TWO, payload);
+    }
+
+    function testFeedbackRequiresAnEligibleSenderAndRegisteredCurrentKeys() public {
+        bytes memory payload = _frame(aliceIndex, 256);
+        vm.expectRevert(SealedPost.InvalidRecipient.selector);
+        _feedback(ADMIN, ADMIN, adminIndex, ONE, _frame(adminIndex, 256));
+        vm.expectRevert(SealedPost.InvalidRecipient.selector);
+        _feedback(ALICE, BOB, bobIndex, ONE, payload);
+        vm.expectRevert(SealedPost.NotAuthorized.selector);
+        _feedback(GUEST, ADMIN, adminIndex, ONE, payload);
+        vm.expectRevert(SealedPost.InvalidEnvelope.selector);
+        _feedback(ALICE, ADMIN, adminIndex, ONE, hex"dead");
+        bytes32 nextAdminKey = _register(ADMIN, 45, NEVER);
+        vm.expectRevert(SealedPost.InactiveKey.selector);
+        _feedback(ALICE, ADMIN, adminIndex, ONE, payload);
+        vm.prank(ALICE);
+        post.revokeKey(aliceIndex);
+        vm.expectRevert(SealedPost.InactiveKey.selector);
+        _feedback(ALICE, ADMIN, nextAdminKey, ONE, payload);
+        require(post.feedbackCount(ADMIN) == 0 && post.inboxCount(ADMIN) == 0 && post.lastSent(ALICE) == 0);
+    }
+
+    function testOrdinaryAndFeedbackShareCooldownAndSessionIdsInBothDirections() public {
+        bytes memory payload = _frame(aliceIndex, 256);
+        _feedback(ALICE, ADMIN, adminIndex, ONE, payload);
+        vm.warp(T + 29);
+        vm.expectRevert(SealedPost.MailCooldown.selector);
+        _send(ALICE, BOB, bobIndex, TWO, payload);
+        vm.warp(T + 30);
+        vm.expectRevert(SealedPost.InvalidSession.selector);
+        _send(ALICE, BOB, bobIndex, ONE, payload);
+        _send(ALICE, BOB, bobIndex, TWO, payload);
+        vm.expectRevert(SealedPost.MailCooldown.selector);
+        _feedback(ALICE, ADMIN, adminIndex, bytes32(uint256(3)), payload);
+        vm.warp(T + 60);
+        vm.expectRevert(SealedPost.InvalidSession.selector);
+        _feedback(ALICE, ADMIN, adminIndex, TWO, payload);
+        _feedback(ALICE, ADMIN, adminIndex, bytes32(uint256(3)), payload);
+        require(post.feedbackCount(ADMIN) == 2 && post.sentCount(ALICE) == 3);
     }
 }

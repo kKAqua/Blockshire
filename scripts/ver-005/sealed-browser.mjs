@@ -25,6 +25,16 @@ async function verifyDevice(id){
   check(blocked)
 }
 const sealed={account,configured:true,
+  feedbackTarget:async()=>({address:peer,ready:true}),
+  async sendFeedback(to,subject,body){
+    check(ready&&to===peer&&subject.length>0&&body.length>0)
+    const admin=await generateBackup('admin')
+    const meta={from:account,to:peer,keyIndex:admin.keyIndex,scope,sessionId:'0x'+'b'.repeat(64),feedback:true}
+    const envelope=await seal(meta,pending,admin,subject,body)
+    const opened=await unseal(meta,envelope,admin.privateKey,false)
+    check(opened.subject===subject&&opened.body===body)
+    return true
+  },
   status:async()=>({keyIndex:current,ready,localKeys:ready?[current]:[]}),
   page:async()=>({items:[],total:0,next:null}),
   async prepareKey(){
@@ -104,7 +114,7 @@ try{
       assert.ok(fits,'Horizontal overflow at '+width)
     }
     await page.goto('https://blockshire.test/')
-    await btn('Sealed').click()
+    await btn('Feedback').click()
     await btn('Create key').click()
     const publish=btn('Register on-chain')
     await publish.waitFor()
@@ -115,6 +125,28 @@ try{
     assert.ok(await publish.isDisabled())
     await page.evaluate(()=>window.enterCode(true))
     await publish.click()
+    const fixed=async()=>{
+      await btn('Review feedback').waitFor()
+      assert.equal(await page.locator('.bs-sealed select,.bs-sealed [aria-label="Recipient wallet"]').count(),0)
+      assert.ok(await page.locator('.bs-sealed .bs-address').evaluate(e=>e.textContent==='0x'+'2'.repeat(40)))
+      await fit()
+    }
+    await fixed()
+    await page.evaluate(()=>{
+      for(const name of ['Subject','Message']){
+        const field=document.querySelector('.bs-sealed [aria-label="'+name+'"]')
+        field.value=crypto.randomUUID()
+        field.dispatchEvent(new Event('input'))
+      }
+    })
+    await btn('Review feedback').click()
+    await btn('Edit').click()
+    await fixed()
+    await btn('Review feedback').click()
+    await btn('Seal & send feedback').click()
+    await page.getByText('Feedback sent',{exact:true}).waitFor()
+    await btn('View sent').click()
+    await btn('Keys').click()
     await btn('Forget on device').click()
     await btn('Confirm removal').click()
     await btn('Restore backup').click()
@@ -127,6 +159,6 @@ try{
     await fit()
     assert.equal(errors,0)
     await page.close()
-    console.log('Passed sealed registration, backup, device restore, decryption and layout at '+width+' x '+height)
+    console.log('Passed sealed registration, official feedback, backup, device restore, decryption and layout at '+width+' x '+height)
   }
 }finally{await browser.close()}

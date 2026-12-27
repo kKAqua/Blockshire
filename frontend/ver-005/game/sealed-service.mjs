@@ -2,7 +2,7 @@ import {isAddress,validLetter} from './mail-core.mjs'
 import {generateBackup,recoverBackup,hex,seal,senderIndex,unseal} from './sealed-crypto.mjs'
 
 const key='(bytes public_key,uint64 valid_before,uint8 algorithm)'
-const letter='(address from,address to,bytes32 keyIndex,bytes32 sessionId,uint64 sentAt,bool official,bytes encryptedMessage)'
+const letter='(address from,address to,bytes32 keyIndex,bytes32 sessionId,uint64 sentAt,bool official,bytes encryptedMessage,bool feedback)'
 export const sealedABI=[
   'function genesis() view returns(address)',
   'function currentKeyIndex(address) view returns(bytes32)',
@@ -10,7 +10,9 @@ export const sealedABI=[
   'function updatePublicKey(bytes32,'+key+')',
   'function revokeKey(bytes32)',
   'function sendMessage(address,bytes32,bytes32,bytes)',
-  ...['inbox','sent'].flatMap(name=>['function '+name+'Count(address) view returns(uint256)',
+  'function feedbackTarget() view returns(address)',
+  'function sendFeedback(address,bytes32,bytes32,bytes)',
+  ...['inbox','sent','feedback'].flatMap(name=>['function '+name+'Count(address) view returns(uint256)',
     'function '+name+'At(address,uint256) view returns'+letter])
 ]
 const check=(ok,message)=>{if(!ok)throw Object.assign(Error(message),{sealed:true})}
@@ -109,15 +111,37 @@ export function createSealed({account,genesis,provider,ethers,identity,transact,
     return {keyIndex,publicKey}
   }
   function parse(folder,id,row){
-    const [from,to,index,sessionId,when,official,envelope]=row
+    const [from,to,index,sessionId,when,official,envelope,feedback]=row
+    check(typeof feedback==='boolean'&&(folder!=='feedback'||feedback),invalidLetter)
     check(same(folder==='sent'?from:to,actor)&&isAddress(from)&&isAddress(to)&&version(index)&&version(sessionId),
       invalidLetter)
     const keyIndex=folder==='sent'?senderIndex(envelope):index
-    return {info:{from,to,sentAt:Number(when),official,id:String(id),keyIndex},envelope,
-      meta:{scope,from,to,keyIndex:index,sessionId}}
+    return {info:{from,to,sentAt:Number(when),official,feedback,id:String(id),keyIndex},envelope,
+      meta:{scope,from,to,keyIndex:index,sessionId,feedback}}
   }
-  const folderOk=f=>check(f==='sent'||f==='inbox','Unknown mailbox.')
+  const folderOk=f=>check(f==='sent'||f==='inbox'||f==='feedback','Unknown mailbox.')
   const registered='Register your letter key before sending.'
+  const changedAdmin='The administrator has changed. Reopen Feedback and review the new address.'
+  const deliver=(feedback,to,subject,body)=>mutate(()=>guarded(async()=>{
+      check(validLetter([to,subject,body],actor),'Check the recipient, subject and message.')
+      const receiver=ethers.getAddress(to)
+      const at=await verify()
+      if(feedback)check(same(await c.feedbackTarget(at),receiver),changedAdmin)
+      const [mine,theirs]=await Promise.all([c.currentKeyIndex(actor,at),c.currentKeyIndex(receiver,at)])
+      check(version(mine),registered)
+      check(version(theirs),feedback?'The administrator has not enabled encrypted feedback.':'This player has no active letter key. Nothing was sent.')
+      check(isLocalKey(await local(()=>store.get(prefix+mine))),missing)
+      const [sender,recipient]=await Promise.all([pub(actor,mine,at),pub(receiver,theirs,at)])
+      const sessionId=hex(crypto.getRandomValues(new Uint8Array(32)))
+      const meta={scope,from:actor,to:receiver,keyIndex:theirs,sessionId,feedback}
+      const envelope=await seal(meta,sender,recipient,subject,body)
+      // No subject, message or key material may enter the transaction adapter.
+      if(feedback){
+        check(same(await c.feedbackTarget(),receiver),changedAdmin)
+        return submit('sendFeedback',[receiver,theirs,sessionId,envelope],'Send encrypted feedback to the administrator')
+      }
+      return submit('sendMessage',[receiver,theirs,sessionId,envelope],'Send sealed letter')
+    },txError))
   return {
     configured:true,account:actor,
     status:()=>guarded(async()=>{
@@ -170,21 +194,19 @@ export function createSealed({account,genesis,provider,ethers,identity,transact,
         'Your key has changed. Refresh Keys first.')
       return submit('revokeKey',[index],'Revoke sealed mail key')
     },txError)),
-    send:(to,subject,body)=>mutate(()=>guarded(async()=>{
-      check(validLetter([to,subject,body],actor),'Check the recipient, subject and message.')
-      const receiver=ethers.getAddress(to)
+    // Never infer an official destination from a friend, profile or local config.
+    feedbackTarget:()=>guarded(async()=>{
       const at=await verify()
-      const [mine,theirs]=await Promise.all([c.currentKeyIndex(actor,at),c.currentKeyIndex(receiver,at)])
-      check(version(mine),registered)
-      check(version(theirs),'This player has no active letter key. Nothing was sent.')
-      check(isLocalKey(await local(()=>store.get(prefix+mine))),missing)
-      const [sender,recipient]=await Promise.all([pub(actor,mine,at),pub(receiver,theirs,at)])
-      const sessionId=hex(crypto.getRandomValues(new Uint8Array(32)))
-      const meta={scope,from:actor,to:receiver,keyIndex:theirs,sessionId}
-      const envelope=await seal(meta,sender,recipient,subject,body)
-      // No subject, message or key material may enter the transaction adapter.
-      return submit('sendMessage',[receiver,theirs,sessionId,envelope],'Send sealed letter')
-    },txError)),
+      const address=await c.feedbackTarget(at)
+      check(isAddress(address),'There is no administrator available for feedback.')
+      const current=await c.currentKeyIndex(address,at)
+      const ready=version(current)
+      if(ready)await pub(address,current,at)
+      await identity()
+      return {address,ready}
+    }),
+    send:(to,subject,body)=>deliver(false,to,subject,body),
+    sendFeedback:(expectedAdmin,subject,body)=>deliver(true,expectedAdmin,subject,body),
     page:(folder,before=null,limit=5)=>guarded(async()=>{
       folderOk(folder)
       const at=await verify()

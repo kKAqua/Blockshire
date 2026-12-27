@@ -49,7 +49,7 @@ function fixture(){
     restore:async (file,secret)=>{mutations.push(['restore',file,secret]);return old},
     page:async(folder,before,limit)=>{
       access.push([folder,before,limit])
-      return folder==='inbox'?{items:[first],total:1,next:null}:{items:[],total:0,next:null}
+      return folder==='inbox'||folder==='feedback'?{items:[first],total:1,next:null}:{items:[],total:0,next:null}
     },
     open:async()=>({...first,subject:'Gathering',body:'<img src=x> Meet at the bridge.'}),
     send:async(...args)=>{mutations.push(['send',...args]);return true}
@@ -211,4 +211,118 @@ test('Practice, unconfigured deployments and mismatched wallets never query priv
   await renderSealed(host,{...ctx,account:peer})
   assert.match(host.text(),/unavailable/)
   assert.deepEqual(access,[])
+})
+
+function feedback(){
+  const state=fixture()
+  const {sealed,mutations}=state
+  const admin=wallet('5')
+  sealed.feedbackTarget=async()=>({address:admin,ready:true})
+  sealed.sendFeedback=async(...args)=>{mutations.push(['feedback',...args]);return true}
+  return {...state,admin}
+}
+function fillFeedback(host){
+  host.field('Subject','A better map')
+  host.field('Message','Please label the bridge')
+  return host.btn('Review feedback').click()
+}
+function lockedRecipient(host,address){
+  assert.ok(host.text().includes(address))
+  assert.ok(!host.all().some(n=>n.tag==='select'||n['aria-label']==='Recipient wallet'))
+}
+test('Mailbox Feedback has a fixed official destination through editing, review and delivery',async t=>{
+  const host=dom(t),{ctx,admin,mutations,access}=feedback()
+  ctx.social.connected=true
+  await renderMailbox(host,ctx,notices)
+  await host.btn('Feedback').click()
+  assert.match(host.text(),/encrypted on your device/)
+  assert.match(host.text(),/wallet address.+public/)
+  assert.match(host.text(),/gas/)
+  lockedRecipient(host,admin)
+  // The display is informational. Even replacing its text cannot redirect a letter.
+  host.all().find(n=>n.tag==='code').textContent=peer
+  await fillFeedback(host)
+  lockedRecipient(host,admin)
+  await host.btn('Edit').click()
+  lockedRecipient(host,admin)
+  assert.equal(host.field('Message').value,'Please label the bridge')
+  await host.btn('Review feedback').click()
+  const confirm=host.btn('Seal & send feedback')
+  await Promise.all([confirm.click(),confirm.click()])
+  assert.deepEqual(mutations,[['feedback',admin,'A better map','Please label the bridge']])
+  assert.match(host.text(),/Feedback sent/)
+  await host.btn('View sent').click()
+  assert.deepEqual(access.at(-1),['sent',null,5])
+})
+test('Feedback is independent of social login and checks for administrator rotation before sending',async t=>{
+  const host=dom(t),{ctx,sealed,mutations,admin}=feedback()
+  delete ctx.social
+  await renderMailbox(host,ctx,notices)
+  await host.btn('Feedback').click()
+  await fillFeedback(host)
+  sealed.feedbackTarget=async()=>({address:peer,ready:true})
+  await host.btn('Seal & send feedback').click()
+  assert.match(host.text(),/mailbox changed/)
+  await host.btn('Edit').click()
+  lockedRecipient(host,admin)
+  await host.btn('Review feedback').click()
+  sealed.feedbackTarget=async()=>({address:admin,ready:false})
+  await host.btn('Seal & send feedback').click()
+  assert.match(host.text(),/Nothing was sent/)
+  assert.deepEqual(mutations,[])
+})
+test('No admin key, self-feedback or unresolved owner never prompts a registration or sends',async t=>{
+  const host=dom(t),{ctx,sealed,snapshot,mutations,admin}=feedback()
+  ctx.social.configured=false
+  Object.assign(snapshot,{ready:false,keyIndex:null,localKeys:[]})
+  await renderMailbox(host,ctx,notices)
+  for(const [target,text] of [
+    [async()=>({address:admin,ready:false}),/administrator has no active letter key/],
+    [async()=>({address:me,ready:true}),/cannot send feedback to yourself/],
+    [async()=>{throw Error()},/Could not verify the official mailbox/]
+  ]){
+    sealed.feedbackTarget=target
+    await host.btn('Feedback').click()
+    assert.match(host.text(),text)
+    assert.doesNotMatch(host.text(),/Create key|Review feedback|Seal & send|Sign in to sync/)
+    assert.deepEqual(mutations,[])
+  }
+})
+test('Feedback resumes automatically after restoring the current key',async t=>{
+  const host=dom(t),{ctx,sealed,snapshot,admin}=feedback()
+  snapshot.ready=false;snapshot.localKeys=[]
+  await renderMailbox(host,ctx,notices)
+  await host.btn('Feedback').click()
+  assert.match(host.text(),/Restore your key/)
+  await host.btn('Restore backup').click()
+  sealed.restore=async()=>{snapshot.ready=true;snapshot.localKeys=[current];return current}
+  const file=host.field('Encrypted backup')
+  file.files=[{size:backup.length,text:async()=>backup}]
+  file.onchange()
+  host.field('Letter recovery code',code)
+  await host.btn('Restore on device').click()
+  lockedRecipient(host,admin)
+  assert.match(host.text(),/Review feedback/)
+})
+test('Admin feedback directory and Received identify player feedback, with a sealed reply to the sender',async t=>{
+  const host=dom(t),{ctx,sealed,first,mutations,access}=feedback()
+  first.official=false;first.feedback=true
+  const open=sealed.open
+  sealed.open=async(...args)=>{access.push(args);return open(...args)}
+  await renderSealed(host,{...ctx,feedbackInbox:true})
+  assert.deepEqual(access[0],['feedback',null,5])
+  assert.match(host.text(),/Player feedback/)
+  await host.btn('Player feedback').click()
+  assert.deepEqual(access[1],['feedback','1'])
+  assert.match(host.text(),/Player feedback · From/)
+  await host.btn('‹ Feedback').click()
+  await host.btn('Received').click()
+  assert.match(host.text(),/Player feedback/)
+  await host.btn('Player feedback').click()
+  await host.btn('Reply sealed').click()
+  assert.equal(host.field('Recipient wallet').value,peer)
+  host.field('Message','Thanks for your idea')
+  await host.btn('Review sealed letter').click()
+  await host.btn('Seal & send').click()
+  assert.deepEqual(mutations,[['send',peer,'Re: Gathering','Thanks for your idea']])
 })

@@ -41,14 +41,16 @@ async function run(){
   assert.equal(codeHash,ethers.keccak256(compiled.deployedBytecode.object))
   assert.equal(await post.genesis(),genesis)
   const transactions=[]
+  let walletRequests=0
   function device(signer,store=keyStore()){
     const account=signer.address
     return createSealed({account,genesis,provider:rpc,ethers,config:{address,codeHash},store,
       async identity(){assert.equal(await signer.getAddress(),account)},
       async transact({to,data}){
+        ++walletRequests
         assert.equal(normalize(to),address)
         const call=post.interface.parseTransaction({data})
-        assert.ok(['updatePublicKey','revokeKey','sendMessage'].includes(call.name))
+        assert.ok(['updatePublicKey','revokeKey','sendMessage','sendFeedback'].includes(call.name))
         const tx=await signer.sendTransaction({to,data})
         const receipt=await tx.wait()
         assert.equal(receipt.status,1)
@@ -73,14 +75,16 @@ async function run(){
     assert.equal(status.ready,true)
     return key
   }
-  async function send(client,from,to,recipient,subject,body){
+  async function send(client,from,to,recipient,subject,body,feedback=false){
     const before=transactions.length
-    assert.equal(await client.send(to,subject,body),true)
+    const ok=feedback?await client.sendFeedback(to,subject,body):await client.send(to,subject,body)
+    assert.equal(ok,true)
     assert.equal(transactions.length,before+1)
     const {tx,receipt}=transactions.at(-1)
     const record=await rpc.getTransaction(tx.hash)
     const call=post.interface.parseTransaction(record)
-    assert.equal(call.name,'sendMessage')
+    assert.equal(call.name,feedback?'sendFeedback':'sendMessage')
+    assert.equal(call.args[0],to)
     const logs=receipt.logs.filter(l=>l.address===address)
     assert.equal(logs.length,1)
     const event=post.interface.parseLog(logs[0])
@@ -92,13 +96,20 @@ async function run(){
     assert.equal(event.args.encryptedMessage,call.args[3])
     const stored=await post.inboxAt(to,(await post.inboxCount(to))-1n)
     assert.equal(stored.encryptedMessage,event.args.encryptedMessage)
+    assert.equal(stored.feedback,feedback)
+    if(feedback){
+      const copy=await post.feedbackAt(to,(await post.feedbackCount(to))-1n)
+      assert.equal(copy.feedback,true)
+      assert.equal(copy.encryptedMessage,event.args.encryptedMessage)
+      assert.equal(copy.sessionId,event.args.sessionId)
+    }
     // Check the mined transaction, topics, log data and persisted payload.
     const wire=[record.data,...logs.flatMap(l=>[l.data,...l.topics]),stored.encryptedMessage]
     for(const text of [subject,body]){
       const plain=ethers.hexlify(ethers.toUtf8Bytes(text)).slice(2)
       assert.ok(!wire.some(x=>x.toLowerCase().includes(plain)),'Plaintext in a public record')
     }
-    return {from,to,subject,body,official:from===owner.address}
+    return {from,to,subject,body,feedback,official:from===await game.owner()}
   }
   async function read(client,folder,id,expected){
     const opened=await client.open(folder,id)
@@ -107,6 +118,12 @@ async function run(){
     assert.equal(normalize(opened.from),expected.from)
     assert.equal(normalize(opened.to),expected.to)
     assert.equal(opened.official,expected.official)
+    assert.equal(opened.feedback,expected.feedback)
+  }
+  async function expectNoFeedback(client,expectedAdmin){
+    const before=walletRequests
+    await assert.rejects(()=>client.sendFeedback(expectedAdmin,'Unsuitable recipient','Keep this local.'))
+    assert.equal(walletRequests,before,'Invalid feedback destination should not reach the wallet')
   }
   async function expectNoSend(client,recipient){
     const before=transactions.length
@@ -163,10 +180,47 @@ async function run(){
   await read(another,'sent',(await another.page('sent')).items[0].id,reply)
 
   const admin=device(owner)
-  await publish(admin)
+  await advance()
+  const unregistered=await a.feedbackTarget()
+  assert.equal(normalize(unregistered.address),owner.address)
+  assert.equal(unregistered.ready,false)
+  await expectNoFeedback(a,owner.address)
+  const adminKey=await publish(admin)
+  const target=await a.feedbackTarget()
+  assert.equal(normalize(target.address),owner.address)
+  assert.equal(target.ready,true)
   const notice=await send(admin,owner.address,bob.address,next,
     'Official invitation','The autumn fair opens at sunrise.')
   await read(another,'inbox',(await another.page('inbox')).items[0].id,notice)
+  // Delivery to the admin or using this title alone must not flag ordinary mail.
+  const ordinary=await send(a,alice.address,owner.address,adminKey,
+    'Player feedback','This is just a regular sealed letter.')
+  assert.equal((await admin.page('feedback')).total,0)
+  const normalInbox=await admin.page('inbox')
+  assert.equal(normalInbox.items[0].feedback,false)
+  await read(admin,'inbox',normalInbox.items[0].id,ordinary)
+  await advance()
+  const report=await send(a,alice.address,owner.address,adminKey,
+    'Bridge repair feedback','修桥界面显示的成本与确认页不同。',true)
+  const reports=await admin.page('feedback')
+  assert.equal(reports.total,1)
+  assert.equal(reports.items[0].feedback,true)
+  await read(admin,'feedback',reports.items[0].id,report)
+  for(const [client,folder] of [[admin,'inbox'],[a,'sent']]){
+    const page=await client.page(folder)
+    assert.equal(page.items[0].feedback,true)
+    assert.equal(page.items[1].feedback,false)
+    await read(client,folder,page.items[0].id,report)
+  }
+  await assert.rejects(()=>another.open('feedback',reports.items[0].id))
+  const response=await send(admin,owner.address,alice.address,aliceKey,
+    'Re: Bridge repair feedback','Thanks. We will check the displayed amount.')
+  const replies=await a.page('inbox')
+  assert.equal(replies.items[0].official,true)
+  assert.equal(replies.items[0].feedback,false)
+  await read(a,'inbox',replies.items[0].id,response)
+  assert.equal((await admin.page('feedback')).total,1)
+
   assert.equal(await phone.revokeKey(next.keyIndex),true)
   assert.equal(await post.currentKeyIndex(bob.address),ethers.ZeroHash)
   await advance()
@@ -180,6 +234,23 @@ async function run(){
   await read(another,'inbox',newest.items[0].id,second)
   assert.equal(transactions.length,beforeLocal)
   assert.equal(await post.inboxCount(bob.address),3n)
-  console.log('SealedPost on Anvil passed: encrypted delivery, backup recovery, rotation, reply, official mail and revocation.')
+  // Both admin addresses have active letter keys and can receive ordinary mail.
+  // A draft addressed to the displaced owner must not be sent or silently rerouted.
+  const replacement=await publish(another)
+  await (await game.setActive(owner.address,true)).wait()
+  await (await game.setOwner(bob.address)).wait()
+  const changed=await a.feedbackTarget()
+  assert.equal(normalize(changed.address),bob.address)
+  assert.equal(changed.ready,true)
+  await expectNoFeedback(a,owner.address)
+  assert.equal((await another.page('feedback')).total,0)
+  await assert.rejects(()=>another.open('feedback',reports.items[0].id))
+  const followup=await send(a,alice.address,bob.address,replacement,
+    'A new report','A separate letter for the new administrator.',true)
+  const nextReports=await another.page('feedback')
+  assert.equal(nextReports.total,1)
+  await read(another,'feedback',nextReports.items[0].id,followup)
+  assert.equal(await post.feedbackCount(owner.address),1n)
+  console.log('SealedPost on Anvil passed: delivery, backup recovery, rotation, reply, revocation, feedback and owner change.')
 }
 try{await run()}finally{rpc.destroy()}
