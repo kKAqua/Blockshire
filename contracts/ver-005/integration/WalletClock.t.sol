@@ -26,6 +26,15 @@ contract WalletClockTest {
     function currency() external view returns(address) { return address(this); }
     function farmKey(address) external pure returns(uint256) { return type(uint256).max; }
 
+    uint256 private notices;
+    function equipped(address) external view returns (bool, uint256, uint256, uint256, bool, bool) {
+        return (notices != 0, 0, 0, 0, false, false);
+    }
+    function refresh(uint8 group, uint256 id) external {
+        require(msg.sender == address(farmRoster) && group == 0 && id == 0);
+        ++notices;
+    }
+
     function testEquippingStartsRealPolicyLedgerAndOnlyThatWallet() public {
         farmRoster = new FarmRoster(address(this), address(0), address(0));
         bytes memory init = abi.encodePacked(vm.getCode("MonetaryPolicy.sol:MonetaryPolicy"),
@@ -39,9 +48,10 @@ contract WalletClockTest {
         require(address(village).code.length <= 24576 && village.staminaVersion() == 5);
         uint256 start = 1_800_000_000;
         vm.warp(start);
-        farmRoster.checkpointCharacter(address(this));
+        farmRoster.checkpointCharacter(address(this), 0);
         vm.warp(start+900);
-        farmRoster.checkpointCharacter(address(this));
+        farmRoster.checkpointCharacter(address(this), 0);
+        require(notices == 1, "same character signaled twice");
         vm.warp(start+1800);
         (uint256 energy, uint256 food,,,,) = village.vitals(address(this));
         require(energy==8000 && food==9975, "one day awake");
