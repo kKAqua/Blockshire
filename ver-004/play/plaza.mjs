@@ -1,9 +1,9 @@
-import {mountWorld} from './world/index.mjs?v=9e9f482dea87e2d4'
-import {connectTrail} from './scout.mjs?v=9e9f482dea87e2d4'
-import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=9e9f482dea87e2d4'
-import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=9e9f482dea87e2d4'
-import {readLook} from './wardrobe-wallet.mjs?v=9e9f482dea87e2d4'
-import {applyLook,initialLook} from './wardrobe-art.mjs?v=9e9f482dea87e2d4'
+import {mountWorld} from './world/index.mjs?v=72f741d92681ed3c'
+import {connectTrail} from './scout.mjs?v=72f741d92681ed3c'
+import {createPlazaNetwork,plazaText} from './plaza-network.mjs?v=72f741d92681ed3c'
+import {showProfile,readPlazaProfile} from './plaza-profile.mjs?v=72f741d92681ed3c'
+import {readLook} from './wardrobe-wallet.mjs?v=72f741d92681ed3c'
+import {applyLook,initialLook} from './wardrobe-art.mjs?v=72f741d92681ed3c'
 
 const species=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const $=id=>document.getElementById(id)
@@ -79,7 +79,7 @@ function loadSculptures(){
 }
 
 export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus,wish,discard,session,talents,editorMode=false,characterSettings,shopDemo,sendShop}){
-  let send,network,chat,entry,status,mode,latest,sky,visit,publicPractice=false,onlineButton,active=true,venue=''
+  let send,network,chat,entry,status,mode,latest,sky,visit,joined=false,onlineButton,active=true,venue=''
   const peers=new Map(),styles=new Map()
   let reads=0
   function displayPeer(id,hero,look){
@@ -228,17 +228,26 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     status.textContent=({public:'Online',online:'Online',local:'Local',connecting:'Joining…',offline:'Offline'})[mode]+' · '+(peers.size+1)
     status.title=mode==='local'?'Players in this browser':'Players in the plaza'
     if(onlineButton){
-      onlineButton.hidden=!publicPractice&&mode==='online'
-      onlineButton.textContent=publicPractice?'Leave online':'Join online'
+      onlineButton.hidden=!joined&&mode==='online'
+      onlineButton.textContent=joined?'Leave online':'Join online'
     }
   }
   function disclosure(){
-    if(publicPractice){publicPractice=false;disconnect();connect();worldFocus();return}
-    const host=sheet('Join online practice','online')
+    if(joined){joined=false;disconnect();connect();worldFocus();return}
+    const current=network
+    const host=sheet(session?'Join the testnet plaza':'Join online practice','online')
     back(null)
-    add(host,'p','Share your character, equipped designs, farm preview and chat with players in this public plaza. Your wallet stays disconnected.')
+    if(session){
+      add(host,'p','Players in this public testnet room can see your wallet address, character, name, position and chat. Practice players use a separate room.')
+      add(host,'p','Joining requires no signature or payment. A shared address does not prove who is chatting.')
+    }else{
+      add(host,'p','Share your character, equipped designs, farm preview and chat with players in this public plaza. Your wallet stays disconnected.')
+    }
     add(host,'p','A player hosts the room. PeerJS, connection services and other players may see your IP address. Keep personal details out of chat.','muted')
-    btn(host,'Join online',()=>{publicPractice=true;close();disconnect();connect();worldFocus()},'')
+    btn(host,'Join online',()=>{
+      if(!active||!current||network!==current||!host.isConnected)return
+      joined=true;close();disconnect();connect();worldFocus()
+    },'')
     btn(host,'Stay local',close)
   }
   function roster(){
@@ -268,7 +277,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     chat=add($('game'),'div',null,'plaza-chat')
     const rail=add(chat,'div')
     status=btn(rail,'Joining…',roster)
-    if(!session)onlineButton=btn(rail,'Join online',disclosure)
+    onlineButton=btn(rail,joined?'Leave online':'Join online',disclosure)
     if(editorMode)btn(rail,'Statue',statues)
     const form=add(chat,'form')
     entry=add(form,'input')
@@ -283,7 +292,8 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       if(!network?.say(entry.value))return toast('Wait a moment before sending.')
       entry.value='';worldFocus()
     }
-    network=createPlazaNetwork({realm:session?'wallet':'practice',publicPractice,
+    network=createPlazaNetwork({realm:session?'wallet':'practice',
+      publicPractice:joined&&!session,publicWallet:joined&&!!session,
       onPeer(id,s){
         peers.set(id,s)
         send?.({cmd:'peer',id,pose:{x:s.x,y:s.y,dir:s.dir,moving:s.moving,hero:s.profile.hero}})
@@ -292,7 +302,10 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
       },
       onLeave(id){peers.delete(id);styles.delete(id);send?.({cmd:'leave',id});count()},
       onChat(id,text){send?.({cmd:'speech',id:id===network?.id?'self':id,text})},
-      onStatus(next){mode=next;count()}
+      onStatus(next){
+        mode=next;count()
+        if(joined&&next==='offline')toast('Could not connect to the plaza. Tap Leave online to return to local play.')
+      }
     })
     if(latest)network.update({...latest,profile:profile()})
   }
@@ -308,7 +321,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
     if(m.cmd==='tailor'||m.cmd==='furnisher'){
       const post=send,openedAt=venue
       const current=()=>active&&!visit&&send===post&&venue===openedAt
-      import('./boutiques.mjs?v=9e9f482dea87e2d4').then(({showBoutique})=>{
+      import('./boutiques.mjs?v=72f741d92681ed3c').then(({showBoutique})=>{
         if(current()&&!$('panel').open&&!$('review').open)
           return showBoutique(m.cmd,{sheet,back,profile,session,shopDemo,sendShop,toast,active:current})
       }).catch(()=>{if(current())toast('Shop unavailable. Please retry.')})
@@ -328,6 +341,7 @@ export function createPlaza({sheet,back,close,toast,profile,getDesign,worldFocus
   }
   function leave(){
     venue=''
+    if(session)joined=false
     const end=visit?.leave
     disconnect()
     send=latest=null

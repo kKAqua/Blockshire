@@ -3,6 +3,14 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
+      version:'004',date:'2026-12-28',title:'Meet in the testnet plaza',
+      notes:[
+        'Tap Join online beside Local in the Market. Read the privacy notice and confirm to meet other testnet players.',
+        'Your wallet address, character, position and chat are public in this room. No signature is needed. Practice has its own room.',
+        'The count includes you. Tap Leave online to return to local play.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-28',title:'Merchant prices',
       notes:[
         'Trade again without tapping Refresh. The shop checks the latest inventory and block time for each quote.',

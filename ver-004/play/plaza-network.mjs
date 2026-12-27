@@ -13,6 +13,7 @@ const byte = n => integer(n,255) ? n : 0
 const array = (a,n) => Array.isArray(a) ? a.slice(0,n) : []
 const coord = n => Number.isFinite(n) && Math.abs(n) <= 65535
 const uuid = s => typeof s === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s)
+const address = s => typeof s === 'string' && /^0x[\da-f]{40}$/i.test(s)
 const now = () => performance.now()
 
 export function plazaText(value,limit=CHAT_LIMIT) {
@@ -24,6 +25,14 @@ export function plazaText(value,limit=CHAT_LIMIT) {
 // Keep only public *display* data. Never serialize a session, inventory or entire player.
 // Client reports (including wallet addresses) are untrusted and grant no permissions.
 function snapshot(p,realm) {
+  // Wallet visits and outfits come from chain reads. Never broadcast a farm,
+  // inventory or session to a player-hosted room, even on a full heartbeat.
+  if(realm === 'public-wallet') {
+    if(!integer(p?.hero,12) || !address(p.wallet)) return null
+    const profile = {hero:p.hero, wallet:p.wallet}
+    if(p.name) profile.name = plazaText(p.name,24)
+    return profile
+  }
   if(!integer(p?.hero,12) || !integer(p.house,2) || !integer(p.farm,2)) return null
   const profile = {
     hero:p.hero, house:p.house, farm:p.farm, repaired:p.repaired === true,
@@ -36,7 +45,7 @@ function snapshot(p,realm) {
       species:byte(a?.species), count:integer(a?.count,3) ? a.count : 0, locked:a?.locked === true
     }))
   }
-  if(realm === 'wallet' && typeof p.wallet === 'string' && /^0x[\da-f]{40}$/i.test(p.wallet)) profile.wallet = p.wallet
+  if(realm === 'wallet' && address(p.wallet)) profile.wallet = p.wallet
   // A practice preview carries only bounded cosmetic choices. Wallet profiles
   // discard peer-supplied looks and resolve the equipped token on chain.
   if(realm==='practice'&&p.look){
@@ -87,10 +96,12 @@ function relayURL(base,realm) {
 // Updates are coalesced, including the last step before a character stops.
 export function createPlazaNetwork({
   onPeer=()=>{}, onLeave=()=>{}, onChat=()=>{}, onStatus=()=>{},
-  realm='practice', url=PLAZA_RELAY, publicPractice=false
+  realm='practice', url=PLAZA_RELAY, publicPractice=false, publicWallet=false
 }={}) {
   if(publicPractice && realm !== 'practice') throw Error('Public rooms are for practice only')
+  if(publicWallet && realm !== 'wallet') throw Error('Wallet room requires a wallet session')
   if(!['practice','wallet'].includes(realm)) throw Error('Invalid plaza realm')
+  const view = publicWallet === true ? 'public-wallet' : realm
   // Local HTTP previews may have getRandomValues but no secure-context randomUUID.
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   const hex = Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
@@ -122,7 +133,7 @@ export function createPlazaNetwork({
     if(!latest || !['online','local','public'].includes(mode)) return
     const stamp = now()
     if(!force && stamp-lastSent < STEP-1) return
-    const state = plazaState(latest,realm)
+    const state = plazaState(latest,view)
     if(!state) return
     const {profile,...pose} = state
     const signature = JSON.stringify(profile)
@@ -145,7 +156,7 @@ export function createPlazaNetwork({
         break
       case 'state': {
         if(!peer && peers.size >= PLAYER_LIMIT-1) return
-        const state = plazaState(message.state,realm,peer?.state)
+        const state = plazaState(message.state,view,peer?.state)
         if(!state) return
         peers.set(key,{state,seen:now(),chat:peer?.chat ?? -Infinity})
         onPeer(key,state)
@@ -227,14 +238,14 @@ export function createPlazaNetwork({
   queueMicrotask(async()=>{
     if(stopped) return
     status('connecting')
-    if(publicPractice === true) {
+    if(publicPractice === true || publicWallet === true) {
       try {
         if(!globalThis.RTCPeerConnection) throw Error('WebRTC unavailable')
-        const {publicRoom} = await import('./plaza-public.mjs?v=9e9f482dea87e2d4')
+        const {publicRoom} = await import('./plaza-public.mjs?v=72f741d92681ed3c')
         await import('./vendor/peerjs-1.5.5.min.js')
         if(stopped) return
         channel = publicRoom(window.peerjs.Peer,{
-          id,peers,receive,announce:()=>flush(true),
+          realm,id,peers,receive,announce:()=>flush(true),
           ready:()=>{status('public');flush(true)},
           offline:()=>{clear();status('offline')}
         })

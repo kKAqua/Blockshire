@@ -1,4 +1,4 @@
-import {batchReceipt,groupStatus} from './wallet-recovery.mjs?v=c193e1cff0afafdd'
+import {batchReceipt,groupStatus} from './wallet-recovery.mjs?v=35be9a7449ce8386'
 // Base Sepolia. EIP-5792 v2 only. A rejected or ambiguous write is never
 // replayed as individual transactions. Only read requests may be repeated.
 // https://eips.ethereum.org/EIPS/eip-5792

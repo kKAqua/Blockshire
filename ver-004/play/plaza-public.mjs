@@ -1,12 +1,13 @@
-// Optional, unverified public practice only. The first browser to register the
-// shared signaling ID hosts the room. It never stores or replays speech.
-const ROOM = 'blockshire-ver004-practice-plaza-1'
-const GUEST = 'blockshire-v004-'
-const LABEL = 'blockshire-plaza-1'
+// The first browser to register the room ID hosts it. Separate both the
+// signaling IDs and the accepted links. Neither room authenticates visitors.
+const practice = {room:'blockshire-ver004-practice-plaza-1',guest:'blockshire-v004-',label:'blockshire-plaza-1'}
+const wallet = {room:'blockshire-ver004-wallet-plaza-1',guest:'blockshire-wallet-v004-',label:'blockshire-wallet-plaza-1'}
 const MAX_GUESTS = 23
 const STALE = 25000
 
-export function publicRoom(Peer,{id,peers,receive,ready,offline,announce}) {
+export function publicRoom(Peer,{realm,id,peers,receive,ready,offline,announce}) {
+  if(realm !== 'practice' && realm !== 'wallet') throw Error('Invalid public plaza realm')
+  const {room:ROOM,guest:GUEST,label:LABEL} = realm === 'wallet' ? wallet : practice
   let peer, host, closed = false, attempts = 0, retry, deadline, lastRx
   const guests = new Map()
   function dispose() {

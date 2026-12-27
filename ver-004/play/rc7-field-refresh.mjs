@@ -2,7 +2,7 @@ import {readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 
 const check=ok=>{if(!ok)throw Error('Unable to verify this farm update.')}
-import {readPlot} from './soil.mjs?v=6acb9b4504147de9'
+import {readPlot} from './soil.mjs?v=96153363b43e55dc'
 export {readPlot}
 
 // Build one pinned ERC-1155 read per contract, including tools. Keep the

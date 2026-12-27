@@ -1,6 +1,6 @@
 // Only inventory represented by the practice game belongs here. Planted fields,
 // livestock already in a pen, feeder deposits and Editor preview pets are not bag NFTs.
-import {rules,practiceTools,setPracticeTools,toolPrice} from './practice.mjs?v=9e9f482dea87e2d4'
+import {rules,practiceTools,setPracticeTools,toolPrice} from './practice.mjs?v=72f741d92681ed3c'
 
 const catalog=[
   {id:4001,name:'Carrot',price:12,key:'carrot'},

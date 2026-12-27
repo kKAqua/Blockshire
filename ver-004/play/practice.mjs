@@ -1,8 +1,8 @@
-import {practiceBeer,updateBeer} from './beer.mjs?v=9e9f482dea87e2d4'
-import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=9e9f482dea87e2d4'
-import {drawCost,mealBonus} from './tavern.mjs?v=9e9f482dea87e2d4'
-import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=9e9f482dea87e2d4'
-import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=9e9f482dea87e2d4'
+import {practiceBeer,updateBeer} from './beer.mjs?v=72f741d92681ed3c'
+import {newVitals,refreshVitals,wakeUp,effort,discountedWear,eatFromBag} from './vitality.mjs?v=72f741d92681ed3c'
+import {drawCost,mealBonus} from './tavern.mjs?v=72f741d92681ed3c'
+import {createMarket,updateMarket,quote,trade,revenue,advance as marketDay} from './monetary.mjs?v=72f741d92681ed3c'
+import {recovery,validCounts,defaultCounts,starterCrops,starterLeft} from './starter.mjs?v=72f741d92681ed3c'
 // A disposable training field, independent of accounts and transactions.
 // Use Ver. 004 starting costs and deterministic example yields. The Editor
 // adds per-farm growth effects. No rounding lottery or produce quotas.

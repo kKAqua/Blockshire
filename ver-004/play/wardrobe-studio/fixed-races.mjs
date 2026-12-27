@@ -1,10 +1,10 @@
 // RACE-11 · Automata. Zero is the only fixed race asset.
 // Only the shared head and body masks, wrist contacts and gait are sampled.
 // No input can supply hair, equipment, face parts, colors or a gender.
-import {layers,W,H,dirs} from './human.mjs?v=9e9f482dea87e2d4'
-import {frontHands} from './body.mjs?v=9e9f482dea87e2d4'
-import {steps} from './side.mjs?v=9e9f482dea87e2d4'
-import {malePalette} from './male.mjs?v=9e9f482dea87e2d4'
+import {layers,W,H,dirs} from './human.mjs?v=72f741d92681ed3c'
+import {frontHands} from './body.mjs?v=72f741d92681ed3c'
+import {steps} from './side.mjs?v=72f741d92681ed3c'
+import {malePalette} from './male.mjs?v=72f741d92681ed3c'
 
 const ink=malePalette.K
 const brass={

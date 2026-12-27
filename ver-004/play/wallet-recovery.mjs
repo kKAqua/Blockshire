@@ -1,7 +1,7 @@
 // Only the connected wallet may supply account-specific reads. Read the
 // fields needed by RC7's existing verifier without decoding gas, signature,
 // blob or authorization fields that some mobile RPC responses omit.
-import {readFailure} from './wallet-reads.mjs?v=9e9f482dea87e2d4'
+import {readFailure} from './wallet-reads.mjs?v=72f741d92681ed3c'
 
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.toLowerCase()===b.toLowerCase()
 const address=x=>typeof x==='string'&&/^0x[0-9a-f]{40}$/i.test(x)

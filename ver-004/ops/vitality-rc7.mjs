@@ -1,6 +1,6 @@
-import {checkedVitality, displayRule, formGroups, parseVitality, ruleName, vitalitySummary} from './vitality-rules.mjs?v=80bab95202fa'
-import {endpoints, publicRPC} from './token-rc7.mjs?v=80bab95202fa'
-import {readVitalityRound, snapshotVitality, prepareVitality} from './vitality-chain-rc7.mjs?v=80bab95202fa'
+import {checkedVitality, displayRule, formGroups, parseVitality, ruleName, vitalitySummary} from './vitality-rules.mjs?v=bd1cd239aedd'
+import {endpoints, publicRPC} from './token-rc7.mjs?v=bd1cd239aedd'
+import {readVitalityRound, snapshotVitality, prepareVitality} from './vitality-chain-rc7.mjs?v=bd1cd239aedd'
 
 // Three game days at 1×. Start from verified RC7 values, never from sandbox defaults.
 export function balancedVitality(values){
