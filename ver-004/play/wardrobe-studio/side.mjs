@@ -1,10 +1,10 @@
-import {sideBangs,blankEyes,cuteEyes,mustache} from './features.mjs?v=72f741d92681ed3c'
-import {fitSide} from './outfit.mjs?v=72f741d92681ed3c'
+import {sideBangs,blankEyes,cuteEyes,mustache} from './features.mjs?v=1ac9799b443886eb'
+import {fitSide} from './outfit.mjs?v=1ac9799b443886eb'
 // Human · three-quarter profile. Draw right once and mirror whole layers.
 // Native coordinates use the same ankle line (40) as the approved front.
-import {malePalette as A} from './male.mjs?v=72f741d92681ed3c'
-import {inks as B} from './head.mjs?v=72f741d92681ed3c'
-import {poses} from './idle-data.mjs?v=72f741d92681ed3c'
+import {malePalette as A} from './male.mjs?v=1ac9799b443886eb'
+import {inks as B} from './head.mjs?v=1ac9799b443886eb'
+import {poses} from './idle-data.mjs?v=1ac9799b443886eb'
 
 const blank=()=>Array(32*42)
 const at=(x,y)=>x+32*y

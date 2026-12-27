@@ -3,6 +3,14 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
+      version:'004',date:'2026-12-28',title:'Choose your equipment',
+      notes:[
+        'Open an owned NFT in Collection. Choose its ID if you own several copies, then review the change.',
+        'Use Visit farm for an equipped farm. Replacing a farm ends unfinished production and returns animals to your bag.',
+        'New Admin draws leave your current equipment in place. A bundle requested earlier can still switch it on delivery.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-28',title:'Meet in the testnet plaza',
       notes:[
         'Tap Join online beside Local in the Market. Read the privacy notice and confirm to meet other testnet players.',

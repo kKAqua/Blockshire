@@ -1,8 +1,8 @@
 import {mealNames} from './tavern.mjs?v=3dbdbf28b02f0a67'
 import {presentOffer} from './rc7-admission.mjs?v=53d8a5661fdd'
-import {node,button,units} from './rc7-panels.mjs?v=orchard-031a0ade'
+import {node,button,units} from './rc7-panels.mjs?v=19886342462a85fa'
 import {tokenAmount, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
-import {paymentPlan} from './rc7-session.mjs?v=55bf273b7be2'
+import {paymentPlan} from './rc7-session.mjs?v=0ac7fa0f3fff243d'
 const label={requestDraw:'Draw a pack',requestAdminDraw:'Draw again from shared supply',claim:'Collect your card',
   deliver:'Complete delivery',equip:'Equip',buy:'Buy',plant:'Plant',fertilize:'Fertilize',water:'Water',harvest:'Harvest',
   claimToolAt:'Claim a free tool',buyToolAt:'Buy a tool',drawWater:'Draw water',fillTrough:'Fill trough',craftAtCost:'Craft supplies',
@@ -66,7 +66,6 @@ export function describe({target,method,args},addresses){
     return (BigInt(args[0])?'Approve '+recipient()+' for ':'Revoke approval for ')+target+' #'+args[1]
   }
   if(method==='setApprovalForAll')return (args[1]?'Allow '+recipient()+' to transfer all ':'Revoke '+recipient()+' access to all ')+target+' tokens'
-  if(method==='requestAdminBundle')return 'Administrator · Redraw and automatically equip the new character, house and farm'
   if(method==='drawGenesisBundle')return 'Draw & equip · '+['Character','House','Farm'].filter((_,i)=>args[0]&(1<<i)).join(' + ')
   if(method==='requestDraw'||method==='requestAdminDraw'||method==='equip')return label[method]+' · '+['Character','House','Farm'][args[0]]
   if(method==='buyAtPrice')return 'Buy seed · Pay '+units(args[2])+' SEED'

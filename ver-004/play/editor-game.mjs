@@ -1,40 +1,40 @@
-import {createMarketWeather} from './market-weather.mjs?v=72f741d92681ed3c'
-import {mountHotbar,walletStock} from './hotbar.mjs?v=72f741d92681ed3c'
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=72f741d92681ed3c'
-import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=72f741d92681ed3c'
-import {openSeedCart} from './seed-shop.mjs?v=72f741d92681ed3c'
-import {renderWardrobe} from './wardrobe.mjs?v=72f741d92681ed3c'
-import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=72f741d92681ed3c'
-import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=72f741d92681ed3c'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=72f741d92681ed3c'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=72f741d92681ed3c'
-import {readVitals} from './vitality.mjs?v=72f741d92681ed3c'
-import * as talents from '../ops/talents.mjs?v=72f741d92681ed3c'
+import {createMarketWeather} from './market-weather.mjs?v=1ac9799b443886eb'
+import {mountHotbar,walletStock} from './hotbar.mjs?v=1ac9799b443886eb'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=1ac9799b443886eb'
+import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=1ac9799b443886eb'
+import {openSeedCart} from './seed-shop.mjs?v=1ac9799b443886eb'
+import {renderWardrobe} from './wardrobe.mjs?v=1ac9799b443886eb'
+import {applyLook,withGenesisCards} from './wardrobe-art.mjs?v=1ac9799b443886eb'
+import {starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './first-equip.mjs?v=1ac9799b443886eb'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=1ac9799b443886eb'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=1ac9799b443886eb'
+import {readVitals} from './vitality.mjs?v=1ac9799b443886eb'
+import * as talents from '../ops/talents.mjs?v=1ac9799b443886eb'
 import {formatEther} from '../ops/ethers.min.js'
-import {clockLabels,readClock} from './clock.mjs?v=72f741d92681ed3c'
-import {title} from './title.mjs?v=72f741d92681ed3c'
-import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=72f741d92681ed3c'
-import {createArrival} from './arrival.mjs?v=72f741d92681ed3c'
-import {discover} from './connect.mjs?v=72f741d92681ed3c'
-import {readFailure} from './wallet-reads.mjs?v=72f741d92681ed3c'
-import {activity,renderJournal} from './journal.mjs?v=72f741d92681ed3c'
-import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=ad49122d01edae9e'
-import {capability} from './batch.mjs?v=72f741d92681ed3c'
-import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=72f741d92681ed3c'
-import {renderDraw,unopenedBundle} from './draw/index.mjs?v=72f741d92681ed3c'
-import {weatherIcon} from './forecast.mjs?v=72f741d92681ed3c'
-import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=72f741d92681ed3c'
-import {scoutChanged} from './ranch.mjs?v=72f741d92681ed3c'
-import {node,button,units,heading,renderPanel} from './panels.mjs?v=72f741d92681ed3c'
-import {checkout,message,renderAdmission} from './checkout.mjs?v=72f741d92681ed3c'
-import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=72f741d92681ed3c'
-import {prepareStart} from '../ops/onboarding.mjs?v=72f741d92681ed3c'
-import {repeatOperation} from './repeat.mjs?v=72f741d92681ed3c'
+import {clockLabels,readClock} from './clock.mjs?v=1ac9799b443886eb'
+import {title} from './title.mjs?v=1ac9799b443886eb'
+import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './welcome-farm.mjs?v=1ac9799b443886eb'
+import {createArrival} from './arrival.mjs?v=1ac9799b443886eb'
+import {discover} from './connect.mjs?v=1ac9799b443886eb'
+import {readFailure} from './wallet-reads.mjs?v=1ac9799b443886eb'
+import {activity,renderJournal} from './journal.mjs?v=1ac9799b443886eb'
+import {resources,connect,practiceOnly,editorMode} from './editor-session.mjs?v=7ea83adaa02e5683'
+import {capability} from './batch.mjs?v=1ac9799b443886eb'
+import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=1ac9799b443886eb'
+import {renderDraw,unopenedBundle} from './draw/index.mjs?v=1ac9799b443886eb'
+import {weatherIcon} from './forecast.mjs?v=1ac9799b443886eb'
+import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=1ac9799b443886eb'
+import {scoutChanged} from './ranch.mjs?v=1ac9799b443886eb'
+import {node,button,units,heading,renderPanel} from './panels.mjs?v=1ac9799b443886eb'
+import {checkout,message,renderAdmission} from './checkout.mjs?v=1ac9799b443886eb'
+import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './admission.mjs?v=1ac9799b443886eb'
+import {prepareStart} from '../ops/onboarding.mjs?v=1ac9799b443886eb'
+import {repeatOperation} from './repeat.mjs?v=1ac9799b443886eb'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=72f741d92681ed3c'
-import {showDiscard} from './discard.mjs?v=72f741d92681ed3c'
-import {showWish} from './plaza-wish.mjs?v=72f741d92681ed3c'
-import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=72f741d92681ed3c'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=1ac9799b443886eb'
+import {showDiscard} from './discard.mjs?v=1ac9799b443886eb'
+import {showWish} from './plaza-wish.mjs?v=1ac9799b443886eb'
+import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=1ac9799b443886eb'
 
 const $=id=>document.getElementById(id)
 const weather=['Clear','Rain','Thunderstorm','Snow']
@@ -266,7 +266,7 @@ function setPacks(value){
 
 function redrawChoice(current){
   const plan=redrawKit(current.state)
-  if(!plan||current.mode!=='supported')return null
+  if(!plan||current.mode!=='supported'||!current.c.Genesis.interface.hasFunction('requestAdminDraw(uint8)'))return null
   return {...plan,run:async()=>{
     if(session!==current||submitting||review.open||dialog?.section!=='account')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
@@ -429,19 +429,20 @@ function starterChoice(current){
   if(!plan)return null
   const grouped=current.mode==='supported'
   const listed=plan.steps.some(s=>s.target==='Apparel'||s.target==='Furniture'||s.method==='equip')
-  const notice=(plan.replace?'Review farm replacement · ':'')+(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
+  const notice=(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
     ' · Gas only'+(listed?' · Cancels affected NFT listings':'')
   return {label:plan.title,items:plan.items||'Reserved packs',notice,run:async()=>{
     if(session!==current||submitting||review.open)return false
     if(!sameKit(current.state,plan.steps)){toast('Your items changed. Refresh to review them.');return false}
-    const ok=await send({...plan,starter:true,preference:grouped&&!plan.replace?'supported':undefined})
+    const ok=await send({...plan,starter:true,preference:grouped?'supported':undefined})
     if(!ok||session!==current)return false
     const remaining=starterKit(current.state)
     if(remaining&&sameKit(current.state,plan.steps)){
       toast('Check the latest inventory with Refresh. Do not resubmit.')
       return false
     }
-    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated.')
+    toast(remaining?'Packs collected. Your remaining items are ready.':
+      plan.title==='Claim packs'?'Packs collected. Choose your equipment in Collection.':'Equipment updated.')
     return true
   }}
 }
@@ -849,8 +850,8 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./editor-training.mjs?v=72f741d92681ed3c')
-    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=72f741d92681ed3c')).editorRoutes:undefined
+    const {startPractice}=await import('./editor-training.mjs?v=1ac9799b443886eb')
+    const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=1ac9799b443886eb')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
       if(direct)arrival.direct()
@@ -862,7 +863,7 @@ async function enterPractice(mode='direct'){
       if(!direct)arrival.enter(()=>lesson?.visible(editorVisible))
     }
     if(mode==='draw'){
-      const {startEditorDraw}=await import('./editor-draw.mjs?v=72f741d92681ed3c')
+      const {startEditorDraw}=await import('./editor-draw.mjs?v=1ac9799b443886eb')
       lesson=startEditorDraw({design,enter,leave:welcome,editorVisible,arrival,remember:editorMode})
     }else enter()
   }catch(e){
@@ -1032,7 +1033,7 @@ async function boot(){
           if(design.selection.scene==='entry')return tryActivation()
           void enterPractice(design.selection.scene==='draw'?'draw':'scene')
         },'local-offer')
-        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=72f741d92681ed3c')
+        const {resumeEditorDraw}=await import('./editor-draw.mjs?v=1ac9799b443886eb')
         if(direct)await enterPractice()
         else if(previewLocation.get('draw')==='1'||(previewLocation.get('entry')!=='1'&&resumeEditorDraw(design)))await enterPractice('draw')
       }else if(direct)await enterPractice()

@@ -1,21 +1,21 @@
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=72f741d92681ed3c'
-import {walletPlanting} from './starter.mjs?v=72f741d92681ed3c'
-import {panelTabs} from './panel-tabs.mjs?v=72f741d92681ed3c'
-import {claimHomePlan} from './interior.mjs?v=72f741d92681ed3c'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=72f741d92681ed3c'
-import {renderDrink} from './beer-ui.mjs?v=72f741d92681ed3c'
-import {beerPlan} from './beer.mjs?v=72f741d92681ed3c'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=1ac9799b443886eb'
+import {walletPlanting} from './starter.mjs?v=1ac9799b443886eb'
+import {panelTabs} from './panel-tabs.mjs?v=1ac9799b443886eb'
+import {claimHomePlan} from './interior.mjs?v=1ac9799b443886eb'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=1ac9799b443886eb'
+import {renderDrink} from './beer-ui.mjs?v=1ac9799b443886eb'
+import {beerPlan} from './beer.mjs?v=1ac9799b443886eb'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=72f741d92681ed3c'
-import {renderMarket} from './market.mjs?v=72f741d92681ed3c'
-import {renderRanch} from './ranch.mjs?v=72f741d92681ed3c'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=72f741d92681ed3c'
-import {renderAlbum} from './album.mjs?v=72f741d92681ed3c'
-import {renderForecast} from './forecast.mjs?v=72f741d92681ed3c'
-import {renderField,renderFertilizer} from './field.mjs?v=72f741d92681ed3c'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=72f741d92681ed3c'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=72f741d92681ed3c'
-import {equipOp} from './draw/pools.mjs?v=72f741d92681ed3c'
+import {supportsAnimals} from './livestock.mjs?v=1ac9799b443886eb'
+import {renderMarket} from './market.mjs?v=1ac9799b443886eb'
+import {renderRanch} from './ranch.mjs?v=1ac9799b443886eb'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=1ac9799b443886eb'
+import {renderAlbum} from './album.mjs?v=1ac9799b443886eb'
+import {renderForecast} from './forecast.mjs?v=1ac9799b443886eb'
+import {renderField,renderFertilizer} from './field.mjs?v=1ac9799b443886eb'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=1ac9799b443886eb'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=1ac9799b443886eb'
+import {equipOp} from './draw/pools.mjs?v=1ac9799b443886eb'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -286,15 +286,17 @@ export async function renderPanel(host,ctx){
           button(panes.draw,'Open Genesis packs',ctx.openPacks)
         const box=node(panes.draw,'article')
         node(box,'h3','Genesis draw · Administrator')
-        node(box,'p','Each draw mints a real NFT from the shared supply. Your current equipment stays in place.')
+        node(box,'p','New draws use shared supply and keep your current equipment. Equip NFTs in Collection.')
         if(ctx.redraw){
           button(box,ctx.redraw.title,ctx.redraw.run)
           node(box,'p','1 wallet request · '+ctx.redraw.notice,'muted')
         }
+        if(draws.some(d=>d.bundled&&(d.state===2||d.state===3)))
+          node(box,'p','A previous bundle can still change equipment on delivery.','warn')
         for(const d of draws){
           const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
           const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
-            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw with character':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
+            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw a character first':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
           if(status)node(box,'p',name+' · '+status,'muted')
           else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
         }

@@ -7,13 +7,13 @@ import {renderDrink} from './beer-ui.mjs?v=held-090fa394638e'
 import {beerPlan} from './beer.mjs?v=held-090fa394638e'
 import {formatEther} from '../ops/ethers.min.js'
 import {supportsAnimals} from './livestock.mjs?v=3dbdbf28b02f0a67'
-import {renderMarket} from './market.mjs?v=73e42809fc07f326'
+import {renderMarket} from './market.mjs?v=2686474d0c18773c'
 import {renderRanch} from './ranch.mjs?v=held-090fa394638e'
 import {renderAtlas,renderFarmBag} from './atlas.mjs?v=south-17fc43f72'
-import {renderAlbum} from './album.mjs?v=orchard-031a0ade'
+import {renderAlbum} from './album.mjs?v=24afbda0750a1ac4'
 import {renderForecast} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {renderField,renderFertilizer} from './field.mjs?v=a1b821d1397b9233'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=eb4b20f1adc9e0bc'
+import {renderField,renderFertilizer} from './field.mjs?v=e5b00d587bf45878'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=87c21b4e5cb7a724'
 import {characterStarter,renderCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {equipOp} from './draw/rc7-pools.mjs?v=tabs-5eed6bd719'
 
@@ -286,15 +286,17 @@ export async function renderPanel(host,ctx){
           button(panes.draw,'Open Genesis packs',ctx.openPacks)
         const box=node(panes.draw,'article')
         node(box,'h3','Genesis draw · Administrator')
-        node(box,'p','Full redraws automatically switch your equipment. Individual draws only add to your collection.')
+        node(box,'p','New draws use shared supply and keep your current equipment. Equip NFTs in Collection.')
         if(ctx.redraw){
           button(box,ctx.redraw.title,ctx.redraw.run)
           node(box,'p','1 wallet request · '+ctx.redraw.notice,'muted')
         }
+        if(draws.some(d=>d.bundled&&(d.state===2||d.state===3)))
+          node(box,'p','A previous bundle can still change equipment on delivery.','warn')
         for(const d of draws){
           const name=['Character','House','Farm'][d.pool],left=adminSupply[d.pool]
           const status=d.state===2?'Waiting for delivery':d.state===3?'Claim your result':
-            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw with character':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
+            !left?(s.journey.adminStock?.[d.pool]>0n?'Draw a character first':'Sold out'):s.mint?'Paused':d.state!==4?'Open your first pack':''
           if(status)node(box,'p',name+' · '+status,'muted')
           else button(box,'Draw '+name.toLowerCase()+' again · '+left+' left',()=>ctx.repeatPack(d.pool))
         }

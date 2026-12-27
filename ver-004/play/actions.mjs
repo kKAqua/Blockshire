@@ -1,5 +1,5 @@
-import {isStarterBatch,isRedrawBatch} from './first-equip.mjs?v=72f741d92681ed3c'
-import {commodity} from './commodity.mjs?v=72f741d92681ed3c'
+import {isStarterBatch,isRedrawBatch} from './first-equip.mjs?v=1ac9799b443886eb'
+import {commodity} from './commodity.mjs?v=1ac9799b443886eb'
 // Only the player's published contracts can be destinations or operators.
 // Display data, imported artwork and scene messages never describe calls.
 const actions={
@@ -135,7 +135,7 @@ export function playerAction(a,{target,method,args,farmKey},account){
   if(method==='unequip')return !!a.FarmRoster&&args.length===1&&args[0]===0
   if(method==='equip')return args.length===2&&(a.FarmRoster?args[0]===0:[0,1,2].includes(args[0]))&&validId(args[1])
   if(method==='drawGenesisBundle')return args.length===1&&Number.isInteger(args[0])&&args[0]>0&&args[0]<=7
-  if(method==='requestAdminDraw')return args.length===1&&[0,1,2].includes(args[0])
+  if(method==='requestAdminDraw')return farmKey===undefined&&args.length===1&&[0,1,2].includes(args[0])
   const [who,value]=args
   if(target==='RoundRandomness')return method==='deliver'&&args.length===1&&positive(who)
   if(target==='RoundPolicy'){

@@ -1,30 +1,30 @@
-import {readMined,getHeader,fastRefresh,inspectRequest,sameRequest} from './wallet-recovery.mjs?v=35be9a7449ce8386'
+import {readMined,getHeader,fastRefresh,inspectRequest,sameRequest} from './wallet-recovery.mjs?v=75f639fd9461a9c9'
 import {snapshotContracts,disableSnapshotBatch} from './snapshot-reads.mjs?v=24a49547f54d'
 import {createWorldFeed} from './world-feed.mjs?v=25789b3389a7'
 import {verifyMinedCall} from './rc7-receipt.mjs?v=c1fa6180031a'
-import {refreshAction} from './rc7-refresh.mjs?v=1dccb383659b4851'
-import {sameKit} from './rc7-first-equip.mjs?v=667341d4d8a6'
+import {refreshAction} from './rc7-refresh.mjs?v=ee7e73ee8fc10bcb'
+import {sameKit} from './rc7-first-equip.mjs?v=50a9b1f67dfdf7ff'
 import {ids as toolIds} from './tool-actions.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
-import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs?v=b8696361a1b43b74'
+import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs?v=2d16906bb0ff0f08'
 import {readCounts,readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=adeb29aa7a02e60b'
 import {aggregate} from './rpc-aggregate.mjs?v=3dbdbf28b02f0a67'
-import {validPlan,verifyTargets} from './rc7-actions.mjs?v=6b215f3ce164'
+import {validPlan,verifyTargets} from './rc7-actions.mjs?v=d93cec4b8e40c245'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
 import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActions} from '../rc7-deploy-core.mjs?v=d12553c741a5'
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
 import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=70ebd7f395e4ab3a'
+import {readBoard} from './board.mjs?v=c999a9d5c00603c6'
 import {readFarmRules,disableRuleBatch} from './rule-batch.mjs?v=24e178fe942e'
 import {readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewStored} from './rc7-batch.mjs?v=b293e8538a22ea39'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewStored} from './rc7-batch.mjs?v=0f8b957b76b1d1d9'
 
 const chain = '0x14a34'
 const pins = {
@@ -433,8 +433,8 @@ export async function connect(wallet, assets, report, changed) {
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
-    const redraw=steps[0].method==='requestAdminBundle'
-    if(redraw)check(starter==='redraw'&&steps.length===1,'Review the full redraw first.')
+    const redraw=steps.length>1&&steps.some(s=>s.method==='requestAdminDraw')
+    if(redraw)check(starter==='redraw'&&mode==='supported','This redraw requires a grouped wallet request.')
     if(steps.length>1&&steps.some(s=>s.method==='replaceWithHouse'))check(starter===true,'Review the farm switch first.')
     if(starter)check(sameKit(session.state,steps,redraw),'Starter items changed. Refresh and review again.')
     const activation=steps.find(s=>s.method==='activateAndDraw')
@@ -464,7 +464,9 @@ export async function connect(wallet, assets, report, changed) {
       const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
-      if(starter){
+      if(starter&&!redraw){
+        // For a redraw the first call creates both property rights. Only the
+        // wallet can simulate the two dependent requests in the same batch.
         for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }

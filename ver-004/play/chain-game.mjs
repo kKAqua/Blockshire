@@ -2,14 +2,14 @@ import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=7c896680200ca45e'
+import {readPlot} from './rc7-field-refresh.mjs?v=ea11310cd0b9e09c'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {openSeedCart} from './seed-shop.mjs?v=seeds-2de8cc1d'
 import {renderWardrobe} from './wardrobe.mjs?v=tabs-v4-closet'
 import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
-import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './rc7-first-equip.mjs?v=667341d4d8a6'
+import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './rc7-first-equip.mjs?v=50a9b1f67dfdf7ff'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {statusHud,liveStatus} from './vitality-ui.mjs?v=held-090fa394638e'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
@@ -20,24 +20,24 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=84943c002a26342e'
+import {createArrival} from './chain-arrival.mjs?v=0471e37e00a40bf2'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=5f353679ffeafde3'
-import {capability} from './rc7-batch.mjs?v=b293e8538a22ea39'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=0ac7fa0f3fff243d'
+import {capability} from './rc7-batch.mjs?v=0f8b957b76b1d1d9'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
-import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
+import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=3c8e4ae35d1d4068'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=79547fe0f055c250'
-import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=19886342462a85fa'
+import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=d13b8820b8db5771'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {repeatOperation} from './repeat.mjs?v=3dbdbf28b02f0a67'
 
-import {createPlaza,sharedProfile} from './plaza.mjs?v=2d05764935173dd0'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=180476ce91e7deee'
 import {showDiscard} from './discard.mjs?v=3dbdbf28b02f0a67'
 import {showWish} from './plaza-wish.mjs?v=008d5ce981d7'
 import {renderRelease,renderMail,hasMail,canOpenPool,renderPaidRename} from './release.mjs?v=tabs-5eed6bd719'
@@ -299,11 +299,11 @@ function setPacks(value){
 
 function redrawChoice(current){
   const plan=redrawKit(current.state)
-  if(!plan||!current.c.Genesis.interface.hasFunction('requestAdminBundle()'))return null
+  if(!plan||current.mode!=='supported'||!current.c.Genesis.interface.hasFunction('requestAdminDraw(uint8)'))return null
   return {...plan,run:async()=>{
     if(session!==current||submitting||review.open||dialog?.section!=='account')return
     if(!sameKit(current.state,plan.steps,true))return toast('Your rewards changed. Refresh first.')
-    const ok=await send({...plan,starter:'redraw',preference:current.mode,
+    const ok=await send({...plan,starter:'redraw',preference:'supported',
       validate:()=>verifyRedraw(current.c,current.account,current.provider,plan)})
     if(ok&&session===current)setPacks(true)
   }}
@@ -479,19 +479,20 @@ function starterChoice(current){
   if(!plan)return null
   const grouped=current.mode==='supported'
   const listed=plan.steps.some(s=>s.target==='Apparel'||s.target==='Furniture'||s.method==='equip')
-  const notice=(plan.replace?'Review farm replacement · ':'')+(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
+  const notice=(grouped?'1 wallet request':plan.steps.length+' wallet confirmation'+(plan.steps.length===1?'':'s'))+
     ' · Gas only'+(listed?' · Cancels affected NFT listings':'')
   return {label:plan.title,items:plan.items||'Reserved packs',notice,run:async()=>{
     if(session!==current||submitting||review.open)return false
     if(!sameKit(current.state,plan.steps)){toast('Your items changed. Refresh to review them.');return false}
-    const ok=await send({...plan,starter:true,preference:grouped&&!plan.replace?'supported':undefined})
+    const ok=await send({...plan,starter:true,preference:grouped?'supported':undefined})
     if(!ok||session!==current)return false
     const remaining=starterKit(current.state)
     if(remaining&&sameKit(current.state,plan.steps)){
       toast('Check the latest inventory with Refresh. Do not resubmit.')
       return false
     }
-    toast(remaining?'Packs collected. Your remaining items are ready.':'Equipment updated.')
+    toast(remaining?'Packs collected. Your remaining items are ready.':
+      plan.title==='Claim packs'?'Packs collected. Choose your equipment in Collection.':'Equipment updated.')
     return true
   }}
 }
@@ -998,7 +999,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=51ed8e0e50cead06')
+    const {startPractice}=await import('./training.mjs?v=9692fb8a056d9669')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

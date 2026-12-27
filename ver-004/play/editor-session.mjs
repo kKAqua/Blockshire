@@ -1,24 +1,24 @@
-import {sameKit} from './first-equip.mjs?v=72f741d92681ed3c'
-import {ids as toolIds} from './tool-actions.mjs?v=72f741d92681ed3c'
-import {readInterior} from './interior.mjs?v=72f741d92681ed3c'
-import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=72f741d92681ed3c'
-import {readBeer} from './beer.mjs?v=72f741d92681ed3c'
-import {readVitals} from './vitality.mjs?v=72f741d92681ed3c'
-import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs?v=72f741d92681ed3c'
-import {readCounts,readPlanting} from './starter.mjs?v=72f741d92681ed3c'
-import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=72f741d92681ed3c'
-import {aggregate} from './rpc-aggregate.mjs?v=72f741d92681ed3c'
-import {validPlan,verifyTargets} from './actions.mjs?v=72f741d92681ed3c'
+import {sameKit} from './first-equip.mjs?v=1ac9799b443886eb'
+import {ids as toolIds} from './tool-actions.mjs?v=1ac9799b443886eb'
+import {readInterior} from './interior.mjs?v=1ac9799b443886eb'
+import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=1ac9799b443886eb'
+import {readBeer} from './beer.mjs?v=1ac9799b443886eb'
+import {readVitals} from './vitality.mjs?v=1ac9799b443886eb'
+import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs?v=1ac9799b443886eb'
+import {readCounts,readPlanting} from './starter.mjs?v=1ac9799b443886eb'
+import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1ac9799b443886eb'
+import {aggregate} from './rpc-aggregate.mjs?v=1ac9799b443886eb'
+import {validPlan,verifyTargets} from './actions.mjs?v=1ac9799b443886eb'
 import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ops/ethers.min.js'
-import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=72f741d92681ed3c'
-import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=72f741d92681ed3c'
-import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=72f741d92681ed3c'
-import {bindPaidDraw,hasMail} from './release.mjs?v=72f741d92681ed3c'
-import {readBoard} from './board.mjs?v=72f741d92681ed3c'
-import {readFarmRules,readGearRules} from './balance.mjs?v=72f741d92681ed3c'
-import {validSpeed} from './clock.mjs?v=72f741d92681ed3c'
-import {readRanch} from './ranch.mjs?v=72f741d92681ed3c'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=72f741d92681ed3c'
+import {verifyLive, network, check, circleUSDC, publicActions} from '../ops/deploy-core.mjs?v=1ac9799b443886eb'
+import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=1ac9799b443886eb'
+import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=1ac9799b443886eb'
+import {bindPaidDraw,hasMail} from './release.mjs?v=1ac9799b443886eb'
+import {readBoard} from './board.mjs?v=1ac9799b443886eb'
+import {readFarmRules,readGearRules} from './balance.mjs?v=1ac9799b443886eb'
+import {validSpeed} from './clock.mjs?v=1ac9799b443886eb'
+import {readRanch} from './ranch.mjs?v=1ac9799b443886eb'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=1ac9799b443886eb'
 
 const chain = '0x14a34'
 const pins = {
@@ -325,11 +325,10 @@ export async function connect(wallet, assets, report, changed) {
       const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
-      if(starter){
-        // A founder reservation creates both property rights. The wallet simulates
-        // those dependent calls together. Simulate the independent calls here.
-        const independent=redraw?routed.slice(0,-2):routed
-        for(let i=1;i<independent.length;i+=4)await Promise.all(independent.slice(i,i+4).map(step=>
+      if(starter&&!redraw){
+        // For a redraw the first call creates both property rights. Only the
+        // wallet can simulate the two dependent requests in the same batch.
+        for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }
       await checkFarmIntent(c,account,selected,routed,provider)
@@ -405,7 +404,7 @@ export async function connect(wallet, assets, report, changed) {
     opening=false
     for(const e of events)wallet.on?.(e,changed)
     async function discoverWish(at){
-      const {bindWish}=await import('./plaza-wish.mjs?v=72f741d92681ed3c')
+      const {bindWish}=await import('./plaza-wish.mjs?v=1ac9799b443886eb')
       await identity()
       const code=await bindWish({a,c,provider},Contract,at)
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}

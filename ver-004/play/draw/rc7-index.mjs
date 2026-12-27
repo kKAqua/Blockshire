@@ -1,9 +1,9 @@
-import {albumTraits} from '../album.mjs?v=a0150906b67faab4'
-import { paint } from './foil.mjs?v=a0150906b67faab4'
-import { wheel } from './wheel.mjs?v=a0150906b67faab4'
-import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './rc7-pools.mjs?v=tabs-5eed6bd719'
-import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=a0150906b67faab4'
-import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=a0150906b67faab4'
+import {albumTraits} from '../album.mjs?v=1ac9799b443886eb'
+import { paint } from './foil.mjs?v=1ac9799b443886eb'
+import { wheel } from './wheel.mjs?v=1ac9799b443886eb'
+import {pools, cardFor, view, drawOp, equipOp, batchFor, starterFor, revealKey} from './rc7-pools.mjs?v=d1dd3c556cbd78e6'
+import {shell, sleeve, heading, booster, deal, front, icon, action, escapeText} from './markup.mjs?v=1ac9799b443886eb'
+import { soundBank, sparkles, tilt, flatten } from './effects.mjs?v=1ac9799b443886eb'
 
 const prefs='blockshire:ver-004-rc7:pack-ui:v1:'
 function read(key,fallback){
@@ -12,7 +12,7 @@ function read(key,fallback){
 function write(key,value){
   try{localStorage.setItem(prefs+key,JSON.stringify(value))}catch{ /* storage is optional */ }
 }
-const css=new URL('./pack.css?v=grove4',import.meta.url).href
+const css=new URL('./pack.css?v=delivery1',import.meta.url).href
 
 // Only a verified mint for this wallet can create an unopened pack.
 export function unopenedBundle(account,draws=[],ownerTrio=false){
@@ -41,6 +41,7 @@ function gallery(host,opts) {
   if(opts.arrival)mount.setAttribute('data-arrival','')
   host.replaceChildren(mount)
   let pool=null,stopWheel,card,busy=false,waiting=false,lastLobby=''
+  let openedRequest,checking=false
   const revealed=new Set(), tagJobs=new WeakMap()
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const controller=new AbortController(), timeouts=new Set()
@@ -176,7 +177,7 @@ function gallery(host,opts) {
       pools.flatMap(({kind,count})=>Array.from({length:count},(_,i)=>{
         const id=BigInt(i),c=getCard(kind,id)
         const held=list.find(item=>item.e.pool===kind&&item.id===id)
-        const state=!held?'Locked':held.wrapped?'Open pack':held.e.equipped===id?'Equipped':editor?'Practice':'Owned'
+        const state=!held?'Locked':held.wrapped?'Open pack':activeCopy(held.e,id)?'Equipped':editor?'Practice':'Owned'
         return '<button data-op="view" data-kind="'+kind+'" data-id="'+id+'" class="'+(held?'owned':'locked')+'">'+
           '<img src="'+escapeText(c.url)+'" alt=""><small>'+escapeText(c.name)+'</small><small>'+state+'</small></button>'
       })).join('')+'</div>'
@@ -238,6 +239,7 @@ function gallery(host,opts) {
     stopWheel?.()
     stopWheel=null
     revision++;drag=null;waiting=false;flipped=false;card=null
+    openedRequest=null;checking=false
     for(const id of timeouts)clearTimeout(id)
     timeouts.clear()
     spoken.textContent=''
@@ -368,7 +370,7 @@ function gallery(host,opts) {
     const body=$('.booster')
     let suppress=false
     body.onpointerdown=e=>{
-      if(e.button!==0||!e.isPrimary||phase!=='sealed')return
+      if(e.button!==0||!e.isPrimary||phase!=='sealed'||busy||body.disabled)return
       sounds.ready()
       suppress=false
       const r=body.getBoundingClientRect()
@@ -420,12 +422,11 @@ function gallery(host,opts) {
   function sealed(){
     const e=entry(pool),v=describe(e),body=$('.booster')
     if(v.disabled)return lobby(true)
-    if(e.state>=3&&waiting)return tear()
-    body.disabled=busy||!!v.pending
-    if(e.state===2){
-      waiting=true
+    if(e.state>=2&&waiting)return tear()
+    body.disabled=busy
+    if(v.operation?.action==='relay'){
       hint.textContent=pendingText(e)
-      actions.innerHTML=v.operation?action('open','Deliver result'):action('next','Other collections')
+      actions.innerHTML=action('deliver','Deliver result')
     }else{
       hint.textContent=e.state===1?(editor?'Open the pack to reveal your practice card.':'One free draw for this collection. Gas applies.'):'Swipe along the seam to tear it open.'
       actions.innerHTML=e.state===1?action('open','Draw '+pools[pool].label):action('open','Open pack')
@@ -434,9 +435,11 @@ function gallery(host,opts) {
   function openSelected(){
     if(phase!=='sealed'||busy)return
     const e=entry(pool)
-    if(e.state>=3)return tear()
+    // Opening an existing request is visual only, even if a relay becomes
+    // available between pointerdown and the end of the swipe.
+    if(e.state>=2)return tear()
     const op=drawOp(e,opts.state.mint)
-    if(!op)return
+    if(!op)return lobby(true)
     const bundle=starter()
     if(op.action==='draw'&&bundle&&(bundle.mask&(1<<pool)))return submit([bundle])
     drag=null
@@ -450,8 +453,8 @@ function gallery(host,opts) {
   function tear(){
     if(phase!=='sealed')return
     const e=entry(pool)
-    if(e.state<3||e.tokenId==null)return
-    card=getCard(pool,e.tokenId)
+    if(e.state<2||describe(e).disabled)return lobby(true)
+    openedRequest={request:e.request,genesis:e.genesis}
     setPhase('opening')
     drag=null
     const body=$('.booster')
@@ -464,15 +467,59 @@ function gallery(host,opts) {
     actions.replaceChildren()
     sounds.tear()
     later(140,()=>fx.burst(r.left+r.width/2,r.top+r.height*.17,105,1.18))
-    later(450,displayMint)
+    later(360,()=>{
+      setPhase('cards')
+      // The back only needs the collection. No ID, artwork or reveal is
+      // inferred while the result is outstanding.
+      main.insertAdjacentHTML('beforeend',deal({kind:pool,category:pools[pool].label}))
+      updateDeal()
+      later(560,()=>{main.querySelector('.float')?.remove();main.querySelector('.lightpool')?.remove()})
+    })
+    if(e.state===2&&!e.relayReady)void checkDelivery()
   }
-  function displayMint(){
-    setPhase('cards')
-    main.insertAdjacentHTML('beforeend',deal(card))
+  function updateDeal(){
+    const e=entry(pool),slot=op('flip')
+    if(e.request!==openedRequest.request||e.genesis!==openedRequest.genesis)return lobby(true)
+    if(e.state===2){
+      card=null
+      slot.disabled=true
+      slot.setAttribute('aria-busy','true')
+      slot.setAttribute('aria-label','Waiting for '+pools[pool].label)
+      const relay=drawOp(e)?.action==='relay'
+      const status=relay?'Your result is ready for delivery.':checking?'Checking delivery…':
+        e.received?'Your card is in the delivery queue.':e.stale?'Delivery is delayed. Your pack is saved.':'Waiting for your card…'
+      hint.textContent=spoken.textContent=status
+      actions.innerHTML=relay?action('deliver','Deliver result'):opts.refresh?action('check',checking?'Checking…':'Check delivery'):action('next','Other collections')
+      if(!relay&&opts.refresh)op('check').disabled=checking
+      return
+    }
+    // A different holding of the same design cannot replace a transferred mint.
+    if(e.state!==3&&!(e.state===4&&!e.transferred&&e.held.includes(e.tokenId)))return lobby(true)
+    const result=getCard(pool,e.tokenId)
+    if(!result)return lobby(true)
+    if(card?.id===result.id)return
+    card=result
+    slot.disabled=false
+    slot.setAttribute('aria-busy','false')
+    slot.setAttribute('aria-label','Reveal '+card.category)
     hint.innerHTML=icon('hand')+'<span>Tap the card to reveal it</span>'
+    spoken.textContent=card.category+' ready. Tap the card to reveal it.'
     actions.innerHTML=action('reveal','Reveal card')
-    if(!album.open)op('flip').focus({preventScroll:true})
-    later(510,()=>{main.querySelector('.float')?.remove();main.querySelector('.lightpool')?.remove()})
+    if(!album.open&&!zoom.open)slot.focus({preventScroll:true})
+  }
+  async function checkDelivery(){
+    if(!opts.refresh||checking||busy||entry(pool).state!==2)return
+    const token=revision
+    checking=true
+    if(phase==='cards')updateDeal()
+    let failed=false
+    try{await opts.refresh(false,undefined,{scope:'draws'})}catch{failed=true}
+    if(disposed||revision!==token)return
+    checking=false
+    if(phase==='cards'&&!flipped&&!card){
+      updateDeal()
+      if(failed&&phase==='cards'&&!card)hint.textContent=spoken.textContent='Could not check delivery. Try again.'
+    }
   }
   function flip(viewOnly=false){
     if(phase!=='cards'||flipped||!card)return
@@ -579,6 +626,7 @@ function gallery(host,opts) {
     if(!phase||phase==='lobby')lobby(force)
     else if(phase==='sealed')sealed()
     else if(phase==='wheel'&&describe(entry(pool)).disabled)lobby(true)
+    else if(phase==='cards'&&!flipped)updateDeal()
     else if(phase==='cards'&&flipped){
       const updated=getCard(pool,card.id)
       if(card.url!==updated.url||card.name!==updated.name||JSON.stringify(card.traits)!==JSON.stringify(updated.traits)){
@@ -601,6 +649,15 @@ function gallery(host,opts) {
       case 'audio':audio=sounds.toggle();if(!editor)write('audio',audio);updatePrefs();break
       case 'light':day=!day;if(!editor)write('day-v4',day);updatePrefs();break
       case 'open':openSelected();break
+      case 'check':void checkDelivery();break
+      case 'deliver':{
+        const delivery=drawOp(entry(pool))
+        if(delivery?.action==='relay'){
+          waiting=true
+          submit([delivery])
+        }
+        break
+      }
       case 'flip':if(flipped)enlarge(card);else flip();break
       case 'reveal':flip();break
       case 'pool':enter(Number(b.dataset.kind));break
