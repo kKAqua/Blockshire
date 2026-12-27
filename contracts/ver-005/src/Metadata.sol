@@ -51,6 +51,7 @@ abstract contract Metadata is ITraitReader {
     event BaseURIChanged(address indexed collection, string uri);
     mapping(address => mapping(uint256 => string)) public imageURI;
     event ImageChanged(address indexed collection, uint256 indexed id, string uri);
+    mapping(address => bool) public metadataDirectory;
 
     function _registry() internal view virtual returns (Homestead);
     function _checkEditor() internal view virtual;
@@ -187,11 +188,21 @@ abstract contract Metadata is ITraitReader {
 
     /// @notice Optional per-collection directory for external_url. ERC-721 files use full decimal IDs.
     function setBaseURI(address collection, string calldata uri) external {
+        _directory(collection, uri, false);
+    }
+
+    /// @notice Opt in to stable tokenURI/uri paths. An empty directory restores inline metadata.
+    function setMetadataBaseURI(address collection, string calldata uri) external {
+        _directory(collection, uri, bytes(uri).length != 0);
+    }
+
+    function _directory(address collection, string calldata uri, bool enabled) private {
         _checkEditor();
         Collection group = _collection(_registry(), collection);
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();
+        metadataDirectory[collection] = enabled;
         baseURI[collection] = uri;
         emit BaseURIChanged(collection, uri);
         if (group <= Collection.Pet) IMetadataNotifier(collection).metadataChanged(type(uint256).max);
@@ -199,16 +210,23 @@ abstract contract Metadata is ITraitReader {
 
     function _validate(string calldata uri) private pure {
         bytes calldata value = bytes(uri);
-        if (value.length != 0) {
-            if (
-                value.length > 512
-                    || !((value.length > 7 && bytes7(value[:7]) == "ipfs://")
-                        || (value.length > 8 && bytes8(value[:8]) == "https://"))
-            ) revert InvalidImage();
-            for (uint256 i; i < value.length; ++i) {
-                if (value[i] < 0x21 || value[i] > 0x7e || value[i] == 0x22 || value[i] == 0x5c) revert InvalidImage();
+        if (value.length == 0) return;
+        // Keep the bounded ASCII check in the Genesis code budget. Calldata has
+        // already been range checked by the ABI decoder. No memory is modified.
+        bool valid;
+        assembly ("memory-safe") {
+            let prefix := calldataload(value.offset)
+            let ipfs := and(gt(value.length, 7), eq(shr(200, prefix), 0x697066733a2f2f))
+            let https := and(gt(value.length, 8), eq(shr(192, prefix), 0x68747470733a2f2f))
+            valid := and(lt(value.length, 513), or(ipfs, https))
+            let end := add(value.offset, value.length)
+            for { let i := value.offset } and(valid, lt(i, end)) { i := add(i, 1) } {
+                let c := byte(0, calldataload(i))
+                // Unsigned wrap also excludes bytes below '!'. Reject quotes and backslashes.
+                if or(gt(sub(c, 33), 93), or(eq(c, 34), eq(c, 92))) { valid := 0 }
             }
         }
+        if (!valid) revert InvalidImage();
     }
 
     /// The home's immutable assessor authenticates the affected collection
@@ -218,8 +236,11 @@ abstract contract Metadata is ITraitReader {
         IMetadataNotifier(token).metadataChanged(id);
     }
 
+    /// @dev Only a call from the verified collection can take the stable URL
+    /// branch. A direct read by the metadata service always gets live JSON.
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
-        return engine.renderURI(t, id, imageURI[collection][id], collection);
+        return engine.renderURI(t, id, imageURI[collection][id], collection,
+            msg.sender == collection && metadataDirectory[collection]);
     }
 }

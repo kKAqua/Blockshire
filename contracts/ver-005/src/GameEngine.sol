@@ -106,7 +106,7 @@ contract GameEngine is IGameEngine {
     }
 
     /// @dev Render the inline JSON from the verified traits supplied by the linked metadata reader.
-    function renderURI(Traits.Data calldata t, uint256 id, string calldata art, address collection)
+    function renderURI(Traits.Data calldata t, uint256 id, string calldata art, address collection, bool directory)
         external
         view
         returns (string memory)
@@ -150,7 +150,7 @@ contract GameEngine is IGameEngine {
         }
         attrs = string.concat(attrs, _effectAttributes(t), resources);
         return support.estates().inlineJSON(home, id, category, art, attrs,
-            t.category, t.generation, t.typeId, collection);
+            t.category, t.generation, t.typeId, collection, directory);
     }
 
     /// @dev Static design metadata describes capacity, never a holder's live wear.
