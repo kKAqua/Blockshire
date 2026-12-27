@@ -10,7 +10,7 @@ const channel='blockshire:world:3'
 const simple=new Set(['well','market','camp','mailbox','paidRename','bag','tasks','profile','help'])
 const choices={npc:['npcId',1,3],plot:['plot',0,8],pen:['pen',0,2]}
 const kinds=new Set(['farm','room','ranch','market','tavern','custom'])
-const hands=new Set(['can','emptyCan','seed','hoe','sickle','fertilizer','other','none'])
+const hands=new Set(['can','emptyCan','bucket','emptyBucket','seed','hoe','hammer','sickle','fertilizer','feed','crop','voucher','other','none'])
 const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 const title=s=>s.kind==='market'?'Market':s.name
 const venueNames={tavern:'The Blue Lantern',forge:'Workshop',tailor:'Clothing Shop',furnisher:'Furniture Shop',fishery:'River Fishery'}
@@ -250,7 +250,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=hotbar1',import.meta.url).href
+    frame.src=new URL('scene.html?v=held2',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

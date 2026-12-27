@@ -18,7 +18,7 @@ const initial=()=>({
   revision:(1n<<248n)+15n,ready:0n,deadline:0n,tick:90n,visit:blank(),status:status(),pets:[],paused:0,
 })
 async function fixture(changes={}) {
-  const m=Object.assign(initial(),changes)
+  const m=Object.assign({selected:4000},initial(),changes)
   const spot=p=>p===2?m:m.neighbors?.[p]
   const present=p=>m.animal&&(p===2||!!spot(p))
   const stage=a=>a.status.dead?4n:a.stage??0n
@@ -75,7 +75,7 @@ async function fixture(changes={}) {
   const state={account,speed:10,gearRules:{feedBps:2000},rules:{feederPrice:Number(m.feederPrice??80),wear:{7003:m.wear??1n},breeds:[{...rule}],disposal:m.disposal??defaults},playing:true,journey:{garden,draws:[{},{},{equipped:0n}]},weather:m.weather??0,tools:[{id:7003,held:1n,uses:m.charges}],balance:m.balance}
   if(m.managed)c.Habitat.interface={hasFunction:name=>name==='spawnRule'}
   const at={blockTag:44}
-  const ctx={state,account,a,c,rows,genesis,at,m,calls,rule}
+  const ctx={state,account,a,c,rows,genesis,at,m,calls,rule,heldItem:()=>m.selected}
   state.ranch=await readRanch(ctx)
   assert.ok(calls.every(x=>x.args.at(-1)===at),'all snapshot reads use the supplied block')
   return ctx
@@ -104,6 +104,7 @@ test('exact purchase amount, separate housing, no approval for owned livestock',
   ctx.m.approved=20n*unit
   assert.deepEqual(methods(await planPen(ctx,1,2,'buy',0)),['Wildlife.buyAnimalAtPrice'])
   ctx.m.held=1n
+  ctx.m.selected=5000
   await assert.rejects(planPen(ctx,1,2,'buy',0))
   assert.deepEqual(methods(await planPen(ctx,1,2,'stable',0)),['Wildlife.stableAnimalAt'])
   ctx.m.held=0n
@@ -115,6 +116,7 @@ test('exact purchase amount, separate housing, no approval for owned livestock',
 
 test('trough refill requires a full bucket from the well',async ()=>{
   const ctx=await fixture()
+  ctx.m.selected=7003
   await assert.rejects(planPen(ctx,0,0,'fill'),/well/)
   ctx.m.charges=1n
   assert.deepEqual(methods(await planPen(ctx,0,0,'fill')),['Workshop.fillTrough'])
@@ -127,6 +129,7 @@ test('production reserves enough water for three animals, accelerator requires e
   assert.deepEqual(methods(await planPen(ctx,1,2,'feed')),['Wildlife.feedAnimalAt'])
   ctx.m.water=2159n
   await assert.rejects(planPen(ctx,1,2,'feed'),/trough/)
+  ctx.m.selected=7001
   assert.deepEqual(methods(await planPen(ctx,1,2,'boost')),['Wildlife.feedAcceleratedAt'])
   ctx.m.feed=0n
   await assert.rejects(planPen(ctx,1,2,'boost'),/meal/)
@@ -218,6 +221,7 @@ test('all pens initially locked, with no inaccessible trough reads or housing re
 })
 test('rain and storms keep troughs full and suppress paid maintenance',async()=>{
   const ctx=await fixture({charges:1n})
+  ctx.m.selected=7003
   const tx=await planPen(ctx,0,0,'fill')
   for(const weather of [1,2]){
     ctx.m.weather=weather
@@ -285,6 +289,7 @@ test('clearing rechecks the quote, account, balance and identity of the dead ani
 test('no disposal charge for living animals, including a loss during wallet review',async()=>{
   for(const kind of ['remove','feed','boost','collect']){
     const ctx=await fixture({animal:true,status:{...status(),resolved:kind==='collect'},ready:kind==='collect'?75n:0n})
+    if(kind==='boost')ctx.m.selected=7001
     const tx=await planPen(ctx,1,2,kind)
     assert.equal(tx.steps.length,1)
     assert.equal(tx.steps[0].target,'Wildlife')
@@ -304,6 +309,55 @@ function installRanchDOM(t){
   t.after(()=>{globalThis.document=original})
   return make
 }
+
+test('pen, feeder and visitor actions require the matching hotbar item throughout wallet review',async()=>{
+  const ctx=await fixture({animal:true,charges:1n,held:1n,feeder:true,meals:1n,
+    visit:{...blank(),stage:2n,species:1n,deadline:95n},
+    meal:{crop:0n,units:2n,extra:7n,extraUnits:3n}})
+  for(const [required,wrong,build] of [
+    [7003,7002,()=>planPen(ctx,1,0,'fill')],
+    [5000,5001,()=>planPen(ctx,1,0,'stable',0)],
+    [4000,4001,()=>planPen(ctx,1,2,'feed')],
+    [7001,4000,()=>planPen(ctx,1,2,'boost')],
+    [4000,7001,()=>planFeeder(ctx,1,'deposit')],
+    [4000,4007,()=>planCamp(ctx,'tame')],
+  ]){
+    ctx.m.selected=null
+    await assert.rejects(build(),/hotbar/)
+    ctx.m.selected=required
+    const tx=await build()
+    await tx.validate()
+    ctx.m.selected=wrong
+    await assert.rejects(build(),/hotbar/)
+    await assert.rejects(tx.validate(),/hotbar/)
+  }
+  ctx.m.selected=null
+  await (await planFeeder(ctx,1,'withdraw')).validate()
+  await (await planPen(ctx,1,2,'remove')).validate()
+})
+
+test('the ranch only renders actions for the selected item and ignores stale controls',async t=>{
+  const host=installRanchDOM(t)('main')
+  const ctx=await fixture({animal:true,held:1n,charges:1n,feeder:true,
+    visit:{...blank(),stage:2n,species:1n,deadline:95n}})
+  const draw=(selected,section='pen')=>{
+    ctx.m.selected=selected
+    renderRanch(host,{...ctx,section,detail:{pen:1},send:()=>assert.fail('unexpected transaction')})
+    return host.all().filter(x=>x.tag==='button'&&/^(Fill trough|Feed|Use 1 Feed|Move from bag|Store meals|Offer a meal)\b/.test(x.textContent)).map(x=>x.textContent)
+  }
+  for(const wrong of [null,3000,4001,5001,7002])assert.deepEqual(draw(wrong),[])
+  assert.deepEqual(draw(7003),['Fill trough'])
+  assert.equal(host.all().find(x=>x.textContent==='Water')['aria-selected'],'true')
+  assert.deepEqual(draw(5000),['Move from bag'])
+  assert.deepEqual(draw(4000),['Feed','Store meals'])
+  const feed=host.all().find(x=>x.textContent==='Feed')
+  ctx.m.selected=7001
+  await feed.onclick()
+  assert.ok(host.all().some(x=>/hotbar/.test(x.textContent)&&x.role==='status'))
+  assert.match(draw(7001).join('|'),/^Use 1 Feed · [^|]+$/)
+  assert.deepEqual(draw(4001,'camp'),[])
+  assert.deepEqual(draw(4000,'camp'),['Offer a meal'])
+})
 
 test('ranch shows a blocked occupied spot until the player can pay the displayed price',async t=>{
   const make=installRanchDOM(t)
@@ -336,8 +390,10 @@ test('pen schedule survives a catalog update while new admissions use the latest
   assert.match(meal.summary,/Spend 1 × Wheat.*2,160 units/)
   await meal.validate()
   ctx.m.held=1n
+  ctx.m.selected=5000
   assert.deepEqual(methods(await planPen(ctx,1,0,'stable',0)),['Wildlife.stableAnimalAt'])
   await assert.rejects(planPen(ctx,0,0,'stable',0),/climate/)
+  ctx.m.selected=4000
   ctx.m.penRules=[240n,4n,0n,1n,8n,1n]
   await assert.rejects(meal.validate(),/rules changed/)
 })
@@ -350,6 +406,7 @@ test('wallet review rejects new admission terms and price changes for empty pens
   await assert.rejects(buy.validate(),/rules changed/)
   ctx.rule.cost=20
   ctx.m.held=1n
+  ctx.m.selected=5000
   const stable=await planPen(ctx,1,2,'stable',0)
   await stable.validate()
   ctx.rule.food=1
@@ -389,6 +446,7 @@ test('current removal fees apply to old pens, while historical thirst and feedin
 
 test('rechecking a bucket action rejects changed durability costs before signing',async()=>{
   const ctx=await fixture({charges:1n,wear:3n})
+  ctx.m.selected=7003
   const tx=await planPen(ctx,0,0,'fill')
   assert.match(tx.summary,/Base wear · 3 durability/)
   ctx.m.wear=4n
@@ -402,7 +460,7 @@ test('pen care rejects colliding stages and mismatched snapshot clocks',async()=
 
 test('spot gauges track production independently of starvation and rain blocks bucket use',async t=>{
   const make=installRanchDOM(t)
-  const ctx=await fixture({animal:true,ready:250n,weather:2,charges:2n})
+  const ctx=await fixture({animal:true,ready:250n,weather:2,charges:2n,selected:7003})
   const host=make('main')
   let clock,refreshes=0
   renderRanch(host,{...ctx,section:'pen',detail:{pen:1},onClock:fn=>{clock=fn},refresh:()=>refreshes++,

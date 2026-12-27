@@ -20,7 +20,7 @@ test('nine stable slots start empty-handed, select tools and wrap both ways',()=
   assert.deepEqual(bar.projection(),{hand:'can',canUses:3})
   bar.select(0)
   assert.equal(bar.heldItem(),null)
-  for(const [i,hand] of ['can','other','hoe','other','sickle','none'].entries()){
+  for(const [i,hand] of ['can','emptyBucket','hoe','hammer','sickle','none'].entries()){
     bar.select(i)
     assert.equal(bar.projection().hand,hand)
   }
@@ -45,7 +45,7 @@ test('wallet sync never equips an item just received, lost or replaced',()=>{
   const sync=()=>bar.sync(walletStock([],state))
   kit.tools[0].held=0n
   sync()
-  assert.deepEqual(bar.slots().map(i=>i?.id),[undefined,7003,7004,7005,7006,3000,7000,undefined,undefined])
+  assert.deepEqual(bar.slots().map(i=>i?.id),[undefined,7003,7004,7005,7006,3000,7000,4000,4001])
   bar.select(0)
   kit.tools[0].held=1n
   sync()
@@ -67,6 +67,27 @@ test('wallet sync never equips an item just received, lost or replaced',()=>{
   sync()
   assert.equal(bar.slots()[5].id,3001)
   assert.equal(bar.active,-1)
+})
+
+test('the held item is exact across crops, tools, vouchers and food and clears on depletion',()=>{
+  const bar=quickSlots(),kit=rack(),goods=Array(22).fill(0n)
+  const state={...kit,goods,items:[1n,2n],beer:{units:1n},journey:{garden:{stock:Array(32).fill(0n)}}}
+  state.journey.garden.stock[16+4]=3n
+  goods[2]=goods[12]=1n
+  kit.tools[1].uses=1n
+  bar.sync(walletStock([],state))
+  for(const [id,hand] of [[7003,'bucket'],[7005,'hammer'],[7000,'fertilizer'],[7001,'feed'],
+    [5002,'voucher'],[6100,'other'],[6001,'other'],[4004,'crop']]){
+    const slot=id===7003?1:id===7005?3:8
+    assert.equal(bar.pin(id,slot),true)
+    assert.equal(bar.heldItem(),id)
+    assert.equal(bar.projection().hand,hand)
+  }
+  state.journey.garden.stock[16+4]=0n
+  bar.sync(walletStock([],state))
+  assert.equal(bar.heldItem(),null)
+  assert.equal(bar.active,-1)
+  assert.equal(bar.pin(5001,8),false)
 })
 
 test('the bag swaps hotbar assignments without duplicating or spending items',()=>{
@@ -138,5 +159,5 @@ test('click, wheel and keyboard change only selection, respect modal focus and d
   bar.destroy()
   press('Digit1')
   assert.equal(host.children.length,0)
-  assert.deepEqual(calls,['can','other','hoe','sickle'])
+  assert.deepEqual(calls,['can','emptyBucket','hoe','sickle'])
 })

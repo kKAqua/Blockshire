@@ -29,14 +29,15 @@ export function locationIntent(site,place,index){
   const target=place==='plot'?'farm':'ranch'
   return target===site?{section:place,detail:{site,[place]:index}}:{travel:target}
 }
-export function renderJournal(host,{detail={},plots,pens,rain,rows,open,travel,site,practice=false,refresh}){
+export function renderJournal(host,{detail={},plots,pens,rain,rows,open,travel,site,practice=false,refresh,heldItem}){
   const a=activity(plots,pens)
+  const held=heldItem?.(),seed=held>=3000&&held<3016,sickle=held===7006
   const icon=(parent,id)=>{
     const src=rows.find(r=>r.collection===(id>=7000?'Items':'Farm')&&Number(r.id)===id)?.image
     if(src){const img=make(parent,'img');img.alt='';img.src=src}
   }
   const notices=[
-    a.harvested&&a.harvested+' ready to harvest',
+    a.harvested&&a.harvested+' ripe',
     a.produce&&a.produce+' to collect',
     a.lost&&a.lost+' to clear',
     a.feeding&&a.feeding+' hungry'
@@ -60,16 +61,18 @@ export function renderJournal(host,{detail={},plots,pens,rain,rows,open,travel,s
       const intent=locationIntent(site,kind,i)
       const act=()=>intent.travel?travel(intent.travel):open(intent.section,intent.detail)
       const animals=(p.animals||[]).filter(a=>a.occupied)
-      const text=p.locked?(i===next?'Expand':'Locked'):field?(!p.used?'Plant':p.dead?'Clear':p.mature?'Harvest':p.percent+'%'):
+      const expand=i===next&&held===(field?7004:7005)
+      const text=p.locked?(expand?'Expand':'Locked'):field?(
+        !p.used?(seed?'Plant':'Empty'):p.dead?(sickle?'Clear':'Withered'):p.mature?(sickle?'Harvest':'Ripe'):p.percent+'%'):
         animals.some(x=>x.dead)?'Clear spot':animals.some(x=>x.stage===3)?'Critical':animals.some(x=>x.stage===2)?'Paused':animals.some(x=>x.hungry)?'Hungry':animals.some(x=>x.resolved&&x.units!==0)?'Collect':animals.some(x=>x.resolved)?'Clear cycle':animals.length+' / 3 spots'
       const item=key(grid,'',act,'log-cell')
-      item.dataset.state=p.locked?(i===next?'next':'locked'):['Clear','Clear spot','Hungry'].includes(text)?'urgent':
-        ['Harvest','Collect'].includes(text)?'ready':'open'
+      item.dataset.state=p.locked?(i===next?'next':'locked'):['Clear','Withered','Clear spot','Hungry'].includes(text)?'urgent':
+        ['Harvest','Ripe','Collect'].includes(text)?'ready':'open'
       const title=name+' '+(i+1)
       item.setAttribute('aria-label',title+' · '+text+(intent.travel?' · Go to '+intent.travel:''))
       make(item,'span',field?String(i+1):title,'log-index')
       if(p.locked&&i!==next)make(item,'span','','log-lock')
-      else icon(item,p.locked?(field?7004:7005):field?(p.used?4000+p.crop:3000):(5000+(p.animal??0)))
+      else icon(item,p.locked?(field?7004:7005):field?(p.used?4000+p.crop:seed?held:3000):(5000+(p.animal??0)))
       make(item,'strong',text)
       if(!field&&!p.locked){
         const amount=Math.floor(100*Number(p.level)/Number(p.capacity))

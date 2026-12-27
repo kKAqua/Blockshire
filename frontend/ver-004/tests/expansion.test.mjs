@@ -29,7 +29,7 @@ const context=(patch={})=>{
     RoundPolicy:{paused:check(flag=>{assert.equal(flag,4);return state.trade})},
     Homestead:{canPlay:check(()=>state.playing)},
   }
-  return {state,c,account:state.account,blocks,a:{Workshop:'shop'},rows:[],
+  return {state,c,heldItem:()=>7004,account:state.account,blocks,a:{Workshop:'shop'},rows:[],
     provider:{send:async op=>{assert.equal(op,'eth_blockNumber');return '0x65'}}}
 }
 test('second plot costs 250 SEED and 5 hoe points, pinned at review and checked again at submission',async()=>{
@@ -60,10 +60,12 @@ test('all expansions respect level boundaries, balance, pause state and exact qu
   for(const [pen,i] of [[false,0],[false,9],[true,-1],[true,3],[false,1.5]])
     await assert.rejects(expansionQuote(ctx,pen,i))
   for(const [pen,i] of [[false,2],[true,1]]){
+    ctx.heldItem=()=>pen?7005:7004
     const later=await expansionQuote(ctx,pen,i)
     assert.match(later.reason,/first/)
     await assert.rejects(planExpansion(ctx,later),/first/)
   }
+  ctx.heldItem=()=>7004
   const q=await expansionQuote(ctx,false,1)
   await assert.rejects(planExpansion(ctx,{...q,cost:1n}))
   await assert.rejects(planExpansion(ctx,{...q,wearCost:1n}))
@@ -84,6 +86,7 @@ test('oldest hoes are combined across NFT transfers, one hammer is spent per pen
   assert.equal(enough.available,57n)
   assert.equal(enough.count,3)
   assert.deepEqual((await planExpansion(ctx,enough)).steps,[{target:'Workshop',method:'unlockChecked',args:[false,8,6000n*unit,55n]}])
+  ctx.heldItem=()=>7005
   for(const pen of [0,1,2]){
     ctx.state.pen=pen
     const q=await expansionQuote(ctx,true,pen)
@@ -225,6 +228,7 @@ test('expansion revisits the current full tool life and allows a last point afte
   const q=await expansionQuote(ctx,false,1)
   assert.equal(q.available,5n)
   assert.equal(q.count,2)
+  ctx.heldItem=()=>7005
   const quote=await expansionQuote(ctx,true,0)
   const plan=await planExpansion(ctx,quote)
   assert.match(plan.summary,/use 1 hammer durability/)
@@ -244,4 +248,39 @@ test('Expansion checks discounted durability while the transaction pins the full
   assert.equal(plan.steps.at(-1).args.at(-1),55n)
   energy=999n
   await assert.rejects(plan.validate(),/Exhausted/)
+})
+
+test('both expansion panels and wallet checks require the matching selected tool',async t=>{
+  const prior=globalThis.document
+  t.after(()=>{globalThis.document=prior})
+  const make=tag=>({tag,children:[],append(node){this.children.push(node)},setAttribute(){},contains(node){return this.children.includes(node)}})
+  globalThis.document={createElement:make}
+  for(const [pen,index,id] of [[false,1,7004],[true,0,7005]]){
+    const ctx=context(),sent=[]
+    ctx.send=plan=>sent.push(plan)
+    const q=await expansionQuote(ctx,pen,index)
+    for(const hand of [null,7002,pen?7004:7005]){
+      ctx.heldItem=()=>hand
+      const host=make('article')
+      await renderExpansion(host,ctx,pen,index)
+      assert.ok(!host.children.some(n=>n.tag==='button'))
+      assert.match(host.children.at(-1).textContent,pen?/Select the hammer/:/Select the hoe/)
+      await assert.rejects(planExpansion(ctx,q),/hotbar/)
+    }
+    ctx.heldItem=()=>id
+    const host=make('article')
+    await renderExpansion(host,ctx,pen,index)
+    const button=host.children.find(n=>n.tag==='button')
+    await button.onclick()
+    assert.equal(sent.length,1)
+    await sent[0].validate()
+    ctx.heldItem=()=>null
+    await button.onclick()
+    assert.equal(sent.length,1)
+    await assert.rejects(sent[0].validate(),/hotbar/)
+    ctx.heldItem=()=>id
+    const pending=sent[0].validate()
+    ctx.heldItem=()=>null
+    await assert.rejects(pending,/hotbar/)
+  }
 })

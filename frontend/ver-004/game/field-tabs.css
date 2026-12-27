@@ -7,12 +7,9 @@
 .field-page .water-info{gap:8px}
 .field-page .water-info small:first-child{font-size:16px;color:var(--ink)}
 .field-page .water-info small.rain-note{color:#a2e3ff}
-.field-page .seed-tray{grid-template-columns:repeat(8,minmax(0,1fr))}
 .field-page :is(.seed-choice,.growing-plot) .row .grow{display:grid;gap:4px}
 .field-page .soil-timeline strong{overflow-wrap:anywhere}
 @media(max-width:600px),(max-height:570px){
-  /* Keep the native crop picker on compact screens. */
-  .field-page .seed-tray{display:none}
   .field-page{gap:9px}
   #body .field-page .well-tool .row img{width:38px;height:38px}
   .field-page .well-tool{gap:6px}

@@ -76,6 +76,7 @@ export async function planFeeder(ctx,slot,kind,meals=1){
       ' to your bag. Automatic feeding stops for the entire pen until you add food.',
       steps:[action('withdrawFeed',slot)],validate}
   }
+  check(ctx.heldItem?.()===id,'Select '+crop+' in the hotbar.')
   check(kind==='deposit'&&live.eligible,'No animal can take a meal yet. Check the pen before adding food.')
   check(Number.isInteger(meals)&&meals>0&&live.meals+meals<=pen.care.mealCapacity,'Check the number of meals.')
   const units=BigInt(meals*amount)

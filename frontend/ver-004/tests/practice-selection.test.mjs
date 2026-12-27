@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {startPractice} from '../game/training.mjs'
+
+// Drive the actual practice panels and hotbar without a wallet or browser.
+class Element extends EventTarget {
+  constructor(tag='div'){super();this.tag=tag}
+  attrs={}; dataset={}; children=[]; style={setProperty(){}}; isConnected=true
+  classList={add(){},toggle(){},remove(){}}
+  get childElementCount(){return this.children.length}
+  get firstElementChild(){return this.children[0]}
+  get lastElementChild(){return this.children.at(-1)}
+  get firstChild(){return this.children[0]}
+  setAttribute(k,v){this.attrs[k]=v}
+  getAttribute(k){return this.attrs[k]??this[k]??null}
+  append(...children){this.children.push(...children)}
+  replaceChildren(...children){this.children=children}
+  all(){return this.hidden?[]:[this,...this.children.flatMap(e=>e.all())]}
+  querySelectorAll(query){return this.all().filter(e=>e.tag===query||'.'+e.className===query)}
+  querySelector(query){return this.querySelectorAll(query)[0]}
+  closest(){return null}
+  focus(){}
+}
+function practice(t,search=''){
+  const elements={},el=id=>elements[id]??=new Element()
+  const win=new EventTarget()
+  win.parent=win
+  const doc=Object.assign(new EventTarget(),{getElementById:el,createElement:tag=>new Element(tag),defaultView:win})
+  for(const [key,value] of Object.entries({window:win,document:doc,location:{search,origin:'https://example.org'}})){
+    const original=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key])
+    globalThis[key]=value
+  }
+  t.mock.method(globalThis,'setInterval',()=>0)
+  el('clock').append(new Element('span'),new Element('small'),new Element('img'))
+  el('dock').append(new Element('[data-open="tasks"]'))
+  let interact,host
+  const close=()=>{el('panel').open=false;if(host)host.isConnected=false}
+  const sheet=()=>{close();el('panel').open=true;return host=new Element()}
+  const noop=()=>{}
+  // The Editor tailor preview transfers 250 SEED from the local practice vault.
+  startPractice({design:{rows:[]},sheet,close,editorMode:true,plazaSpot:'tailor',
+    seasons:['Spring','Summer','Autumn','Winter'],back:noop,toast:noop,journalBadge:noop,
+    attachWorld(parent,options,dispatch){interact=dispatch;return {update:noop,focus:noop,travel:noop}}})
+  const open=(key,detail={})=>{close();interact(key,detail)}
+  const scene=kind=>open('scene',{kind,name:kind,id:kind})
+  const find=re=>host.all().find(e=>e.tag==='button'&&re.test(e.textContent||e.attrs['aria-label']))
+  const click=re=>{
+    const b=find(re)
+    assert.ok(b&&!b.disabled,'Expected enabled button '+re)
+    return b.onclick()
+  }
+  const slot=id=>el('hotbar').children.find(b=>b.dataset.item===String(id))
+  const hold=id=>{
+    close()
+    const button=slot(id)
+    assert.ok(button,'Expected hotbar item '+id)
+    if(button.attrs['aria-pressed']!=='true')button.onclick()
+  }
+  scene('market')
+  open('npc',{npcId:2})
+  click(/^Claim all five tools/)
+  scene('farm')
+  return {open,scene,find,click,hold,slot,plot:(plot=0)=>open('plot',{plot}),pen:()=>open('pen',{pen:0})}
+}
+
+test('practice needs a held seed even for free planting and a hoe even for an affordable plot',t=>{
+  const {open,find,click,hold,plot,slot}=practice(t)
+  plot()
+  assert.ok(!find(/Plant for free|Plant from bag|Buy & plant/))
+  open('bag',{bagTab:'seeds'})
+  click(/Wheat Seeds.*★/)
+  click(/^9$/)
+  plot()
+  const prior=find(/^Plant for free/)
+  assert.ok(prior)
+  const heldSeeds=slot(3000).title
+  hold(7002)
+  prior.onclick()
+  assert.equal(slot(3000).title,heldSeeds)
+  plot()
+  assert.ok(!find(/Plant for free|Buy & plant/))
+  plot(1)
+  assert.ok(!find(/^Unlock plot/))
+  hold(7004)
+  plot(1)
+  click(/^Unlock plot/)
+  assert.ok(!find(/Plant for free|Buy & plant/))
+  hold(3000)
+  plot(1)
+  click(/^Plant for free/)
+  assert.ok(!find(/^Water plot/))
+})
+
+test('practice only plants the selected purchased crop and only a sickle can clear it',async t=>{
+  const {open,find,click,hold,plot,slot}=practice(t)
+  open('seeds',{selectedId:3002})
+  await click(/^Buy 1 ·/)
+  hold(3002)
+  plot()
+  assert.ok(!find(/Plant for free/))
+  click(/^Plant from bag/)
+  assert.equal(slot(3002),undefined)
+  hold(7004)
+  open('forecast')
+  for(let i=0;i<5;i++)click(/^\+ 1 day/)
+  plot()
+  assert.ok(!find(/^Clear plot/))
+  hold(7006)
+  plot()
+  click(/^Clear plot/)
+})
+
+test('the farm well, ripe crop and ranch all respect the active hotbar item',t=>{
+  const {open,scene,find,click,hold,slot,plot,pen}=practice(t)
+  open('well')
+  assert.ok(!find(/^Fill (can|bucket)/))
+  hold(7002)
+  open('well')
+  assert.ok(!find(/^Fill bucket/))
+  click(/^Fill can/)
+  hold(3000)
+  plot()
+  click(/^Plant for free/)
+  hold(7002)
+  plot()
+  click(/^Water plot/)
+  open('forecast')
+  click(/^Start rain/)
+  click(/^\+ 1 day/)
+  click(/^\+ 1 day/)
+  click(/^Stop rain/)
+  plot()
+  assert.ok(!find(/^Harvest wheat/))
+  hold(7006)
+  plot()
+  click(/^Harvest wheat/)
+  hold(7003)
+  open('well')
+  assert.ok(!find(/^Fill can/))
+  click(/^Fill bucket/)
+  scene('ranch')
+  pen()
+  assert.ok(!find(/^Unlock pen/))
+  hold(7005)
+  pen()
+  click(/^Unlock pen/)
+  assert.equal(slot(7005),undefined)
+  click(/^Buy voucher/)
+  assert.ok(!find(/^Use voucher/))
+  click(/^Water$/)
+  assert.ok(!find(/^Fill trough/))
+  hold(7003)
+  pen()
+  click(/^Fill trough/)
+  hold(5000)
+  pen()
+  click(/^Use voucher/)
+  assert.equal(slot(5000),undefined)
+  assert.ok(!find(/^Feed$/))
+  hold(4000)
+  pen()
+  click(/^Feed$/)
+  click(/^Feeder$/)
+  click(/^Unlock feeder/)
+  assert.ok(find(/^Store 1$/))
+  hold(7003)
+  pen()
+  click(/^Feeder$/)
+  assert.ok(!find(/^Store /))
+})
+
+test('Food and bag panels only consume the held item even when several are available',async t=>{
+  const {open,hold,find,click,slot}=practice(t,'?menu=1')
+  const food=()=>open('vitals',{statusTab:'food'})
+  const beer=()=>open('bag',{bagTab:'goods',bagItem:'Farm:6100'})
+  food()
+  assert.ok(!find(/^Drink 1$|^Eat$/))
+  hold(4001)
+  food()
+  assert.ok(!find(/^Drink 1$/))
+  await click(/^Eat$/)
+  assert.equal(slot(4001),undefined)
+  beer()
+  assert.ok(!find(/^Drink 1$/))
+  click(/^9$/)
+  food()
+  assert.ok(find(/^Drink 1$/))
+  assert.ok(!find(/^Eat$/))
+  beer()
+  await click(/^Drink 1$/)
+  assert.equal(slot(6100),undefined)
+})

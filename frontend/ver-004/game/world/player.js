@@ -389,10 +389,10 @@ function walkCompanion(image){
     return {x,y}
   }
 }
-let hoveredPlot
+let hoveredTarget
 function hint(hit,event,text){
   const el=$('#hint')
-  hoveredPlot=hit?.kind==='plot'&&event?{hit,event}:null
+  hoveredTarget=['plot','pen','well'].includes(hit?.kind)&&event?{hit,event}:null
   el.hidden=!hit||!event||!text
   if(el.hidden)return
   el.textContent=text
@@ -568,27 +568,39 @@ function label(hit){
   if(hit?.kind==='mailbox'&&live.mail)return 'New mail'
 
   if(!hit)return ''
+  if(hit.kind==='well'){
+    if(live.hand==='bucket'||live.hand==='emptyBucket')return 'Well · Bucket'
+    if(live.hand==='can'||live.hand==='emptyCan')return 'Well · Watering can'
+    return 'Well'
+  }
   if(hit.kind==='pen'){
     const p=live.pens[hit.pen],prefix='Pen '+(hit.pen+1)
-    if(p?.locked)return prefix+lockTip(live.pens,hit.pen,'hammer')
+    if(p?.locked){
+      if(live.hand!=='hammer'&&hit.pen===live.pens.findIndex(p=>p?.locked))return prefix+' · Locked · Select hammer'
+      return prefix+lockTip(live.pens,hit.pen,'hammer')
+    }
     const spots=p?.animals?.filter(a=>a.occupied)||[]
     const lost=spots.filter(a=>a.dead).length
     const hungry=spots.filter(a=>!a.dead&&a.hungry).length
     const products=spots.filter(a=>!a.dead&&a.resolved).length
     const status=lost?lost+' to clear':hungry?hungry+' hungry':products?products+' ready':(p?.count??spots.length)+'/3 occupied'
     const water=isRaining()?' · Rain-filled':p?.fill==null?'':' · Water '+Math.floor(p.fill*100)+'%'
+    if(!isRaining()&&p?.fill!=null&&p.fill<1){
+      if(live.hand==='bucket')return prefix+' · Fill trough'+water
+      if(live.hand==='emptyBucket')return prefix+' · Refill at well'
+    }
     return prefix+' · '+status+water
   }
   if(hit.kind==='plot'){
     const p=live.plots[hit.plot],prefix='Plot '+(hit.plot+1)
-    const hand=live.hand,sickle=hand?hand==='sickle':live.hasSickle
+    const hand=live.hand,sickle=hand==='sickle'
     if(p?.locked){
-      if(hand&&hand!=='hoe'&&hit.plot===live.plots.findIndex(p=>p?.locked))return prefix+' · Locked · Select hoe'
+      if(hand!=='hoe'&&hit.plot===live.plots.findIndex(p=>p?.locked))return prefix+' · Locked · Select hoe'
       return prefix+lockTip(live.plots,hit.plot,'hoe')
     }
     if(p?.dead)return prefix+(sickle?' · Clear plot':' · Withered · Sickle needed')
     if(p?.mature)return prefix+(sickle?' · Harvest':' · Ripe · Sickle needed')
-    if(!p?.used)return prefix+(hand&&hand!=='seed'?' · Choose seeds':' · Plant seeds')
+    if(!p?.used)return prefix+(hand!=='seed'?' · Choose seeds':' · Plant seeds')
     // watered means the one-time manual action was used, not that
     // the crop cannot be dry now. Only current rain ensures moisture.
     const growth=prefix+' · '+p.percent+'% grown'
@@ -792,7 +804,7 @@ async function estate(){
   if(layout&&!live.visiting&&!BS.scene.interior.sleeping)furnishingControls(game,layout)
   refresh=async()=>{
     // A number key or wheel event can change the tool under a still cursor.
-    if(hoveredPlot)hint(hoveredPlot.hit,hoveredPlot.event,label(hoveredPlot.hit))
+    if(hoveredTarget)hint(hoveredTarget.hit,hoveredTarget.event,label(hoveredTarget.hit))
     game.state.beds=beds()
     game.state.pens=live.pens
     await BS.runtime.update()

@@ -22,6 +22,9 @@ const work = (method, ...args) => ({target:'Workshop',method,args})
 const same = (a,b) => String(a).toLowerCase() === String(b).toLowerCase()
 const display = (rows,group,id) => rows.find(r => r.collection === group && Number(r.id) === id)
 const title = (rows,id) => display(rows,'Farm',id)?.name || 'Item #' + id
+const holding=(ctx,id)=>ctx.heldItem?.()===id
+const selectHint=name=>'Select '+name+' in the hotbar.'
+const requireItem=(ctx,id,name)=>check(holding(ctx,id),selectHint(name))
 const companionKey = (a,account,key) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase() + (key===undefined?'':':'+key)
 function assignedFarm(state,key){
   const id=key%2**32,copy=Math.floor(key/2**32)+1
@@ -302,6 +305,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
   const w = c.Wildlife
   const validate=()=>planPen(ctx,slot,position,kind,breed)
   if (kind === 'fill') {
+    requireItem(ctx,7003,'the bucket')
     check(!rainNow(state)&&!await rainAtFarm(c,state),'Rain keeps the trough full.')
     const [water,charges,owned] = await Promise.all([
       c.Workshop.trough(account,slot), c.Workshop.usesLeft(account,7003), c.Items.balanceOf(account,7003),
@@ -317,6 +321,7 @@ export async function planPen(ctx,slot,position,kind,breed) {
   if (!occupied) {
     check(valid(breed,11) && (pen.animal == null || breed === pen.animal))
     const spec = r.breeds[breed], name = title(rows,5000+breed)
+    if(kind==='stable')requireItem(ctx,5000+breed,name+(supportsAnimals(c)?' voucher':''))
     check(pen.rules || spec[garden.climate] > 0,'This animal needs a different climate.')
     const [summary,held] = await Promise.all([w.pens(account,slot),c.Farm.balanceOf(account,5000+breed)])
     check(summary[1]===!!pen.rules && (!summary[1] || Number(summary[0]) === breed))
@@ -392,9 +397,11 @@ export async function planPen(ctx,slot,position,kind,breed) {
     steps:[step('removeAnimalAt',slot,position)],validate}
   check(kind === 'feed' || kind === 'boost')
   const boost = kind === 'boost'
+  const meal = feedSpec(r,pen,pen.animal,garden.climate,boost)
+  // Boosted feeding spends the selected Feed plus the animal's normal crop ration.
+  requireItem(ctx,boost?7001:4000+meal.crop,boost?'Feed':title(rows,4000+meal.crop))
   checkRules(pen.rules,await readPenRules(c,account,slot))
   if(boost)check(r.feedBps>0&&Number(await c.TalentLogic.effectBps(7001))===r.feedBps,'The Feed bonus changed. Refresh the ranch.')
-  const meal = feedSpec(r,pen,pen.animal,garden.climate,boost)
   const [trough,food,extra] = await Promise.all([
     c.Workshop.trough(account,slot),c.Farm.balanceOf(account,4000+meal.crop),
     boost ? c.Items.balanceOf(account,7001) : 0n,
@@ -482,6 +489,8 @@ export async function planCamp(ctx,kind) {
     return {title:'End visit',summary:'Close this expired visit to scout again.',steps:[step('expire',account)]}
   }
   check(kind === 'tame' && tick < latest.deadline && Number(latest.attempts)<v.limit,'The feeding window has closed.')
+  const primary=4000+v.meal[0][0]
+  requireItem(ctx,primary,title(rows,primary))
   const [meal,chance]=await c.Habitat.visitMeal(account)
   check(await c.GameEngine.tamingChance(account,chance)===v.chance,
     'The visitor changed. Refresh the camp.')
@@ -559,7 +568,9 @@ export function renderRanch(host,ctx) {
     }
   }
   const submit = build => act(async()=>{
+    const selection=ctx.heldItem?.()
     const tx = await build()
+    check(selection===ctx.heldItem?.(),'Hotbar selection changed. Review this action again.')
     if (host.isConnected!==false&&host.contains(alert)) await send(tx)
   })
   const update = ()=>act(()=>refresh())
@@ -642,7 +653,9 @@ export function renderRanch(host,ctx) {
         const stock = state.journey.garden.stock
         for (const [crop,n] of v.meal) note(book,title(rows,4000+crop)+' · '+stock[16+crop]+' in bag · '+n+' needed')
         const short = v.meal.some(([crop,n])=>stock[16+crop]<n)
-        button(book,short?'Gather food':'Offer a meal',go('tame'),short)
+        const primary=4000+v.meal[0][0]
+        if(holding(ctx,primary))button(book,short?'Gather food':'Offer a meal',go('tame'),short)
+        else note(book,selectHint(title(rows,primary)))
       }
     } else if (v.stage === 4) {
       note(book,'A new friend is ready to join you.')
@@ -733,16 +746,16 @@ export function renderRanch(host,ctx) {
       accounts(body)
       return renderExpansion(unlock,ctx,true,s)
     }
+    const hasBucket=holding(ctx,7003)
     const {panes,select:changeTab}=panelTabs(body,[['animals','Animals'],['water','Water'],['feeder','Feeder']],{
-      initial:detail.penTab||'animals',label:'Pen '+(s+1),onChange:key=>{detail.penTab=key}})
+      initial:detail.penTab||(hasBucket?'water':'animals'),label:'Pen '+(s+1),onChange:key=>{detail.penTab=key}})
     const go = (position,kind,breed)=>()=>submit(()=>planPen(ctx,s,position,kind,breed))
     const water = element(panes.water,'article',null,'tile trough-card')
     const waterLabel=element(water,'strong')
     const meter=quantity(water,pen.level,pen.capacity)
     meter.className='water-gauge'
     const waterHint=note(water,'')
-    const controls=row(water)
-    const refill=button(controls,'Fill trough',go(0,'fill'),true)
+    const refill=hasBucket&&button(row(water),'Fill trough',go(0,'fill'),true)
     let now=r.tick,level=pen.level,timers=[],checking=false
     function updateTimers(frame){
       if(busy||checking||!host.contains(water))return
@@ -754,12 +767,15 @@ export function renderRanch(host,ctx) {
       waterLabel.textContent='Trough · '+Math.floor(level*1000/pen.capacity)/10+'% full · '+level.toLocaleString('en-US')+' / '+pen.capacity.toLocaleString('en-US')
       waterHint.className=rain?'rain-note':level?'muted':'warn'
       waterHint.textContent=(rain?'Rain keeps this trough full · No tool wear':!level?'Empty':
-        (pen.rate?'Water for ':'Evaporates in ')+seconds(Math.ceil(level/drain)))+' · Bucket '+(bucket?.uses||0)+' charges'
-      const reason=rain?'Rain · Trough full':level>=pen.capacity?'Trough full':
-        !bucket?.held?'Get a bucket at the Workshop':!bucket.uses?'Fill your bucket at the farm well':''
-      if(!reason)waterHint.textContent+=' · Base wear '+state.rules.wear[7003]+' durability'+(activeMeal(state.meal)?' · '+effectText(state.meal):'')
-      refill.textContent=reason||'Fill trough'
-      refill.disabled=!!reason
+        (pen.rate?'Water for ':'Evaporates in ')+seconds(Math.ceil(level/drain)))
+      if(refill){
+        waterHint.textContent+=' · Bucket '+(bucket?.uses||0)+' charges'
+        const reason=rain?'Rain · Trough full':level>=pen.capacity?'Trough full':
+          !bucket?.held?'Get a bucket at the Workshop':!bucket.uses?'Fill your bucket at the farm well':''
+        if(!reason)waterHint.textContent+=' · Base wear '+state.rules.wear[7003]+' durability'+(activeMeal(state.meal)?' · '+effectText(state.meal):'')
+        refill.textContent=reason||'Fill trough'
+        refill.disabled=!!reason
+      }else if(!rain&&level<pen.capacity)waterHint.textContent+=' · '+(bucket?.held?selectHint('the bucket'):'Get a bucket at the Workshop.')
       let changed=false
       for(const update of timers)changed=update()||changed
       if(changed&&ctx.refresh){
@@ -770,7 +786,7 @@ export function renderRanch(host,ctx) {
     let breed = pen.animal
     const animalList = r.breeds.flatMap((spec,i)=>spec[garden.climate]>0 ? [i] : [])
     if (breed == null) {
-      breed = animalList.find(i=>r.animals[i]>0n) ?? animalList[0]
+      breed = animalList.find(i=>holding(ctx,5000+i)) ?? animalList.find(i=>r.animals[i]>0n) ?? animalList[0]
       const label = element(panes.animals,'label','Choose a breed ')
       const select = element(label,'select')
       for (const i of animalList) {
@@ -807,8 +823,12 @@ export function renderRanch(host,ctx) {
       const intro=element(line,'div',null,'grow')
       element(intro,'strong',name+' → '+rules.units+' × '+product+' · '+seconds(meal.ticks))
       const foodName=title(rows,4000+meal.crop)
+      const hasCrop=holding(ctx,4000+meal.crop)
+      const hasBoost=holding(ctx,7001)&&r.feed>0n&&boosted.ticks<meal.ticks
       const mealHint=element(intro,'small','Meal · '+meal.units+' × '+foodName+' · '+stock+' in bag')
       if(stock<BigInt(meal.units))mealHint.className='warn'
+      else if(!hasCrop&&!hasBoost&&pen.animals.some(p=>p.occupied&&!p.dead&&!p.resolved&&!p.ready))
+        element(intro,'small',selectHint(foodName))
       portrait(line,display(rows,'Farm',6000+breed)?.image,product)
       if(penDiffers(pen,spec,garden.climate))note(card,'This pen keeps its original care and production rules until empty.')
       const threshold=button(card,'',()=>changeTab('water',true),false,false)
@@ -861,6 +881,7 @@ export function renderRanch(host,ctx) {
         const controls=element(feeder,'div',null,'feeder-controls')
         if(!eligible)element(controls,'small','No animal can eat automatically yet. Check the Animals tab.')
         else if(!max)element(controls,'small',room?'Need '+meal.units+' × '+foodName+' in your bag.':'Feeder full.')
+        else if(!hasCrop)element(controls,'small',selectHint(foodName))
         else{
           const count=element(controls,'select')
           count.setAttribute('aria-label','Meals for pen '+(s+1))
@@ -957,15 +978,16 @@ export function renderRanch(host,ctx) {
             return p.ready<=now
           })
         } else {
-          const feed=button(box,'Feed',go(pos,'feed'),true)
-          const boost=r.feed>0n&&boosted.ticks<meal.ticks&&button(box,'Use 1 Feed · '+seconds(boosted.ticks),go(pos,'boost'),true,false)
-          if(boost)boost.className='secondary'
-          timers.push(()=>{
-            const blocked=stock<BigInt(meal.units)?'Need food':level<meal.water?'Fill trough first':''
-            feed.textContent=blocked||'Feed'
-            feed.disabled=!!blocked
-            if(boost)boost.disabled=stock<BigInt(meal.units)||level<boosted.water
-          })
+          if(hasCrop||hasBoost){
+            const label=hasBoost?'Use 1 Feed · '+seconds(boosted.ticks):'Feed'
+            const feed=button(box,label,go(pos,hasBoost?'boost':'feed'),true)
+            const required=hasBoost?boosted:meal
+            timers.push(()=>{
+              const blocked=stock<BigInt(required.units)?'Need food':level<required.water?'Fill trough first':''
+              feed.textContent=blocked||label
+              feed.disabled=!!blocked
+            })
+          }
           if(!listed&&!p.individual)button(more(),'Return to bag',go(pos,'remove'),false,false).className='secondary'
         }
         if(!listed&&p.individual)button(more(),'Return to bag',go(pos,'remove'),false,false).className='secondary'
@@ -976,7 +998,9 @@ export function renderRanch(host,ctx) {
         const have=r.animals[breed]>0n
         const add=element(details,'div',null,'row ranch-adopt')
         element(add,'small',empty.length+' / 3 spots free')
-        if(have){
+        if(have&&!holding(ctx,5000+breed)){
+          element(add,'small',selectHint(name+(vouchers?' voucher':'')))
+        }else if(have){
           let position=empty[0].position
           if(empty.length>1){
             const spot=element(add,'select')

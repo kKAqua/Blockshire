@@ -71,14 +71,22 @@ export function renderBrew(host,{rows,beer,wheat,brew,bag,paused=false}){
   if(beer.units)button(line,'Open bag',bag,'secondary')
 }
 
-export function renderDrink(host,{rows,beer,vitals,drink,sell,paused=false}){
+export function renderDrink(host,{rows,beer,vitals,drink,sell,heldItem,paused=false}){
   if(!beer?.units)return
   const box=card(host,rows,beer)
   const msg=add(box,'small',null,'muted')
   const line=add(box,'div',null,'study-controls')
-  const drinkButton=action(line,'Drink 1',msg,drink)
+  const selected=()=>heldItem?.()===beerId
+  const drinkButton=selected()?action(line,'Drink 1',msg,()=>{
+    if(selected())return drink()
+  }):null
   if(sell)button(line,'Player market',sell,'secondary')
   const update=v=>{
+    if(!drinkButton||!selected()){
+      if(drinkButton)drinkButton.hidden=true
+      msg.textContent='Select Wheat Beer in your hotbar to drink.'
+      return
+    }
     const reason=paused?'Drinking is paused.':drinkBlock(beer,v)
     const text=reason||(beer.sale?'Drinking cancels your listing.':v.sleeping?'Drinking wakes you up. Keeps your meal bonus.':'One cup per drink. Keeps your meal bonus.')
     if(text!==msg.textContent&&msg.className!=='warn')msg.textContent=text

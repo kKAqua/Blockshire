@@ -7,7 +7,7 @@ const names=['Watering can','Bucket','Hoe','Hammer','Sickle']
 
 // Quantities are projections of the current inventory. The shortcuts never
 // own items or reserve a particular tool in a FIFO stack.
-export function hotbarStock(rows,rack,seeds,free,items=[]){
+export function hotbarStock(rows,rack,seeds,free,items=[],crops=[],animals=[],extras={}){
   const stock=new Map()
   function add(id,amount,fallback,extra){
     if(!(amount>0))return
@@ -38,11 +38,18 @@ export function hotbarStock(rows,rack,seeds,free,items=[]){
   })
   add(7000,items[0],'Fertilizer')
   add(7001,items[1],'Feed')
+  crops.forEach((amount,i)=>add(4000+i,amount,'Crop #'+(4000+i)))
+  animals.forEach((amount,i)=>add(5000+i,amount,'Voucher #'+(5000+i),{voucher:true}))
+  add(6001,extras.milk,'Milk')
+  add(6100,extras.beer,'Wheat Beer')
   return stock
 }
 export function walletStock(rows,state){
   const stock=state.journey.garden.stock
-  return hotbarStock(rows,state,stock.slice(0,stock.length/2),i=>walletPlanting(state,i),state.items)
+  const split=stock.length/2
+  return hotbarStock(rows,state,stock.slice(0,split),i=>walletPlanting(state,i),state.items,
+    stock.slice(split),state.goods?.slice(0,11)??state.ranch?.animals,
+    {milk:state.goods?.[12],beer:state.beer?.units})
 }
 
 export function quickSlots(){
@@ -83,7 +90,10 @@ export function quickSlots(){
   function projection(){
     const id=heldItem(),canUses=stock.get(7002)?.uses||0
     const hand=id===null?'none':id===7002?(canUses?'can':'emptyCan'):
-      id===7004?'hoe':id===7006?'sickle':id===7000?'fertilizer':seed(id)?'seed':'other'
+      id===7003?(stock.get(id).uses?'bucket':'emptyBucket'):
+      id===7004?'hoe':id===7005?'hammer':id===7006?'sickle':
+      id===7000?'fertilizer':id===7001?'feed':seed(id)?'seed':
+      id>=4000&&id<4016?'crop':id>=5000&&id<5011?'voucher':'other'
     return {hand,canUses:hand==='can'?canUses:0}
   }
   return {sync,select,pin,heldItem,slots,projection,get active(){return active},
@@ -92,7 +102,7 @@ export function quickSlots(){
 
 function label(item){
   if(!item)return 'Empty'
-  const parts=[item.name]
+  const parts=[item.name+(item.voucher?' voucher':'')]
   if(item.uses!=null)parts.push(item.uses+' / '+item.capacity+' water')
   if(item.life!=null)parts.push(item.life+'% durability')
   if(!tools.includes(item.id)||item.count!=='1')parts.push(item.starter?item.count+' free plantings':'×'+item.count)
@@ -170,6 +180,7 @@ export function mountHotbar(host,{enabled,changed,focus}){
     choose(event.deltaY>0?'next':'prev')
   }
   function assign(view,item,close){
+    if(item.collection==='Wildlife'||item.key?.startsWith('animal:'))return
     if(!model.slots().some((_,i)=>model.canPin(item.id,i)))return
     const section=make(view,'div','quick-assign')
     make(section,'small','','Hold in hotbar slot')

@@ -8,7 +8,7 @@ import {readGrowth,projectGrowth} from './growth.mjs'
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
 const unit = 10n ** 18n
-const fertilizer = 7000, can = 7002, bucket = 7003, hoe = 7004, sickle = 7006
+const fertilizer = 7000, can = 7002, bucket = 7003, sickle = 7006
 const home = (method,...args) => ({target:'Homestead',method,args})
 const draw = id => ({target:'Workshop',method:'drawWater',args:[id]})
 const valid = (i,n) => Number.isInteger(i) && i >= 0 && i < n
@@ -17,18 +17,12 @@ const item = (rows,id) => rows.find(x=>x.collection === (id>=7000?'Items':'Farm'
 const title = (rows,id) => item(rows,id)?.name || 'Item #'+id
 const settings = (state,id) => id===can ? state.gearRules.can : state.gearRules.bucket
 const tool = (state,id) => state.tools?.find(t=>t.id===id)
-const percent = (n,max) => Number(n*1000n/max)/10+'%'
+const percent = (n,max) => Number(n*1000000n/max)/10000+'%'
 // A missing selection means empty hands, including at the wallet's final review.
 const holding=(ctx,id)=>ctx.heldItem?.()===id
 function selectedCrop(ctx){
   const id=ctx.heldItem?.()
-  return valid(id-3000,16)?id-3000:null
-}
-function canSow(ctx,crop,owned,free){
-  const picked=selectedCrop(ctx)
-  if(picked!==null)return picked===crop&&!!(owned||free)
-  // Starters and the explicit buy-and-plant flow need no seed in the bag.
-  return !owned||!!free
+  return Number.isInteger(id)&&valid(id-3000,16)?id-3000:null
 }
 function formatTime(ticks,speed) {
   const seconds=realSeconds(ticks,speed), h=Math.floor(seconds/3600), m=Math.floor(seconds/60)%60
@@ -112,6 +106,7 @@ function sickleCost({left,cost,count},limit){
 async function fill(ctx,id) {
   check(ctx.section==='well'&&ctx.detail?.site==='farm','Draw water at your farm well.')
   check(id===can || id===bucket)
+  check(holding(ctx,id),id===can?'Select the watering can in the hotbar.':'Select the bucket in the hotbar.')
   const {c,account,state} = ctx
   const [held,uses,level,spec] = await Promise.all([
     c.Items.balanceOf(account,id),c.Workshop.usesLeft(account,id),c.Workshop.wellLevel(account),readFill(c,id),
@@ -124,8 +119,21 @@ async function fill(ctx,id) {
   return {cost,missing,full,steps:[draw(id)]}
 }
 
-export async function planField(ctx,action,{plot,crop,id}={}) {
-  const {c,a,account,state,rows}=ctx
+export async function planField(ctx,action,params={}) {
+  // A transfer or a fresh inventory snapshot may clear the selection while
+  // the wallet is checking a quote. Never substitute another tool or seed.
+  const selection=ctx.heldItem?.()
+  const sameItem=()=>check(holding(ctx,selection),'Hotbar selection changed. Review your item again.')
+  const plan=await fieldQuote(ctx,action,params)
+  sameItem()
+  return {...plan,validate:async()=>{
+    sameItem()
+    await plan.validate()
+    sameItem()
+  }}
+}
+async function fieldQuote(ctx,action,{plot,crop,id}){
+  const {c,account,state,rows}=ctx
   const g=state.journey?.garden, h=c.Homestead
   check(g && state.playing && state.account===account)
   if(action==='fill') {
@@ -148,16 +156,16 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   check(valid(plot,9))
   const p=g.plots[plot], place='plot '+(plot+1)
   check(plot<g.unlockedPlots&&!p.locked,'Unlock this plot first.')
+  if(action==='plant')check(valid(crop,16)&&selectedCrop(ctx)===crop,'Select this seed in the hotbar.')
   const [bed,mature]=await h.inspect(account,plot)
   if(action==='plant') {
-    check(!p.used && !bed.clock.duration && valid(crop,16))
+    check(!p.used && !bed.clock.duration)
     const free=walletPlanting(state,crop),id=state.journey.draws?.[0]?.equipped
-    check(canSow(ctx,crop,g.stock[crop],free),'Select this seed in the hotbar.')
+    check(free||g.stock[crop]>0n,'Out of seeds. Visit the seed cart in the Market.')
     const spec=state.rules.crops[crop], name=title(rows,4000+crop)
     checkRules(spec,await readCrop(c,crop))
     check(spec[g.climate]>0,'This crop needs a different climate.')
-    const held=await c.Farm.balanceOf(account,3000+crop), cost=BigInt(spec.seedCost)*unit
-    const steps=[]
+    const held=await c.Farm.balanceOf(account,3000+crop)
     check(!!held===!!g.stock[crop],'Your seed supply changed. Refresh the farm.')
     let summary='Plant one '+name+' seed from your bag on '+place+'.'
     if(state.journey.starters?.[id]){
@@ -167,16 +175,6 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     }
     if(free){
       summary='Plant '+name+' on '+place+' at no SEED cost. '+(free-1)+' free plantings left after this one. Only this character and wallet on this farm can use them. No seed is taken from your bag.'
-    }else if(!held) {
-      const [paused,allowed,balance]=await Promise.all([
-        c.RoundPolicy.paused(4),c.Seed.allowance(account,a.Homestead),c.Seed.balanceOf(account),
-      ])
-      check(!paused && !state.trade,'The seed shop is paused.')
-      check(cost>0n && balance>=cost,'Check the seed price and your SEED balance.')
-      if(allowed<cost) steps.push({target:'Seed',method:'approve',args:[a.Homestead,cost]})
-      steps.push(home('buyAtPrice',3000+crop,1,cost))
-      summary=(allowed<cost?'Approve exactly '+spec.seedCost+' SEED. ':'')+
-        'Buy one '+name+' seed for '+spec.seedCost+' SEED and plant it on '+place+'.'
     }
     const life=await c.RoundPolicy?.maxLifespan?.(3000+crop)
     if(life!=null){
@@ -184,11 +182,11 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
       summary+=' Maximum lifespan from planting · '+formatTime(life,state.speed)+'. Harvest before expiry.'
     }
     if(spec.harvestLimit>1)summary+=' Up to '+spec.harvestLimit+' harvests. Regrowth takes '+spec.durationBps/100+'% of base time. The original expiry still applies.'
-    steps.push(home('plant',plot,crop))
-    return {title:'Plant '+name,life,summary:summary+' '+waterHint(spec.water)+'. Crops stay on the farm and grow at base speed while unequipped.',steps,
+    const steps=[home('plant',plot,crop)]
+    return {title:'Plant '+name,life,free,summary:summary+' '+waterHint(spec.water)+'. Crops stay on the farm and grow at base speed while unequipped.',steps,
       validate:async()=>{
-        const next=await planField(ctx,'plant',{plot,crop})
-        check(next.steps.length===steps.length&&next.life===life,'Your seed allowance or crop lifespan changed. Review the purchase again.')
+        const next=await fieldQuote(ctx,'plant',{plot,crop})
+        check(next.life===life&&next.free===free,'Your planting or crop lifespan changed. Review the plot again.')
       }}
   }
   check(p.used && bed.clock.duration && bed.plantedAt===p.plantedAt && Number(bed.crop)===p.crop)
@@ -206,7 +204,7 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
         (Number(bed.harvestsLeft)-1)+' more harvest'+(Number(bed.harvestsLeft)===2?'':'s')+' possible before the original expiry.':'')
     return {title:dead?'Clear plot':'Harvest '+name,summary,steps:[home('harvest',plot)],
       validate:async()=>{
-        const current=await planField(ctx,'harvest',{plot})
+        const current=await fieldQuote(ctx,'harvest',{plot})
         check(current.summary===summary,'The crop or sickle changed. Review the plot again.')
       }}
   }
@@ -217,7 +215,7 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
     const bonus=Number(await c.TalentLogic.effectBps(7000))
     check(bonus===state.gearRules.fertilizerBps,'Fertilizer changed. Refresh the farm.')
     return {title:'Fertilize '+name,summary:'Use one fertilizer on '+place+' for '+bonus/100+'% base progress. Fertilizer works once per crop.',
-      steps:[home('fertilize',plot)],validate:()=>planField(ctx,'fertilize',{plot})}
+      steps:[home('fertilize',plot)],validate:()=>fieldQuote(ctx,'fertilize',{plot})}
   }
   check(!rainNow(state)&&!await rainAtFarm(c,state),'Rain is watering this plot. No can charge is needed.')
   check(action==='water' && bed.hydratedAt===p.hydratedAt && bed.watered===p.watered)
@@ -229,7 +227,7 @@ export async function planField(ctx,action,{plot,crop,id}={}) {
   return {title:'Water '+name,summary:'Use '+canUnits(cost)+' on '+place+'. Base wear · '+wear+' durability.'+(activeMeal(state.meal)?' '+effectText(state.meal):''),
     steps:[home('water',plot)],
     // The user may have sent the can or tended this plot elsewhere during review.
-    validate:async()=>{await planField(ctx,'water',{plot})}}
+    validate:async()=>{await fieldQuote(ctx,'water',{plot})}}
 }
 
 function el(parent,tag,text,cls) {
@@ -261,29 +259,6 @@ function meter(parent,value,max,label) {
 }
 const chargeText = n => n+' charge'+(n===1n?'':'s')
 
-// Shortcuts select a seed for inspection only. Buying or planting always
-// requires a separate, explicit action on the selected crop.
-export function seedTray(parent,select,available,stock,rows) {
-  const tray=el(parent,'div',null,'seed-tray')
-  tray.setAttribute('role','group')
-  tray.setAttribute('aria-label','Choose a crop to inspect')
-  const choices=available.map(i=>{
-    const name=title(rows,4000+i),owned=stock[i]
-    const b=button(tray,null,()=>{
-      select.value=String(i)
-      select.onchange()
-    })
-    b.title=name+(owned?' · '+owned+' in bag':'')
-    b.setAttribute('aria-label',b.title)
-    const crop=item(rows,4000+i)
-    if(crop?.image)picture(b,crop)
-    else el(b,'span',name)
-    if(owned)el(b,'small','×'+owned)
-    return b
-  })
-  return id=>choices.forEach((b,i)=>b.setAttribute('aria-pressed',String(available[i]===id)))
-}
-
 // Show only hazards that could occur before maturity. A dry interval
 // that has already damaged the crop stays marked even after watering.
 function moistureTimeline(parent,time,watering) {
@@ -312,7 +287,7 @@ function moistureTimeline(parent,time,watering) {
 // A plot has one primary job. Swapping views leaves the selection, timers
 // and pending reads intact. Practice has its own time controls.
 export function fieldPages(host,plot,practice=false,detail={}) {
-  const job=!plot?'Fill tools':!plot.used?'Plant':plot.dead?'Cleanup':plot.mature?'Ready crop':'Care'
+  const job=!plot?'Well':!plot.used?'Open plot':plot.dead?'Lost crop':plot.mature?'Ready crop':'Care'
   const tabs=[['action',job],['info',plot?'Crop details':'Tool details']]
   if(practice&&plot?.used&&!plot.dead)tabs.push(['clock','Time & rain'])
   const {panes}=panelTabs(host,tabs,{label:plot?'Plot':'Well',initial:detail.fieldTab,onChange:key=>{detail.fieldTab=key}})
@@ -334,15 +309,7 @@ export function renderField(host,ctx) {
   if(p&&(p.locked||plot>=g.unlockedPlots)){
     const panel=el(host,'div',null,'care-pane')
     const card=el(panel,'article',null,'tile unlock-cost')
-    if(!holding(ctx,hoe)){
-      el(card,'h3','Plot '+(plot+1)+' / 9 · Locked')
-      return el(card,'p',plot>g.unlockedPlots?'Unlock plot '+(g.unlockedPlots+1)+' first.':
-        tool(state,hoe)?.held?'Select the hoe in your hotbar.':'Get a hoe from the Workshop in the Market.')
-    }
-    return renderExpansion(card,{...ctx,send:plan=>{
-      sameItem()
-      return send({...plan,validate:()=>{sameItem();return plan.validate()}})
-    }},false,plot)
+    return renderExpansion(card,ctx,false,plot)
   }
   const {pane,info:details}=fieldPages(host,p,false,detail)
   const status=el(host,'div',null,'warn')
@@ -383,21 +350,24 @@ export function renderField(host,ctx) {
     bar.className='water-gauge'
     const refill=ticks=>(ticks*g.wellPeriod+g.capacity-1n)/g.capacity
     const hint=el(line,'small'),updates=[]
-    const cards=el(pane,'div',null,'grid')
-    for(const id of selection===bucket?[bucket,can]:[can,bucket]) {
-      const t=stock(id), spec=settings(state,id), card=el(cards,'div',null,'tile well-tool')
-      const top=el(card,'div',null,'row')
-      picture(top,item(rows,id))
-      el(top,'h3',title(rows,id))
-      const {full,blocked}=fillQuote(g.capacity,spec,id,t.uses)
+    if(selection!==can&&selection!==bucket)el(pane,'p','Select the watering can or bucket in your hotbar.')
+    for(const id of [can,bucket]) {
+      const t=stock(id)
       const note=el(details,'div',null,'field-facts')
       el(note,'h3',title(rows,id))
       el(note,'small',id===can?'1–3 water units per plot. Top up only what you used.':'One charge fills one trough.')
-      if(!t.held) { workshop(card); continue }
+      if(!t?.held){workshop(note);continue}
+      const spec=settings(state,id)
+      const {full,blocked}=fillQuote(g.capacity,spec,id,t.uses)
       const gauge=toolGauge(t)
       el(note,'small',percent(gauge.left,gauge.full)+' durability · Filling causes no wear.')
-      el(card,'strong',t.uses+' / '+(id===can?canUnits(full):chargeText(full)))
       if(t.uses>full)el(note,'small','Stored water above the new capacity stays available until used.')
+      if(selection!==id)continue
+      const card=el(pane,'div',null,'tile well-tool')
+      const top=el(card,'div',null,'row')
+      picture(top,item(rows,id))
+      el(top,'h3',title(rows,id))
+      el(card,'strong',t.uses+' / '+(id===can?canUnits(full):chargeText(full)))
       const info=el(card,'small')
       const draw=button(card,blocked?'Already filled':t.uses?'Top up':'Draw water',run('fill',{id}),true)
       updates.push(level=>{
@@ -423,61 +393,47 @@ export function renderField(host,ctx) {
   const cycle=cycleCareEnabled(ctx.c)
   el(details,'small',g.climate[0].toUpperCase()+g.climate.slice(1)+' farm · '+g.unlockedPlots+' / 9 plots')
   if(!p.used) {
-    const picked=selectedCrop(ctx)
-    const available=state.rules.crops.flatMap((spec,i)=>spec[g.climate]>0&&(picked===null||picked===i)?[i]:[])
-    if(!available.length)return el(pane,'p',picked===null?'No compatible crops are available.':'This seed needs a different climate.')
-    const select=el(pane,'select')
-    select.hidden=picked!==null
-    select.setAttribute('aria-label','Choose a crop')
-    for(const i of available) {
-      const free=walletPlanting(state,i)
-      const note=free?free+' free':g.stock[i]?g.stock[i]+' in bag':state.rules.crops[i].seedCost+' SEED'
-      el(select,'option',title(rows,4000+i)+' · '+note).value=String(i)
+    const crop=selectedCrop(ctx)
+    if(crop===null){
+      el(pane,'p','Select seeds in your hotbar. A star marks free plantings.')
+      if(ctx.open)button(pane,'Bag',()=>ctx.open('bag',{bagTab:'seeds'}))
+      return el(details,'small','Find seeds in your bag or visit the Seed Cart.')
     }
-    select.value=String(available.find(i=>walletPlanting(state,i)) ?? available.find(i=>g.stock[i]) ?? available[0])
-    const selectSeed=picked===null?seedTray(pane,select,available,g.stock,rows):null
+    const spec=state.rules.crops[crop]
+    if(!spec?.[g.climate])return el(pane,'p','This seed needs a different climate.')
+    const free=walletPlanting(state,crop)
+    if(!free&&!(g.stock[crop]>0n))return el(pane,'p','Out of seeds. Visit the seed cart in the Market.')
     const seedDetails=el(details,'div',null,'field-facts')
     const card=el(pane,'div',null,'tile seed-choice')
-    select.onchange=()=>{
-      const crop=Number(select.value), spec=state.rules.crops[crop], owned=g.stock[crop]>0n
-      selectSeed?.(crop)
-      card.replaceChildren()
-      seedDetails.replaceChildren()
-      el(seedDetails,'h3',title(rows,4000+crop))
-      const row=el(card,'div',null,'row')
-      picture(row,item(rows,3000+crop))
-      const text=el(row,'div',null,'grow')
-      el(text,'h3',title(rows,3000+crop))
-      const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
-      el(text,'small','Base growth '+time(duration)+' · Yield ×'+spec.units)
-      el(card,'strong',waterHint(spec.water))
-      if(spec.harvestLimit)el(seedDetails,'small',spec.harvestLimit===1?'Single harvest':
-        'Up to '+spec.harvestLimit+' harvests · Regrowth '+time((duration*BigInt(spec.durationBps)+9999n)/10000n)+' at base speed')
-      if(ctx.c?.RoundPolicy?.maxLifespan){
-        const life=el(seedDetails,'small','Checking crop lifespan…')
-        Promise.resolve(ctx.c.RoundPolicy.maxLifespan(3000+crop)).then(n=>{
-          life.textContent='Maximum lifespan · '+time(n)+' from planting, including time after maturity.'
-        }).catch(()=>{life.textContent='Refresh to check the crop lifespan.'})
-      }
-      const t=stock(can)
-      if(t?.held)el(seedDetails,'small','Can · '+t.uses+' / '+canUnits(state.gearRules.can.uses)+' left')
-      if(cycle){
-        const {reminder,damage,death}=cropCare(duration,spec)
-        el(seedDetails,'small','Water every '+time(reminder)+'. Without water or rain, yield falls after '+time(damage)+
-          ' and the crop dies after '+time(death)+'.')
-      }
-      picture(row,item(rows,4000+crop))
-      if(rainNow(state))el(card,'small','Rain waters new crops today. No tool wear.','rain-note')
-      const free=walletPlanting(state,crop)
-      if(free)el(card,'small','First use locks all free plantings to this farm and crop.','warn')
-      const blocked=!free && !owned && (state.trade?'Seed shop paused':state.balance<BigInt(spec.seedCost)*unit?'Not enough SEED':'')
-      if(blocked) el(card,'small',blocked,'warn')
-      if(canSow(ctx,crop,owned,free)){
-        button(card,free?'Plant for free':owned?'Plant from bag':'Buy & plant · '+spec.seedCost+' SEED',run('plant',{plot,crop}),!!blocked)
-      }else el(card,'small','Select '+title(rows,3000+crop)+' in your hotbar to plant.','muted')
-      el(seedDetails,'small','Crops stay on the plot when the farm is unequipped or sold.')
+    el(seedDetails,'h3',title(rows,4000+crop))
+    const row=el(card,'div',null,'row')
+    picture(row,item(rows,3000+crop))
+    const text=el(row,'div',null,'grow')
+    el(text,'h3',title(rows,3000+crop))
+    const duration=(BigInt(spec.baseBlocks)*BigInt(spec[g.climate])+9n)/10n
+    el(text,'small','Base growth '+time(duration)+' · Yield ×'+spec.units)
+    el(card,'strong',waterHint(spec.water))
+    if(spec.harvestLimit)el(seedDetails,'small',spec.harvestLimit===1?'Single harvest':
+      'Up to '+spec.harvestLimit+' harvests · Regrowth '+time((duration*BigInt(spec.durationBps)+9999n)/10000n)+' at base speed')
+    if(ctx.c?.RoundPolicy?.maxLifespan){
+      const life=el(seedDetails,'small','Checking crop lifespan…')
+      Promise.resolve(ctx.c.RoundPolicy.maxLifespan(3000+crop)).then(n=>{
+        life.textContent='Maximum lifespan · '+time(n)+' from planting, including time after maturity.'
+      }).catch(()=>{life.textContent='Refresh to check the crop lifespan.'})
     }
-    select.onchange()
+    const t=stock(can)
+    if(t?.held)el(seedDetails,'small','Can · '+t.uses+' / '+canUnits(state.gearRules.can.uses)+' left')
+    if(cycle){
+      const {reminder,damage,death}=cropCare(duration,spec)
+      el(seedDetails,'small','Water every '+time(reminder)+'. Without water or rain, yield falls after '+time(damage)+
+        ' and the crop dies after '+time(death)+'.')
+    }
+    picture(row,item(rows,4000+crop))
+    if(rainNow(state))el(card,'small','Rain waters new crops today. No tool wear.','rain-note')
+    if(free)el(card,'small',free+' free planting'+(free===1?'':'s')+' · First use binds the allocation to this farm and crop.','warn')
+    else el(card,'small',g.stock[crop]+' in bag')
+    button(card,free?'Plant for free':'Plant from bag',run('plant',{plot,crop}))
+    el(seedDetails,'small','Crops stay on the plot when the farm is unequipped or sold.')
     return
   }
   const card=el(pane,'div',null,'tile growing-plot'), row=el(card,'div',null,'row')

@@ -1,7 +1,7 @@
 import {panelTabs} from './panel-tabs.mjs'
 import {hasBed} from './furniture.mjs'
 import {renderDrink} from './beer-ui.mjs'
-import {beerPlan} from './beer.mjs'
+import {beerPlan,beerId} from './beer.mjs'
 import {appetite,condition,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
 
 const show=n=>String(Math.round(n*100)/100)
@@ -75,7 +75,7 @@ export function awayPreview(v){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
+export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,stock,preview,beer,heldItem,bed=true,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -102,6 +102,8 @@ export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,s
   let pending=false
   const run=async(method,index,n)=>{
     if(!valid()||pending)return
+    if(method==='eat'&&heldItem?.()!==foodIds[index])return
+    if(method==='drinkBeer'&&heldItem?.()!==beerId)return
     pending=true
     try{await submit(method,index,n)}
     catch(e){if(valid()){text.textContent=e.message;text.className='warn'}}
@@ -117,7 +119,7 @@ export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,s
   make(panes.rest,'small',practice?'Rest and hunger use real time while this practice session is open. Skipping game ticks has no effect on them.':
     'Rest and hunger continue offline. Working or eating wakes you up.','muted')
   make(panes.food,'h3','Food in your bag')
-  const updateBeer=renderDrink(panes.food,{rows,beer,paused,vitals:v,drink:()=>run('drinkBeer')})
+  const updateBeer=renderDrink(panes.food,{rows,beer,heldItem,paused,vitals:v,drink:()=>run('drinkBeer')})
   const list=make(panes.food,'div',null,'vital-food')
   const limits=[]
   for(const [i,id] of foodIds.entries()){
@@ -130,7 +132,7 @@ export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,s
     const details=make(item,'div')
     make(details,'strong',foodNames[i]+' × '+available)
     make(details,'small',[food.satiety&&'+'+food.satiety+' satiety',food.stamina&&'+'+food.stamina+' stamina'].filter(Boolean).join(' · ')||'Unavailable','muted')
-    if(!max)continue
+    if(!max||heldItem?.()!==id)continue
     let quantity=1
     if(max>1){
       const select=make(item,'select')
@@ -140,7 +142,7 @@ export function statusPanel(host,{detail={},v,house,sceneId,rows,travel,submit,s
     }
     button(item,'Eat',()=>run('eat',i,quantity),false)
   }
-  make(panes.food,'small','Eating consumes each item. Extra points above your maximum are lost. Get produce at the market or milk in the tavern.','muted')
+  make(panes.food,'small','Select food in the hotbar to eat it here. Extra points above your maximum are lost.','muted')
   const learn=panes.stats
   make(learn,'h3','Work and recovery')
   const forecast=make(learn,'p',awayPreview(v),'study-note')
@@ -185,12 +187,13 @@ export function liveStatus(host,ctx,sceneId){
       validate:async()=>{
         const at={blockTag:await ctx.provider.getBlockNumber()}
         const next=await readVitals(c,account,at)
+        if(eating&&ctx.heldItem?.()!==foodIds[i])throw Error('Select this food in the hotbar.')
         if(!next||v.revision!==next.revision||v.sleeping!==next.sleeping||
           eating&&usefulUnits(next,i)<n||resting&&next.stamina>=next.rules[0]*100)
           throw Error('Character status changed. Review again.')
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{detail:ctx.detail,v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
+  const update=statusPanel(host,{detail:ctx.detail,heldItem:ctx.heldItem,v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
   ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals',ctx.detail)})
 }

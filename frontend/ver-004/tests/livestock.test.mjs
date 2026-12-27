@@ -188,6 +188,9 @@ test('the ranch redeems a held voucher and rejects a changed adoption lifespan',
   ctx.c.Wildlife.pens=()=>[0n,true]
   ctx.c.Workshop={penRules:()=>[30n,1n,0n,1n,10n,1n]}
   ctx.c.Farm={balanceOf:()=>1n}
+  ctx.heldItem=()=>5001
+  await assert.rejects(planPen(ctx,0,0,'stable',0),/hotbar/)
+  ctx.heldItem=()=>5000
   const tx=await planPen(ctx,0,0,'stable',0)
   assert.deepEqual(tx.steps.map(x=>x.method),['safeTransferFrom'])
   await tx.validate()

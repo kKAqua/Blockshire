@@ -29,11 +29,37 @@ test('all plots, pen gates and the local well remain keyboard accessible',t=>{
   renderJournal(document.createElement('div'),{plots,pens,site:'farm',rain:true,rows:[],open:(key,d)=>visits.push([key,d]),travel:p=>visits.push(p)})
   const tiles=elements.filter(e=>e.className==='log-cell')
   assert.equal(tiles.length,12)
+  assert.equal(tiles[0]['aria-label'],'Plot 1 · Empty')
+  assert.equal(tiles[1]['aria-label'],'Plot 2 · Locked')
+  assert.doesNotMatch(tiles[9]['aria-label'],/Expand/)
   assert.equal(tiles.filter(x=>x.dataset.state==='next').length,2)
   assert.ok(tiles.every(t=>t.tag==='button'&&t['aria-label']))
   tiles[1].onclick(); tiles[10].onclick()
   elements.find(b=>b.textContent==='Visit the well').onclick()
   assert.deepEqual(visits,[['plot',{site:'farm',plot:1}],'ranch',['well',{site:'farm'}]])
+})
+test('journal action labels track the current hotbar tool, including an empty hand',t=>{
+  const original=globalThis.document
+  t.after(()=>{globalThis.document=original})
+  const labels=[]
+  globalThis.document={createElement:()=>({dataset:{},append(){},setAttribute(k,v){
+    if(k==='aria-label'&&/^(Plot|Pen) /.test(v))labels.push(v)
+  }})}
+  const {plots,pens}=createPractice()
+  const show=id=>{
+    labels.length=0
+    renderJournal(document.createElement('div'),{plots,pens,site:'farm',rows:[],heldItem:()=>id})
+    return labels
+  }
+  assert.equal(show(3002)[0],'Plot 1 · Plant')
+  assert.equal(show(7004)[1],'Plot 2 · Expand')
+  assert.match(show(7005)[9],/^Pen 1 · Expand/)
+  Object.assign(plots[0],{used:true,mature:true})
+  assert.equal(show(7002)[0],'Plot 1 · Ripe')
+  assert.equal(show(7006)[0],'Plot 1 · Harvest')
+  plots[0].dead=true
+  assert.equal(show(null)[0],'Plot 1 · Withered')
+  assert.equal(show(7006)[0],'Plot 1 · Clear')
 })
 test('practice cannot discover a wallet, submit calls or write into player progress',()=>{
   const code=p=>readFileSync(new URL('../game/'+p+'.mjs',import.meta.url),'utf8')

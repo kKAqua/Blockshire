@@ -106,13 +106,19 @@ test('wallet planting spends the entitlement before inventory and rechecks the f
     FarmBalance:{starterCounts:()=>[6n,4n,3n],cropRule:()=>[spec,1],cropCare:()=>[2500,5000,7500,1]},
     Homestead:{inspect:()=>[{clock:{duration:0n}},false]},Farm:{balanceOf:()=>j.garden.stock[0]}
   }
-  const plan=()=>planField({state,c,a,account,section:'plot',detail:{site:'farm',plot:0},rows:[]},'plant',{plot:0,crop:0})
+  let hand=3000
+  const plan=()=>planField({state,c,a,account,heldItem:()=>hand,section:'plot',detail:{site:'farm',plot:0},rows:[]},'plant',{plot:0,crop:0})
   for(const held of [0n,2n]){
     j.garden.stock=[held]
+    for(hand of [null,7002,3001])await assert.rejects(plan(),/hotbar/)
+    hand=3000
     const tx=await plan()
     assert.deepEqual(tx.steps,[{target:'Homestead',method:'plant',args:[0,0]}])
     assert.match(tx.summary,/no SEED cost/)
     await tx.validate()
+    hand=3001
+    await assert.rejects(tx.validate,/hotbar/i)
+    hand=3000
     owner=address(7)
     await assert.rejects(tx.validate,/Starter planting changed/)
     owner=account

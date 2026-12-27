@@ -153,9 +153,14 @@ test('live brew and drink are single actions with pre-signature checks at a comm
   const brew=await beerPlan(ctx,terms,'brew',2)
   assert.equal(m.vendor,1)
   assert.deepEqual(brew.steps,[{target:'Village',method:'brew',args:[2n,1n]}])
+  await assert.rejects(beerPlan(ctx,terms,'drinkBeer'),/hotbar/)
+  ctx.heldItem=()=>6100
   const drink=await beerPlan(ctx,terms,'drinkBeer')
   assert.deepEqual(drink.steps,[{target:'Village',method:'drinkBeer',args:[1n]}])
   assert.equal(m.vendor,1)
+  ctx.heldItem=()=>4000
+  await assert.rejects(drink.validate(),/hotbar/)
+  ctx.heldItem=()=>6100
   m.deadline=9999999999n
   await assert.rejects(drink.validate(),/Ready/)
   m.deadline=0n

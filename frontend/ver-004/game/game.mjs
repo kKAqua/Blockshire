@@ -184,7 +184,7 @@ function open(section,detail={}){
     if(!current?.state.playing)return close()
     dialog={section,detail}
     const s=current.state
-    return renderJournal(host,{detail,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+    return renderJournal(host,{detail,heldItem:hotbar?.heldItem,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
       rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
   }
   const page=dialog={section,detail}
