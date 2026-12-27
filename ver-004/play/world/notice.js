@@ -3,6 +3,14 @@
 globalThis.createNoticeBoard=function(onVisible,onRename){
   const updates=[
     {
+      version:'004',date:'2026-12-28',title:'Merchant prices',
+      notes:[
+        'Trade again without tapping Refresh. The shop checks the latest inventory and block time for each quote.',
+        'Tap Review sale at the Produce Vendor to see your proceeds after tax. You can check the price without signing.',
+        'If a price check stalls, the buttons unlock after 12 seconds. Your quantity stays in place so you can try again.'
+      ]
+    },
+    {
       version:'004',date:'2026-12-27',title:'Recover a wallet request',
       notes:[
         'Wallet finished but still waiting? Tap SEED, then Recover game. Check that nothing is pending before syncing your farm. Nothing is resent.',

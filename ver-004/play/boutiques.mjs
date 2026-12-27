@@ -1,6 +1,6 @@
-import {outfits,headwear,paintItem,initialLook,paintLook} from './wardrobe-art.mjs?v=085cceca312a26b2'
-import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=085cceca312a26b2'
-import {worn} from './welcome-farm.mjs?v=085cceca312a26b2'
+import {outfits,headwear,paintItem,initialLook,paintLook} from './wardrobe-art.mjs?v=9e9f482dea87e2d4'
+import {shopItems,listing,purchasePlan,practiceOffer,practicePurchase,orderable} from './boutique-catalog.mjs?v=9e9f482dea87e2d4'
+import {worn} from './welcome-farm.mjs?v=9e9f482dea87e2d4'
 
 const catalog=shopItems(outfits,headwear)
 function add(host,tag,text,cls){

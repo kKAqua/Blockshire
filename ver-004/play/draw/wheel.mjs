@@ -1,6 +1,6 @@
-import {paint} from './foil.mjs?v=085cceca312a26b2'
-import {sleeve, icon} from './markup.mjs?v=085cceca312a26b2'
-import {pools} from './pools.mjs?v=085cceca312a26b2'
+import {paint} from './foil.mjs?v=9e9f482dea87e2d4'
+import {sleeve, icon} from './markup.mjs?v=9e9f482dea87e2d4'
+import {pools} from './pools.mjs?v=9e9f482dea87e2d4'
 
 const size=8
 const step=Math.PI*2/size

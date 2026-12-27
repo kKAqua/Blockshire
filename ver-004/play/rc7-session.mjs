@@ -1,15 +1,15 @@
-import {readMined,getHeader,fastRefresh,inspectRequest,sameRequest} from './wallet-recovery.mjs?v=0da79c66e725657c'
+import {readMined,getHeader,fastRefresh,inspectRequest,sameRequest} from './wallet-recovery.mjs?v=c193e1cff0afafdd'
 import {snapshotContracts,disableSnapshotBatch} from './snapshot-reads.mjs?v=24a49547f54d'
 import {createWorldFeed} from './world-feed.mjs?v=25789b3389a7'
 import {verifyMinedCall} from './rc7-receipt.mjs?v=c1fa6180031a'
-import {refreshAction} from './rc7-refresh.mjs?v=9bc29f6b14504636'
+import {refreshAction} from './rc7-refresh.mjs?v=6656e4f826ee8d49'
 import {sameKit} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {ids as toolIds} from './tool-actions.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
 import {bindWardrobe,bindFurniture,readWardrobe} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
 import {readBeer} from './beer.mjs?v=3dbdbf28b02f0a67'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
-import {bindMonetary,readMealEffect} from './commodity.mjs?v=3dbdbf28b02f0a67'
+import {bindMonetary,readMealEffect,simulateTrade} from './commodity.mjs?v=ae626768e8d1aa2d'
 import {readCounts,readPlanting} from './starter.mjs?v=3dbdbf28b02f0a67'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=adeb29aa7a02e60b'
 import {aggregate} from './rpc-aggregate.mjs?v=3dbdbf28b02f0a67'
@@ -19,12 +19,12 @@ import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActio
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
 import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=6aa78d1b13995795'
+import {readBoard} from './board.mjs?v=1b310c44ed60e6ac'
 import {readFarmRules,disableRuleBatch} from './rule-batch.mjs?v=24e178fe942e'
 import {readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewStored} from './rc7-batch.mjs?v=0091373210f9fc6c'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewStored} from './rc7-batch.mjs?v=08b1d69329a9e478'
 
 const chain = '0x14a34'
 const pins = {
@@ -482,7 +482,9 @@ export async function connect(wallet, assets, report, changed) {
       const relay=target==='RoundRandomness' && method==='deliver'
       const options=relay?{from:account,gasLimit:2500000n}:{from:account}
       onStatus('Checking action '+(i+1)+' of '+steps.length+'…')
-      const result=await c[target][method].staticCall(...args,options)
+      const result=target==='Monetary'&&method==='trade'?
+        await simulateTrade(c.Monetary,args,options,provider,session.state):
+        await c[target][method].staticCall(...args,options)
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
