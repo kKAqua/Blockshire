@@ -11,6 +11,8 @@
 - **Reservations.** Each daily limit covers payments today and all active reservations. Uncommitted funds in the task account also cap world availability. Acceptance reserves the full reward. Delivery moves it to paid, while expiry without delivery frees it. At 00:00 UTC (08:00 Singapore), paid totals reset and live reservations carry over. With 20 paid and 14 held, raising the wallet cap from 36 to 72 increases personal room from 2 to 38 SEED. The maximum remains 5 active tasks per wallet, each lasting 7 game days.
 - **Administration and costs.** The Dashboard separates the RC7 live panel from the RC4 sandbox. It shows the administrator by default and accepts a player address for lookup. Public lookups require no signature and send the queried address to the RPC provider. Only the Homestead owner may call `NpcBoard.setBudgets` in whole SEED, with a world range of 0–5,000 and wallet range of 0–100. A zero limit pauses new acceptances. The change costs network gas only. It neither mints nor transfers SEED and preserves paid and reserved amounts. Acceptance uses the on-chain state at execution.
 
+**Toolbox data.** A new sandbox starts at 78 SEED worldwide and 72 SEED per wallet. The operating snapshot shared with the Editor and Studio excludes task limits, wallet addresses, payments and reservations. Switching tools or restoring a draft leaves on-chain limits unchanged.
+
 <a id="v005-metadata"></a>
 ## Ver. 005 · NFT identity and dynamic metadata
 

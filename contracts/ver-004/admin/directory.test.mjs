@@ -129,7 +129,12 @@ test('only Dashboard can publish map and loadout rules. Editor and Studio share 
   const operating=operatingSnapshot(s)
   assert.deepEqual(structuredClone(admin.operatingDefaults().cultivation),operating.cultivation)
   assert.deepEqual(operating.cultivation.tiers.map(([cost])=>cost),[250,500,1200,1800,2500,3400,4500,6000])
-  assert.deepEqual([s.questBudget.globalLimit,s.questBudget.walletLimit],[seed(65),seed(36)])
+  assert.deepEqual([s.questBudget.globalLimit,s.questBudget.walletLimit],[seed(78),seed(72)])
+  assert.equal(Object.hasOwn(operating,'questBudget'),false)
+  const original={...s.questBudget}
+  Object.assign(s.questBudget,{globalLimit:seed(65),walletLimit:seed(36),walletSpent:seed(20),walletReserved:seed(14)})
+  assert.deepEqual(operatingSnapshot(s,operating.savedAt),operating,'wallet limits and rewards must stay out of the shared snapshot')
+  Object.assign(s.questBudget,original)
   const legacy=structuredClone(operating)
   delete legacy.cultivation
   await admin.saveOperating(legacy,0)
