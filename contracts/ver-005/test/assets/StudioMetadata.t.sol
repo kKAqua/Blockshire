@@ -15,6 +15,7 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 interface MetadataVM {
     struct Log { bytes32[] topics; bytes data; address emitter; }
     function recordLogs() external;
+    function keyExistsJson(string calldata json, string calldata key) external view returns (bool);
     function getRecordedLogs() external returns (Log[] memory);
     function parseJsonString(string calldata json, string calldata key) external pure returns (string memory);
 }
@@ -39,6 +40,8 @@ contract AnimalViewStub {
 contract StudioMetadataTest is FarmScenario {
     MetadataVM private constant reader = MetadataVM(address(uint160(uint256(keccak256("hevm cheat code")))));
     string private constant root = "https://kkaqua.github.io/Blockshire/ver-004/nft/images/";
+
+    string private constant custom = "https://kkaqua.github.io/Blockshire/ver-005/nft/Farms/images/1.png";
 
     function _same(string memory a, string memory b) private pure {
         require(keccak256(bytes(a)) == keccak256(bytes(b)), "metadata mismatch");
@@ -101,9 +104,9 @@ contract StudioMetadataTest is FarmScenario {
         _check(initial, string.concat(root, "Farms/", Strings.toString(uint32(id)), ".png"));
         bytes32 originalTraits = keccak256(abi.encode(game.assetTraits(farm, id)));
         reader.recordLogs();
-        game.setImageURI(farm, id, "ipfs://custom");
+        game.setImageURI(farm, id, custom);
         require(abi.decode(_log(farm, "MetadataUpdate(uint256)").data, (uint256)) == id);
-        _check(home.farms().tokenURI(id), "ipfs://custom");
+        _check(home.farms().tokenURI(id), custom);
         game.setImageURI(farm, id, "");
         _same(home.farms().tokenURI(id), initial);
         reader.recordLogs();
@@ -118,20 +121,31 @@ contract StudioMetadataTest is FarmScenario {
         require(home.farms().ownerOf(id) == ALICE);
         vm.startPrank(ALICE);
         vm.expectRevert();
-        game.setImageURI(farm, id, "ipfs://forged");
+        game.setImageURI(farm, id, custom);
         vm.expectRevert();
         IMetadataNotifier(farm).metadataChanged(id);
         vm.stopPrank();
     }
 
-    function testCharacterAndHouseDefaultArt() public {
+    function testBareCharacterHasNoExternalFallbackAndHouseKeepsDesignArt() public {
         vm.startPrank(ALICE);
         uint256 request = game.requestDraw(Genesis.Category.Character);
         source.deliver(game, request, 0);
         game.settleCharacters();
         game.claim(Genesis.Category.Character);
         vm.stopPrank();
-        _check(home.characters().tokenURI(0), string.concat(root, "GenesisCharacters/0.png"));
+        address nft = address(home.characters());
+        string memory uri = home.characters().tokenURI(0);
+        string memory json = _decode(uri);
+        require(!reader.keyExistsJson(json, ".image"), "unexpected character fallback");
+        _same(reader.parseJsonString(json, ".token_id"), "0");
+        _same(reader.parseJsonString(json, ".name"), "Aqua");
+        require(bytes(reader.parseJsonString(json, ".attributes[0].trait_type")).length != 0);
+        vm.expectRevert(Metadata.InvalidImage.selector);
+        game.setImageURI(nft, 0, custom);
+        vm.expectRevert(Metadata.InvalidImage.selector);
+        game.setImageURI(nft, 0, "");
+        _same(home.characters().tokenURI(0), uri);
         _houses();
         uint256 id = home.houses().tokensOf(ALICE)[0];
         _check(home.houses().tokenURI(id), string.concat(root, "Houses/", Strings.toString(uint32(id)), ".png"));
@@ -142,17 +156,35 @@ contract StudioMetadataTest is FarmScenario {
         _check(home.farmGoods().uri(6100), string.concat(root, "Farm/6100.png"));
         _check(home.items().uri(7002), string.concat(root, "Items/7002.png"));
         reader.recordLogs();
-        game.setImageURI(items, 7002, "https://example.org/can.png");
+        game.setImageURI(items, 7002, "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
         MetadataVM.Log memory evt = _log(items, "URI(string,uint256)");
         require(evt.topics[1] == bytes32(uint256(7002)));
         _same(abi.decode(evt.data, (string)), home.items().uri(7002));
-        _check(home.items().uri(7002), "https://example.org/can.png");
-        vm.expectRevert(Metadata.InvalidImage.selector);
-        game.setImageURI(items, 7002, "http://unsafe");
+        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
+        string[10] memory invalid = [
+            "http://kkaqua.github.io/Blockshire/image.png",
+            "ipfs://image.png",
+            "https://example.org/can.png",
+            "https://kkaqua.github.io/Blockshire-other/image.png",
+            "https://kkaqua.github.io/Other/image.png",
+            "https://kkaqua.github.io/Blockshire/ver-005/../escape.png",
+            "https://kkaqua.github.io/Blockshire/%2e%2e/escape.png",
+            "https://kkaqua.github.io/Blockshire/image?other.png",
+            "https://kkaqua.github.io/Blockshire/image#other.png",
+            "https://kkaqua.github.io/Blockshire/image.jpg"
+        ];
+        for (uint256 i; i < invalid.length; ++i) {
+            vm.expectRevert(Metadata.InvalidImage.selector);
+            game.setImageURI(items, 7002, invalid[i]);
+        }
+        _check(home.items().uri(7002), "https://kkaqua.github.io/Blockshire/ver-005/nft/Items/images/7002.png");
+        game.setImageURI(items, 7002, "");
+        _check(home.items().uri(7002), string.concat(root, "Items/7002.png"));
     }
 
-    function testPetDesignAndRepeatedPropertyArt() public pure {
-        _same(StudioArt.genesis(Traits.Category.Pet, 15), string.concat(root, "Wildlife/15.png"));
+    function testReferenceLinksRetainFullSerialAndTypeIds() public pure {
+        _same(StudioArt.pet((uint256(1) << 65) + 11),
+            "https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/36893488147419103243.png");
         _same(StudioArt.referenceLink("ipfs://pets/", Traits.Category.Pet, 400),
             ',"external_url":"ipfs://pets/400.json"');
         _same(StudioArt.referenceLink("ipfs://plots/", Traits.Category.Farm, 1 << 32),
@@ -183,6 +215,8 @@ contract StudioMetadataTest is FarmScenario {
         _check(clothes.uri(105), string.concat(root, "Apparel/105.png"));
         _check(furniture.uri(1064), string.concat(root, "Furniture/1064.png"));
         _check(furniture.uri(1255), "https://kkaqua.github.io/Blockshire/ver-004/play/furniture-items/1255.png");
+        _same(clothes.uri(105), clothes.metadataJSON(105));
+        _same(furniture.uri(1064), furniture.metadataJSON(1064));
         vm.expectRevert(Furniture.InvalidPlacement.selector);
         furniture.uri(1256);
     }
@@ -191,8 +225,8 @@ contract StudioMetadataTest is FarmScenario {
         AnimalLife mock = AnimalLife(address(new AnimalViewStub(address(game))));
         AnimalRenderer renderer = AnimalRenderer(address(home.balanceRules().planner()));
         _check(renderer.animalURI(mock, 123), string.concat(root, "Farm/5007.png"));
-        game.setImageURI(address(home.farmGoods()), 5007, "ipfs://updated");
-        _check(renderer.animalURI(mock, 123), "ipfs://updated");
+        game.setImageURI(address(home.farmGoods()), 5007, "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5007.png");
+        _check(renderer.animalURI(mock, 123), "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5007.png");
     }
 
     // Exercise every registered ERC-1155 design through its standard entry point,

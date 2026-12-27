@@ -1,0 +1,85 @@
+# Inactive template. After verifying the new round, review and copy this to
+# .github/workflows/ver-005-pet-images.yml on the default branch. Keep
+# BS005_PET_IMAGES unset for a manual dry run. Never supply a PAT or wallet key.
+name: Ver. 005 pet PNGs
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        description: Compare only
+        default: true
+      start:
+        type: string
+        description: Optional first decimal ID for a 64-ID repair batch
+        required: false
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: ver-005-pet-images
+  cancel-in-progress: false
+jobs:
+  pets:
+    if: >-
+      github.repository == 'kKAqua/Blockshire' && github.ref == 'refs/heads/master' &&
+      github.event.repository.default_branch == 'master' &&
+      vars.BS005_GENESIS != '' && vars.BS005_WILDLIFE != '' && vars.BS005_HABITAT != '' &&
+      (vars.BS005_PET_IMAGES == 'enabled' || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify Studio rendering and the publisher
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix contracts/ver-004
+          node --test scripts/ver-005/publish-pet-images.test.mjs contracts/ver-005/admin/service/pet-portrait.test.mjs
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: gh-pages
+          path: .site
+          persist-credentials: false
+      - name: Compare finalized pets and stage changed PNGs
+        env:
+          BS005_GENESIS: ${{ vars.BS005_GENESIS }}
+          BS005_WILDLIFE: ${{ vars.BS005_WILDLIFE }}
+          BS005_HABITAT: ${{ vars.BS005_HABITAT }}
+          BS005_PET_IMAGES: ${{ vars.BS005_PET_IMAGES }}
+          BS005_PET_START: ${{ inputs.start }}
+          STAGE: ${{ vars.BS005_PET_IMAGES == 'enabled' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+        run: |
+          if [[ "$STAGE" == true ]]; then
+            node scripts/ver-005/publish-pet-images.mjs --stage
+          else
+            node scripts/ver-005/publish-pet-images.mjs
+          fi
+      - name: Append a PNG-only commit to the existing Pages branch
+        if: vars.BS005_PET_IMAGES == 'enabled' && (github.event_name == 'schedule' || !inputs.dry_run)
+        working-directory: .site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=ver-005/nft/Wildlife/images
+          [[ -d "$dir" ]] || exit 0
+          git add -- "$dir"
+          git diff --cached --quiet && exit 0
+          while IFS= read -r -d '' file; do
+            [[ "$file" =~ ^ver-005/nft/Wildlife/images/[1-9][0-9]{0,77}\.png$ ]]
+            [[ -f "$file" && ! -L "$file" ]]
+          done < <(git diff --cached --name-only --no-renames -z)
+          gh auth setup-git
+          test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/gh-pages | cut -f1)" = "$(git rev-parse HEAD)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Publish Ver. 005 pet PNGs from $GITHUB_SHA"
+          git push origin HEAD:gh-pages
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

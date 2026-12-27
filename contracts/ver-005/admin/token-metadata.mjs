@@ -1,5 +1,5 @@
 import {createEditor} from './token-editor.mjs'
-import {canEdit,canManageDirectory} from './token-sync.mjs'
+import {canEdit,canManageDirectory,repositoryPNG} from './token-sync.mjs'
 import {resolver} from './token-endpoints.mjs'
 import {openSession} from './token-session.mjs'
 
@@ -20,7 +20,27 @@ const https = s => {
     return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''
   } catch { return '' }
 }
-const safeImage = s => typeof s === 'string' && (https(s) || /^data:image\/(?:jpeg|png|gif|webp|svg\+xml)(?:;[^,]*)?,/i.test(s))
+const svgPrefix = 'data:image/svg+xml;base64,'
+// Only accept the exact, self-contained pixel language emitted by Studio's
+// on-chain renderer. No XML insertion, entities, links, CSS or event handlers.
+export function portraitSVG(image) {
+  if (typeof image!=='string' || !image.startsWith(svgPrefix) || image.length>256*1024) return false
+  try {
+    const body = image.slice(svgPrefix.length)
+    const svg = atob(body)
+    if (btoa(svg)!==body) return false
+    const head = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="1024" height="1024" viewBox="0 0 1024 1024" shape-rendering="crispEdges"><rect width="1024" height="1024" fill="#[\da-fA-F]{6}"\/>/.exec(svg)
+    if (!head) return false
+    const shape = /<path fill="#[\da-fA-F]{6}" d="(?:M\d{1,4} \d{1,4}H\d{1,4}V\d{1,4}H\d{1,4}Z)+"\/>/y
+    shape.lastIndex=head[0].length
+    while (shape.test(svg)) if (svg.length===shape.lastIndex+6 && svg.endsWith('</svg>')) return true
+  } catch {}
+  return false
+}
+const safeImage = s => typeof s==='string' && (https(s) || /^data:image\/(?:jpeg|png|gif|webp);base64,[\w+/]+=*$/i.test(s) || portraitSVG(s))
+function previewable(row,image) {
+  return row.collection==='GenesisCharacters' ? portraitSVG(image) : repositoryPNG(image)
+}
 const action = (id,label,cls='mini') => '<button type="button" class="btn '+cls+'" data-tm="'+id+'">'+label+'</button>'
 const link = (url,text) => https(url) ? '<a href="'+esc(https(url))+'" rel="noopener noreferrer" target="_blank">'+esc(text)+'</a>' : esc(text)
 const copy = s => '<button type="button" class="tm-copy" data-tm="copy" data-copy="'+esc(s)+'">复制</button>'
@@ -111,19 +131,36 @@ async function checkPNG(response,decode) {
   return width+' × '+height
 }
 
+async function inlineDocument(row,source,signal) {
+  if (source.directory || !source.uri?.startsWith('data:application/json;base64,') ||
+      (source.liveURI!==undefined && source.liveURI!==source.uri)) throw Error('未取得一致的链上内联 JSON')
+  const json=await readJSON(source.uri,signal)
+  const doc=validateDraft(json.raw,row)
+  if (!Array.isArray(doc.attributes) || (is721(row) ? doc.token_id!==row.id :
+    !doc.attributes.some(t=>t.trait_type==='Design ID' && String(t.value)===row.id)))
+    throw Error('编号与集合记录不符')
+  if (row.collection==='GenesisCharacters' && !portraitSVG(doc.image)) throw Error('角色图片不是有效的链上 SVG')
+  return json
+}
+
+async function decodePortrait(image) {
+  const preview=new Image()
+  preview.src=image
+  await preview.decode()
+  if(preview.naturalWidth!==1024 || preview.naturalHeight!==1024) throw Error('角色图片尺寸异常')
+}
+
 // A repair recomputes the same public resources and then independently reads
 // them back. It never changes the collection, wallet, origin or token settings.
 export async function auditToken(session,row,{
   origin=resolver,fetcher=fetch,decode=blob=>createImageBitmap(blob),signal,
-  activation=false,repair=false,
+  activation=false,repair=false,minimum,decodeSVG=decodePortrait,
 }={}) {
   const report={row,ok:false}
   let step='配置'
   try {
     signal.throwIfAborted()
-    if (session.chainId!==84532 || !session.atBlock) throw Error('请连接已验证的 005 测试网部署')
-    report.url=mirrorPath(origin,row)
-    if (!report.url) throw Error('未配置动态读取服务')
+    if (![84532,31337].includes(session.chainId) || !session.atBlock) throw Error('请连接已验证的部署')
     const get=async (url,cache,mime)=>{
       const response=await fetcher(url,{method:'GET',cache,credentials:'omit',redirect:'error',
         referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])})
@@ -132,6 +169,28 @@ export async function auditToken(session,row,{
         throw Error('响应格式不正确')
       return response
     }
+    if (session.inlineOnly) {
+      step='链上原文'
+      const {height,hash}=await session.auditBlock(minimum)
+      const source=await session.atBlock(row,height,hash)
+      const {doc}=await inlineDocument(row,source,signal)
+      const image=doc.image
+      Object.assign(report,{block:height,hash,directory:false,matched:true,image})
+      step='图片'
+      if (!previewable(row,image)) throw Error('非项目 PNG，未自动访问')
+      if (row.collection==='GenesisCharacters') {
+        await decodeSVG(image)
+        report.dimensions='SVG 1024 × 1024'
+      } else {
+        const response=await get(image,repair?'reload':'no-store','image/png')
+        report.dimensions='PNG '+await checkPNG(response,decode)
+      }
+      signal.throwIfAborted()
+      report.ok=true
+      return report
+    }
+    report.url=mirrorPath(origin,row)
+    if (!report.url) throw Error('未配置动态读取服务')
     async function compare(cache) {
       step='公共 JSON'
       const response=await get(report.url,cache,'application/json')
@@ -197,6 +256,7 @@ export async function auditRows(session,rows,options,progress=()=>{}) {
 export async function readJSON(uri,signal) {
   let raw
   if (isData(uri)) {
+    if (uri.length>limit*3+128) throw Error('内联 JSON 超过限制')
     const i = uri.indexOf(',')
     const body = decodeURIComponent(uri.slice(i+1))
     raw = /;base64$/i.test(uri.slice(0,i))
@@ -247,7 +307,8 @@ export async function collectMetadata(session,selected,signal,onProgress=()=>{})
         const inline = isData(uri)
         record.storage = inline ? 'inline' : 'external'
         record.jsonURL = inline ? null : resolved
-        const {doc,raw} = await readJSON(results[n].liveURI || resolved,signal)
+        const {doc,raw} = session.inlineOnly ? await inlineDocument(row,results[n],signal)
+          : await readJSON(results[n].liveURI || resolved,signal)
         if (record.directory) record.storage='dynamic'
         else if (!inline) record.retrievedAt = new Date().toISOString()
         record.image = doc.image ?? null
@@ -309,7 +370,7 @@ export async function mountTokens(root,options) {
   const ids = new Map(rows.map(r=>[key(r),r]))
   const counts = rows.filter(is721).length
   const collections = Object.keys(labels).filter(c=>addresses[c])
-  const auditEnabled = session.inlineOnly && chainId===84532 && !!resolver
+  const auditEnabled = session.inlineOnly && !!session.auditBlock
   root.innerHTML = '<section class="panel tm-panel"><div class="tm-bar"><div><strong>'+esc(tag)+'</strong> · '+
     esc(chainId===84532?'Base Sepolia':chainId)+' · '+link(scan && scan+'block/'+block,'区块 #'+block)+
     '<small>ERC-721 · '+counts+' 件　ERC-1155 · '+(rows.length-counts)+' 种</small></div>'+
@@ -337,7 +398,7 @@ export async function mountTokens(root,options) {
     const controls=root.querySelectorAll('[data-tm="reload"],[data-tm="bulk"],[data-tm="audit-all"]')
     for (const el of controls) el.disabled=true
     $('.tm-grid').inert=true
-    const title=repair?'重新生成并回读':'核对元数据'
+    const title=repair?'重新核对':'核对元数据'
     const progress=(n,total)=>{if(active())audit.innerHTML=hint(title+' · '+n+' / '+total)}
     try {
       progress(0,selected.length)
@@ -347,14 +408,14 @@ export async function mountTokens(root,options) {
       const failed=auditResult.filter(x=>!x.ok)
       const detail=({row,block,ok,error,url,directory,dimensions,matched,image})=>
         '<li class="'+(ok?'':'tm-error')+'"><b>'+esc(labels[row.collection]+' #'+row.id)+'</b>'+
-        '<span>'+esc([block?'区块 #'+block:'',directory===false?'内联 · 辅助镜像':directory?'固定目录':'',
-          matched?'JSON 一致':'',dimensions?'PNG '+dimensions:'',error].filter(Boolean).join(' · '))+'</span>'+
-        '<span>'+(url?link(url,'JSON'):'')+' '+(trustedArt(image)?link(image,'图片'):'')+'</span></li>'
+        '<span>'+esc([block?'区块 #'+block:'',directory===false?'链上内联':'',
+          matched?'JSON 一致':'',dimensions,error].filter(Boolean).join(' · '))+'</span>'+
+        '<span>'+(url?link(url,'JSON'):'')+' '+(repositoryPNG(image)?link(image,'图片'):'')+'</span></li>'
       audit.innerHTML='<div class="tm-bar"><strong>'+title+' · 通过 '+(selected.length-failed.length)+
         ' / '+selected.length+'　待处理 '+failed.length+'</strong><div class="tm-actions">'+
-        (!repair || failed.length?action('repair',failed.length?'重建并复核异常项':'重建并复核本批'):'')+
+        (!repair || failed.length?action('repair',failed.length?'复核异常项':'复核本批'):'')+
         action('hide-audit','收起')+'</div></div>'+
-        '<small>逐件按服务返回的区块核对链上原文和 PNG。重建会重新请求原路径并复核，不写合约，不清除钱包或市场缓存。</small>'+
+        '<small>按快照区块核对链上原文与图片。复核不会发起交易，也不会清除钱包或市场缓存。</small>'+
         '<ol>'+[...failed,...auditResult.filter(x=>x.ok)].map(detail).join('')+'</ol>'
     } finally {
       auditing=false
@@ -392,7 +453,7 @@ export async function mountTokens(root,options) {
     try {
       result = await session.read(row)
       resolved = resolveURI(row,result.uri)
-      json = await readJSON(result.liveURI || resolved,signal)
+      json = session.inlineOnly ? await inlineDocument(row,result,signal) : await readJSON(result.liveURI || resolved,signal)
     } catch (e) { error = e.message }
     if (!active() || n!==request) return
     if (!result) {
@@ -406,7 +467,7 @@ export async function mountTokens(root,options) {
     const inline = isData(uri)
     const addr = addresses[row.collection]
     const attributes = Array.isArray(doc?.attributes) ? doc.attributes : []
-    const preview = session.inlineOnly ? trustedArt(image) : safeImage(image)
+    const preview = session.inlineOnly ? previewable(row,image) : safeImage(image)
     const artPreview = preview ? '<img alt="当前 JSON 图片" referrerpolicy="no-referrer" src="'+esc(image)+'">' : ''
     const editable = canEdit(session,row)
     const manage = canManageDirectory(session,row) && typeof base==='string'
@@ -415,10 +476,9 @@ export async function mountTokens(root,options) {
       field(is721(row)?'tokenURI('+row.id+')':'uri('+row.id+')',uri,'合约返回空值'),
       ...(result.liveURI ? [field('链上原始 JSON',result.liveURI)] : []),
       field(result.directory?'动态 JSON 地址':'JSON 保存位置',!inline ? resolved : '',inline ? '链上生成 · 无独立文件' : '无法解析'),
-      inline && auditEnabled ? field('辅助镜像地址',mirrorPath(resolver,row)):'',
-      field('Base URI',base,base===null?'合约无此接口':'未设置'),
+      field(session.inlineOnly?'external_url 前缀':'Base URI',base,base===null?'合约无此接口':'未设置'),
       field('image URL',image,doc?'JSON 未提供图片地址':'未取得 JSON'),
-      field('图片覆盖值',imageOverride,imageOverride===null?'合约无此接口':'未覆盖'),
+      field('图片覆盖值',imageOverride,imageOverride===null?'不支持单件换图':'未覆盖'),
       doc?.external_url ? field('external_url',doc.external_url) : '',
       template ? field('Studio 模板',template) : '',art ? field('Studio 默认图',art) : '',
       field('建议导出路径',exportPath(row)),
@@ -433,12 +493,11 @@ export async function mountTokens(root,options) {
       (manage && (session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(row.collection)||base)?action('base','管理集合目录'):'')+
       (auditEnabled?action('audit','核对本件'):'')+'</div>'+
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
-      (session.inlineOnly&&!auditEnabled?hint('未连接 005 动态读取服务，仅展示链上快照。'):'')+
-      (session.inlineOnly&&row.collection==='Wildlife'?hint('创世宠物按物种、毛色和闪光变异选图。相同外观可共用图片，每只宠物保留独立 JSON。'):'')+
-      (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('启用动态目录后，初始配装和手动换装都按当前穿戴生成图片。相同外观复用同一张图。管理员指定的图片优先。'):'')+
+      (session.inlineOnly&&row.collection==='Wildlife'?hint('宠物默认使用 GitHub Pages 上按完整 Token ID 命名的 PNG。每只宠物保留独立的链上 JSON。'):'')+
+      (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('角色图片与属性由合约按当前穿戴生成。首次配装与手动换装使用同一规则。'):'')+
       (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
         !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):
-        !editable ? hint('该集合的原文由独立合约生成，可管理集合目录，未开放单件换图。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+
+        !editable ? hint('该集合的原文由合约生成，未开放单件换图。'):hint('属性由链上游戏状态生成。这里只能调整对应编号的图片。'))+
       (attributes.length?'<h3>属性 · '+attributes.length+'</h3><div class="tm-traits">'+attributes.map(a=>'<div><small>'+esc(a?.trait_type || '属性')+'</small><b>'+
         esc(typeof a?.value==='object'?JSON.stringify(a.value):a?.value)+'</b></div>').join('')+'</div>':'')
     const img = detail.querySelector('img')

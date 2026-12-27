@@ -20,13 +20,17 @@ function pathOf(session,row,url) {
   validatePath(path)
   return path
 }
+// Keep overrides in the same public repository as the Studio assets. Only
+// canonical, literal PNG paths are allowed, with no URL rewriting or redirects.
+export const repositoryPNG = url => typeof url==='string' && url.length<=512 &&
+  /^https:\/\/kkaqua\.github\.io\/Blockshire\/(?:[\w-]+\/)*[\w-]+\.png$/.test(url)
 export function canEdit(session,row) {
+  if (session.inlineOnly && row.collection==='GenesisCharacters') return false
   return !!session.prepareBatch && (session.inlineOnly || session.tag==='ver-004-rc7') &&
     ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items'].includes(row.collection)
 }
 export function canManageDirectory(session,row) {
-  return canEdit(session,row) || !!session.prepareBatch && session.inlineOnly &&
-    ['Livestock','Apparel','Furniture'].includes(row.collection)
+  return !session.inlineOnly && canEdit(session,row)
 }
 export function editableEntry(session,row,record) {
   check(canEdit(session,row),'该合约未开放管理入口')
@@ -68,6 +72,7 @@ export function planEdits(session,sources,edits,validateDraft) {
       const next=item.image.trim()
       if(next===before.image || next===record.imageOverride)continue
       validateURL('image',next)
+      if (session.inlineOnly) check(!next || repositoryPNG(next),'请选择 BlockShire GitHub Pages 下的 PNG')
       changes.push({row,kind:'image',next,prior:record.imageOverride,priorDirectory:record.directory})
       summary.push({id,label:'setImageURI',target:next||'恢复合约自动选图'})
     }
@@ -78,12 +83,13 @@ export function planEdits(session,sources,edits,validateDraft) {
 
 // Select complete collections, never switch a directory using search results alone.
 export function planDirectory(session,records,collection,next) {
+  check(!session.inlineOnly,'005 始终返回链上内联 JSON')
   const selected=session.rows.filter(r=>r.collection===collection)
   check(selected.length && selected.every(r=>canManageDirectory(session,r)),'请选择已登记集合')
   check(selected.length===records.length,'切换目录需要整个集合')
   validateURL('base',next)
   const row=selected[0],prior=records[0].baseURI
-  check(typeof prior==='string' && (next!==prior || (session.inlineOnly && next && !records[0].directory)),'当前目录未知或未变化')
+  check(typeof prior==='string' && next!==prior,'当前目录未知或未变化')
   const files=[],summary=[],verify=[]
   const byId=new Map(records.map(x=>[x.collection+':'+x.token_id,x]))
   for(const token of selected) {
@@ -91,18 +97,13 @@ export function planDirectory(session,records,collection,next) {
     check(record && record.baseURI===prior && record.rawJSON && !record.error,'集合文件不完整 · '+key(token))
     if(!next)continue
     const url=next+fileName(token)
-    if(session.inlineOnly) {
-      check(next.startsWith('https://') && new URL(next).pathname==='/ver-005/nft/'+collection+'/metadata/','请使用已核验的 005 动态集合目录')
-      verify.push({url,token})
-    } else {
-      check(types(collection)||collection==='GenesisCharacters','004 该目录按款式寻址，无法保留独立属性')
-      const path=pathOf(session,token,url)
-      check(path.includes('/metadata/releases/'),'请使用新的版本目录，避免覆盖 Studio 模板')
-      files.push({path,before:null,content:record.rawJSON})
-    }
+    check(types(collection)||collection==='GenesisCharacters','004 该目录按款式寻址，无法保留独立属性')
+    const path=pathOf(session,token,url)
+    check(path.includes('/metadata/releases/'),'请使用新的版本目录，避免覆盖 Studio 模板')
+    files.push({path,before:null,content:record.rawJSON})
   }
-  const kind=session.inlineOnly?'directory':'base'
-  summary.push({id:collection+' · 全部 '+selected.length+' 条',label:kind==='directory'?'setMetadataBaseURI':'setBaseURI',target:next||'恢复内联 JSON'})
+  const kind='base'
+  summary.push({id:collection+' · 全部 '+selected.length+' 条',label:'setBaseURI',target:next||'恢复内联 JSON'})
   return {files,changes:[{row,kind,next,prior,priorDirectory:records[0].directory}],summary,verify}
 }
 export function directoryRoot(session,collection,slug) {
@@ -138,6 +139,9 @@ export async function executePlan(plan,{session,provider,signal,token,service,on
   signal.throwIfAborted()
   check(session.chainId===84532 && (session.inlineOnly||session.tag==='ver-004-rc7'),'请核对管理轮次')
   check(files.length||changes.length,'没有变更')
+  if(session.inlineOnly) check(!files.length && !plan.verify?.length && changes.every(
+    c=>c.kind==='image' && canEdit(session,c.row) && (!c.next || repositoryPNG(c.next))
+  ),'005 仅支持链上图片设置')
   let wallet
   if(changes.length) {
     onProgress('正在检查管理员、合约和旧值，并模拟交易…')

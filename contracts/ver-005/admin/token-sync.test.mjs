@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {pagesRoot,publishFiles,verifyFiles,validatePath} from './token-publish.mjs'
 import {validateDraft} from './token-metadata.mjs'
-import {editableEntry,executePlan,planEdits,planDirectory,directoryRoot,fileName} from './token-sync.mjs'
+import {canEdit,canManageDirectory,editableEntry,executePlan,planEdits,planDirectory,directoryRoot,fileName,repositoryPNG} from './token-sync.mjs'
 const row=(collection,id,standard='ERC-1155')=>({collection,id:String(id),standard})
 const seed=row('Farm',3000), carrot=row('Farm',3001), farm=row('Farms',0,'ERC-721')
 const session={chainId:84532,tag:'ver-004-rc7',rows:[seed,carrot,farm],prepareBatch(){throw Error('unnecessary wallet')}}
@@ -112,17 +112,23 @@ test('prepare the complete collection and never submit a URI before publication 
   assert.deepEqual(log,['publish','verify','retry verification','send'])
   await assert.rejects(verifyFiles(plan.files,marker,{attempts:1,signal,fetcher:async()=>new Response('stale')}),/未通过/)
 })
-test('005 fixed URL activation verifies all IDs and never writes a static JSON file',async()=>{
+test('005 disallows external JSON publishing and fixed directories, including forged plans',async()=>{
   const s={...session,tag:'ver-005-dev',inlineOnly:true}
-  const plan=planDirectory(s,[record(farm)],'Farms','https://nft.example.org/ver-005/nft/Farms/metadata/')
-  assert.equal(plan.changes[0].kind,'directory')
+  assert.throws(()=>planDirectory(s,[record(farm)],'Farms','https://nft.example.org/ver-005/nft/Farms/metadata/'),/内联/)
+  assert.throws(()=>planDirectory(s,[record(farm)],'Farms',''),/内联/)
+  assert.equal(canManageDirectory(s,farm),false)
+  await assert.rejects(executePlan(twoFiles(),{session:s,signal,publish:()=>assert.fail()}),/链上图片/)
+  assert.equal(canEdit(s,farm),true)
+  const source=editableEntry(s,farm,record(farm))
+  const root=pagesRoot+'ver-005/nft/Farms/images/'
+  for(const image of ['https://example.org/x.png',root+'../x.png',root+'%2E%2E/x.png',root+'x.svg',root+'x.png?t=1',root+'x.png#bad']){
+    assert.equal(repositoryPNG(image),false)
+    assert.throws(()=>planEdits(s,[source],[{...source.draft,image}],validateDraft),/PNG/)
+  }
+  const plan=planEdits(s,[source],[{...source.draft,image:root+'0.png'}],validateDraft)
   assert.equal(plan.files.length,0)
-  assert.equal(plan.verify[0].url,'https://nft.example.org/ver-005/nft/Farms/metadata/0.json')
-  assert.throws(()=>planDirectory(s,[record(farm)],'Farms','https://nft.example.org/ver-005/nft/Houses/metadata/'))
-  let sent=false
-  await assert.rejects(executePlan(plan,{session:{...s,prepareBatch:async()=>({send:()=>{sent=true}})},signal,
-    checkDynamic:async()=>{throw Error('bad token')},review:async()=>true}),/bad token/)
-  assert.equal(sent,false)
+  assert.equal(plan.changes[0].next,root+'0.png')
+  assert.equal(plan.changes[0].kind,'image')
 })
 
 test('post-save readback checks all active URLs at or above receipts and never retries a write',async()=>{
@@ -147,17 +153,23 @@ test('post-save readback checks all active URLs at or above receipts and never r
   assert.equal((await reviewConfirmed(plan,receipts,()=>assert.fail())).total,0)
 })
 
-test('005 directory management includes the three independently rendered collections without enabling image overrides',()=>{
-  for(const token of [row('Apparel',3),row('Furniture',1001),row('Livestock',11,'ERC-721')]) {
+test('005 characters and the three independently rendered collections are read-only',()=>{
+  for(const token of [row('Apparel',3),row('Furniture',1001),row('Livestock',11,'ERC-721'),row('GenesisCharacters',0,'ERC-721')]) {
     const s={...session,rows:[token],tag:'ver-005-dev',inlineOnly:true}
-    const r={...record(token),imageOverride:null}
-    const path='https://meta.example/ver-005/nft/'+token.collection+'/metadata/'
-    const plan=planDirectory(s,[r],token.collection,path)
-    assert.equal(plan.changes[0].kind,'directory')
-    const id=token.collection==='Livestock'?'11':BigInt(token.id).toString(16).padStart(64,'0')
-    assert.equal(plan.verify[0].url,path+id+'.json')
-    const off=planDirectory(s,[{...r,directory:true,baseURI:path}],token.collection,'')
-    assert.equal(off.changes[0].kind,'directory')
-    assert.throws(()=>editableEntry(s,token,r))
+    assert.equal(canEdit(s,token),false)
+    assert.equal(canManageDirectory(s,token),false)
+    assert.throws(()=>editableEntry(s,token,record(token)))
   }
+})
+
+test('005 post-save reads use the receipt block for inline image changes',async()=>{
+  const plan={changes:[{row:farm,kind:'image',priorDirectory:false}]}
+  const receipts=[{index:0,status:'confirmed',block:888}]
+  const check=(block)=>reviewConfirmed(plan,receipts,async(row,minimum)=>{
+    assert.equal(row,farm)
+    assert.equal(minimum,888)
+    return {ok:true,directory:false,block}
+  })
+  assert.equal((await check(887)).failures.length,1)
+  assert.deepEqual(await check(888),{total:1,failures:[]})
 })

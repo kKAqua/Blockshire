@@ -2,7 +2,15 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
-## 2026-12-27 · Ver. 005 角色配装与图片
+## 2026-12-27 · Ver. 005 一种元数据读取方式与两种图片读取方式
+
+- **源码候选。** 本条取代下方 005 的外部 JSON 目录与常驻解析服务方案。合约尚未部署，005 页面尚未发布，宠物图片任务尚未启用，未完成 MetaMask 或 OpenSea 的实网展示验证。Ver. 004 RC7 的合约、静态文件与存档保持原状。
+- 九个 NFT 集合统一通过 ERC-721 的 `tokenURI(完整编号)` 或 ERC-1155 的 `uri(类型编号)` 直接返回链上 Base64 JSON。旧接口 `setMetadataBaseURI` 不再接受非空目录。Dashboard 核对内联 JSON 和图片，角色不能被外部图片覆盖。支持换图的其他集合仅接受项目 Pages 下的 PNG 或清空覆盖值。
+- 13 位创世角色共用一次性安装的 Studio 图包。合约根据当前穿戴、发型、发色和瞳色生成内嵌 SVG。Zero #10 使用 005 机巧族骨架，保留固定面部设置。普通换装只签一笔交易，支付网络 Gas，不收 SEED。ERC-4906 事件提示外部服务刷新，实际显示仍可能延迟。
+- 其他资产在 JSON 的 `image` 中提供 GitHub Pages PNG 地址。农场和房屋按款式、物品按类型、活体动物按领养券取图。宠物按完整个体编号发布 PNG，随附的 GitHub Actions 模板启用后根据已最终确认的链上记录绘制物种、毛色和闪光变异。图片发布与属性生效时间可能不同。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v005-metadata) · [English whitepaper](docs/MECHANICS.en.md#v005-metadata) · [部署与核对](docs/ver-005/METADATA.zh-CN.md)
+
+## 2026-12-27 · Ver. 005 角色配装与图片（历史方案，外部图址已由链上 SVG 取代）
 
 - 启用标准目录并绑定衣柜后，合约统一按当前穿戴生成创世角色图片。首次发放与手动搭配共用同一规则。外观一致时复用图片，单独修改绑定不改变图址，也不会重复发放衣物。
 - Dashboard 同步更新说明。衣柜的 `Discard edits` 仅撤销未保存的试穿。`Claim starter outfit` 仅适用于尚未领取初始套装的角色。保留已有衣物占用、绑定和签名规则。
@@ -15,7 +23,7 @@
 - 已核对新沙盒 78 / 72 与共享农牧快照隔离。测试分别检查预设和修改后的已发、预留数据，工具间不传递钱包额度或用量。开发版尚未部署。
 - [中文白皮书](docs/MECHANICS.zh-CN.md#v005-quest-budget) · [English](docs/MECHANICS.en.md#v005-quest-budget)
 
-## 2026-12-27 · Ver. 005 九个集合的动态元数据与换装
+## 2026-12-27 · Ver. 005 九个集合的动态元数据与换装（历史方案，外部目录已取消）
 
 - 九个集合统一支持按集合登记固定目录及恢复内联。外部 JSON 逐区块核对链上原文。ERC-721 按完整编号，ERC-1155 按类型，个人余额和磨损单独读取。合约沿用 OpenZeppelin Contracts 5.4.0。
 - 13 位创世角色按可见造型、15 种创世宠物按毛色与闪光变异生成并复用 Studio PNG。普通换装只签一次，不收 SEED。验证了固定地址下浇水后农场版本、地块浇水标记和补水时刻的读取，封面保持不变。
@@ -26,7 +34,7 @@
 ## 2026-12-27 · NFT 逐件管理与固定目录
 
 - Ver. 004 的 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) 增加单项与批量编辑、文件版本检查、按原路径提交和公开回读。外部文件更新无需重设同一 URI。目录或链上图片变更由管理员签名，按钱包能力原子提交或逐笔确认。已部署合约保持不变。
-- Ver. 005 新增 [按集合读取动态 JSON](docs/ver-005/METADATA.zh-CN.md) 的可选固定地址。默认内联，启用后每件 ERC-721 使用完整编号。游戏状态交易改变属性，地址保持不变。服务与合约仍待部署。
+- Ver. 005 曾提供可选的固定 JSON 目录，未部署。其后改为[全部集合直接读取链上 JSON](docs/ver-005/METADATA.zh-CN.md)。
 - [中文](docs/MECHANICS.zh-CN.md#v005-metadata) · [English](docs/MECHANICS.en.md#v005-metadata) 同步记录授权、保存顺序与缓存边界。
 
 ## 2026-12-27 · Ver. 005 社交与通信白皮书（开发中）

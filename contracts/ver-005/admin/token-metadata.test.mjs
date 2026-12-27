@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {auditToken,auditRows,trustedArt} from './token-metadata.mjs'
+import {auditToken,auditRows,trustedArt,portraitSVG} from './token-metadata.mjs'
 import {displayName,collectMetadata,readJSON,resolveURI,exportPath,validateDraft,filterRows,draftKey} from './token-metadata.mjs'
 
 const house = {collection:'Houses',standard:'ERC-721',name:'Cabin',design:'0',id:'0'}
@@ -151,4 +151,62 @@ test('audit isolates failures and verifies full decimal and ERC-1155 padded path
   const prior=calls.length
   assert.equal((await auditToken(runner,house,{...options,origin:''})).ok,false)
   assert.equal(calls.length,prior)
+})
+
+const svgBody='<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" shape-rendering="crispEdges"><rect width="1024" height="1024" fill="#a6e3e1"/><path fill="#110a17" d="M480 64H608V96H480ZM608 96H704V128H608Z"/></svg>'
+const packedSVG=(xml)=>'data:image/svg+xml;base64,'+Buffer.from(xml).toString('base64')
+const encodeDoc=value=>'data:application/json;base64,'+Buffer.from(JSON.stringify(value)).toString('base64')
+test('only self-contained canonical pixel portraits are accepted',()=>{
+  assert.equal(portraitSVG(packedSVG(svgBody)),true)
+  for (const source of ['<script/>','<foreignObject/>','<image href="https://attacker.invalid"/>',
+    '<use href="data:text/html,foo"/>','<style/>','<!--comment-->','<animate/>']) {
+    const image=packedSVG(svgBody.replace('</svg>',source+'</svg>'))
+    assert.equal(portraitSVG(image),false)
+    assert.throws(()=>validateDraft(JSON.stringify({...doc,image}),house))
+  }
+  for(const source of [svgBody.replace('fill=', 'onload="alert(1)" fill='),svgBody.replace('#a6e3e1','url(https://example.com)'),
+    svgBody.replace('M480','&x;M480'),svgBody+'!','<!DOCTYPE svg>'+svgBody])
+    assert.equal(portraitSVG(packedSVG(source)),false)
+  assert.equal(portraitSVG('data:image/svg+xml;base64,?'),false)
+})
+
+test('005 inline character audit checks full identity, direct chain bytes and decoded SVG with no HTTP',async()=>{
+  const row={...higher,collection:'GenesisCharacters'}, image=packedSVG(svgBody)
+  const uri=encodeDoc({...doc,image,token_id:row.id,attributes:[{trait_type:'Token ID',value:row.id}]})
+  const source={uri,liveURI:uri,directory:false}
+  let decoded=0
+  const s={...session,addresses:{GenesisCharacters:'0xabc'},inlineOnly:true,
+    auditBlock:async()=>({height:550,hash:'abc'}),read:async()=>source,
+    atBlock:async(token,block,hash)=>{
+      assert.deepEqual([token,block,hash],[row,550,'abc'])
+      return source
+    }}
+  const options={signal:controller.signal,fetcher:()=>assert.fail('no external JSON or SVG'),
+    decodeSVG:async value=>{assert.equal(value,image);decoded++}}
+  const report=await auditToken(s,row,options)
+  assert.equal(report.ok,true,report.error)
+  assert.equal(report.dimensions,'SVG 1024 × 1024')
+  assert.equal(decoded,1)
+  assert.equal((await collectMetadata(s,[row],controller.signal)).entries[0].token_id,row.id)
+  source.liveURI=uri+' '
+  assert.equal((await auditToken(s,row,options)).ok,false)
+  for(const bad of [encodeDoc({...doc,image}),uri.replace('data:', 'https://bad.invalid/'),
+    encodeDoc({...doc,image:'https://kkaqua.github.io/Blockshire/bad.png',token_id:row.id,attributes:[]})]){
+    source.uri=source.liveURI=bad
+    assert.equal((await auditToken(s,row,options)).ok,false)
+    assert.equal((await collectMetadata(s,[row],controller.signal)).failed,1)
+  }
+  assert.equal(decoded,1)
+})
+
+test('005 pets use the full individual ID for GitHub PNGs and never fetch a JSON mirror',async()=>{
+  const row={...higher,collection:'Wildlife'}
+  const image='https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/'+row.id+'.png'
+  const uri=encodeDoc({...doc,image,token_id:row.id,attributes:[{trait_type:'Token ID',value:row.id}]})
+  const {options,calls}=auditFixture()
+  const s={...session,inlineOnly:true,auditBlock:async()=>({height:456,hash:'abc'}),
+    atBlock:async()=>({uri,liveURI:uri,directory:false})}
+  const report=await auditToken(s,row,options)
+  assert.equal(report.ok,true,report.error)
+  assert.deepEqual(calls,[[image,'no-store']])
 })

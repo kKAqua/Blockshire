@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {IERC721Metadata} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Metadata.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
+import {AnimalNFT} from "../../src/AnimalLife.sol";
 import {AnimalLifecycleFixture, IAnimalPolicy} from "./AnimalLifecycle.t.sol";
 
 contract AnimalMetadataTest is AnimalLifecycleFixture {
@@ -13,7 +14,7 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
     // The wallet must receive JSON numbers, including the original lifetime after edits.
     function _checkChicken(uint256 born, uint256 fed, uint256 stage, uint256 ready, uint256 place) private view {
         string memory json = string.concat(
-            '{"name":"BlockShire Livestock #1","token_id":"1","description":"An individual animal in BlockShire.","image":"ipfs://blockshire/chicken.png","attributes":[{"trait_type":"Token ID","value":"1"},',
+            '{"name":"BlockShire Livestock #1","token_id":"1","description":"An individual animal in BlockShire.","image":"https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5000.png","attributes":[{"trait_type":"Token ID","value":"1"},',
             '{"trait_type":"Breed","value":0},',
             '{"trait_type":"Adopted at (tick)","value":', born.toString(), '},',
             '{"trait_type":"Maximum Lifespan (ticks)","value":6048000},',
@@ -41,14 +42,18 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
         string memory expected = string.concat("data:application/json;base64,", Base64.encode(bytes(json)));
         string memory actual = IERC721Metadata(address(livestock)).tokenURI(1);
         assert(keccak256(bytes(actual)) == keccak256(bytes(expected)));
+        assert(keccak256(bytes(actual)) == keccak256(bytes(AnimalNFT(address(livestock)).metadataJSON(1))));
+        assert(!game.metadataDirectory(address(livestock)));
     }
 
     function testMetadataTracksMealsAndAgeAcrossApprovedTransferUntilRetirement() public {
         _prepareFarm(1);
-        game.setImageURI(address(items), 5000, "ipfs://blockshire/chicken.png");
+        game.setImageURI(address(items), 5000, "https://kkaqua.github.io/Blockshire/ver-005/nft/Farm/images/5000.png");
         _ticks(11);
         uint256 born = home.gameTick();
         _adopt(0, LIFE);
+        vm.expectRevert();
+        game.setMetadataBaseURI(address(livestock), "https://kkaqua.github.io/Blockshire/ver-005/nft/Livestock/metadata/");
         _checkChicken(born, born, 0, 0, 1);
 
         policy.setMaxLifespan(5000, 1200, 0);
@@ -89,6 +94,8 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
         _assertRetired();
         vm.expectRevert();
         IERC721Metadata(address(livestock)).tokenURI(1);
+        vm.expectRevert();
+        AnimalNFT(address(livestock)).metadataJSON(1);
         vm.expectRevert();
         livestock.getApproved(1);
     }

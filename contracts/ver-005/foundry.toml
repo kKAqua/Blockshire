@@ -10,3 +10,4 @@ optimizer = true
 optimizer_runs = 1
 fuzz.runs = 256
 via_ir = true
+fs_permissions = [{ access = "read", path = "./test/portrait-data" }]

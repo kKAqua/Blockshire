@@ -73,6 +73,11 @@ export function stage(){
       .replaceAll('contracts/ver-004/scripts/','contracts/ver-005/scripts/'))
   }
   const contracts=file('contracts/ver-005')
+  // Preserve the inherited rename/transfer test with the 005 portrait policy.
+  const economy=join(contracts,'test/economy/Economy.t.sol')
+  const image='        game.setImageURI(collection, 0, "ipfs://art/aqua.png");'
+  if(text(economy).split(image).length!==2)throw Error('Review the inherited character test')
+  writeFileSync(economy,text(economy).replace(image,'        vm.expectRevert();\n'+image))
   const core=join(contracts,'scripts/deploy-core.mjs')
   const abi="          'function vitalityRules() view returns(uint32[42],uint64)',"
   const verify="        if(policy.interface.hasFunction('consumeFood')){"

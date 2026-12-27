@@ -1,7 +1,8 @@
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,readFileSync,rmSync} from 'node:fs'
+import {copyFileSync,readFileSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {buildPortrait} from './build-portrait.mjs'
 import {stage} from './stage.mjs'
 import {vitalityDefaults} from '../../frontend/ver-005/game/vitality.mjs'
 import {defaultVitality} from '../../tools/ver-005/toolbox/vitality-rules.mjs'
@@ -10,6 +11,13 @@ const root=stage()
 const contracts=join(root,'contracts/ver-005')
 const run=(cmd,args,cwd=root)=>execFileSync(cmd,args,{cwd,stdio:'inherit'})
 try{
+  const {bytes:atlas,fixtures} = await buildPortrait(root)
+  const folder = join(contracts,'test/portrait-data')
+  mkdirSync(folder,{recursive:true})
+  writeFileSync(join(folder,'atlas.bin'),atlas)
+  writeFileSync(join(folder,'frames.bin'),Buffer.concat(fixtures.map(({rig,outfit,hat,hair,dye,iris,sha256})=>
+    Buffer.concat([Buffer.from([rig,outfit,hat,hair,dye>>16,dye>>8,dye,iris]), Buffer.from(sha256.slice(2),'hex')]))))
+  run(process.execPath,['--test','scripts/ver-005/publish-pet-images.test.mjs'],process.cwd())
   // Only ASCII literals are used for these fixed label tables. Validate
   // every offset before compiling, including the final exclusive boundary.
   for (const file of ['EstateFactory', 'GameEngine', 'PetMetadata']) {
@@ -61,7 +69,7 @@ try{
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
+    for (const contract of ['StudioPortrait','Apparel','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',

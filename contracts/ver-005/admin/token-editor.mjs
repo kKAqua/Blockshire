@@ -1,5 +1,5 @@
 import {canEdit,canManageDirectory,editableEntry,executePlan,planEdits,planDirectory,directoryRoot} from './token-sync.mjs'
-import {publisher,resolver} from './token-endpoints.mjs'
+import {publisher} from './token-endpoints.mjs'
 
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const button=(action,label,primary=false)=>'<button type="button" data-sync="'+action+'" class="btn '+(primary?'primary':'mini')+'">'+e(label)+'</button>'
@@ -9,25 +9,25 @@ const link=(url,text)=>'<a target="_blank" rel="noopener noreferrer" href="'+e(u
 const nameOf=x=>x.row.collection+' #'+x.row.id
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const sameRow=(a,b)=>a.collection===b.collection && a.id===b.id
-// A switch can activate dynamic images for the first time. Preflight sees the
-// old state. Recheck every affected public URL after the wallet has finished.
+// Recheck each confirmed image using its receipt block. Legacy directory
+// checks still use their complete collection and do not open a new write.
 // This function has no access to the wallet or the transaction submission path.
 export async function reviewConfirmed(plan,results,audit,progress=()=>{}) {
   const checks=[]
   for(const {index,status,block} of results) {
     if(status!=='confirmed')continue
     const {kind,row,next,priorDirectory}=plan.changes[index]
-    if(kind==='image' && priorDirectory)checks.push({row,block})
+    if(kind==='image')checks.push({row,block,directory:!!priorDirectory})
     if(kind==='directory' && next)
-      for(const {token} of plan.verify)if(token.collection===row.collection)checks.push({row:token,block})
+      for(const {token} of plan.verify)if(token.collection===row.collection)checks.push({row:token,block,directory:true})
   }
   const failures=[]
   for(let i=0;i<checks.length;i+=3) {
-    const outcomes=await Promise.all(checks.slice(i,i+3).map(async ({row,block})=>{
-      const entry=await audit(row)
+    const outcomes=await Promise.all(checks.slice(i,i+3).map(async ({row,block,directory})=>{
+      const entry=await audit(row,block)
       if(!entry.ok)return nameOf({row})+' · '+entry.error
-      if(!entry.directory || !Number.isSafeInteger(block) || !(entry.block>=block))
-        return nameOf({row})+' · 公开地址尚未反映已确认的设置'
+      if(entry.directory!==directory || !Number.isSafeInteger(block) || !(entry.block>=block))
+        return nameOf({row})+' · 回读尚未反映已确认的设置'
     }))
     failures.push(...outcomes.filter(Boolean))
     progress(Math.min(i+3,checks.length),checks.length)
@@ -81,12 +81,13 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
     if(busy||!active())return
     const batch=mode==='batch'
     const directory=mode==='directory'
+    check(!(session.inlineOnly && directory),'005 仅使用链上内联 JSON')
     const n=begin(directory?'管理集合 Base URI':batch?'批量编辑元数据':'编辑并同步 · '+rows[0].collection+' #'+rows[0].id)
     kind=mode
     lock(true)
     try {
       const selected=rows.filter(row=>directory?canManageDirectory(session,row):canEdit(session,row))
-      check(selected.length,'筛选结果中没有可编辑的编号。服装、家具与活体动物由独立合约生成。')
+      check(selected.length,'筛选结果中没有可编辑的编号。005 角色、服装、家具与活体动物不开放单件换图。')
       if(directory) {
         const collection=selected[0].collection
         const all=session.rows.filter(row=>row.collection===collection)
@@ -94,14 +95,12 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
         if(!alive(n))return
         sources=all.map((row,i)=>({row,record:records[i]}))
         const prior=records[0].baseURI
-        const allowed=session.inlineOnly||['Farm','Items','GenesisCharacters'].includes(collection)
-        const target=resolver && resolver+'/ver-005/nft/'+collection+'/metadata/'
+        const allowed=['Farm','Items','GenesisCharacters'].includes(collection)
         $('#sync-fields').innerHTML='<p>影响 '+e(collection)+' 全部 '+all.length+' 条。当前目录为 <code>'+e(prior||'未设置')+'</code></p>'+
           (!allowed?'<p class="tm-note">此版本按款式寻址，已阻止将不同个体切换到同一份文件。</p>':
-           session.inlineOnly?'<p class="tm-note">'+(target?'启用动态读取 · '+e(target):'此部署尚未配置动态 JSON 服务，暂不能开启固定目录。')+'</p>':
            '<p>只改文件内容时，请使用“编辑并同步”。迁移时会先复制整个集合，逐份回读成功后再请求钱包更新目录。</p>'+
            '<label>新目录代号<input id="sync-slug" type="text" maxlength="48" placeholder="例如 launch-2"></label>')+
-          '<div class="tm-actions">'+(allowed && (!session.inlineOnly||target)?button('directory','预览新目录',true):'')+
+          '<div class="tm-actions">'+(allowed?button('directory','预览新目录',true):'')+
           (prior?button('unset','清空目录并恢复内联'):'')+'</div>'
       } else {
         let records
@@ -117,9 +116,10 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
         const help=batch?(session.inlineOnly?'可删除不修改的条目。仅修改 image 覆盖值，留空恢复合约自动选图。游戏属性由相应的链上操作更新。':'可删除不修改的条目。metadata 是原路径文件，只有 image 的条目为合约图片设置。'):
           first.file?'原路径 · '+first.record.jsonURL:'仅设置此编号的链上图片覆盖值。留空恢复合约自动选图。'
         $('#sync-fields').innerHTML='<p>'+e(help)+'</p>'+
-          '<p class="tm-note">外部文件 '+files+' 份 · 链上图片 '+(sources.length-files)+' 条'+
-          (rows.length!==sources.length?' · 已排除 '+(rows.length-sources.length)+' 条独立合约只读记录':'')+
-          '。游戏数值由合约决定，编辑展示文件不会改变结算。'+
+          '<p class="tm-note">'+(session.inlineOnly?'请使用 https://kkaqua.github.io/Blockshire/ 下的 PNG。':'外部文件 '+files+' 份 · ')+
+          '链上图片 '+(sources.length-files)+' 条'+
+          (rows.length!==sources.length?' · 已排除 '+(rows.length-sources.length)+' 条只读记录':'')+
+          '。游戏数值由合约决定，修改图片不会改变结算。'+
           (session.inlineOnly && sources.some(x=>x.row.collection==='Farm'&&BigInt(x.row.id)>=5000n&&BigInt(x.row.id)<=5010n)?'领养券换图也会影响对应品种的活体默认图。':'')+'</p>'+
           (batch?'<details><summary>批量替换图片路径前缀</summary><label>原前缀<input id="sync-from"></label>'+
           '<label>新前缀<input id="sync-to"></label>'+button('replace','应用到编辑区')+'</details>':'')+
@@ -207,18 +207,18 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
       currentPlan=null
       const partial='本批未全部确认。请核对钱包记录，刷新后只处理未完成的设置。'
       const checked=session.inlineOnly && result.outcome
-        ?await reviewConfirmed(plan,result.outcome.results,row=>auditToken(session,row,{signal}),
-          (n,total)=>{if(active())status('正在回读公开 JSON 和图片 · '+n+' / '+total)})
+        ?await reviewConfirmed(plan,result.outcome.results,(row,minimum)=>auditToken(session,row,{signal,minimum}),
+          (n,total)=>{if(active())status('正在回读链上 JSON 和图片 · '+n+' / '+total)})
         :{total:0,failures:[]}
       if(!active())return
       if(checked.failures.length){
-        status((result.ok?'链上操作已确认。':partial)+'公开回读待核对 '+checked.failures.length+' / '+checked.total+
+        status((result.ok?'链上操作已确认。':partial)+'回读待核对 '+checked.failures.length+' / '+checked.total+
           '。请刷新后核对异常项，无需重发已确认的交易。'+checked.failures.slice(0,3).join(' · '),true)
         return
       }
       if(!result.ok)status(partial,true)
       if(result.ok) {
-        const summary='同步完成 · '+plan.changes.length+' 项链上设置，'+(session.inlineOnly?'已回读 '+checked.total+' 份公开 JSON 和图片':plan.files.length+' 份文件')+'。已请求最新数据。'
+        const summary='同步完成 · '+plan.changes.length+' 项链上设置，'+(session.inlineOnly?'已回读 '+checked.total+' 份链上 JSON 和图片':plan.files.length+' 份文件')+'。已请求刷新。'
         lock(false)
         await reload()
         notify(summary)
@@ -242,7 +242,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
       if(code==='plan')return showPlan(planEdits(session,sources,edits(),validateDraft))
       if(code==='directory'||code==='unset'){
         const c=sources[0].row.collection
-        const next=code==='unset'?'':session.inlineOnly?(resolver+'/ver-005/nft/'+c+'/metadata/'):directoryRoot(session,c,$('#sync-slug').value.trim())
+        const next=code==='unset'?'':directoryRoot(session,c,$('#sync-slug').value.trim())
         return showPlan(planDirectory(session,sources.map(s=>s.record),c,next))
       }
       if(code==='replace'){

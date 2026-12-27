@@ -51,7 +51,8 @@ abstract contract Metadata is ITraitReader {
     event BaseURIChanged(address indexed collection, string uri);
     mapping(address => mapping(uint256 => string)) public imageURI;
     event ImageChanged(address indexed collection, uint256 indexed id, string uri);
-    mapping(address => bool) public metadataDirectory;
+    // Compatibility probe for clients that previously supported external JSON.
+    function metadataDirectory(address) external pure returns (bool) { return false; }
 
     function _registry() internal view virtual returns (Homestead);
     function _checkEditor() internal view virtual;
@@ -176,11 +177,11 @@ abstract contract Metadata is ITraitReader {
         return IERC1155(collection).balanceOf(player, id) != 0;
     }
 
-    /// @notice Optional IPFS or HTTPS artwork for one existing token or registered type.
+    /// @notice Optional BlockShire Pages PNG for one existing token or registered type.
     function setImageURI(address collection, uint256 id, string calldata uri) external {
         _checkEditor();
-        assetTraits(collection, id);
-        _validate(uri);
+        if (assetTraits(collection, id).category == Traits.Category.Character ||
+            (bytes(uri).length != 0 && !_registry().farmRoster().validImage(uri))) revert InvalidImage();
         imageURI[collection][id] = uri;
         emit ImageChanged(collection, id, uri);
         // Indexers listen on the NFT address, not on the shared registry.
@@ -189,32 +190,21 @@ abstract contract Metadata is ITraitReader {
 
     /// @notice Optional per-collection directory for external_url. ERC-721 files use full decimal IDs.
     function setBaseURI(address collection, string calldata uri) external {
-        _directory(collection, uri);
-    }
-
-    /// @notice Opt in to stable tokenURI/uri paths. An empty directory restores inline metadata.
-    function setMetadataBaseURI(address collection, string calldata uri) external {
-        _directory(collection, uri);
-    }
-
-    // Both selectors intentionally share one code path. Passing a constant
-    // boolean makes the IR optimizer specialize the entire storage write twice.
-    function _directory(address collection, string calldata uri) private {
         _checkEditor();
-        Homestead home = _registry();
-        Collection group = _collection(home, collection);
-        bool notify = group <= Collection.Pet;
-        if (group == Collection.Other) {
-            if (msg.sig != this.setMetadataBaseURI.selector) revert UnknownCollection();
-            notify = home.farmRoster().childDirectory(collection);
-        }
+        Collection group = _collection(_registry(), collection);
+        if (group == Collection.Other) revert UnknownCollection();
         _validate(uri);
         bytes calldata path = bytes(uri);
         if (path.length != 0 && path[path.length - 1] != "/") revert InvalidImage();
-        metadataDirectory[collection] = msg.sig == this.setMetadataBaseURI.selector && path.length != 0;
         baseURI[collection] = uri;
         emit BaseURIChanged(collection, uri);
-        if (notify) IMetadataNotifier(collection).metadataChanged(type(uint256).max);
+        if (group <= Collection.Pet) IMetadataNotifier(collection).metadataChanged(type(uint256).max);
+    }
+
+    /// Legacy clients may clear the already-disabled setting but cannot redirect metadata.
+    function setMetadataBaseURI(address, string calldata uri) external view {
+        _checkEditor();
+        if (bytes(uri).length != 0) revert InvalidImage();
     }
 
     function _validate(string calldata uri) private pure {
@@ -245,11 +235,9 @@ abstract contract Metadata is ITraitReader {
         IMetadataNotifier(token).metadataChanged(id);
     }
 
-    /// @dev Only a call from the verified collection can take the stable URL
-    /// branch. A direct read by the metadata service always gets live JSON.
+    /// The public NFT and a direct reader see identical live metadata.
     function metadataURI(address collection, uint256 id) external view returns (string memory) {
         Traits.Data memory t = assetTraits(collection, id);
-        return engine.renderURI(t, id, imageURI[collection][id], collection,
-            msg.sender == collection && metadataDirectory[collection]);
+        return engine.renderURI(t, id, imageURI[collection][id], collection);
     }
 }

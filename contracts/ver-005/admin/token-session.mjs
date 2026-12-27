@@ -1,6 +1,8 @@
 import {Contract, getAddress, Interface, keccak256, ZeroAddress} from 'ethers'
 import {prepareTransport, validateURL} from './token-transport.mjs'
 
+import {repositoryPNG} from './token-sync.mjs'
+
 const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 const shops = ['Apparel', 'Furniture']
 const linked = {
@@ -89,7 +91,12 @@ function editor({live, tag, chainId, block, owner, addresses, resolve, signal, d
       const {collection, id} = row
       const directory = kind === 'directory'
       const child = Object.hasOwn(linked,collection)
-      check(groups.includes(collection) || (child && directory), '该集合仅支持设置动态目录')
+      check(!directory, '005 不提供外部 JSON 目录')
+      check(groups.includes(collection), '此集合不开放单件图片或外链设置')
+      if (kind==='image') {
+        check(collection!=='GenesisCharacters','角色图片由链上穿戴生成')
+        check(!next || repositoryPNG(next),'请选择 BlockShire GitHub Pages 下的 PNG')
+      }
       validateURL(directory ? 'base' : kind, next)
       const base = directory || kind === 'base'
       const enabled = directory && next !== ''
@@ -268,7 +275,7 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     const [uri, base, imageOverride, holder, animal, directory] = await Promise.all([
       unique ? nft.tokenURI(row.id, at) : nft.uri(row.id, at),
       managed || inlineOnly ? genesis.baseURI(addresses[collection], at) : null,
-      managed ? genesis.imageURI(addresses[collection], row.id, at) : null,
+      managed && !(inlineOnly && collection==='GenesisCharacters') ? genesis.imageURI(addresses[collection], row.id, at) : null,
       unique ? row.holder ?? nft.ownerOf(row.id, at) : undefined,
       collection === 'Livestock' ? readers.get('RoundPolicy').animalView(row.id, at) : undefined,
       inlineOnly ? genesis.metadataDirectory(addresses[collection], at) : false,
@@ -292,18 +299,24 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     session.prepareBatch = editor({...session, live, resolve, signal, data})
     // Use the provider selected in Dashboard even with several extensions installed.
     if (runner.send) session.wallet = {request:({method,params=[]})=>runner.send(method,params)}
-    // Compare a resolver response against its own canonical block, never a stale
-    // Dashboard snapshot or a moving "latest". Recheck after the contract calls.
+    // Pin each comparison to the snapshot or a newer confirmed receipt.
+    session.auditBlock = async (minimum=block) => {
+      check(Number.isSafeInteger(minimum) && minimum>=0,'交易区块无效')
+      const height = Math.max(block,minimum)
+      const header = await runner.getBlock(height)
+      check(header?.number===height && header.hash,'无法读取快照区块')
+      return {height, hash:header.hash}
+    }
     session.atBlock = async (selected,height,hash) => {
       signal?.throwIfAborted()
       const row = resolve(selected)
       const {collection:c,id} = row
-      check(Number.isSafeInteger(height) && height>=block, '服务区块落后于管理台快照')
-      check(/^0x[\da-f]{64}$/i.test(hash), '服务未提供有效区块哈希')
+      check(Number.isSafeInteger(height) && height>=block, '区块落后于管理台快照')
+      check(/^0x[\da-f]{64}$/i.test(hash), '未取得有效区块哈希')
       async function canonical() {
         const header = await runner.getBlock(height)
         check(header?.number===height && header.hash?.toLowerCase()===hash.toLowerCase(),
-          '节点尚未追上服务区块或区块已重组，请重试')
+          '区块已重组或节点尚未同步，请重试')
       }
       await canonical()
       const at = {blockTag:height}, nft = readers.get(c), genesis = readers.get('Genesis')

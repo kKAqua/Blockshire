@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
-import {StudioArt, IStableDirectory} from "./StudioArt.sol";
+import {StudioArt} from "./StudioArt.sol";
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRules} from "./FarmRules.sol";
 
@@ -433,8 +433,7 @@ contract AnimalNFT is IERC4906, ERC721 {
     }
 
     function tokenURI(uint256 id) public view override returns (string memory) {
-        _requireOwned(id);
-        return renderer.animalTokenURI(policy,id,IPolicyIdentity(address(policy)).game());
+        return metadataJSON(id);
     }
 }
 
@@ -458,14 +457,6 @@ abstract contract AnimalRenderer {
     function _number(string memory key,uint256 v) private pure returns (string memory) {
         return string.concat('{"trait_type":"',key,'","value":',v.toString(),'}');
     }
-    // Only stable directories are admitted for Livestock. Keep decimal
-    // formatting in the renderer alongside the existing identity encoder.
-    function animalTokenURI(AnimalLife policy,uint256 id,address registry) external view returns (string memory) {
-        string memory base = IStableDirectory(registry).baseURI(msg.sender);
-        if (bytes(base).length == 0) return animalURI(policy,id);
-        return string.concat(base, id.toString(), ".json");
-    }
-
     function animalURI(AnimalLife policy,uint256 id) public view returns (string memory) {
         (,uint8 breed,uint8 slot,uint8 position,uint256 born,uint256 fed,uint256 end,uint8 stage,uint256 ready,) = policy.animalView(id);
         AnimalLife.Care memory c = policy.animalCareTraits(id);

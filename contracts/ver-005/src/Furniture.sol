@@ -203,10 +203,8 @@ contract Furniture is ShopCollection {
             '},{"trait_type":"Bed","value":"', interiors[id].bed ? "Yes" : "No", '"}');
     }
 
-    function uri(uint256 item) public view override returns (string memory) {
-        if (!_valid(item)) revert InvalidPlacement();
-        string memory path = StudioArt.typeURI(address(game), item);
-        return bytes(path).length == 0 ? metadataJSON(item) : path;
+    function uri(uint256 item) public pure override returns (string memory) {
+        return metadataJSON(item);
     }
 
     function metadataJSON(uint256 item) public pure returns (string memory) {

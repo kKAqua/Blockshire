@@ -285,8 +285,10 @@ async function writer() {
   return {mock, session, sent, simulated, images, bases, stable, log, base, image, a}
 }
 
-test('005 atomic mode verifies independent directory and image, full IDs and ERC-1155 padding', async () => {
+const projectImage='https://kkaqua.github.io/Blockshire/ver-005/nft/Houses/images/'+packed+'.png'
+test('005 atomic mode verifies independent external_url and image, full IDs and ERC-1155 padding', async () => {
   const {mock, session, sent, simulated, images, bases, base, image, a} = await writer()
+  image.next=projectImage
   assert.equal(session.inlineOnly, true)
   mock.atomic = true
   const prepared = await session.prepareBatch([base, image,
@@ -302,15 +304,16 @@ test('005 atomic mode verifies independent directory and image, full IDs and ERC
   assert.equal(updates.filter(x => x.status === 'confirmed').length, 3)
   assert.equal(sent.length, 1)
   assert.equal(simulated.length, 6)
-  assert.equal(images.get(a.Houses + ':' + packed), 'https://example.org/house.png')
+  assert.equal(images.get(a.Houses + ':' + packed), projectImage)
   assert.equal(bases.get(a.Houses), base.next)
   await assert.rejects(prepared.send())
 })
 
 test('005 sequential mode stops on a stale URI and preserves confirmed results', async () => {
   const {mock, session, sent, base, image, images, a} = await writer()
+  image.next=projectImage
   const prepared = await session.prepareBatch([base, image,
-    {row:session.rows[0], kind:'image', prior:'', next:'ipfs://zero'}], mock)
+    {row:session.rows[3], kind:'image', prior:'', next:'https://kkaqua.github.io/Blockshire/ver-005/nft/Wildlife/images/3.png'}], mock)
   assert.equal(prepared.mode, 'sequential')
   const {results} = await prepared.send(({status}) => {
     if (status === 'confirmed') images.set(a.Houses + ':' + packed, 'ipfs://changed')
@@ -321,6 +324,7 @@ test('005 sequential mode stops on a stale URI and preserves confirmed results',
 
 test('005 preflight rejects invalid scope, duplicate slots and malformed URLs before contacting the wallet', async () => {
   const {mock, session, base, image, log} = await writer()
+  image.next=projectImage
   for (const changes of [
     [base, {...base, row:session.rows[1]}], [image,image], [{...base, row:session.rows[6]}],
     [{...image, row:{collection:'Houses',id:'0'}}], [{...image, next:'http://example.org/x'}],
@@ -338,6 +342,7 @@ test('005 rechecks network, owner, account, deployment, code and simulation befo
   for (const change of [{chain:'0x1'}, {account:address(97)}, {owner:address(99)}, {creation:hash(7)},
     {code:'0x6002'}, {revert:true}]) {
     const {mock, session, image, sent} = await writer()
+    image.next=projectImage
     const prepared = await session.prepareBatch([image], mock)
     assert.equal(prepared.mode, 'single')
     Object.assign(mock, change)
@@ -352,7 +357,7 @@ test('005 requires genuine event and rendered JSON, permits clearing to defaults
   for (const change of [{badEvent:true},{badImage:true},{}]) {
     const {mock, session, image} = await writer()
     const valid = !change.badEvent && !change.badImage
-    if (valid) image.next = ''
+    image.next = valid ? '' : projectImage
     Object.assign(mock, change)
     const {results} = await (await session.prepareBatch([image], mock)).send()
     assert.equal(results[0].status, valid ? 'confirmed' : 'unknown')
@@ -360,7 +365,7 @@ test('005 requires genuine event and rendered JSON, permits clearing to defaults
   }
 })
 
-test('005 stable mode shows the exact standard URL and the direct same-block rendered JSON', async () => {
+test('historical fixed URI inspection still reads directly from the same block', async () => {
   const inputs = fixture()
   const runner = inputs.live.contracts.Genesis.runner
   runner.stable = true
@@ -375,46 +380,33 @@ test('005 stable mode shows the exact standard URL and the direct same-block ren
   })
 })
 
-test('005 switches directory mode alone, verifies image edits at stable URLs, and guards against a stale mode', async () => {
-  const {mock, session, base, image, stable, a} = await writer()
-  mock.atomic = true
-  const directory = {...base, kind:'directory', next:base.prior}
-  const prepared = await session.prepareBatch([directory, image,
-    {row:session.rows[4], kind:'directory', next:'https://metadata.example.org/goods/', prior:''}], mock)
-  const {results} = await prepared.send()
-  assert.deepEqual(results.map(r => r.status), ['confirmed','confirmed','confirmed'])
-  assert.deepEqual(stable, new Set([a.Houses, a.Farm]))
-  await assert.rejects(session.prepareBatch([base], mock), /目录模式已变化/)
-  mock.badImage = true
-  const changed = await session.prepareBatch([{...image,prior:image.next,next:'ipfs://other'}],mock)
-  assert.equal((await changed.send()).results[0].status, 'unknown')
-  mock.badImage = false
-  const disable = await session.prepareBatch([{...base,priorDirectory:true,next:base.prior}],mock)
-  assert.equal((await disable.send()).results[0].status, 'confirmed')
-  assert.equal(stable.has(a.Houses), false)
-})
-
-test('all three independently rendered collections activate and clear only through the stable setter',async()=>{
-  const {mock,session,stable,sent}=await writer()
-  const rows=['Apparel','Furniture','Livestock'].map(c=>session.rows.find(r=>r.collection===c))
-  for(const row of rows) {
+test('005 rejects all fixed JSON directories and character overrides before wallet calls',async()=>{
+  const {mock,session,image,log}=await writer()
+  for(const row of session.rows) {
     const next='https://meta.example/ver-005/nft/'+row.collection+'/metadata/'
-    const edit={row,kind:'directory',prior:'',next}
-    await assert.rejects(session.prepareBatch([{...edit,kind:'image'}],mock))
-    await assert.rejects(session.prepareBatch([{...edit,kind:'base'}],mock))
-    for(const change of [edit,{...edit,prior:next,next:'',priorDirectory:true}]){
-      const {results}=await (await session.prepareBatch([change],mock)).send()
-      assert.equal(results[0].status,'confirmed')
-      assert.equal(stable.has(session.addresses[row.collection]),!!change.next)
-      assert.equal(abi.parseTransaction(sent.at(-1).tx).name,'setMetadataBaseURI')
-    }
+    await assert.rejects(session.prepareBatch([{row,kind:'directory',prior:'',next}],mock),/外部 JSON/)
+    if(['Apparel','Furniture','Livestock','GenesisCharacters'].includes(row.collection))
+      await assert.rejects(session.prepareBatch([{...image,row,prior:'',next:projectImage}],mock),/角色图片|不开放/)
   }
-  mock.badBinding='policy'
-  await assert.rejects(session.prepareBatch([{row:rows[2],kind:'directory',prior:'',next:'https://meta.example/x/'}],mock),/绑定/)
-  assert.equal(sent.length,6)
+  for(const next of [image.next,'ipfs://unset','https://kkaqua.github.io/Blockshire/../outside.png'])
+    await assert.rejects(session.prepareBatch([{...image,next}],mock),/PNG/)
+  assert.deepEqual(log,[])
 })
 
-test('audit raw reads use the service block and guard against stale or reorganized chain results',async()=>{
+test('005 reads at the snapshot or the receipt, whichever is newer, without a metadata mirror',async()=>{
+  const inputs=fixture(),runner=inputs.live.contracts.Genesis.runner
+  const session=await openSession(inputs)
+  runner.getBlock=async height=>({number:height,hash:hash(height)})
+  for(const minimum of [0,456,510]) {
+    const height=Math.max(session.block,minimum)
+    assert.deepEqual(await session.auditBlock(minimum),{height,hash:hash(height)})
+  }
+  await assert.rejects(session.auditBlock(-1))
+  runner.getBlock=async()=>null
+  await assert.rejects(session.auditBlock(),/区块/)
+})
+
+test('audit raw reads use the specified block and guard against stale or reorganized chain results',async()=>{
   const inputs=fixture(),runner=inputs.live.contracts.Genesis.runner
   const session=await openSession(inputs)
   const inline='data:application/json;base64,e30='

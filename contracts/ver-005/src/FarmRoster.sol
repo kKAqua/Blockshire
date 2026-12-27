@@ -5,7 +5,6 @@ import {IMetadataHome} from "./MetadataNotification.sol";
 import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 
 interface IRosterCharacters { function wardrobe() external view returns (address); }
-interface IRosterAnimals { function animalNFT() external view returns (address); }
 interface IRosterHome {
     function characters() external view returns (IRosterCharacters);
     function equipped(address player) external view returns (bool active, uint256 character, uint256, uint256, bool, bool);
@@ -61,14 +60,20 @@ contract FarmRoster {
     error Unauthorized();
     error UnknownCollection();
 
-    /// Resolve only the attached shops and livestock of this farm world.
-    /// Only the animal collection implements ERC-4906.
-    function childDirectory(address token) external view returns (bool) {
-        if (token == address(0)) revert UnknownCollection();
-        if (token == home.characters().wardrobe() || token == address(home.houses().furniture())) return false;
-        address policy = home.admission().policy();
-        if (policy != address(0) && token == IRosterAnimals(policy).animalNFT()) return true;
-        revert UnknownCollection();
+    /// Accept only a local path under the public project, with no query, fragment or traversal.
+    function validImage(string calldata uri) external pure returns (bool) {
+        bytes calldata path = bytes(uri);
+        bytes memory root = "https://kkaqua.github.io/Blockshire/";
+        uint256 n = path.length;
+        if (n <= root.length + 4 || n > 512 || keccak256(path[:root.length]) != keccak256(root)
+            || bytes4(path[n-4:]) != bytes4(".png")) return false;
+        for (uint256 i = root.length; i < n-4; ++i) {
+            bytes1 c = path[i];
+            if (c == "/" && (path[i-1] == "/" || i == n-5)) return false;
+            if ((c < "a" || c > "z") && (c < "A" || c > "Z") && (c < "0" || c > "9")
+                && c != "/" && c != "-" && c != "_") return false;
+        }
+        return true;
     }
 
     event LimitsChanged(uint8 total, uint8 perType);

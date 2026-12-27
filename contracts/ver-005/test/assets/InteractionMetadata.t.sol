@@ -12,7 +12,10 @@ import {Furniture} from "../../src/Furniture.sol";
 import {Apparel} from "../../src/Apparel.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
+interface PortraitPool { function wardrobe() external view returns (Apparel); }
+
 interface InteractionVm {
+    function readFileBinary(string calldata path) external view returns (bytes memory);
     struct Log { bytes32[] topics; bytes data; address emitter; }
     function recordLogs() external;
     function mockCall(address callee, bytes calldata data, bytes calldata result) external;
@@ -175,16 +178,16 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         vm.stopPrank();
     }
 
-    function testFarmDirectoryKeepsWateringAtTheSameAddress() public {
+    function testWateringUpdatesThePublicJsonWithoutChangingTheCover() public {
         vm.roll(home.epochBlock() + 2 * home.BLOCKS_PER_DAY());
         uint256 id = home.farmKey(ALICE);
         address farm = address(home.farms());
         string memory base = "https://meta.example.org/ver-005/nft/Farms/metadata/";
+        vm.expectRevert();
         game.setMetadataBaseURI(farm, base);
-        string memory path = string.concat(base, Strings.toString(id), ".json");
         _sow(ALICE, 0, 0);
-        require(_equal(home.farms().tokenURI(id), path));
-        string memory beforeCare = _decode(game.metadataURI(farm,id));
+        require(_equal(home.farms().tokenURI(id), game.metadataURI(farm,id)));
+        string memory beforeCare = _decode(home.farms().tokenURI(id));
         _number(beforeCare, "Plot 1 Watered", 0);
         vm.startPrank(ALICE);
         logsVm.recordLogs();
@@ -192,10 +195,10 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         _updated(farm, id);
         vm.stopPrank();
         (Homestead.Bed memory bed,) = home.inspect(ALICE,0);
-        string memory afterCare = _decode(game.metadataURI(farm,id));
+        string memory afterCare = _decode(home.farms().tokenURI(id));
         _number(afterCare, "Plot 1 Watered", 1);
         _number(afterCare, "Plot 1 Hydrated (tick)", bed.hydratedAt);
-        require(_equal(home.farms().tokenURI(id), path));
+        require(_equal(home.farms().tokenURI(id), game.metadataURI(farm,id)));
         require(_equal(_image(beforeCare),_image(afterCare)));
     }
 
@@ -254,11 +257,21 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         _configureRound(1);
         room = Furniture(vm.deployCode("Furniture.sol:Furniture", abi.encode(address(game.houses()), address(game))));
         address pool = vm.deployCode("WishingPool.sol:WishingPool", abi.encode(game, room));
+        closet = PortraitPool(pool).wardrobe();
+        bytes memory packed = logsVm.readFileBinary("test/portrait-data/atlas.bin");
+        vm.startPrank(ALICE);
+        vm.expectRevert();
+        closet.installPortraits(packed);
+        vm.stopPrank();
+        vm.expectRevert();
+        closet.installPortraits(hex"00");
+        closet.installPortraits(packed);
+        require(closet.portraits().ready());
         game.bindWishingPool(pool);
-        closet = Apparel(game.characters().wardrobe());
+        require(game.characters().wardrobe() == address(closet));
     }
 
-    function testFirstEquipRenameAndClosetUpdateAttributesKeepCover() public {
+    function testFirstEquipAndRenameKeepThePortraitWhileEyeColorChangesIt() public {
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(ALICE, Genesis.Category.House, 0);
         address nft = address(game.characters());
@@ -276,6 +289,7 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         string memory named = _decode(game.characters().tokenURI(0));
         require(_equal(logsVm.parseJsonString(named, ".name"), "Aqua42"));
         _label(named, "Character Name", "Aqua42");
+        require(_equal(_image(initial), _image(named)));
         _number(named, "Renames Remaining", 0);
 
         Apparel.Look memory look = closet.look(0);
@@ -285,21 +299,37 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         _updated(nft, 0);
         string memory changed = _decode(game.characters().tokenURI(0));
         _label(changed, "Eye Color", look.iris == 3 ? "Sapphire" : "Olive");
-        require(_equal(_image(initial), _image(changed)), "outfit changed cover");
+        require(!_equal(_image(initial), _image(changed)), "iris did not change portrait");
         vm.stopPrank();
     }
 
-    function testStablePortraitUsesTheSameRuleAtIssueAndAfterEachSave() public {
+    function testStudioFramesMatchInstalledRenderer() public {
+        bytes memory packed = logsVm.readFileBinary("test/portrait-data/atlas.bin");
+        vm.expectRevert();
+        closet.installPortraits(packed);
+        bytes memory rows = logsVm.readFileBinary("test/portrait-data/frames.bin");
+        require(rows.length == 27 * 40);
+        for (uint256 i; i < rows.length; i += 40) {
+            bytes32 expected;
+            assembly ("memory-safe") { expected := mload(add(add(rows,40),i)) }
+            uint24 dye = uint24(uint8(rows[i+4])) << 16 | uint24(uint8(rows[i+5])) << 8 | uint8(rows[i+6]);
+            string memory uri = closet.portraits().image(uint8(rows[i]),uint8(rows[i+1]),uint8(rows[i+2]),
+                uint8(rows[i+3]),dye,uint8(rows[i+7]));
+            require(sha256(bytes(uri)) == expected, Strings.toString(i/40));
+        }
+    }
+
+    function testPublicPortraitFollowsVisibleSlotsOnly() public {
         _draw(ALICE, Genesis.Category.Character, 0);
         _draw(ALICE, Genesis.Category.House, 0);
         address nft = address(home.characters());
-        string memory root = "https://meta.example.org/ver-005/nft/GenesisCharacters/";
-        string memory path = string.concat(root, "metadata/0.json");
-        game.setMetadataBaseURI(nft, string.concat(root, "metadata/"));
-        require(_equal(home.characters().tokenURI(0), path));
-        string memory first = _image(_decode(game.metadataURI(nft, 0)));
-        require(_equal(first, string.concat(root, "images/looks/100300038d4d3601.png")));
-        require(_equal(closet.portrait(nft,0,0),first));
+        vm.expectRevert();
+        game.setMetadataBaseURI(nft, "https://example.org/metadata/");
+        vm.expectRevert();
+        game.setImageURI(nft, 0, "https://kkaqua.github.io/Blockshire/static.png");
+        require(_equal(home.characters().tokenURI(0), game.metadataURI(nft,0)));
+        string memory first = _image(_decode(home.characters().tokenURI(0)));
+        require(sha256(bytes(first)) == 0x55546ebee4a371922692cb910da604352b90446fa102708f96d3d4e870d3ab68);
         uint256 starterCopies = closet.balanceOf(ALICE, 3);
         closet.mint(ALICE, 2, 1);
         vm.startPrank(ALICE);
@@ -308,67 +338,38 @@ contract HomeInteractionMetadataTest is EconomyFixture, InteractionChecks {
         logsVm.recordLogs();
         closet.save(0, look, closet.revision(0));
         _updated(nft, 0);
-        string memory changed = _decode(game.metadataURI(nft, 0));
+        string memory changed = _decode(home.characters().tokenURI(0));
         _label(changed,"Outfit","Overalls");
-        string memory png = string.concat(root, "images/looks/100200038d4d3601.png");
-        require(_equal(_image(changed), png));
+        string memory overalls = _image(changed);
+        require(sha256(bytes(overalls)) == 0x912d36efaa5c30dc109562b0def3745349709bffb4a34077a4e91bf46f6918be);
         look.bindOutfit = false;
         closet.save(0, look, closet.revision(0));
-        _label(_decode(game.metadataURI(nft, 0)), "Outfit Bound", "No");
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
-        // Reuse the item already in the player's inventory. Saving this
-        // combination must respect the player's binding flag and current dye.
-        look.outfit = 3;
+        string memory unbound = _decode(home.characters().tokenURI(0));
+        _label(unbound, "Outfit Bound", "No");
+        require(_equal(_image(unbound), overalls));
         look.dye = 0x43ed12;
         closet.save(0, look, closet.revision(0));
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))),
-            string.concat(root, "images/looks/1003000343ed1201.png")));
+        string memory dyed = _decode(home.characters().tokenURI(0));
+        _label(dyed,"Hair Color","#43ed12");
+        require(!_equal(_image(dyed),overalls));
+        look.outfit = 3;
         look.dye = 0x8d4d36;
         closet.save(0, look, closet.revision(0));
-        string memory same = _decode(game.metadataURI(nft, 0));
+        string memory same = _decode(home.characters().tokenURI(0));
         _label(same, "Outfit", "Farmer");
         _label(same, "Outfit Bound", "No");
         require(_equal(_image(same), first));
         require(closet.balanceOf(ALICE, 3) == starterCopies && closet.worn(ALICE, 3) == 1);
-        look.outfit = 2;
-        closet.save(0, look, closet.revision(0));
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
         vm.stopPrank();
-        game.setImageURI(nft, 0, "ipfs://custom");
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))), "ipfs://custom"));
-        game.setImageURI(nft, 0, "");
-        require(_equal(_image(_decode(game.metadataURI(nft, 0))), png));
-        require(_equal(home.characters().tokenURI(0),path));
     }
 
-    function testIndividualPetPortraitEncodesOnlyVisibleTraits() public {
-        address pets = address(home.wildlife());
-        game.setMetadataBaseURI(pets, "https://meta.example.org/ver-005/nft/Wildlife/metadata/");
-        address habitat = address(home.wildlife().habitat());
-        // Synthetic coat records isolate the public recipe from random capture.
-        uint256 id = uint256(1) << 65;
-        bytes memory query = abi.encodeWithSignature("individual(uint256)",id);
-        logsVm.mockCall(habitat,query,abi.encode(uint64(99),uint64(1),uint16(950),true));
-        require(_equal(closet.portrait(pets,id,5),""));
-        uint64 ruby = uint64(0xe11f41) << 11;
-        logsVm.mockCall(habitat,query,abi.encode(uint64(99),ruby | 256,uint16(950),true));
-        string memory look = "https://meta.example.org/ver-005/nft/Wildlife/images/looks/15e11f4100000001.png";
-        require(_equal(closet.portrait(pets,id,5),look));
-        logsVm.mockCall(habitat,query,abi.encode(uint64(100),ruby | 257,uint16(600),false));
-        require(_equal(closet.portrait(pets,id,5),look));
-        game.setMetadataBaseURI(pets, "");
-        require(_equal(closet.portrait(pets,id,5),""));
-    }
-
-    function testBothShopDirectoriesStillExposeIndependentInlineTypes() public {
+    function testBothShopsExposeOnlyInlineTypes() public {
         string memory clothes = closet.uri(2);
         string memory decor = room.uri(1002);
+        vm.expectRevert();
         game.setMetadataBaseURI(address(closet), "https://example.org/Apparel/");
+        vm.expectRevert();
         game.setMetadataBaseURI(address(room), "https://example.org/Furniture/");
-        require(_equal(closet.uri(2),
-            "https://example.org/Apparel/0000000000000000000000000000000000000000000000000000000000000002.json"));
-        require(_equal(room.uri(1002),
-            "https://example.org/Furniture/00000000000000000000000000000000000000000000000000000000000003ea.json"));
         require(_equal(closet.metadataJSON(2),clothes) && _equal(room.metadataJSON(1002),decor));
         _label(_decode(clothes),"Design ID","2");
         _label(_decode(decor),"Design ID","1002");

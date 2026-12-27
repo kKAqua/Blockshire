@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Bytes} from "@openzeppelin/contracts/utils/Bytes.sol";
-import {StudioArt, IStableDirectory} from "./StudioArt.sol";
+import {StudioPortrait} from "./StudioPortrait.sol";
+import {StudioArt} from "./StudioArt.sol";
 import {ShopCollection} from "./ShopCollection.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -10,9 +10,6 @@ import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 interface IClosetGame { function houses() external view returns (IClosetHouses); }
 interface IClosetHouses { function furniture() external view returns (IClosetDecor); }
 interface IClosetDecor { function hasWardrobe(address player) external view returns (bool); }
-
-interface IStudioWildlife { function habitat() external view returns (address); }
-interface IStudioCoat { function individual(uint256 id) external view returns (uint64,uint64,uint16,bool); }
 
 interface IWearer {
     function identity(uint256 id) external view returns (uint256 generation, uint256 raceId);
@@ -37,6 +34,7 @@ contract Apparel is ShopCollection {
 
     // Set once in the constructor. Every round has the same verifiable runtime.
     IWearer public characters;
+    StudioPortrait public portraits;
     mapping(uint256 => Look) private saved;
     mapping(uint256 => bool) public issued;
     mapping(uint256 => uint256) public revision;
@@ -46,6 +44,7 @@ contract Apparel is ShopCollection {
 
     constructor(address collection, address round) ShopCollection(round) {
         characters = IWearer(collection);
+        portraits = new StudioPortrait();
     }
 
     function _linked() internal view override returns (bool) {
@@ -150,6 +149,8 @@ contract Apparel is ShopCollection {
     function transition(address from, address to, uint256 id) external nonReentrant {
         if (msg.sender != address(characters)) revert Unauthorized();
         if (from == address(0)) {
+            // A live Base round must have its pinned artwork before the first draw.
+            if ((block.chainid == 84532 || block.chainid == 8453) && !portraits.ready()) revert Unavailable();
             if (to.code.length == 0) _issue(to, id);
             else {
                 try this.issueOriginal{gas: 240_000}(to, id) {}
@@ -196,13 +197,10 @@ contract Apparel is ShopCollection {
         return hats[item - 101];
     }
 
-    function uri(uint256 item) public view override returns (string memory) {
-        if (!_valid(item)) revert InvalidLook();
-        string memory path = StudioArt.typeURI(address(game), item);
-        return bytes(path).length == 0 ? metadataJSON(item) : path;
+    function uri(uint256 item) public pure override returns (string memory) {
+        return metadataJSON(item);
     }
 
-    /// Always return inline data for the resolver, even with a public directory.
     function metadataJSON(uint256 item) public pure returns (string memory) {
         if (!_valid(item)) revert InvalidLook();
         bytes memory json = abi.encodePacked('{"name":"', _name(item),
@@ -212,35 +210,17 @@ contract Apparel is ShopCollection {
         return string.concat("data:application/json;base64,", Base64.encode(json));
     }
 
-    // One version nibble, one rig nibble and seven bytes for the visible slots.
-    // Bindings, wallet and save counter are deliberately excluded.
-    function _visual(uint256 rig, Look memory v) private pure returns (bytes8) {
-        return bytes8(abi.encodePacked(uint8(0x10 | rig), v.outfit, v.headwear, v.hair, v.dye, v.iris));
+    /// Install the release's byte-for-byte Studio atlas once, before opening the round.
+    function installPortraits(bytes calldata packed) external {
+        if (msg.sender != game.owner()) revert Unauthorized();
+        portraits.install(packed);
     }
 
-    /// The directory and equipped visual slots determine the portrait URL.
-    /// The starter set is only used to initialize the character's wardrobe.
-    function portrait(address collection, uint256 id, uint256 design) external view returns (string memory) {
-        IStableDirectory hub = IStableDirectory(address(game));
-        if (!hub.metadataDirectory(collection)) return "";
-        bytes8 key;
-        if (collection == address(characters)) {
-            (,uint256 rig) = characters.identity(id);
-            key = _visual(rig, look(id));
-        } else {
-            // EstateFactory passes only Genesis pets here. The coat is frozen at mint.
-            if (design == 0 || design > 15) return "";
-            (,uint64 appearance,,) = IStudioCoat(IStudioWildlife(collection).habitat()).individual(id);
-            uint24 coat = uint24(appearance >> 11);
-            bool shimmer = (appearance & 256) != 0;
-            if (coat == 0 && !shimmer) return "";
-            key = bytes8(abi.encodePacked(uint8(0x10 | design), coat, uint32(shimmer ? 1 : 0)));
-        }
-        bytes memory base = bytes(hub.baseURI(collection));
-        if (base.length < 18 || bytes8(base) != bytes8("https://") ||
-            keccak256(Bytes.slice(base, base.length - 10)) != keccak256("/metadata/")) return "";
-        string memory file = string(Bytes.slice(bytes(Strings.toHexString(uint64(key), 8)), 2));
-        return string.concat(string(Bytes.slice(base, 0, base.length - 10)), "/images/looks/", file, ".png");
+    function portrait(uint256 id) external view returns (string memory) {
+        if (!portraits.ready()) return "";
+        (, uint256 rig) = characters.identity(id);
+        Look memory v = look(id);
+        return portraits.image(rig, v.outfit, v.headwear, v.hair, v.dye, v.iris);
     }
 
     function _field(string memory key, string memory value) private pure returns (string memory) {
