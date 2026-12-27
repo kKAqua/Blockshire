@@ -78,7 +78,7 @@ for(const path of files(build)){
 const play=join(target,'play')
 if(existsSync(join(play,'testnet.html'))){
   const repin=(parent,child,expected=1)=>{
-    const path=join(play,parent),digest=sha(join(play,child)).slice(0,16)
+    const path=join(play,parent),digest=sha(join(dirname(path),child)).slice(0,16)
     let count=0
     const source=read(path)
     const updated=source.replace(/(['"]\.\/)([\w/-]+\.mjs)\?v=[\w.-]+(?=['"])/g,(match,start,name)=>{
@@ -120,6 +120,15 @@ if(existsSync(join(play,'testnet.html'))){
   repin('rc7-session.mjs','rc7-refresh.mjs')
   const wallet=join(play,'chain-game.mjs')
   write(wallet,bindWalletEntry(bindMarketWeather(read(wallet)),read(join(play,'game.mjs'))))
+  // Share the gallery, keeping the deployed wallet's pool rules and reveal history.
+  const gallery=read(join(play,'draw/index.mjs'))
+  assert.equal(gallery.split("from './pools.mjs?").length,2)
+  assert.equal(gallery.split('blockshire:ver-004-rc4:pack-ui:').length,2)
+  write(join(play,'draw/rc7-index.mjs'),gallery
+    .replace("from './pools.mjs?","from './rc7-pools.mjs?")
+    .replace('blockshire:ver-004-rc4:pack-ui:','blockshire:ver-004-rc7:pack-ui:'))
+  repin('draw/rc7-index.mjs','rc7-pools.mjs')
+  repin('chain-game.mjs','draw/rc7-index.mjs')
   repin('chain-game.mjs','market-weather.mjs')
   repin('chain-game.mjs','plaza.mjs')
   repin('chain-game.mjs','rc7-field-refresh.mjs')

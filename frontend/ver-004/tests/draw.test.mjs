@@ -126,7 +126,7 @@ test('batch requests are disjoint and skip paused, pending, unseen, ambiguous an
   }
 })
 
-test('a pending request survives polling, flips only its confirmed card and equips via wallet actions',async t=>{
+function mountGallery(t,draws=[free(0),free(1),free(2)],options={}){
   // Minimal in-memory DOM with no rendering engine, network or wallet.
   class El {
     children=[]; nodes={}; handlers={}; dataset={}; innerHTML=''
@@ -149,6 +149,7 @@ test('a pending request survives polling, flips only its confirmed card and equi
     replaceChildren(child){this.innerHTML='';if(child)child.parentNode=this;this.child=child}
     insertAdjacentHTML(_,str){this.innerHTML+=str}
     setAttribute(){}
+    setPointerCapture(){}
     showModal(){this.open=true}
     close(){this.open=false}
     focus(){}
@@ -158,12 +159,15 @@ test('a pending request survives polling, flips only its confirmed card and equi
     matchMedia:()=>({matches:true}),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
     ResizeObserver:class {observe(){}disconnect(){}}}
   Object.assign(globalThis,mock)
-  t.after(()=>Object.keys(mock).forEach(k=>delete globalThis[k]))
   const host=new El(),calls=[]
-  const state={journey:{draws:[free(0),free(1),free(2)]}}
+  const state={journey:{draws}}
   const props={state,rows,account:'Alice',perform:async op=>{calls.push(op);state.journey.draws[0]=pending(0)},
-    performMany:async ops=>calls.push(ops)}
+    performMany:async ops=>calls.push(ops),...options}
   const release=renderDraw(host,props)
+  t.after(()=>{
+    release()
+    for(const key of Object.keys(mock))delete globalThis[key]
+  })
   const root=host.child.attachShadow()
   const $=sel=>root.querySelector(sel)
   const click=(op,kind='0',id='0')=>root.handlers.click({target:Object.assign(new El(),{dataset:{op,kind,id}})})
@@ -172,6 +176,112 @@ test('a pending request survives polling, flips only its confirmed card and equi
     ring.onclick({target:ring.children[0],detail:0})
   }
   const phase=()=>$('.scene').dataset.phase
+  return {host,props,state,release,calls,$,click,pick,phase}
+}
+
+// Drain the wallet promise, then the gallery's reduced-motion timers.
+async function settle(){
+  await new Promise(resolve=>setImmediate(resolve))
+  await new Promise(resolve=>setTimeout(resolve,0))
+}
+
+test('tearing a pending bundle deals a locked back once and unlocks it on verified delivery',async t=>{
+  const reads=[],draws=[0,1,2].map(pool=>({...pending(pool),bundled:true}))
+  const {host,props,calls,$,click,pick,phase}=mountGallery(t,draws,{bundle:true,refresh:async (...args)=>reads.push(args)})
+  const sync=()=>renderDraw(host,props)
+  click('pool','1')
+  pick()
+  const pack=$('.booster'),pointer={button:0,isPrimary:true,pointerId:8,clientX:15,clientY:36}
+  pack.onpointerdown(pointer)
+  pack.onpointermove({...pointer,clientX:190})
+  assert.equal(phase(),'opening')
+  pack.onpointerup({...pointer,type:'pointerup'})
+  await settle()
+  assert.equal(phase(),'cards')
+  const slot=$('[data-op="flip"]')
+  assert.ok(slot.disabled)
+  assert.match($('main').innerHTML,/class="face back"/)
+  click('flip')
+  click('reveal')
+  assert.equal(slot.querySelector('.result').innerHTML,'')
+  assert.match($('.actions').innerHTML,/data-op="check"/)
+  assert.equal(reads.length,1)
+  click('check')
+  click('check')
+  await settle()
+  assert.equal(reads.length,2)
+  for(const args of reads)assert.deepEqual(args,[false,undefined,{scope:'draws'}])
+  draws[0]={...minted(0),bundled:true}
+  sync()
+  assert.ok(slot.disabled)
+  draws[1]={...minted(1),bundled:true}
+  sync()
+  sync()
+  await settle()
+  assert.equal(phase(),'cards')
+  assert.equal($('main').innerHTML.match(/class="spread"/g)?.length,1)
+  assert.equal(slot.disabled,false)
+  assert.equal(slot.querySelector('.result').innerHTML,'')
+  click('reveal')
+  assert.match(slot.querySelector('.result').innerHTML,/House Zero/)
+  assert.deepEqual(calls,[])
+})
+
+test('a relay becoming available cannot turn an open gesture into a wallet request',async t=>{
+  const draws=[0,1,2].map(pool=>({...pending(pool),bundled:true}))
+  const writes=[]
+  const {host,props,$,click,pick,phase}=mountGallery(t,draws,{bundle:true,perform:async op=>writes.push(op)})
+  click('pool')
+  pick()
+  draws[0].relayReady=true
+  renderDraw(host,props)
+  click('open')
+  await settle()
+  assert.deepEqual(writes,[])
+  assert.match($('.actions').innerHTML,/data-op="deliver"/)
+  click('deliver')
+  click('deliver')
+  await settle()
+  assert.deepEqual(writes,[drawOp(draws[0])])
+  click('back')
+  assert.equal(phase(),'lobby')
+  click('pool','2')
+  pick()
+  click('open')
+  draws[0]={...reserved(0),bundled:true}
+  renderDraw(host,props)
+  await settle()
+  assert.equal(phase(),'cards')
+  assert.ok($('[data-op="flip"]').disabled)
+  draws[2]={...reserved(2),bundled:true}
+  renderDraw(host,props)
+  click('flip')
+  assert.match($('[data-op="flip"]').querySelector('.result').innerHTML,/Farm Zero/)
+  assert.equal(writes.length,1)
+})
+
+test('a replaced request or a transferred mint cannot unlock the pending back',async t=>{
+  const draws=[0,1,2].map(pool=>({...pending(pool),bundled:true}))
+  const {host,props,$,click,pick,phase,calls}=mountGallery(t,draws,{bundle:true})
+  for(const change of [{request:99n},{transferred:true}]){
+    draws[0]={...pending(0),bundled:true}
+    renderDraw(host,props)
+    click('pool')
+    pick()
+    click('open')
+    await settle()
+    assert.ok($('[data-op="flip"]').disabled)
+    draws[0]={...minted(0),bundled:true,...change}
+    renderDraw(host,props)
+    assert.equal(phase(),'lobby')
+    click('reveal')
+    assert.equal($('[data-op="flip"]').querySelector('.result').innerHTML,'')
+  }
+  assert.deepEqual(calls,[])
+})
+
+test('a pending request survives polling, flips only its confirmed card and equips via wallet actions',async t=>{
+  const {host,props,state,release,calls,$,click,pick,phase}=mountGallery(t)
   assert.match($('.actions').innerHTML,/Draw 3 packs/)
   assert.match($('.heading').innerHTML,/Choose a Collection/)
   assert.match($('main').innerHTML,/13 designs/)
@@ -189,16 +299,16 @@ test('a pending request survives polling, flips only its confirmed card and equi
   assert.equal(phase(),'sealed')
   click('open')
   click('open')
-  await new Promise(r=>setImmediate(r))
+  await settle()
   assert.equal(calls.length,1)
   assert.equal(calls[0].action,'draw')
-  assert.equal(phase(),'sealed')
-  assert.ok($('.booster').disabled)
+  assert.equal(phase(),'cards')
+  assert.ok($('[data-op="flip"]').disabled)
   assert.equal(renderDraw(host,props),release)
-  assert.ok(!$('main').innerHTML.includes('class="spread"'))
+  assert.match($('main').innerHTML,/class="face back"/)
   state.journey.draws[0]=minted(0)
   renderDraw(host,props)
-  await new Promise(r=>setTimeout(r,10))
+  await settle()
   assert.equal(phase(),'cards')
   click('reveal')
   assert.match($('[data-op="flip"]').querySelector('.result').innerHTML,/Character Zero/)
@@ -215,7 +325,7 @@ test('a pending request survives polling, flips only its confirmed card and equi
     click('pool',kind)
     pick()
     click('open')
-    await new Promise(r=>setTimeout(r,10))
+    await settle()
     click('reveal')
     if(kind==='1')click('next')
   }
@@ -223,7 +333,6 @@ test('a pending request survives polling, flips only its confirmed card and equi
   click('batch')
   await new Promise(r=>setImmediate(r))
   assert.deepEqual(calls[2].map(x=>[x.action,x.pool,x.id]),[['equip',0,0n],['equip',1,0n],['equip',2,0n]])
-  release()
 })
 
 test('later-generation holdings equip by their actual ID while the Genesis gallery stays at thirteen',()=>{

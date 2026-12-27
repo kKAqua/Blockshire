@@ -490,6 +490,51 @@ async function checkPendingHotbar(){
   }finally{await phone.close()}
 }
 
+// Exercise the published RC7 gallery with an outstanding house draw. Supply
+// only a test snapshot, without a wallet, provider or live transaction.
+async function checkPendingPack(){
+  const page=await browser.newPage({viewport:{width:1280,height:760}})
+  try{
+    const root=base+'/ver-004/play/'
+    const game=await (await page.request.get(root+'chain-game.mjs')).text()
+    const path=game.match(/from '([.]\/draw\/rc7-index[.]mjs[?]v=[a-f0-9]{16})'/)?.[1]
+    assert.ok(path,'Missing or unversioned wallet gallery')
+    await page.route(root+'pack-test.html',route=>route.fulfill({contentType:'text/html',body:`
+      <main id="draw"></main><script type="module">
+      import {renderDraw} from '${path}'
+      const draws=[0,1,2].map(pool=>({pool,state:2,request:BigInt(pool+1),bundled:true,held:[]}))
+      const host=document.getElementById('draw')
+      window.writes=window.reads=0
+      const opts={account:'Smoke',state:{journey:{draws}},arrival:true,bundle:true,rows:[],
+        perform(){window.writes++},performMany(){window.writes++},
+        refresh(force,key,change){
+          if(change?.scope==='draws'&&++window.reads===2){
+            Object.assign(draws[1],{state:4,tokenId:0n,held:[0n]})
+            renderDraw(host,opts)
+          }
+        }}
+      renderDraw(host,opts)
+      </script>`}))
+    await page.goto(root+'pack-test.html')
+    await page.locator('.pool[data-kind="1"]').click()
+    await page.locator('.wheel .packet').first().press('Enter')
+    const pack=await page.locator('.float:not([inert]) .booster').boundingBox({timeout:5000})
+    const y=pack.y+pack.height*.1
+    await page.mouse.move(pack.x+pack.width*.05,y)
+    await page.mouse.down()
+    await page.mouse.move(pack.x+pack.width*.95,y,{steps:12})
+    await page.mouse.up()
+    await page.locator('.slot:disabled .back').waitFor({timeout:3000})
+    assert.equal(await page.locator('.slot .front').count(),0)
+    await page.locator('[data-op=check]').click()
+    await page.locator('[data-op=reveal]').click({timeout:3000})
+    await page.locator('.slot.shown .front').waitFor({timeout:3000})
+    assert.equal(await page.locator('.slot').count(),1)
+    assert.deepEqual(await page.evaluate(()=>[window.reads,window.writes]),[2,0])
+    console.log('RC7 pending pack opens once and unlocks without a wallet request')
+  }finally{await page.close()}
+}
+
 // Load the exact plaza import from the staged wallet entry, with no provider or
 // public connection. Check that both buttons are usable above the real dock.
 async function checkWalletPlaza(){
@@ -543,6 +588,7 @@ async function checkWalletPlaza(){
 
 try{
   await checkPendingHotbar()
+  await checkPendingPack()
   await checkWalletPlaza()
   await checkInteriors().catch(error=>{console.error(error);errors.push(error.message)})
   await checkGrove(false)

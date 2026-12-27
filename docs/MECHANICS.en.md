@@ -180,6 +180,13 @@ flowchart TD
 
 Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). Thirteen complete sets with no other mints leave 26 houses and 26 farms. The administrator can release unreserved inventory in batches. Each batch covers one collection and charges either SEED or test USDC. Any active wallet can choose **Genesis draw** at the Wishing Pool, even without owning or equipping a character. Ordinary wishes award existing assets on a separate quota. [Supply, notices, payments and claims](ver-004/MECHANICS.en.md#draw)
 
+<a id="v004-pack-reveal"></a>
+#### Opening a pack and revealing a card
+
+In Ver. 004 RC7, once a Genesis draw has been requested, slide across the seam or select **Open pack** to tear it open. If the result is pending, the collection’s card back appears while the game checks for delivery. Select **Check delivery** for a read-only update or **Collections** to browse other packs. These steps require no signature and use no additional draw.
+
+**Reveal card** becomes available on the same card back once the game verifies a reservation or a mint still held by the current wallet for that collection and request. You only need to tear the pack once. Revealing a card only displays the result. If manual delivery is available, select **Deliver result** separately. Reserved cards still require a claim to mint. Wallet confirmations, gas fees, draw odds and equipment rules are unchanged. The Editor continues to use local practice data.
+
 <a id="v004-wallet-entry"></a>
 #### Returning on another device
 

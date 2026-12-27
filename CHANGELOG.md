@@ -2,6 +2,13 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-28 · Ver. 004 RC7 拆包后等待翻卡
+
+- 修复抽卡结果未到时，剪刀拉到末端、封条悬停不动的问题。拆包后先显示卡背，自动查询当前抽卡进度。核验完成后可直接翻卡。等待时可点 **Check delivery** 或返回 **Collections**。
+- 拖动途中即使变为可手动交付，也要另点 **Deliver result** 才会发起交付。查进度不签名、不重抽。抽卡概率、领取和装配规则不变。
+- 本次源码修改适用于钱包版和 Editor 共用的拆包界面，保留 RC7 开卡记录。线上页面在工具箱检查通过并发布后生效。无需部署合约。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v004-pack-reveal) · [English](docs/MECHANICS.en.md#v004-pack-reveal)
+
 ## 2026-12-28 · Ver. 004 RC7 广场联机
 
 - 修复测试网玩家在广场只能看到 **Local** 的问题。点击人数旁的 **Join online** 并确认后，可与其他测试网玩家同屏、移动和聊天。练习版和 Editor 试玩房间保持独立。

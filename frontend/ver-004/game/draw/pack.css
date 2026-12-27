@@ -44,8 +44,17 @@ h2,p { margin:0 }
 .scene:not([data-phase=sealed]) .skin {animation:fall .6s cubic-bezier(.54,0,.88,.51) .29s forwards}
 @keyframes fall{to{translate:0 110vh;rotate:14deg;opacity:0}}
 .scene:not([data-phase=sealed]) .float {pointer-events:none}
-
-
+.slot:disabled {cursor:progress}
+.slot:disabled .back .foil {animation:delivery-glint 2.2s ease-in-out infinite}
+@keyframes delivery-glint{
+  0%{background-position:115% center;opacity:.12}
+  45%{opacity:.62}
+  85%,100%{background-position:-20% center;opacity:.12}
+}
+.slot:disabled .type-label .spark {animation:delivery-spark 1.2s ease-in-out infinite alternate}
+.slot:disabled .type-label .spark:last-child {animation-delay:-1.2s}
+@keyframes delivery-spark{from{opacity:.3;scale:.75}to{opacity:1;scale:1.15}}
+.actions [data-op=check]:disabled{cursor:progress;opacity:.8}
 
 .float:before{width:140%;height:12%;left:-20%;bottom:-9%}
 .float .wrap .shine{opacity:.61}
