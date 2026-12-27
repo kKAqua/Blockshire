@@ -168,6 +168,12 @@ for (const f of [
   'token-metadata.mjs',
   'token-metadata.css',
   'token-session.mjs',
+  'token-challenge.mjs',
+  'token-editor.mjs',
+  'token-endpoints.mjs',
+  'token-publish.mjs',
+  'token-sync.mjs',
+  'token-transport.mjs',
   'token-rc7.mjs',
   'directory.mjs',
   'workspace.mjs',
@@ -187,7 +193,21 @@ for (const f of [
   const entry = f === 'app.mjs' || f === 'player.mjs'
   const pinned = entry ? bind(bind(text, '__WALLET_CATALOG__', sha256(readFileSync(join(out, 'data.json')))),
     '__WALLET_ROUND__', hasRound ? sha256(readFileSync(join(out, 'manifest.json'))) : 'unpublished') : text
-  write(f.split('/').pop(), pinned)
+  let output = pinned
+  if(f==='index.html'||f==='token-endpoints.mjs'){
+    const trusted = key => {
+      const value = process.env[key] || ''
+      if(value && (new URL(value).protocol!=='https:' || new URL(value).origin!==value)) throw Error('Expected HTTPS origin for '+key)
+      return value
+    }
+    const publisher=trusted('BLOCKSHIRE_METADATA_PUBLISHER')
+    const resolver=trusted('BLOCKSHIRE_METADATA_RESOLVER')
+    if(f==='index.html'){
+      const origins=[publisher || 'https://api.github.com',resolver,'https://kkaqua.github.io'].filter(Boolean)
+      output=output.replace("connect-src 'self'","connect-src 'self' "+origins.join(' '))
+    } else output='export const publisher = '+JSON.stringify(publisher)+'\nexport const resolver = '+JSON.stringify(resolver)+'\n'
+  }
+  write(f.split('/').pop(), output)
 }
 for (const file of ['dist/ethers.min.js', 'LICENSE.md'])
   copyFileSync(

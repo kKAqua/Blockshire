@@ -50,3 +50,17 @@
   #token-browser .tm-field>span {font-weight:600}
   #token-browser .tm-head {gap:12px}
 }
+#tm-sync {margin:16px;padding:clamp(12px,2.2vw,24px);border-radius:14px;background:#f9fcf9;border:1px solid #c3dece;font-size:15px;line-height:1.55;overflow-wrap:anywhere;scroll-margin-top:95px}
+#tm-sync[hidden], #tm-sync [hidden]{display:none}
+#tm-sync label {display:block;font-size:14px;font-weight:600;margin:14px 0}
+#tm-sync label input {margin-top:5px}
+#tm-sync .tm-actions {margin:12px 0 0}
+#tm-sync .tm-bar strong {font-size:18px}
+#tm-sync #sync-preview {scroll-margin-top:90px}
+#tm-sync #sync-preview:not(:empty) {border-top:1px solid #d5e2d8;margin-top:16px}
+#tm-sync ol,#sync-results {max-height:230px;overflow:auto}
+#tm-sync ol {padding-left:22px}
+#tm-sync li {padding:6px 0}
+#tm-sync .tm-actions button {white-space:normal}
+#tm-sync #sync-commit:not(:empty){padding-top:10px}
+#token-browser button:disabled{opacity:.6;cursor:wait}

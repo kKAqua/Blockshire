@@ -1,9 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Interface, ZeroAddress} from 'ethers'
+import {Interface, keccak256, ZeroAddress} from 'ethers'
 import {openSession} from './token-session.mjs'
 
 const abi = new Interface([
+  'function owner() view returns(address)',
+  'function setBaseURI(address,string)',
+  'function setMetadataBaseURI(address,string)',
+  'function setImageURI(address,uint256,string)',
+  'function metadataDirectory(address) view returns(bool)',
+  'function metadataURI(address,uint256) view returns(string)',
+  'event BaseURIChanged(address indexed collection,string uri)',
+  'event ImageChanged(address indexed collection,uint256 indexed id,string uri)',
   'function baseURI(address) view returns(string)',
   'function imageURI(address,uint256) view returns(string)',
   'function uri(uint256) view returns(string)',
@@ -34,6 +42,9 @@ function fixture() {
         return abi.encodeFunctionResult(name, [address(71),3,0,0,10,11,20,1,0,0])
       else if (name === 'holder' && role === 'Animals') result = [2n, 9n].includes(args[0]) ? ZeroAddress : address(71)
       else if (name === 'ownerOf') result = address(72)
+      else if (name === 'metadataDirectory' && role === 'Genesis') result = Boolean(runner.stable && args[0] === addresses.Houses)
+      else if (name === 'metadataURI' && role === 'Genesis') result = runner.liveURI
+      else if (runner.stable && name === 'tokenURI' && role === 'Houses') result = 'ipfs://houses/' + args[0] + '.json'
       else if (name === 'baseURI' && role === 'Genesis') result = args[0] === addresses.Houses ? 'ipfs://houses/' : ''
       else if (name === 'imageURI' && role === 'Genesis') result = args[1] === BigInt(packed) ? 'ipfs://image' : ''
       else if (name === 'uri' || name === 'tokenURI') result = name + '/' + role + '/' + args[0]
@@ -82,10 +93,10 @@ test('indexes issued ERC-721 IDs and all ERC-1155 designs without conflating col
   assert.equal(rows[6].source, undefined)
   assert.deepEqual(await read({...rows[2], standard:'ERC-1155'}), {
     uri:'tokenURI/Houses/' + packed, base:'ipfs://houses/', imageOverride:'ipfs://image',
-    holder:address(72), design:'3',
+    holder:address(72), design:'3', directory:false,
   })
-  assert.deepEqual(await read(rows[4]), {uri:'uri/Farm/5000', base:'', imageOverride:'', design:'5000'})
-  assert.deepEqual(await read(rows[6]), {uri:'uri/Apparel/1', base:null, imageOverride:null, design:'1'})
+  assert.deepEqual(await read(rows[4]), {uri:'uri/Farm/5000', base:'', imageOverride:'', design:'5000', directory:false})
+  assert.deepEqual(await read(rows[6]), {uri:'uri/Apparel/1', base:null, imageOverride:null, design:'1', directory:false})
 })
 
 test('checks live animal holders including non-custodied IDs and omits retired serials', async () => {
@@ -96,7 +107,7 @@ test('checks live animal holders including non-custodied IDs and omits retired s
   assert.deepEqual(animals.map(r => r.id), ['1','3','4','5','6','7','8','10','11'])
   assert.equal(inputs.calls.filter(x => x.name === 'holder').length, 11)
   assert.deepEqual(await read(animals.at(-1)), {
-    uri:'tokenURI/Animals/11', base:null, imageOverride:null, holder:address(71), design:'3',
+    uri:'tokenURI/Animals/11', base:null, imageOverride:null, holder:address(71), design:'3', directory:false,
   })
   const before = inputs.calls.length
   await assert.rejects(read({collection:'Livestock', id:'9'}))
@@ -144,4 +155,215 @@ test('aborting a page prevents subsequent requests and rejects stale reads', asy
   const {read, rows} = await openSession({...fixture(), signal:next.signal})
   next.abort()
   await assert.rejects(read(rows[0]), {name:'AbortError'})
+})
+
+const hex = n => '0x' + n.toString(16)
+const hash = n => '0x' + String(n).padStart(64,'0')
+
+// Emulates an injected wallet and the two Genesis setters. No network access.
+async function writer() {
+  const inputs = fixture()
+  const {live, state} = inputs
+  const a = live.custodyAddresses
+  const deployment = {action:'Genesis', hash:hash(1), blockHash:hash(2), block:300}
+  const code = '0x6001'
+  live.account = state.owners.Genesis
+  live.manifest.receipts = [deployment]
+  live.manifest.codeHashes = Object.fromEntries(Object.keys(a).map(k => [k, keccak256(code)]))
+  const session = await openSession(inputs)
+  const bases = new Map([[a.Houses,'ipfs://houses/']])
+  const stable = new Set()
+  const images = new Map([[a.Houses + ':' + packed,'ipfs://image']])
+  const log = [], sent = [], simulated = []
+  const mock = {
+    chain:hex(84532), owner:live.account, account:live.account, code, creation:deployment.blockHash,
+    async request({method,params:args}) {
+      const [tx, at] = args
+      log.push(method)
+      if (method === 'eth_chainId') return mock.chain
+      if (method === 'eth_accounts') return [mock.account]
+      if (method === 'eth_blockNumber') return hex(state.block + sent.length)
+      if (method === 'eth_getCode') return mock.code
+      if (method === 'wallet_getCapabilities') return mock.atomic ? {[mock.chain]:{atomic:{status:'supported'}}} : {}
+      if (method === 'eth_getTransactionReceipt' && tx === deployment.hash)
+        return {transactionHash:tx, blockHash:mock.creation, blockNumber:hex(deployment.block), status:'0x1'}
+      if (method === 'eth_call') {
+        const {name,args:p} = abi.parseTransaction(tx)
+        const result = value => abi.encodeFunctionResult(name,[value])
+        if (name === 'tokenURI' || name === 'uri' || name === 'metadataURI') {
+          assert.equal(at, hex(state.block + sent.length))
+          const [collection, id] = name === 'metadataURI' ? p : [tx.to, p[0]]
+          const base = bases.get(collection)
+          const stem = [a.Farm, a.Items].includes(collection) ? id.toString(16).padStart(64,'0') : String(id)
+          if (name !== 'metadataURI' && stable.has(collection)) return result(base + stem + '.json')
+          const doc = {
+            token_id:String(id),
+            image:mock.badImage ? 'ipfs://wrong' : images.get(collection + ':' + id) || 'ipfs://default',
+            external_url:base ? base + stem + '.json' : undefined,
+          }
+          return result('data:application/json;base64,' + Buffer.from(JSON.stringify(doc)).toString('base64'))
+        }
+        assert.equal(tx.to, a.Genesis)
+        if (name === 'owner') return result(mock.owner)
+        if (name === 'metadataDirectory') return result(stable.has(p[0]))
+        if (name === 'baseURI') return result(bases.get(p[0]) || '')
+        if (name === 'imageURI') return result(images.get(p[0] + ':' + p[1]) || '')
+        assert.ok(['setBaseURI','setImageURI','setMetadataBaseURI'].includes(name))
+        assert.equal(tx.from, live.account)
+        assert.equal(tx.value, '0x0')
+        assert.equal(at, 'latest')
+        simulated.push(tx.data)
+        if (mock.revert) throw Error('simulation reverted')
+        return '0x'
+      }
+      if (method === 'eth_sendTransaction' || method === 'wallet_sendCalls') {
+        assert.equal(tx.from, live.account)
+        assert.equal(tx.chainId, mock.chain)
+        if (tx.calls) assert.equal(tx.atomicRequired, true)
+        const logs = (tx.calls || [tx]).map(call => {
+          assert.equal(call.to, a.Genesis)
+          assert.equal(call.value, '0x0')
+          assert.ok(simulated.filter(data => data === call.data).length >= 2)
+          const {name,args:p} = abi.parseTransaction(call)
+          const base = name !== 'setImageURI'
+          if (base) {
+            bases.set(p[0], p[1])
+            if (name === 'setMetadataBaseURI' && p[1]) stable.add(p[0])
+            else stable.delete(p[0])
+          }
+          else images.set(p[0] + ':' + p[1], p[2])
+          const event = abi.encodeEventLog(base ? 'BaseURIChanged' : 'ImageChanged', p)
+          return {address:mock.badEvent ? a.Farm : a.Genesis, ...event}
+        })
+        sent.push({tx,logs})
+        return tx.calls ? {id:'batch'} : hash(100 + sent.length)
+      }
+      const transactionHash = hash(100 + sent.length)
+      const blockHash = hash(500 + sent.length)
+      if (method === 'wallet_getCallsStatus')
+        return {id:tx, chainId:mock.chain, status:200, atomic:true, receipts:[{transactionHash}]}
+      if (method === 'eth_getBlockByNumber') return {hash:blockHash}
+      assert.equal(tx, transactionHash)
+      const entry = sent.at(-1)
+      if (method === 'eth_getTransactionReceipt')
+        return {transactionHash, blockHash, blockNumber:hex(state.block + sent.length),
+          from:entry.tx.from, to:entry.tx.to, status:'0x1', logs:entry.logs}
+      if (method === 'eth_getTransactionByHash')
+        return {...entry.tx, hash:transactionHash, blockHash, input:entry.tx.data}
+      throw Error('unexpected RPC ' + method)
+    },
+  }
+  const row = session.rows[2]
+  const base = {row, kind:'base', prior:'ipfs://houses/', next:'ipfs://directory/'}
+  const image = {row, kind:'image', prior:'ipfs://image', next:'https://example.org/house.png'}
+  return {mock, session, sent, simulated, images, bases, stable, log, base, image, a}
+}
+
+test('005 atomic mode verifies independent directory and image, full IDs and ERC-1155 padding', async () => {
+  const {mock, session, sent, simulated, images, bases, base, image, a} = await writer()
+  assert.equal(session.inlineOnly, true)
+  mock.atomic = true
+  const prepared = await session.prepareBatch([base, image,
+    {row:session.rows[4], kind:'base', next:'ipfs://farm/', prior:''}], mock)
+  assert.equal(prepared.mode, 'atomic')
+  assert.equal(prepared.count, 3)
+  assert.equal(sent.length, 0)
+  assert.equal(simulated.length, 3)
+  image.next = 'ipfs://changed-after-preflight'
+  const updates = []
+  const {results} = await prepared.send(p => updates.push(p))
+  assert.deepEqual(results.map(x => x.status), ['confirmed','confirmed','confirmed'])
+  assert.equal(updates.filter(x => x.status === 'confirmed').length, 3)
+  assert.equal(sent.length, 1)
+  assert.equal(simulated.length, 6)
+  assert.equal(images.get(a.Houses + ':' + packed), 'https://example.org/house.png')
+  assert.equal(bases.get(a.Houses), base.next)
+  await assert.rejects(prepared.send())
+})
+
+test('005 sequential mode stops on a stale URI and preserves confirmed results', async () => {
+  const {mock, session, sent, base, image, images, a} = await writer()
+  const prepared = await session.prepareBatch([base, image,
+    {row:session.rows[0], kind:'image', prior:'', next:'ipfs://zero'}], mock)
+  assert.equal(prepared.mode, 'sequential')
+  const {results} = await prepared.send(({status}) => {
+    if (status === 'confirmed') images.set(a.Houses + ':' + packed, 'ipfs://changed')
+  })
+  assert.deepEqual(results.map(x => x.status), ['confirmed','failed','skipped'])
+  assert.equal(sent.length, 1)
+})
+
+test('005 preflight rejects invalid scope, duplicate slots and malformed URLs before contacting the wallet', async () => {
+  const {mock, session, base, image, log} = await writer()
+  for (const changes of [
+    [base, {...base, row:session.rows[1]}], [image,image], [{...base, row:session.rows[6]}],
+    [{...image, row:{collection:'Houses',id:'0'}}], [{...image, next:'http://example.org/x'}],
+    [{...base, next:'ipfs://no-slash'}], [{...image, prior:null}], [{...base, kind:'owner'}],
+  ]) await assert.rejects(session.prepareBatch(changes,mock))
+  assert.deepEqual(log, [])
+  const old = fixture()
+  old.releaseTag = old.live.manifest.tag = 'historical'
+  const prior = await openSession(old)
+  assert.equal(prior.inlineOnly, false)
+  assert.equal(prior.prepareBatch, undefined)
+})
+
+test('005 rechecks network, owner, account, deployment, code and simulation before signing', async () => {
+  for (const change of [{chain:'0x1'}, {account:address(97)}, {owner:address(99)}, {creation:hash(7)},
+    {code:'0x6002'}, {revert:true}]) {
+    const {mock, session, image, sent} = await writer()
+    const prepared = await session.prepareBatch([image], mock)
+    assert.equal(prepared.mode, 'single')
+    Object.assign(mock, change)
+    const {results} = await prepared.send()
+    assert.equal(results[0].status, 'failed')
+    assert.equal(sent.length, 0)
+    await assert.rejects(session.prepareBatch([image], mock))
+  }
+})
+
+test('005 requires genuine event and rendered JSON, permits clearing to defaults', async () => {
+  for (const change of [{badEvent:true},{badImage:true},{}]) {
+    const {mock, session, image} = await writer()
+    const valid = !change.badEvent && !change.badImage
+    if (valid) image.next = ''
+    Object.assign(mock, change)
+    const {results} = await (await session.prepareBatch([image], mock)).send()
+    assert.equal(results[0].status, valid ? 'confirmed' : 'unknown')
+    assert.equal(results[0].hash, hash(101))
+  }
+})
+
+test('005 stable mode shows the exact standard URL and the direct same-block rendered JSON', async () => {
+  const inputs = fixture()
+  const runner = inputs.live.contracts.Genesis.runner
+  runner.stable = true
+  runner.liveURI = 'data:application/json;base64,' + Buffer.from(JSON.stringify({token_id:packed})).toString('base64')
+  const {rows, read} = await openSession(inputs)
+  const result = await read(rows[2])
+  assert.equal(result.directory, true)
+  assert.equal(result.uri, 'ipfs://houses/' + packed + '.json')
+  assert.equal(result.liveURI, runner.liveURI)
+  assert.deepEqual(inputs.calls.at(-1), {
+    role:'Genesis', name:'metadataURI', args:[inputs.live.custodyAddresses.Houses,BigInt(packed)],
+  })
+})
+
+test('005 switches directory mode alone, verifies image edits at stable URLs, and guards against a stale mode', async () => {
+  const {mock, session, base, image, stable, a} = await writer()
+  mock.atomic = true
+  const directory = {...base, kind:'directory', next:base.prior}
+  const prepared = await session.prepareBatch([directory, image,
+    {row:session.rows[4], kind:'directory', next:'https://metadata.example.org/goods/', prior:''}], mock)
+  const {results} = await prepared.send()
+  assert.deepEqual(results.map(r => r.status), ['confirmed','confirmed','confirmed'])
+  assert.deepEqual(stable, new Set([a.Houses, a.Farm]))
+  await assert.rejects(session.prepareBatch([base], mock), /目录模式已变化/)
+  mock.badImage = true
+  const changed = await session.prepareBatch([{...image,prior:image.next,next:'ipfs://other'}],mock)
+  assert.equal((await changed.send()).results[0].status, 'unknown')
+  mock.badImage = false
+  const disable = await session.prepareBatch([{...base,priorDirectory:true,next:base.prior}],mock)
+  assert.equal((await disable.send()).results[0].status, 'confirmed')
+  assert.equal(stable.has(a.Houses), false)
 })

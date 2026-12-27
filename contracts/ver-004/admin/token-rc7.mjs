@@ -1,6 +1,7 @@
 // RC7 is a separately deployed round. Never use the Dashboard's practice addresses,
 // a URL parameter or the user's connected chain to select an RPC or a write target.
 import {Interface, ZeroAddress, getAddress, keccak256, sha256} from 'ethers'
+import {prepareTransport, validateURL} from './token-transport.mjs'
 
 const pin = '0x95eb4cf5177549169d0c7b35908909dbd99ffdafdf34db58b5a4dae930d64ba1'
 const endpoints = ['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org']
@@ -79,63 +80,95 @@ function batchReader(send, addresses, block) {
   }
 }
 
-function validateURL(kind, next) {
-  check(typeof next === 'string' && (kind === 'base' || kind === 'image'), '未知修改类型')
-  if (next === '') return
-  check(next.length <= 512 && /^(https|ipfs):\/\/[^/?#]/.test(next) && !/[^!-~]|["\\]/.test(next),
-    '仅支持有效的 HTTPS 或 IPFS 地址，最长 512 字节')
-  const url = new URL(next)
-  check(url.hostname && !url.username && !url.password, '地址中不能包含账号或密码')
-  if (kind === 'base') check(next.endsWith('/') && !/[?#]/.test(next), '目录须用 / 结尾，不能包含查询参数或锚点')
-}
+const events = new Interface([
+  'event BaseURIChanged(address indexed collection,string uri)',
+  'event ImageChanged(address indexed collection,uint256 indexed id,string uri)',
+])
 
-function admin(catalog, snapshot, signal) {
+function admin(catalog, snapshot, signal, resolve) {
   const {addresses:a} = catalog
-  return async function prepare(row, kind, next, prior, provider) {
-    const {collection:c, id} = row
-    check(controlled.includes(c), '该集合没有 Genesis 管理入口')
-    validateURL(kind, next)
-    check(typeof prior === 'string' && next !== prior, '值未变化或当前值未知')
-    const base = kind === 'base'
-    check(base || c === 'GenesisCharacters' || row.base === '', '外部 JSON 生效中，请管理 JSON 的 image 字段')
-    check(provider?.request, '请先连接管理员钱包')
+  return async function prepareBatch(changes, provider) {
+    check(Array.isArray(changes) && changes.length > 0, '没有可提交的修改')
+    const kinds = new Map(), unique = new Map()
     const send = (method, params = []) => provider.request({method, params})
-    const account = async prompt => {
-      signal?.throwIfAborted()
-      check(BigInt(await send('eth_chainId')) === network, '请选择 Base Sepolia')
-      let accounts = await send('eth_accounts')
-      if (!accounts?.length && prompt) accounts = await send('eth_requestAccounts')
-      check(same(accounts?.[0], snapshot.owner), '请使用本轮 Genesis 所有者钱包')
+    const view = async (block, name, ...args) => abi.decodeFunctionResult(name,
+      await send('eth_call', [{to:a.Genesis, data:encode(name, ...args)}, block]))[0]
+
+    for (const {row:selected, kind, next, prior} of changes) {
+      const row = resolve(selected), {collection:c,id} = row
+      check(controlled.includes(c), '该集合没有 Genesis 管理入口')
+      validateURL(kind,next)
+      check(typeof prior === 'string' && next !== prior, '值未变化或当前值未知')
+      const base = kind === 'base'
+      // Character metadata stays inline. RC7 properties and pets would
+      // otherwise fall back to a shared static file keyed by design.
+      check(!base || !next || c === 'GenesisCharacters' || row.standard === 'ERC-1155',
+        '该目录会遮蔽动态属性，只允许清空目录恢复内联 JSON')
+      check(base || c === 'GenesisCharacters' || row.base === '', '外部 JSON 生效中，请管理 JSON 的 image 字段')
+      check(!kinds.has(c) || kinds.get(c) === kind, '同一集合不能同时修改目录和图片')
+      kinds.set(c,kind)
+      const key = base ? c : c + ':' + id
+      const previous = unique.get(key)
+      if (previous) {
+        check(previous.next === next && previous.prior === prior, '同一设置存在冲突修改')
+        continue
+      }
+      const data = base ? encode('setBaseURI',a[c],next) : encode('setImageURI',a[c],id,next)
+      const expected = events.encodeEventLog(events.getEvent(base ? 'BaseURIChanged' : 'ImageChanged'),
+        base ? [a[c],next] : [a[c],id,next])
+      unique.set(key,{
+        c, data, next, prior, to:a.Genesis,
+        async checkAt(block, after) {
+          const path = await view(block,'baseURI',a[c])
+          const current = base ? path : await view(block,'imageURI',a[c],id)
+          check((base && after || path === row.base) && current === (after ? next : prior),
+            after ? '设置回读不符，请核对链上记录' : '链上设置已变化，请刷新')
+        },
+        matches(log) {
+          return same(log.address,a.Genesis) && log.data?.toLowerCase() === expected.data &&
+            log.topics?.length === expected.topics.length &&
+            expected.topics.every((v,i) => log.topics[i]?.toLowerCase() === v)
+        },
+        async verify({blockNumber}) {
+          await this.checkAt(blockNumber,true)
+          const method = row.standard === 'ERC-721' ? 'tokenURI' : 'uri'
+          const raw = await send('eth_call',[{to:a[c],data:encode(method,id)},blockNumber])
+          const [uri] = abi.decodeFunctionResult(method,raw)
+          if (base && next && c !== 'GenesisCharacters') {
+            const file = BigInt(id).toString(16).padStart(64,'0') + '.json'
+            check(uri === next + file, 'ERC-1155 元数据路径回读不符')
+            return
+          }
+          const prefix = 'data:application/json;base64,'
+          check(uri.startsWith(prefix), '未读到预期的内联 JSON')
+          const bytes = Uint8Array.from(atob(uri.slice(prefix.length)), ch => ch.charCodeAt(0))
+          const doc = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+          if (base && c === 'GenesisCharacters') {
+            check(doc.external_url === (next ? next + id + '.json' : undefined), 'external_url 回读不符')
+          } else if (!base && next) check(doc.image === next, '内联 image 回读不符')
+        },
+      })
     }
-    const data = base ? encode('setBaseURI', a[c], next) : encode('setImageURI', a[c], id, next)
-    const tx = () => ({chainId:hex(network), from:snapshot.owner, to:a.Genesis, value:'0x0', data})
-    async function recheck(prompt) {
-      await account(prompt)
+    const steps = [...unique.values()]
+    async function recheck(indices) {
       const header = await send('eth_getBlockByNumber', [snapshot.height, false])
       check(header?.hash === snapshot.hash, '钱包与查询区块不一致，请刷新')
       const block = await send('eth_blockNumber')
       check(BigInt(block) >= BigInt(snapshot.height), '钱包节点区块落后')
-      await validateCode(send, catalog, block, ['Genesis',c])
-      const view = async (name, ...args) => abi.decodeFunctionResult(name,
-        await send('eth_call', [{to:a.Genesis, data:encode(name, ...args)}, block]))[0]
-      check(same(await view('owner'), snapshot.owner), 'Genesis 管理员已变更')
-      const path = await view('baseURI', a[c])
-      check(path === row.base && (base ? path : await view('imageURI', a[c], id)) === prior,
-        '链上设置已变化，请刷新')
-      check(await send('eth_call', [tx(), 'latest']) === '0x', '交易模拟失败')
-      await account(false)
-      signal?.throwIfAborted()
+      await validateCode(send, catalog, block, ['Genesis', ...new Set(indices.map(i => steps[i].c))])
+      check(same(await view(block,'owner'), snapshot.owner), 'Genesis 管理员已变更')
+      for (let k = 0; k < indices.length; k += 4) {
+        signal?.throwIfAborted()
+        await Promise.all(indices.slice(k,k+4).map(async i => {
+          const step = steps[i]
+          await step.checkAt(block,false)
+          signal?.throwIfAborted()
+          const tx = {chainId:hex(network),from:snapshot.owner,to:a.Genesis,value:'0x0',data:step.data}
+          check(await send('eth_call', [tx, 'latest']) === '0x', '交易模拟失败')
+        }))
+      }
     }
-    await recheck(true)
-    let used = false
-    return async () => {
-      check(!used, '本次确认已使用，请检查钱包记录')
-      used = true
-      await recheck(false)
-      const hash = await send('eth_sendTransaction', [tx()])
-      check(/^0x[a-f0-9]{64}$/i.test(hash), '钱包未返回交易哈希，请先核对活动记录')
-      return hash
-    }
+    return prepareTransport({provider,chainId:catalog.chainId,owner:snapshot.owner,signal,steps,recheck})
   }
 }
 
@@ -211,7 +244,7 @@ async function openAt(catalog, send, progress, signal) {
     check(row && collection === row.collection && String(id) === row.id, '本轮未找到指定 Token ID')
     return row
   }
-  const manage = admin(catalog, {height,hash,owner}, signal)
+  const manage = admin(catalog, {height,hash,owner}, signal, resolve)
   async function readMany(selected) {
     const items = selected.map(resolve)
     const calls = []
@@ -232,7 +265,13 @@ async function openAt(catalog, send, progress, signal) {
   return {
     tag:catalog.round, chainId:catalog.chainId, block, owner, addresses:a, rows, readMany,
     async read(selected) { return (await readMany([selected]))[0] },
-    async prepare(selected, ...args) { return manage(resolve(selected), ...args) },
+    async prepare(row,kind,next,prior,provider) {
+      return (await manage([{row,kind,next,prior}],provider)).sendHash
+    },
+    async prepareBatch(changes,provider) {
+      const {mode,count,send} = await manage(changes,provider)
+      return {mode,count,send}
+    },
   }
 }
 
