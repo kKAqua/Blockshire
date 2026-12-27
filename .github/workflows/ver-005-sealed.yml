@@ -1,0 +1,63 @@
+name: Ver. 005 sealed mail
+on:
+  push:
+    branches: ['work/ver-005/sealed', 'ver-005']
+    paths:
+      - '.github/workflows/ver-005-sealed.yml'
+      - 'contracts/ver-005/src/SealedPost.sol'
+      - 'contracts/ver-005/test/SealedPost.t.sol'
+      - 'contracts/ver-005/admin/sealed*.mjs'
+      - 'frontend/ver-005/game/sealed*'
+      - 'frontend/ver-005/game/mail*.mjs'
+      - 'frontend/ver-005/tests/sealed*'
+      - 'scripts/ver-005/**'
+permissions:
+  contents: read
+jobs:
+  letters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf
+        with:
+          version: v1.11.0
+          cache: false
+      - name: Stage the player and Dashboard
+        run: |
+          node scripts/check-repository.mjs
+          stage=$(node scripts/ver-005/stage.mjs)
+          echo "STAGE=$stage" >> "$GITHUB_ENV"
+          cd "$stage"
+          npm ci --prefix contracts/ver-005 --ignore-scripts --no-fund --no-audit
+          cp contracts/ver-005/node_modules/ethers/dist/ethers.min.js frontend/ver-005/ethers.min.js
+          for file in contracts/ver-005/admin/{app,chain,mail,build}.mjs frontend/ver-005/game/{game,session,mailbox,sealed-*}.mjs; do node --check "$file"; done
+          node --test frontend/ver-005/tests/{sealed-*,mailbox,friends}.test.mjs contracts/ver-005/admin/mail.test.mjs
+      - name: Compile and test the standalone ERC-7627 implementation
+        run: |
+          cd "$STAGE/contracts/ver-005"
+          mkdir -p isolated/{src,test}
+          cp foundry.toml isolated/
+          cp src/SealedPost.sol isolated/src/
+          cp test/SealedPost.t.sol isolated/test/
+          cd isolated
+          forge test -vv
+          mv out ../out
+      - name: Verify keys, ciphertext and recovery with mined Anvil receipts
+        run: |
+          cd "$STAGE/contracts/ver-005"
+          anvil --silent --host 127.0.0.1 --port 8545 --chain-id 84532 > /dev/null 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 > /dev/null 2>&1; then break; fi
+            sleep 0.3
+          done
+          node admin/sealed-integration.mjs
+      - name: Check the Chrome key store and both screen sizes
+        if: always() && env.STAGE != ''
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          node scripts/ver-005/sealed-browser.mjs "$STAGE"

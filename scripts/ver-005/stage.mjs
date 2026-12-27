@@ -1,3 +1,4 @@
+import {patchSealed} from './patch-sealed.mjs'
 import {patchMail} from './patch-mail.mjs'
 import {patchFriends} from './patch-friends.mjs'
 import {patchMailAdmin} from './patch-mail-admin.mjs'
@@ -42,6 +43,7 @@ export function stage(){
   patchMail(root)
   patchFriends(root)
   patchMailAdmin(root)
+  patchSealed(root)
   for(const folder of ['tests','supabase/functions']){
     copy(join(repo,'social/ver-005',folder),file('contracts/ver-004/social/'+folder))
   }

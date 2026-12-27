@@ -1,3 +1,4 @@
+import {renderSealed} from './sealed-ui.mjs'
 import {listFriends,renderFriends,renderSocialAccess} from './friends.mjs'
 import {asCount,byteLength,loadPage,receipts,validLetter} from './mail-core.mjs'
 
@@ -18,7 +19,7 @@ const short=a=>a.slice(0,6)+'…'+a.slice(-4)
 const safe=text=>text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'�')
 const stamp=(seconds,full=false)=>new Date(Number(seconds)*1000).toLocaleString('en-US',{
   ...(full?{year:'numeric'}:{}),month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
-const folders={inbox:'Inbox',sent:'Sent',notices:'Notices',friends:'Friends'}
+const folders={inbox:'Inbox',sent:'Sent',notices:'Notices',friends:'Friends',sealed:'Sealed'}
 export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
   const {practice,account}=ctx
   const service=practice?ctx.demoMail:ctx.social
@@ -57,7 +58,10 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     const anyUnread=!!(unread('inbox')+unread('notices'))
     if(anyUnread||(!practice||markers.inbox||!service)&&markers.notices)ctx.readMail?.(anyUnread)
   }
+  let leaveSealed
   function reset(name){
+    leaveSealed?.()
+    leaveSealed=null
     ++generation
     folder=name
     refreshRecipients=inboxView=null
@@ -271,6 +275,10 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     }
     // House notices are independent of the cloud inbox and its login.
     if(k!=='notices')notices().catch(()=>{})
+    if(k==='sealed')return renderSealed(screen,{...ctx,onLeave:leave=>{leaveSealed=leave},onBusy:locked=>{
+      if(!valid())return
+      for(const tab of Object.values(tabs))tab.disabled=locked
+    }})
     if(k!=='notices'&&!connected())return signIn(()=>show(k))
     if(k==='friends')return renderFriends(screen,ctx,address=>{if(valid())return write(address)},()=>{
       if(!valid())return
@@ -392,14 +400,14 @@ export async function renderMailbox(host,ctx,houseFeed,previewRecipient){
     await load()
   }
   for(const [key,name] of Object.entries(folders)){
-    if(!service&&key!=='notices')continue
+    if(key==='sealed'?practice||!ctx.sealed:!service&&key!=='notices')continue
     tabs[key]=action(nav,name,()=>show(key),'')
   }
   // The game's heartbeat refreshes the shared client. Follow its badge and
   // session without replacing a letter, scroll position or in-progress draft.
   if(!practice&&service)ctx.onClock?.(()=>{
     if(!alive()||sending)return
-    if(shownConnected&&!connected()&&folder!=='notices'){
+    if(shownConnected&&!connected()&&folder!=='notices'&&folder!=='sealed'){
       reset(folder)
       return signIn(()=>folder==='write'?write():show(folder))
     }

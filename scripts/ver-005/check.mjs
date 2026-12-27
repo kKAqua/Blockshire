@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {readFileSync,rmSync} from 'node:fs'
+import {copyFileSync,readFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {stage} from './stage.mjs'
@@ -30,12 +30,14 @@ try{
   assert.deepEqual(defaults,vitalityDefaults,'player defaults differ from the deployed constructor')
   assert.deepEqual(defaults,defaultVitality,'Dashboard defaults differ from the deployed constructor')
   run('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],contracts)
+  copyFileSync(join(contracts,'node_modules/ethers/dist/ethers.min.js'),join(root,'frontend/ver-005/ethers.min.js'))
   for(const p of ['tools/toolbox/bridge.js','tools/toolbox/economy-ui.mjs','contracts/ver-005/admin/app.mjs',
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
     'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
     'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
+    'frontend/ver-005/tests/sealed-crypto.test.mjs','frontend/ver-005/tests/sealed-wallet.test.mjs','frontend/ver-005/tests/sealed-ui.test.mjs',
     'frontend/ver-005/tests/mailbox.test.mjs','frontend/ver-005/tests/release.test.mjs',
     'frontend/ver-005/tests/practice-release.test.mjs','frontend/ver-005/tests/plaza-profile.test.mjs',
     'frontend/ver-005/tests/plaza-network.test.mjs',
@@ -44,7 +46,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
+  const suites=['SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/TokenIdentity','assets/InteractionMetadata',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
@@ -54,7 +56,7 @@ try{
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
+    for (const contract of ['SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',

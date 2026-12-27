@@ -1,0 +1,84 @@
+/* A sealed letter always carries the red wax sprout, even outside the game. */
+.bs-sealed{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;
+ color:#fff1cd;background:#173c33;color-scheme:dark;line-height:1.45;font-size:15px;
+ text-align:left;overflow-wrap:anywhere;padding:14px;border-radius:8px
+}
+.mailbox .bs-sealed{padding:0}
+.bs-sealed .bs-surface,.bs-sealed .bs-stack,.bs-sealed .bs-list,.bs-sealed label,.bs-sealed .bs-paper{
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;min-width:0
+}
+.bs-sealed .bs-stack,.bs-sealed .bs-head{
+ border-radius:6px;border:1px solid #416953;padding:14px;
+ background:#103329;box-shadow:inset 0 2px #1f473a,0 2px #09251d
+}
+.bs-sealed .bs-head{
+ display:flex;gap:13px;align-items:center;border-color:#ae8143;
+ background:linear-gradient(100deg,#4f3823,#34271c);box-shadow:inset 0 2px #674a2e,0 2px #0b211a
+}
+.bs-sealed .bs-head strong{display:block;color:#ffe3a2;font-size:19px;line-height:1.4}
+.bs-sealed .bs-head small{display:block;margin-top:2px;color:#ecd4ac}
+.bs-sealed small,.bs-sealed label{color:#cce2ce;font-size:14px;line-height:1.45;min-width:0}
+.bs-sealed .bs-note{border-left:3px solid #dbac59;padding:3px 10px;color:#f6dba8}
+.bs-sealed .bs-status,.bs-sealed .bs-over{color:#ffcf88}
+.bs-sealed .bs-status{position:sticky;bottom:0;z-index:1;background:#392820;padding:9px 12px;border:1px solid #996036;border-radius:5px}
+.bs-sealed .bs-status:empty{display:none}
+.bs-sealed .bs-success{color:#bde897}
+.bs-sealed .bs-empty{padding:28px 8px;text-align:center;border:1px dashed #688968;border-radius:6px}
+.bs-sealed .bs-actions,.bs-sealed .bs-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.bs-sealed .bs-tools{justify-content:start}
+.bs-sealed button{
+ display:inline-flex;align-items:center;justify-content:center;
+ font:inherit;font-size:15px;font-weight:600;min-height:38px;min-width:0;
+ border:1px solid #588368;background:#275443;box-shadow:inset 0 2px #386d51,inset 0 -2px #1b4237,0 2px #0b261e;
+ color:#ebf2d7;line-height:1.3;padding:8px 13px;cursor:pointer;border-radius:6px
+}
+.bs-sealed button[hidden]{display:none}
+.bs-sealed button:disabled,.bs-sealed[aria-busy=true] button{opacity:.65;cursor:default}
+.bs-sealed button[aria-pressed=true]{color:#ffdf91;background:#132f27;box-shadow:inset 0 -3px #ecb558,inset 0 2px #09251d}
+.bs-sealed button.bs-primary{color:#462914;background:#ffd471;border-color:#f8c873;box-shadow:inset 0 2px #fff0ac,inset 0 -3px #cb8435,0 2px #04291f}
+.bs-sealed .bs-tools .bs-primary{margin-left:auto}
+.bs-sealed button.bs-danger{color:#ffe8c2;background:#763326;border-color:#d48454;box-shadow:inset 0 2px #a04c37,inset 0 -3px #542219,0 2px #09251d}
+.bs-sealed button.bs-letter{
+ display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:12px;text-align:left;
+ background:#12362e;color:#ffe8a9;padding:13px 16px;border-color:#587c60;box-shadow:inset 0 2px #28503b,0 2px #0c271f
+}
+.bs-sealed .bs-letter strong,.bs-sealed .bs-letter small{display:block}
+.bs-sealed .bs-letter small{font-weight:400;margin-top:4px;color:#bed9c4}
+.bs-sealed .bs-letter>span:last-child{font-size:22px;color:#ffdc87}
+.bs-sealed button:focus-visible,.bs-sealed button:hover:enabled{border-color:#ffdb87;filter:brightness(1.07)}
+.bs-sealed :is(input,textarea,select){
+ background:#092922;color:#fff1cc;border:1px solid #618971;border-radius:5px;
+ max-width:100%;min-width:0;width:100%;font:inherit;font-size:16px;padding:9px 10px;line-height:1.5
+}
+.bs-sealed input[type=file]{font-size:14px}
+.bs-sealed textarea{min-height:100px;resize:vertical}
+.bs-sealed input[type=password]{font-family:monospace}
+.bs-sealed input.bs-address,.bs-sealed code.bs-address,.bs-sealed code.bs-secret{
+ font:13px/1.55 monospace;direction:ltr;unicode-bidi:isolate;user-select:text;white-space:pre-wrap;
+ overflow-wrap:anywhere;color:#daebd7;min-width:0
+}
+.bs-sealed code.bs-secret{
+ background:#fce9b9;color:#472f20;padding:10px 14px;font-size:15px;border-radius:5px;user-select:all
+}
+.bs-sealed .bs-paper{
+ background:#f5dfaf;color:#522f19;border-radius:6px;
+ border:2px solid #5a3320;box-shadow:inset 0 0 0 3px #dfb875,0 3px #102c22;padding:clamp(13px,4vw,22px)
+}
+.bs-sealed .bs-paper code.bs-address{color:#694629;padding-bottom:11px;border-bottom:2px dashed #c6a06a}
+#body .bs-sealed .bs-paper h3,.bs-sealed .bs-paper h3{font-size:20px;line-height:1.4;color:#603715;margin:0;unicode-bidi:plaintext}
+#body .bs-sealed .bs-paper p,.bs-sealed .bs-paper p{font-size:16px;white-space:pre-wrap;unicode-bidi:plaintext;line-height:1.65;color:#522f19;margin:0}
+.bs-sealed .bs-seal{
+ display:inline-block;width:48px;height:42px;flex:none;justify-self:center;image-rendering:pixelated;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 21' shape-rendering='crispEdges'%3E%3Cpath fill='%23241814' d='M0 1h24v17H0z'/%3E%3Cpath fill='%23d89740' d='M1 2h22v15H1z'/%3E%3Cpath fill='%23ffe49a' d='M1 2h22v1h-2v1h-2v1h-2v1h-2v1H9V6H7V5H5V4H3V3H1z'/%3E%3Cpath fill='%23f2c16b' d='M1 4h2v1h2v1h2v1h2v5H7v1H5v1H3v1H1zM23 4h-2v1h-2v1h-2v1h-2v5h2v1h2v1h2v1h2z'/%3E%3Cpath fill='%23ffe6a0' d='M1 16h2v-1h2v-1h2v-1h10v1h2v1h2v1h2v1H1z'/%3E%3Cpath fill='%23562220' d='M9 7h6v1h2v2h1v5h-1v2h-2v2H9v-2H7v-2H6v-5h1V8h2z'/%3E%3Cpath fill='%23bf4531' d='M9 8h6v1h1v1h1v5h-1v1h-2v2h-4v-2H8v-1H7v-5h1V9h1z'/%3E%3Cpath fill='%23ef7450' d='M8 10h1V9h5v1h-4v1H9v2H8z'/%3E%3Cpath fill='%23842825' d='M10 11h4v-1h2v4h-1v1h-1v1h-4z'/%3E%3Cpath fill='%23ffdb82' d='M9 11h2v1h1v-1h1v-1h2v2h-1v1h-1v2h-2v-2h-1v-1H9z'/%3E%3C/svg%3E")
+}
+@media(max-width:510px){
+ .mail-tabs:has(button:nth-child(5)){display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .mail-tabs:has(button:nth-child(5)) button{padding:5px 1px;font-size:13px}
+ .bs-sealed .bs-tools{gap:4px}
+ .bs-sealed .bs-tools button{font-size:14px;flex:auto;padding:8px 6px}
+ .bs-sealed .bs-actions button{flex:auto}
+ .bs-sealed .bs-stack,.bs-sealed .bs-head{padding:11px}
+ .bs-sealed .bs-seal{width:38px;height:34px}
+ .bs-sealed button.bs-letter{grid-template-columns:38px minmax(0,1fr) auto;gap:8px;padding:10px}
+}
