@@ -1,10 +1,10 @@
 // OUTFIT-01 / Maid Dress. The whole outfit occupies one detachable layer.
 // Skin shading belongs to the body. Never bake it into fabric or an icon.
-import {humanBody} from './body.mjs?v=686fe6a49706335a'
-import {moonSilk} from './moonsilk.mjs?v=686fe6a49706335a'
-import {fairyDress} from './fairy.mjs?v=686fe6a49706335a'
-import {leafDress} from './leaf.mjs?v=686fe6a49706335a'
-import {malePalette as A} from './male.mjs?v=686fe6a49706335a'
+import {humanBody} from './body.mjs?v=20a45d0130faede1'
+import {moonSilk} from './moonsilk.mjs?v=20a45d0130faede1'
+import {fairyDress} from './fairy.mjs?v=20a45d0130faede1'
+import {leafDress} from './leaf.mjs?v=20a45d0130faede1'
+import {malePalette as A} from './male.mjs?v=20a45d0130faede1'
 const dressFinishes={4:fairyDress,10:leafDress}
 export const palette={
  K:A.K, d:'#201426', b:'#342133', q:'#4e3444', t:'#705263',

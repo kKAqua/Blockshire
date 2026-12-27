@@ -2,7 +2,7 @@ import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=b8cb3c1ea069eb25'
+import {readPlot} from './rc7-field-refresh.mjs?v=d357aa7ef81804d8'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -20,18 +20,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=ce70b8961e2e6ddc'
+import {createArrival} from './chain-arrival.mjs?v=be83faabb86d4a19'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=3f605067ff2ea0b8'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=65d4f7549a841247'
 import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=c8ab1ed3d4b46437'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=ed31f6248af71106'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -599,9 +599,14 @@ async function refresh(force=false,key,change,source=dialog){
       if(next===c.state){if(change)c.applied(change);return}
       const notice=starterUpdate(c.state.journey,next.journey)
       const entering=next.playing&&!c.state.playing
+      if(entering){
+        // Only a new delivery can open packs. Equipping an old card cannot.
+        const previous=c.state.journey.draws
+        const delivered=next.journey.draws.filter((e,i)=>previous?.[i]?.state!==4||previous[i].request!==e.request)
+        packs=unopenedBundle(c.account,delivered)
+      }
       c.state=next
       accountWatch.applied(c,next,change)
-      if(entering&&unopenedBundle(c.account,next.journey.draws))packs=true
       render()
       if(entering)close()
       else if(dialog&&dialog===source&&!['plaza','discard','decorate'].includes(dialog.section)&&
@@ -792,10 +797,8 @@ async function enterWallet(){
     session=wallet
     selectedWallet=entry.provider
     accountWatch.applied(session,session.state)
-    const j=wallet.state.journey
-    const ownerPacks=j.adminSupply&&(repeatTrio(j.draws)||j.draws.every(e=>e.bundled))
-    packs=wallet.state.playing&&(unopenedBundle(wallet.account,j.draws,ownerPacks)||
-      !!ownerPacks&&j.draws.some(e=>e.state===2||e.state===3))
+    // syncWelcome verified the loadout. Reveal history is local to this device.
+    packs=false
     waiting=Date.now()
     render()
     if(wallet.pending()&&wallet.pending().id!==null)void send()
@@ -847,7 +850,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=a6e4d19ffa89cd93')
+    const {startPractice}=await import('./training.mjs?v=323ff82419d8c883')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

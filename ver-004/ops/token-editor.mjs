@@ -1,5 +1,5 @@
-import {canEdit,editableEntry,executePlan,planEdits,planDirectory,directoryRoot} from './token-sync.mjs?v=27f5156faf8a'
-import {publisher,resolver} from './token-endpoints.mjs?v=27f5156faf8a'
+import {canEdit,editableEntry,executePlan,planEdits,planDirectory,directoryRoot} from './token-sync.mjs?v=45780e4fb143'
+import {publisher,resolver} from './token-endpoints.mjs?v=45780e4fb143'
 
 const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const button=(action,label,primary=false)=>'<button type="button" data-sync="'+action+'" class="btn '+(primary?'primary':'mini')+'">'+e(label)+'</button>'

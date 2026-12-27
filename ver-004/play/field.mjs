@@ -1,11 +1,11 @@
-import {panelTabs} from './panel-tabs.mjs?v=686fe6a49706335a'
-import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=686fe6a49706335a'
-import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=686fe6a49706335a'
-import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=686fe6a49706335a'
-import {renderExpansion} from './expansion.mjs?v=686fe6a49706335a'
-import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=686fe6a49706335a'
-import {readGrowth,projectGrowth} from './growth.mjs?v=686fe6a49706335a'
-import {cropCare,soilState} from './soil.mjs?v=686fe6a49706335a'
+import {panelTabs} from './panel-tabs.mjs?v=20a45d0130faede1'
+import {mealBonus,effectText,activeMeal} from './tavern.mjs?v=20a45d0130faede1'
+import {walletPlanting,readPlanting,readCounts} from './starter.mjs?v=20a45d0130faede1'
+import {checkedWear,canUnits,checkRules,demand,readCrop,readFill,toolGauge} from './balance.mjs?v=20a45d0130faede1'
+import {renderExpansion} from './expansion.mjs?v=20a45d0130faede1'
+import {realSeconds,rainNow,rainAtFarm} from './clock.mjs?v=20a45d0130faede1'
+import {readGrowth,projectGrowth} from './growth.mjs?v=20a45d0130faede1'
+import {cropCare,soilState} from './soil.mjs?v=20a45d0130faede1'
 export {cropCare}
 // The displayed garden is a pinned snapshot. Check purchases and plot identity
 // again before asking the wallet, including after interrupted multi-step actions.
