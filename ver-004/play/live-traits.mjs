@@ -1,9 +1,9 @@
-import {beerId,beerTraits} from './beer.mjs?v=ac067a74c5d0b27e'
-import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=ac067a74c5d0b27e'
+import {beerId,beerTraits} from './beer.mjs?v=47bf2dd65bcb9dc3'
+import {demand,duration,dueTicks,feeInSeed,readBreed,readCrop,readGearRules,readRecipes} from './balance.mjs?v=47bf2dd65bcb9dc3'
 
-import {scoutTraits,cropName} from './scout-rules.mjs?v=ac067a74c5d0b27e'
-import {realSeconds} from './clock.mjs?v=ac067a74c5d0b27e'
-import {lifetime} from './livestock.mjs?v=ac067a74c5d0b27e'
+import {scoutTraits,cropName} from './scout-rules.mjs?v=47bf2dd65bcb9dc3'
+import {realSeconds} from './clock.mjs?v=47bf2dd65bcb9dc3'
+import {lifetime} from './livestock.mjs?v=47bf2dd65bcb9dc3'
 
 // NFT appearance comes from Studio. Numerical game rules are read at the
 // wallet snapshot block, including for designs the player does not own.

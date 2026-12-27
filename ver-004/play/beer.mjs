@@ -1,6 +1,6 @@
 // Farm #6100 is a crafted ERC-1155, kept separate from the 27 commodity pools,
 // the four raw foods and the five meals. It shares only the wallet's two bars.
-import {nowSeconds,projected,restorePoints,readVitals} from './vitality.mjs?v=ac067a74c5d0b27e'
+import {nowSeconds,projected,restorePoints,readVitals} from './vitality.mjs?v=47bf2dd65bcb9dc3'
 
 export const beerId=6100
 export const beerDefaults=Object.freeze([3,12,12,1800])
@@ -95,6 +95,7 @@ export async function beerPlan(ctx,shown,method,n=1){
   check(shown&&validBeer(shown.rules)&&(brew?positive(n,100):method==='drinkBeer'&&n===1))
   const cost=shown.rules[0]*n
   const validate=async()=>{
+    if(!brew)check(ctx.heldItem?.()===beerId,'Select Wheat Beer in the hotbar.')
     const at={blockTag:await provider.getBlockNumber()}
     const [b,active,playing,stock]=await Promise.all([
       readBeer(c,account,at),c.Genesis.active(account,at),c.Homestead.canPlay(account,at),
@@ -105,6 +106,7 @@ export async function beerPlan(ctx,shown,method,n=1){
     check(b&&b.revision===shown.revision&&b.rules.every((x,i)=>x===shown.rules[i]))
     if(brew)check(stock>=BigInt(cost),'Not enough wheat. Check your bag.')
     else{
+      check(ctx.heldItem?.()===beerId,'Select Wheat Beer in the hotbar.')
       const reason=drinkBlock(b,stock)
       check(!reason,reason)
     }

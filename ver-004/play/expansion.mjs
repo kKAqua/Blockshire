@@ -1,6 +1,6 @@
-import {condition,readVitals} from './vitality.mjs?v=ac067a74c5d0b27e'
-import {toolGauge} from './balance.mjs?v=ac067a74c5d0b27e'
-import {vendors} from './tool-actions.mjs?v=ac067a74c5d0b27e'
+import {condition,readVitals} from './vitality.mjs?v=47bf2dd65bcb9dc3'
+import {toolGauge} from './balance.mjs?v=47bf2dd65bcb9dc3'
+import {vendors} from './tool-actions.mjs?v=47bf2dd65bcb9dc3'
 // A quote identifies a single zero-based step. Never approve an inferred price.
 const check=(ok,message='Expansion changed. Refresh the farm.')=>{if(!ok)throw Error(message)}
 const seed=value=>{
@@ -68,8 +68,11 @@ export async function expansionQuote(ctx,pen,index,blockTag){
 
 export async function planExpansion(ctx,shown){
   const {index,pen}=shown,k=kind(pen,index),title='Unlock '+k.label.toLowerCase()+' '+(index+1)
+  const selected=()=>check(ctx.heldItem?.()===k.id,'Select the '+k.name.toLowerCase()+' in your hotbar.')
   const validate=async()=>{
+    selected()
     const quote=await expansionQuote(ctx,pen,index)
+    selected()
     check(!quote.reason,quote.reason)
     for(const key of ['cost','wearCost','wear','revision','count','available','approve'])check(quote[key]===shown[key])
   }
@@ -92,6 +95,15 @@ export async function renderExpansion(host,ctx,pen,index){
     host.append(e)
     return e
   }
+  const selected=()=>ctx.heldItem?.()===k.id
+  if(!selected()){
+    el('h3',k.label+' '+(index+1)+' / '+k.max+' · Locked')
+    const next=ctx.state.journey?.garden?.[k.read]
+    const tool=ctx.state.tools?.find(t=>t.id===k.id)
+    const toolName=k.name.toLowerCase()
+    return el('p',index>next?'Unlock '+k.label.toLowerCase()+' '+(Number(next)+1)+' first.':
+      tool&&!tool.held?'Get a '+toolName+' from the Workshop in the Market.':'Select the '+toolName+' in your hotbar.')
+  }
   const image=ctx.rows.find(r=>r.collection==='Items'&&Number(r.id)===k.id)?.image
   if(image){
     const img=el('img')
@@ -104,7 +116,7 @@ export async function renderExpansion(host,ctx,pen,index){
     'Open one plot at a time. Your oldest hoe is used first. If it breaks, the next one covers the rest.')
   const status=el('small','Checking cost…','muted')
   status.setAttribute('role','status')
-  const live=()=>host.contains(status)&&host.isConnected!==false
+  const live=()=>selected()&&host.contains(status)&&host.isConnected!==false
   try{
     const q=await expansionQuote(ctx,pen,index,ctx.state.blockTag)
     if(!live())return

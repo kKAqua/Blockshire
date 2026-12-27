@@ -1,20 +1,21 @@
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=ac067a74c5d0b27e'
-import {panelTabs} from './panel-tabs.mjs?v=ac067a74c5d0b27e'
-import {claimHomePlan} from './interior.mjs?v=ac067a74c5d0b27e'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=ac067a74c5d0b27e'
-import {renderDrink} from './beer-ui.mjs?v=ac067a74c5d0b27e'
-import {beerPlan} from './beer.mjs?v=ac067a74c5d0b27e'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=47bf2dd65bcb9dc3'
+import {walletPlanting} from './starter.mjs?v=47bf2dd65bcb9dc3'
+import {panelTabs} from './panel-tabs.mjs?v=47bf2dd65bcb9dc3'
+import {claimHomePlan} from './interior.mjs?v=47bf2dd65bcb9dc3'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=47bf2dd65bcb9dc3'
+import {renderDrink} from './beer-ui.mjs?v=47bf2dd65bcb9dc3'
+import {beerPlan} from './beer.mjs?v=47bf2dd65bcb9dc3'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=ac067a74c5d0b27e'
-import {renderMarket} from './market.mjs?v=ac067a74c5d0b27e'
-import {renderRanch} from './ranch.mjs?v=ac067a74c5d0b27e'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=ac067a74c5d0b27e'
-import {renderAlbum} from './album.mjs?v=ac067a74c5d0b27e'
-import {renderForecast} from './forecast.mjs?v=ac067a74c5d0b27e'
-import {renderField,renderFertilizer} from './field.mjs?v=ac067a74c5d0b27e'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=ac067a74c5d0b27e'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=ac067a74c5d0b27e'
-import {equipOp} from './draw/pools.mjs?v=ac067a74c5d0b27e'
+import {supportsAnimals} from './livestock.mjs?v=47bf2dd65bcb9dc3'
+import {renderMarket} from './market.mjs?v=47bf2dd65bcb9dc3'
+import {renderRanch} from './ranch.mjs?v=47bf2dd65bcb9dc3'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=47bf2dd65bcb9dc3'
+import {renderAlbum} from './album.mjs?v=47bf2dd65bcb9dc3'
+import {renderForecast} from './forecast.mjs?v=47bf2dd65bcb9dc3'
+import {renderField,renderFertilizer} from './field.mjs?v=47bf2dd65bcb9dc3'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=47bf2dd65bcb9dc3'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=47bf2dd65bcb9dc3'
+import {equipOp} from './draw/pools.mjs?v=47bf2dd65bcb9dc3'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -44,6 +45,14 @@ function bag(host,ctx){
       amounts.forEach((value,i)=>{
         const id=i<amounts.length/2||!second?first+i:second+i-amounts.length/2
         const row=find(rows,key,id)
+        if(key==='Farm'&&id>=3000&&id<3016){
+          const free=walletPlanting(s,id-3000)
+          if(free){
+            // The free uses are not transferable inventory. Keep the owned count separate.
+            add(key,id,value||free,{badge:'★'+free+(value?' · ×'+value:'')})
+            return
+          }
+        }
         const voucher=key==='Farm'&&id>=5000&&id<=5010&&supportsAnimals(c)
         add(key,id,value,voucher?{name:(row?.name||'Animal')+' voucher'}:{})
       })
@@ -58,7 +67,7 @@ function bag(host,ctx){
     }})
   }
   if(s.beer?.units)add('Farm',6100,s.beer.units,{name:'Wheat Beer',custom:true,render:view=>{
-    const update=renderDrink(view,{rows,beer:s.beer,paused:s.trade,vitals:s.vitals,
+    const update=renderDrink(view,{rows,heldItem:ctx.heldItem,beer:s.beer,paused:s.trade,vitals:s.vitals,
       drink:async()=>ctx.send(await beerPlan(ctx,s.beer,'drinkBeer')),
       sell:()=>open('market',{sellBeer:true})})
     ctx.onClock?.(()=>{if(view.isConnected)update(s.vitals)})
@@ -138,26 +147,26 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
       ['GenesisCharacters','Open your packs','Draw once each for a character, house and farm. Open the packs when they arrive. A character lets you manage all equipped farms. Assign one house per farm in Wardrobe to enter. To trade for a missing card, use the BlockShire menu on the pack screen.'],
       ['map','Walk to the Market','Click or tap to walk. Use WASD or arrow keys to move, Shift to run and E to interact. Follow the path south or choose Market on the map.'],
       [7002,'Claim your starter tools','Talk to the Workshop owner for a watering can, bucket, hoe, hammer and sickle. Claim each once for free. Network fees apply. Replace broken or traded tools with SEED or trade with another player.'],
-      [3000,'Start your farm','Select an open plot. Starter planting covers wheat on the plains, sugarcane on the coast or potatoes in the highlands. The first qualifying sowing chooses one crop and farm. Sell produce at the market for SEED. Check the Crops guide for watering and harvesting.']
+      [3000,'Start your farm','Select seeds in the hotbar, then visit an empty plot. Starter planting covers wheat on the plains, sugarcane on the coast or potatoes in the highlands. The first qualifying sowing chooses one crop and farm. Sell produce at the market for SEED. Check the Crops guide for watering and harvesting.']
     ]],
     ['Crops',[
-      [7002,'Select an item','Tap a slot, use 1–9 or scroll on the farm. Select the same slot again for empty hands. In Bag, open a tool or seed to choose its slot. A star marks free plantings.'],
-      [3000,'Choose a seed','Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
-      [7002,'Visit the well','Fill the watering can at your farm well. You can top it up before it is empty. Select the can in your hotbar, then tap the crop or walk up and press E. The first manual watering can boost growth.'],
-      [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Fertilizer in your bag speeds up growth without changing care intervals.'],
+      [7002,'Select an item','Tap a slot, use 1–9 or scroll on the farm. Select the same slot again for empty hands. Open an item in Bag to choose its slot and hold it. A star marks free plantings.'],
+      [3000,'Choose a seed','Select the seed you want to plant, including free seeds. Check the local growing time and water demand on the empty plot. Each watering uses one, two or three units, depending on the crop.'],
+      [7002,'Visit the well','Select the watering can, fill it at the farm well, then tap the crop or walk up and press E. The first manual watering can boost growth.'],
+      [7000,'Watch the soil','Follow each plot’s watering schedule. Dry soil can cost you yield or kill the plant. Watering or rain resets the timer. Select fertilizer to speed up growth without changing care intervals.'],
       [7006,'Harvest or clear','Select a sickle in the hotbar to harvest a ripe crop or clear a dead one. Both use durability. A dead crop gives no produce and blocks the plot until cleared.'+
         (lifecycle?' Harvest before the lifespan limit set at planting. Even a ripe, well-watered crop can expire.':'')],
-      [7004,'Open more land','You start with one plot. Select the next locked plot to check its SEED and hoe cost. Expand in order up to nine plots.']
+      [7004,'Open more land','You start with one plot. Hold a hoe and visit the next locked plot to expand. Expand in order up to nine plots.']
     ]],
     ['Ranch',[
-      [7005,'Open a pen','You start without pens. Spend SEED and hammer durability at each gate. You can open three pens, each with three spots for one breed.'],
-      [5000,'Move animals in',lifecycle?'Buy an adoption voucher at the ranch and redeem it in an empty spot. Its lifespan starts on adoption. Withdrawal and sale stop unfinished production. Completed produce goes to the current owner.':
+      [7005,'Open a pen','You start without pens. Select a hammer, then visit the next gate to spend SEED and hammer durability. You can open three pens, each with three spots for one breed.'],
+      [5000,'Move animals in',lifecycle?'Buy an adoption voucher at the ranch, select it in the hotbar and redeem it in an empty spot. Its lifespan starts on adoption. Withdrawal and sale stop unfinished production. Completed produce goes to the current owner.':
         'Buy an animal at the ranch and move it from your bag into an empty spot.'],
-      [7003,'Fill the trough','Fill a bucket at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
-      [7001,'Feed on time','Hunger reduces yield before production stops. Check the deadlines in your pen. Rain fills water only. '+
+      [7003,'Fill the trough','Select a bucket, fill it at your farm well and bring it to the pen. The minimum water level for feeding covers a full pen, even with just one animal.'],
+      [7001,'Feed on time','Select the required crop for a normal meal or Feed for a boosted meal. Check the deadlines in your pen. Rain fills water only. '+
         (lifecycle?'Animals cannot eat or drink in the bag. Move them back to a pen in time to feed them. Care never extends their maximum lifespan.':
         'Feed by hand before starvation or return idle animals to your bag.')],
-      [4000,'Automatic feeder','Unlock with SEED and stock one feeder for all three spots. The animal due first eats first. If there is too little food for a tie, priority rotates. Collect by hand and feed with water to start a new cycle.'],
+      [4000,'Automatic feeder','Unlock with SEED and select the required crop to stock one feeder for all three spots. The animal due first eats first. If there is too little food for a tie, priority rotates. Collect by hand and feed with water to start a new cycle.'],
       [6000,'Collect and care','Collect produce as it becomes ready. '+(lifecycle?
         'A dead animal is still an NFT. Return it to your bag, sell it or pay to dispose of it. ':'Clear a dead animal to free its spot. ')+
         'Check the fee for each breed and keep SEED in reserve.']
@@ -165,7 +174,7 @@ function help(host,{open,state:s,rows=[],practice=false,c}){
     ['Town & sky',[
       ['map','Travel and check your gear','Select a landmark on Map to travel. Press B for your bag. Select a tool to see its condition and water level. Open Collection to inspect any card.'],
       [6000,'Trade produce','Sell crops at the produce stall or animal products at the Tavern. Each item has its own pool. Review the current total, tax and price impact. A quote expires after two minutes.'],
-      [6100,'Brew Wheat Beer','Visit the Blue Lantern with wheat in your bag. Brew a batch, then drink from your bag or list it on the player market. Drinking never replaces a meal bonus. The cooldown uses real time.'],
+      [6100,'Brew Wheat Beer','Visit the Blue Lantern with wheat in your bag. Brew a batch, then select it in the hotbar to drink from your bag, or list it on the player market. Drinking never replaces a meal bonus. The cooldown uses real time.'],
       [4000,'Take requests','Visit the Tavern, Workshop and produce stall for daily requests. Press T to check up to five active tasks. Read release notices in your house mailbox. Enter the Genesis draw at the Wishing Pool. Harvest or craft after accepting. Watering days need not be consecutive.'],
       ['Farms','Watch the forecast','Select the clock in the top left for today and six more days. A game day lasts 900 ticks. Each season lasts 90 days. The forecast shows effects on yield and survival.'],
       [7002,'Let the rain help','Rain and thunderstorms water growing crops and keep troughs full without tool wear. Rain does not speed growth. For an active watering task, use Record rain in Tasks while a crop is growing.']

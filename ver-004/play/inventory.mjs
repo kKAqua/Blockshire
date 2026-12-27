@@ -1,4 +1,4 @@
-import {panelTabs} from './panel-tabs.mjs?v=ac067a74c5d0b27e'
+import {panelTabs} from './panel-tabs.mjs?v=47bf2dd65bcb9dc3'
 
 const categories=[['all','All'],['seeds','Seeds'],['goods','Goods'],['tools','Tools'],['animals','Animals']]
 const category=(collection,id)=>collection==='Wildlife'?'animals':
@@ -116,7 +116,7 @@ export function inspectStock(view,item,{open,state,travel}){
   const {group,id}=item
   const go=(label,action)=>{make(view,'button','',label).onclick=action}
   if(!state.playing)return
-  if(group==='seeds')go('Choose a plot',()=>open('journal',{journalTab:'fields'}))
+  if(group==='seeds')make(view,'small','muted','Select a hotbar slot, then visit an empty plot.')
   else if(group==='animals')go('Go to ranch',()=>travel('ranch'))
   else if(id===7000)make(view,'small','muted','Hold fertilizer in the hotbar, then select a growing crop.')
   else if(id===7001)go('Go to ranch',()=>travel('ranch'))

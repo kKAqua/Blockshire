@@ -1,8 +1,8 @@
 // OUTFIT-05 · Grand Robe. One wearable, including the pointed hood.
 // All openings remain transparent to the user's face, eyes, hair and hands.
-import {frontHands} from './body.mjs?v=ac067a74c5d0b27e'
-import {steps} from './side.mjs?v=ac067a74c5d0b27e'
-import {malePalette} from './male.mjs?v=ac067a74c5d0b27e'
+import {frontHands} from './body.mjs?v=47bf2dd65bcb9dc3'
+import {steps} from './side.mjs?v=47bf2dd65bcb9dc3'
+import {malePalette} from './male.mjs?v=47bf2dd65bcb9dc3'
 const ink=malePalette.K
 const dusk={
  K:ink,D:'#291939',S:'#3b2359',M:'#523178',H:'#7547a0',
