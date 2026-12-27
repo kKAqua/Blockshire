@@ -1,4 +1,4 @@
-import {mountHotbar,walletStock} from './hotbar.mjs?v=slots-13d5d2e5f298'
+import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
 import {readPlot} from './rc7-field-refresh.mjs?v=61cc6b2997d5'
@@ -10,7 +10,7 @@ import {renderWardrobe} from './wardrobe.mjs?v=tabs-v4-closet'
 import {applyLook,withGenesisCards} from './chain-wardrobe-art.mjs?v=chain-verified-1'
 import {starterDelivered,starterKit,sameKit,redrawKit,verifyRedraw,repeatTrio} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {wardrobePlan} from './wardrobe-wallet.mjs?v=3dbdbf28b02f0a67'
-import {statusHud,liveStatus} from './vitality-ui.mjs?v=tabs-5eed6bd719'
+import {statusHud,liveStatus} from './vitality-ui.mjs?v=held-090fa394638e'
 import {readVitals} from './vitality.mjs?v=3dbdbf28b02f0a67'
 import * as talents from '../ops/talents.mjs?v=3dbdbf28b02f0a67'
 import {formatEther,Interface} from '../ops/ethers.min.js'
@@ -19,18 +19,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=slots-13d5d2e5f298'
+import {createArrival} from './chain-arrival.mjs?v=held-090fa394638e'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
-import {activity,renderJournal} from './journal.mjs?v=tabs-5eed6bd719'
+import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
 import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=55bf273b7be2'
 import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
-import {scoutChanged} from './ranch.mjs?v=tabs-5eed6bd719'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=slots-13d5d2e5f298'
+import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=held-090fa394638e'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -206,7 +206,7 @@ function open(section,detail={}){
     if(!current?.state.playing)return close()
     dialog={section,detail}
     const s=current.state
-    return renderJournal(host,{detail,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
+    return renderJournal(host,{detail,heldItem:hotbar?.heldItem,plots:s.journey.garden.plots,pens:s.ranch.pens,site:sceneKind,
       rain:[1,2].includes((s.live||s).weather),rows:design.rows,open,travel,refresh:()=>refresh()})
   }
   const page=dialog={section,detail}
@@ -830,7 +830,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=slots-13d5d2e5f298')
+    const {startPractice}=await import('./training.mjs?v=held-090fa394638e')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
