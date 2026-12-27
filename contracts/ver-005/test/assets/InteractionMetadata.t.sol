@@ -107,7 +107,8 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
             (Homestead.Bed memory row,) = home.inspect(ALICE, 0);
             _number(json, "Plot 1 Crop ID", 4000 + uint256(row.crop));
             _number(json, "Plot 1 Planted (tick)", row.plantedAt);
-            // Water status is a game read. A changing revision still invalidates the farm.
+            _number(json, "Plot 1 Hydrated (tick)", row.hydratedAt);
+            _number(json, "Plot 1 Watered", revision >= 2 ? 1 : 0);
             require(row.watered == (revision >= 2));
             _number(json, "Plot 1 Fertilized", revision >= 3 ? 1 : 0);
             _number(json, "Plot 1 Harvests Left", row.harvestsLeft);
@@ -172,6 +173,30 @@ contract FarmInteractionMetadataTest is FarmScenario, InteractionChecks {
         vm.expectRevert();
         game.publishMetadata(target, 7006);
         vm.stopPrank();
+    }
+
+    function testFarmDirectoryKeepsWateringAtTheSameAddress() public {
+        vm.roll(home.epochBlock() + 2 * home.BLOCKS_PER_DAY());
+        uint256 id = home.farmKey(ALICE);
+        address farm = address(home.farms());
+        string memory base = "https://meta.example.org/ver-005/nft/Farms/metadata/";
+        game.setMetadataBaseURI(farm, base);
+        string memory path = string.concat(base, Strings.toString(id), ".json");
+        _sow(ALICE, 0, 0);
+        require(_equal(home.farms().tokenURI(id), path));
+        string memory beforeCare = _decode(game.metadataURI(farm,id));
+        _number(beforeCare, "Plot 1 Watered", 0);
+        vm.startPrank(ALICE);
+        logsVm.recordLogs();
+        home.water(0);
+        _updated(farm, id);
+        vm.stopPrank();
+        (Homestead.Bed memory bed,) = home.inspect(ALICE,0);
+        string memory afterCare = _decode(game.metadataURI(farm,id));
+        _number(afterCare, "Plot 1 Watered", 1);
+        _number(afterCare, "Plot 1 Hydrated (tick)", bed.hydratedAt);
+        require(_equal(home.farms().tokenURI(id), path));
+        require(_equal(_image(beforeCare),_image(afterCare)));
     }
 
     function testSowWaterFertilizeAndHarvestRefreshJustThisFarm() public {
