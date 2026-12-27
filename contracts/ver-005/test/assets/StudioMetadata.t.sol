@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Bestiary} from "../../src/Bestiary.sol";
 import {FarmScenario} from "../FarmScenario.sol";
 import {Genesis} from "../../src/Genesis.sol";
 import {Traits} from "../../src/Traits.sol";
@@ -158,6 +159,22 @@ contract StudioMetadataTest is FarmScenario {
             ',"external_url":"ipfs://plots/4294967296.json"');
         _same(StudioArt.referenceLink("ipfs://items/", Traits.Category.WateringCan, 7002),
             ',"external_url":"ipfs://items/0000000000000000000000000000000000000000000000000000000000001b5a.json"');
+    }
+
+    function testAllPetDesignDefaultsAndFoodMatchTheOriginalTables() public view {
+        uint16[5] memory steps = [uint16(1), 5, 15, 35, 70];
+        uint16[5] memory phases = [uint16(4095), 4095, 63, 15, 3];
+        uint16[5] memory weights = [uint16(54), 25, 12, 6, 3];
+        uint8[15] memory crops = [uint8(0), 1, 6, 15, 15, 7, 8, 9, 10, 10, 2, 12, 13, 14, 14];
+        uint8[5] memory portions = [uint8(5), 10, 15, 20, 25];
+        for (uint8 i; i < 15; ++i) {
+            uint8 tier = i % 5;
+            Bestiary.Spawn memory rule = game.engine().defaultSpawn(i + 1);
+            require(rule.harvests == steps[tier] * (10 - uint16(i / 5) * 2));
+            require(rule.kinds == tier + 1 && rule.phases == phases[tier] && rule.weight == weights[tier]);
+            Bestiary.Recipe memory food = home.plan().recipe(i + 1);
+            require(food.crop == crops[i] && food.units == portions[tier]);
+        }
     }
 
     function testShopCollections() public {
