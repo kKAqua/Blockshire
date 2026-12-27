@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readJSON,resolveURI,exportPath,validateDraft,filterRows,draftKey} from './token-metadata.mjs'
+import {displayName,collectMetadata,readJSON,resolveURI,exportPath,validateDraft,filterRows,draftKey} from './token-metadata.mjs'
 
 const house = {collection:'Houses',standard:'ERC-721',name:'Cabin',design:'0',id:'0'}
 const higher = {...house,id:String(1n<<200n)}
@@ -43,4 +43,27 @@ test('draft edits do not mix identities or accept active URLs',()=>{
     assert.throws(()=>validateDraft(JSON.stringify({...doc,image}),house))
   assert.throws(()=>validateDraft(JSON.stringify({...doc,attributes:{}}),house))
   assert.equal(validateDraft(JSON.stringify({...doc,image:'ipfs://abc/0.png'}),house).image,'ipfs://abc/0.png')
+})
+
+test('a contract name containing the selected identifier displays it once',()=>{
+  assert.equal(displayName(house,{name:'BlockShire House #0'}),'BlockShire House')
+  assert.equal(displayName(higher,{name:'Tower #0'}),'Tower #0')
+  assert.equal(displayName(house,{name:'Cabin'}),'Cabin')
+})
+test('batch preserves original JSON, IDs and unresolved URIs without substituting templates',async()=>{
+  const signal = new AbortController().signal
+  const uri = 'data:application/json,'+encodeURIComponent(raw)
+  const read = async row=>({uri:row===farm?'ipfs://abc/0.json':uri,base:'',imageOverride:''})
+  const collected=await collectMetadata({...session,read,block:123},[house,farm],signal)
+  assert.equal(collected.block,123)
+  assert.equal(collected.failed,1)
+  const [one,two] = collected.entries
+  assert.equal(one.rawJSON,raw)
+  assert.equal(one.token_id,'0')
+  assert.equal(one.image,doc.image)
+  assert.equal(one.jsonURL,null)
+  assert.equal(two.jsonURL,'ipfs://abc/0.json')
+  assert.equal(two.rawJSON,undefined)
+  assert.ok(two.error)
+  await assert.rejects(collectMetadata({...session,read},[house],AbortSignal.abort()))
 })

@@ -89,7 +89,7 @@ test('pinned catalog, chain and bytecode are mandatory', async t => {
 
 test('single-block reads use real 721 IDs and every approved 1155 type, with no wallet', async t => {
   const state = mocks(t)
-  const {tag, block, rows, read} = await openPublic()
+  const {tag, block, rows, read, readMany} = await openPublic()
   assert.equal(tag, 'ver-004-rc7')
   assert.equal(block, Number(height))
   assert.equal(rows.filter(r => r.standard === 'ERC-1155').length,142)
@@ -104,6 +104,9 @@ test('single-block reads use real 721 IDs and every approved 1155 type, with no 
   assert.equal(rows.find(r => r.collection === 'Livestock').design,'3')
   const type = await read({collection:'Furniture', id:'1001'})
   assert.equal(type.uri,'ipfs://directory/{id}.json')
+  const mixed = await readMany([houses[1],type,houses[0]])
+  assert.deepEqual(mixed.map(x=>x.id),[String(high),'1001','0'])
+  assert.deepEqual(mixed.map(x=>x.imageOverride),['',null,''])
   assert.equal(type.base,null)
   assert.equal(type.imageOverride,null)
   assert.equal(type.art,catalog.artRoot + 'images/Furniture/1001.png')
