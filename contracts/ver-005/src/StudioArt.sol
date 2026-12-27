@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {Bytes} from "@openzeppelin/contracts/utils/Bytes.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Traits} from "./Traits.sol";
 
 /// @dev Studio artwork is keyed by design, never by a wallet, season or serial.
 library StudioArt {
+    // Pipe-delimited ASCII labels keep one copy of each table in bytecode.
+    // Offset pairs include the trailing separator. check.mjs verifies every boundary.
+    function label(string memory table, bytes memory offsets, uint256 index) internal pure returns (string memory) {
+        return string(Bytes.slice(bytes(table), uint8(offsets[index]), uint8(offsets[index + 1]) - 1));
+    }
+
     function cover(string memory folder, uint256 design) internal pure returns (string memory) {
         return string.concat("https://kkaqua.github.io/Blockshire/ver-004/nft/images/",
             folder, "/", Strings.toString(design), ".png");
@@ -29,9 +36,11 @@ library StudioArt {
         if (group <= Traits.Category.Pet) {
             file = Strings.toString(id);
         } else {
-            bytes memory hexId = bytes(Strings.toHexString(id, 32));
             bytes memory digits = new bytes(64);
-            for (uint256 i; i < 64; ++i) digits[i] = hexId[i + 2];
+            for (uint256 i = 64; i != 0;) {
+                digits[--i] = bytes16("0123456789abcdef")[id & 15];
+                id >>= 4;
+            }
             file = string(digits);
         }
         return string.concat(',"external_url":"', base, file, '.json"');

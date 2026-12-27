@@ -7,6 +7,7 @@ import {Inventory, Seed, SeedFactory} from "./GenesisAssets.sol";
 import {Bestiary} from "./Bestiary.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {FarmRules} from "./FarmRules.sol";
+import {StudioArt} from "./StudioArt.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {AttributeRegistry} from "./AttributeRegistry.sol";
 import {Traits, IGameEngine} from "./Traits.sol";
@@ -78,47 +79,27 @@ contract GameEngine is IGameEngine {
         return string.concat(',{"trait_type":"', key, '","value":', value.toString(), "}");
     }
 
+    function _effectLabel(uint256 id) private pure returns (string memory) {
+        return StudioArt.label(
+            "None|Growth|First watering|Fertilizing|Coastal growth|Taming|Pet amplifier|Fertilizer credit|Feed credit|Tropical growth|Lucky harvest|Encounter|Night growth|Flower growth|Wear reduction|Cold growth|Plains growth|Highlands growth|",
+            hex"00050c1b27363d4b5d697987919eacbbc7d5e6", id);
+    }
+
     function _effectAttributes(Traits.Data calldata t) private pure returns (string memory attrs) {
-        string[18] memory effects = [
-            "None",
-            "Growth",
-            "First watering",
-            "Fertilizing",
-            "Coastal growth",
-            "Taming",
-            "Pet amplifier",
-            "Fertilizer credit",
-            "Feed credit",
-            "Tropical growth",
-            "Lucky harvest",
-            "Encounter",
-            "Night growth",
-            "Flower growth",
-            "Wear reduction",
-            "Cold growth", "Plains growth", "Highlands growth"
-        ];
         if (t.effect != Traits.Effect.None) {
-            attrs = string.concat(",", _attribute("Effect", effects[uint8(t.effect)]), _number("Bonus (bps)", t.bonusBps));
+            attrs = string.concat(",", _attribute("Effect", _effectLabel(uint8(t.effect))), _number("Bonus (bps)", t.bonusBps));
         }
-        Traits.Bonuses memory b = t.bonuses;
-        uint16[13] memory modifiers = [
-            b.growth,
-            b.firstWater,
-            b.fertilize,
-            b.coastGrowth,
-            b.taming,
-            b.petAmplifier,
-            t.special[0],
-            t.special[1],
-            t.special[2],
-            t.special[3],
-            t.special[4],
-            t.special[5],
-            t.special[6]
-        ];
-        for (uint256 i; i < modifiers.length; ++i) {
-            if (modifiers[i] != 0) {
-                attrs = string.concat(attrs, _number(string.concat(effects[i < 6 ? i + 1 : i + 3], " (bps)"), modifiers[i]));
+        // The two fixed arrays are consecutive groups in the Effect enum,
+        // separated by the two inventory credits. Avoid copying the full trait record.
+        Traits.Bonuses calldata b = t.bonuses;
+        uint16[6] memory base = [b.growth, b.firstWater, b.fertilize, b.coastGrowth, b.taming, b.petAmplifier];
+        unchecked {
+            for (uint256 i; i < 13; ++i) {
+                uint256 value = i < 6 ? base[i] : t.special[i - 6];
+                if (value != 0) {
+                    string memory label = _effectLabel(i < 6 ? i + 1 : i + 3);
+                    attrs = string.concat(attrs, _number(string.concat(label, " (bps)"), value));
+                }
             }
         }
     }
@@ -154,8 +135,8 @@ contract GameEngine is IGameEngine {
             attrs = string.concat(attrs, IPetBoost(_home().wildlife().habitat()).tokenAttributes(id));
         }
         if (t.climate != 0) {
-            string[4] memory climates = ["None", "Plains", "Coast", "Highlands"];
-            attrs = string.concat(attrs, ",", _attribute("Climate", climates[t.climate]));
+            string memory climate = StudioArt.label("None|Plains|Coast|Highlands|", hex"00050c121c", t.climate);
+            attrs = string.concat(attrs, ",", _attribute("Climate", climate));
         }
         FarmSupport support = _support();
         if (t.category == Traits.Category.Farm || t.category == Traits.Category.House || t.category == Traits.Category.Seed) {

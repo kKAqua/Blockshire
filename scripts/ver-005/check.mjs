@@ -10,6 +10,18 @@ const root=stage()
 const contracts=join(root,'contracts/ver-005')
 const run=(cmd,args,cwd=root)=>execFileSync(cmd,args,{cwd,stdio:'inherit'})
 try{
+  // Only ASCII literals are used for these fixed label tables. Validate
+  // every offset before compiling, including the final exclusive boundary.
+  for (const file of ['EstateFactory', 'GameEngine', 'PetMetadata']) {
+    const code=readFileSync(join(contracts,'src',file+'.sol'),'utf8')
+    const tables=Array.from(code.matchAll(/StudioArt\.label\(\s*"([^"]+)",\s*hex"([0-9a-f]+)"/g))
+    assert.equal(tables.length,file==='PetMetadata'?1:2,file+' label tables')
+    for (const [,labels,offsets] of tables) {
+      const starts=[0,...Array.from(labels.matchAll(/\|/g),m=>m.index+1)]
+      assert.equal(starts.at(-1),Buffer.byteLength(labels))
+      assert.deepEqual([...Buffer.from(offsets,'hex')],starts,file+' label offsets')
+    }
+  }
   const source=readFileSync(join(contracts,'src/Vitality.sol'),'utf8')
   const bytes=source.split('bytes memory initial =')[1].split(';')[0]
   const packed=Array.from(bytes.matchAll(/hex"([a-f0-9]+)"/g),m=>m[1]).join('')

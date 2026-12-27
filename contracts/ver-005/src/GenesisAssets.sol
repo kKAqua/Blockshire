@@ -139,17 +139,7 @@ interface IOutfits {
     function transition(address from, address to, uint256 id) external;
 }
 
-interface IEquippedWorld {
-    function equipped(address player) external view returns (bool, uint256, uint256, uint256, bool, bool);
-    function farmRoster() external view returns (IPropertyRoster);
-}
-
-interface IPropertyRoster {
-    function list(address player) external view returns (uint256[] memory);
-    function houseOf(address player, uint256 key) external view returns (uint256);
-}
-
-contract GenesisCharacters is ReadableNFT, ERC721, GenesisIssued, Outflow {
+contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableNFT {
     struct Identity {
         uint32 generation;
         uint8 race;
@@ -174,16 +164,6 @@ contract GenesisCharacters is ReadableNFT, ERC721, GenesisIssued, Outflow {
         emit BatchMetadataUpdate(0, type(uint256).max);
     }
 
-    function extraTraits(uint256 id) external view returns (string memory) {
-        (bool active, uint256 selected,,,,) = IEquippedWorld(issuer).equipped(ownerOf(id));
-        return _equippedTrait(active && selected == id);
-    }
-
-    // Changing the active character alone does not consume the first-equip right.
-    function equipmentChanged(uint256 id) external onlyIssuer {
-        emit MetadataUpdate(id);
-    }
-
     function supportsInterface(bytes4 key) public view override(ERC721, IERC165) returns (bool) {
         return key == ERC4906_INTERFACE_ID || super.supportsInterface(key);
     }
@@ -206,9 +186,9 @@ contract GenesisCharacters is ReadableNFT, ERC721, GenesisIssued, Outflow {
         emit MetadataUpdate(id);
     }
 
+    // The equipment checkpoint already signals the token being equipped.
     function invalidateListing(address player, uint256 id) external onlyIssuer {
         ++outflow[player][id];
-        emit MetadataUpdate(id);
     }
 
     function mint(address player, uint256 tokenId) external onlyIssuer {
@@ -259,7 +239,7 @@ contract GenesisCharacters is ReadableNFT, ERC721, GenesisIssued, Outflow {
 /// design. The high word is the zero-based serial within that design.
 /// Collection enumeration is append-only, so a paged wish never skips a
 /// property when an owner sends another property to the treasury.
-contract PropertyCollection is ReadableNFT, ERC721Enumerable, GenesisIssued, Outflow {
+contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, ReadableNFT {
     // Constructor-only flag shares a slot with the one-shot furnishing link.
     bool public isFarm;
     address public furniture;
@@ -269,29 +249,6 @@ contract PropertyCollection is ReadableNFT, ERC721Enumerable, GenesisIssued, Out
             || collection.code.length == 0) revert InvalidIdentity();
         furniture = collection;
         emit BatchMetadataUpdate(0, type(uint256).max);
-    }
-
-    function assignmentChanged(uint256 id) external {
-        if (msg.sender != address(IEquippedWorld(issuer).farmRoster())) revert InvalidIdentity();
-        emit MetadataUpdate(id);
-    }
-
-    /// Use the full roster (at most eight farms), never the temporarily focused
-    /// design in equipped(). Both farm 0 and house 0 are real tokens.
-    function extraTraits(uint256 id) external view returns (string memory) {
-        address owner = ownerOf(id);
-        IPropertyRoster roster = IEquippedWorld(issuer).farmRoster();
-        uint256[] memory keys = roster.list(owner);
-        for (uint256 i; i < keys.length; ++i) {
-            if (isFarm && keys[i] != id) continue;
-            uint256 house = roster.houseOf(owner, keys[i]);
-            if (!isFarm && house != id) continue;
-            if (house == type(uint256).max) return _equippedTrait(true);
-            return string.concat(_equippedTrait(true), ',{"trait_type":"',
-                isFarm ? "Assigned House" : "Assigned Farm", '","value":',
-                Strings.toString(isFarm ? house : keys[i]), '}');
-        }
-        return _equippedTrait(false);
     }
 
     function supportsInterface(bytes4 key) public view override(ERC721Enumerable, IERC165) returns (bool) {

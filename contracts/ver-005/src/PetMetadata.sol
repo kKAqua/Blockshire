@@ -5,6 +5,7 @@ import {Traits} from "./Traits.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {TalentBook} from "./TalentBook.sol";
 import {Bestiary} from "./Bestiary.sol";
+import {StudioArt} from "./StudioArt.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
 interface ICompanion {
@@ -92,8 +93,9 @@ abstract contract PetMetadata {
     function _species(address habitat, uint8 species) internal view returns (string memory) {
         Bestiary.Spawn memory r = IPetData(habitat).spawnRule(species);
         (Bestiary.Recipe memory food, uint16 window, uint16 chance,) = IPetData(habitat).petRule(species);
-        string[15] memory speciesNames = ["Sprout Slime", "Clover Bunny", "Honey Bear", "Emerald Stag", "Gaia Dragon", "Coconut Crab", "Mango Parrot", "Bubble Turtle", "Coral Phoenix", "Leviathan Cub", "Snow Puff", "Frost Fox", "Aurora Owl", "Crystal Wolf", "Glacial Dragon"];
-        string memory json = string.concat(",", _attribute("Species", speciesNames[species-1]),
+        string memory json = string.concat(",", _attribute("Species", StudioArt.label(
+            "Sprout Slime|Clover Bunny|Honey Bear|Emerald Stag|Gaia Dragon|Coconut Crab|Mango Parrot|Bubble Turtle|Coral Phoenix|Leviathan Cub|Snow Puff|Frost Fox|Aurora Owl|Crystal Wolf|Glacial Dragon|",
+            hex"000d1a25323e4b586674828c96a1aebd", species-1)),
             _trait("Scout enabled", r.enabled ? 1 : 0), _trait("Region", (species - 1) / 5 + 1),
             _trait("Harvests required", r.harvests), _trait("Live crop types", r.kinds),
             _trait("Hours mask from 06:00", r.phases), _trait("After rain extra mask", r.clearPhases));

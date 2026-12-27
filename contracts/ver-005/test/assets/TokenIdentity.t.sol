@@ -124,6 +124,39 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         require(_equal(farmA, _decode(home.farms().tokenURI(0))));
     }
 
+    function testSameWalletSameDesignSowOnSecondFarmThenChangeFocus() public {
+        _openFarmFor(ALICE);
+        _openFarmFor(BOB);
+        uint256 second = 1 << 32;
+        home.farmRoster().setLimits(3, 2);
+        vm.startPrank(BOB);
+        home.farms().transferFrom(BOB, ALICE, second);
+        home.houses().transferFrom(BOB, ALICE, second);
+        vm.stopPrank();
+        address farms = address(home.farms());
+        game.setBaseURI(farms, "https://example.org/farms/");
+        vm.startPrank(ALICE);
+        home.farmRoster().addWithHouse(second, second);
+        string memory first = home.farms().tokenURI(0);
+        home.farmRoster().select(second);
+        seed.approve(address(home), type(uint256).max);
+        home.buy(3000, 1);
+        logsVm.recordLogs();
+        home.plant(0, 0);
+        _updated(farms, second);
+        string memory planted = home.farms().tokenURI(second);
+        home.farmRoster().select(0);
+        vm.stopPrank();
+        require(_equal(first, home.farms().tokenURI(0)), "first farm mutated");
+        require(_equal(planted, home.farms().tokenURI(second)), "focus changed JSON");
+        string memory json = _checkId(farms, second, "https://example.org/farms/");
+        _number(json, "Plot 1 Crop ID", 4000);
+        _number(json, "Occupied Plots", 1);
+        _number(json, "Assigned House", second);
+        _number(_decode(first), "Occupied Plots", 0);
+        _number(_decode(first), "Assigned House", 0);
+    }
+
     function testSamePetSpeciesSeparateIdentityAndAssignment() public {
         _openFarmFor(ALICE);
         reg.setGeneration(PET, 2);

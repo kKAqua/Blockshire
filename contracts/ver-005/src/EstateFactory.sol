@@ -6,6 +6,7 @@ import {Cropland} from "./Cropland.sol";
 import {VaultFactory} from "./VaultFactory.sol";
 import {Homestead} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 
@@ -40,8 +41,9 @@ contract EstateFactory {
     }
 
     function _original(uint256 id) private pure returns (string memory) {
-        string[13] memory names = ["Aqua", "Elowen", "Kael", "Luna", "Orion", "Nyx", "Flint", "Marina", "Fenrir", "Flora", "Zero", "Yuki", "Void"];
-        return names[id];
+        return StudioArt.label(
+            "Aqua|Elowen|Kael|Luna|Orion|Nyx|Flint|Marina|Fenrir|Flora|Zero|Yuki|Void|",
+            hex"00050c11161c20262d343a3f4449", id);
     }
 
     function inlineJSON(Homestead home, uint256 id, string calldata category, string memory art,
@@ -56,7 +58,12 @@ contract EstateFactory {
             // Decimal strings preserve uint256 IDs in clients that use double-precision JSON numbers.
             link = string.concat(',"token_id":"', number, '"', link);
             attrs = string.concat(attrs, ',{"trait_type":"Token ID","value":"', number, '"}');
-            if (group != Traits.Category.Pet) attrs = string.concat(attrs, IAppearance(collection).extraTraits(id));
+            if (group != Traits.Category.Pet) {
+                (bool equipped, uint256 pair) = home.farmRoster().assignment(IERC721(collection).ownerOf(id), uint8(group), id);
+                attrs = string.concat(attrs, ',{"trait_type":"Equipped","value":"', equipped ? "Yes" : "No", '"}');
+                if (pair != type(uint256).max) attrs = string.concat(attrs,
+                    _number(group == Traits.Category.House ? "Assigned Farm" : "Assigned House", pair));
+            }
         }
         string memory name = id == 6100 && group == Traits.Category.Product
             ? "Wheat Beer" : string.concat("BlockShire ", category, " #", number);
@@ -121,25 +128,9 @@ contract EstateFactory {
         view
         returns (string memory name, string memory resources)
     {
-        string[16] memory names = [
-            "Character",
-            "House",
-            "Farm",
-            "Pet",
-            "Seed",
-            "Crop",
-            "Livestock",
-            "Product",
-            "Fertilizer",
-            "Item",
-            "Feed",
-            "Watering can",
-            "Bucket",
-            "Hoe",
-            "Hammer",
-            "Sickle"
-        ];
-        name = names[uint8(category)];
+        name = StudioArt.label(
+            "Character|House|Farm|Pet|Seed|Crop|Livestock|Product|Fertilizer|Item|Feed|Watering can|Bucket|Hoe|Hammer|Sickle|",
+            hex"000a1015191e232d3540454a575e626970", uint8(category));
         if (cap != 0) {
             resources = string.concat(_number("Water capacity", cap), _number("Water per block", rate));
         } else if (cost != 0) {

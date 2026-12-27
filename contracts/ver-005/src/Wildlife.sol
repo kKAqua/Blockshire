@@ -27,7 +27,7 @@ interface ICustody {
     function custody(address wallet) external view returns (bool);
 }
 
-contract Wildlife is Ranch, ReadableNFT, ERC721, Outflow {
+contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
     using SafeERC20 for IERC20;
 
     enum Stage {

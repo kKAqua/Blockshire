@@ -59,12 +59,15 @@ contract AnimalAppraisal {
         bool batch = group <= 3 && id == type(uint256).max &&
             sender == _read(address(home.attributes()), IMetadataRegistry.talents.selector);
         bytes4 selector;
+        // Only the linked roster changes assignments. It supplies full IDs,
+        // even during a transfer, when the seller's selected farm may differ.
+        bool roster = group <= 2 && sender == _read(h, IMetadataHome.farmRoster.selector);
         if (group <= 1) {
-            require(batch);
+            require(batch || roster);
             selector = group == 0 ? IMetadataHome.characters.selector : IMetadataHome.houses.selector;
         } else if (group <= 3) {
             address ranch = _read(h, IAppraisalHome.wildlife.selector);
-            if (!batch && !(group == 2 && sender == _read(h, IMetadataHome.cropland.selector))
+            if (!batch && !roster && !(group == 2 && sender == _read(h, IMetadataHome.cropland.selector))
                 && sender != _read(ranch, IMetadataRanch.habitat.selector)) {
                 require(group == 2 && (sender == _read(h, IAppraisalHome.balanceRules.selector) ||
                     sender == _read(ranch, IMetadataRanch.workshop.selector)));

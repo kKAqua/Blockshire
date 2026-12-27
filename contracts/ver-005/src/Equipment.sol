@@ -103,15 +103,11 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     function _character(address player, uint256 id) private {
         if (characters.ownerOf(id) != player) revert MissingAsset();
         Loadout storage current = equipped[player];
-        farmRoster.checkpointCharacter(player);
-        bool changed = !current.hasCharacter || current.character != id;
-        if (changed && current.hasCharacter) characters.equipmentChanged(current.character);
+        farmRoster.checkpointCharacter(player, id);
         current.hasCharacter = true;
         current.character = id;
         if (ICharacterSource(address(admission)).paidDraw().recordEquip(player, id)) {
             characters.invalidateListing(player, id);
-        } else if (changed) {
-            characters.equipmentChanged(id);
         }
         emit SlotChanged(player, Kind.Character, true, id);
     }
@@ -123,8 +119,7 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
     function _clear(address player, Kind kind) private {
         Loadout storage current = equipped[player];
         if (kind == Kind.Character) {
-            farmRoster.checkpointCharacter(player);
-            if (current.hasCharacter) characters.equipmentChanged(current.character);
+            farmRoster.checkpointCharacter(player, type(uint256).max);
             current.hasCharacter = false;
             delete current.character;
         } else {

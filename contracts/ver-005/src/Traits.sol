@@ -127,10 +127,6 @@ abstract contract ReadableNFT is IERC4906, ReadableAsset {
     // ERC-4906 is event-only, so the standard specifies this ID explicitly.
     bytes4 internal constant ERC4906_INTERFACE_ID = 0x49064906;
 
-    function _equippedTrait(bool active) internal pure returns (string memory) {
-        return string.concat(',{"trait_type":"Equipped","value":"', active ? "Yes" : "No", '"}');
-    }
-
     function metadataChanged(uint256 id) external {
         require(msg.sender == address(reader));
         if (id == type(uint256).max) emit BatchMetadataUpdate(0, id);

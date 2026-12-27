@@ -4,7 +4,9 @@ pragma solidity 0.8.30;
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC4906} from "@openzeppelin/contracts/interfaces/IERC4906.sol";
 import {IERC20Errors, IERC721Errors, IERC1155Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {ERC1155} from "@openzeppelin/contracts/token/ERC1155/ERC1155.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC721Metadata} from "@openzeppelin/contracts/token/ERC721/extensions/IERC721Metadata.sol";
 import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
@@ -24,19 +26,21 @@ contract NonReceiver {}
 contract TokenReceiver is ERC721Holder, ERC1155Holder {}
 
 abstract contract StandardChecks {
-    function _erc721(address token, uint256 id, address owner) internal view {
-        IERC721Metadata nft = IERC721Metadata(token);
+    // Require implicit conversions from each deployed class to the actual
+    // OpenZeppelin implementations. Implementing only the ABI cannot pass.
+    function _erc721(ERC721 token, uint256 id, address owner) internal view {
+        IERC721Metadata nft = token;
         assert(nft.supportsInterface(type(IERC165).interfaceId));
         assert(nft.supportsInterface(type(IERC721).interfaceId));
         assert(nft.supportsInterface(type(IERC721Metadata).interfaceId));
         // ERC-4906 specifies this fixed ID. Its events have no function selectors.
-        assert(IERC4906(token).supportsInterface(0x49064906));
+        assert(IERC4906(address(token)).supportsInterface(0x49064906));
         assert(!nft.supportsInterface(0xffffffff) && !nft.supportsInterface(type(IERC1155).interfaceId));
         assert(nft.ownerOf(id) == owner && bytes(nft.tokenURI(id)).length != 0);
     }
 
-    function _erc1155(address token, uint256 id, address owner) internal view {
-        IERC1155MetadataURI goods = IERC1155MetadataURI(token);
+    function _erc1155(ERC1155 token, uint256 id, address owner) internal view {
+        IERC1155MetadataURI goods = token;
         assert(goods.supportsInterface(type(IERC165).interfaceId));
         assert(goods.supportsInterface(type(IERC1155).interfaceId));
         assert(goods.supportsInterface(type(IERC1155MetadataURI).interfaceId));
@@ -48,8 +52,8 @@ abstract contract StandardChecks {
 contract OpenZeppelinShopTest is WardrobeFixture, StandardChecks {
     function testIssuedClothesAndFurniture() public {
         _starter();
-        _erc1155(address(room), 3, ALICE);
-        _erc1155(address(decor), 1002, ALICE);
+        _erc1155(room, 3, ALICE);
+        _erc1155(decor, 1002, ALICE);
     }
 }
 
@@ -57,11 +61,11 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
     function testIssuedCharacterHouseFarmPetAndInventories() public {
         _open();
         _stock(4000, 1);
-        _erc721(address(home.characters()), 0, ALICE);
-        _erc721(address(home.houses()), 0, ALICE);
-        _erc721(address(home.farms()), 0, ALICE);
-        _erc1155(address(items), 4000, ALICE);
-        _erc1155(address(tools), 7002, ALICE);
+        _erc721(home.characters(), 0, ALICE);
+        _erc721(home.houses(), 0, ALICE);
+        _erc721(home.farms(), 0, ALICE);
+        _erc1155(items, 4000, ALICE);
+        _erc1155(tools, 7002, ALICE);
         reg.setGeneration(PET, 2);
         reg.setDesignCapacity(PET, 2);
         uint64 design = reg.registerPet(2, 1, 820);
@@ -69,7 +73,7 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
         vm.startPrank(ALICE);
         uint256 pet = ctrl.mint(PET, 2, design, 1);
         vm.stopPrank();
-        _erc721(address(wild), pet, ALICE);
+        _erc721(wild, pet, ALICE);
     }
 
     function testIssuedLivestock() public {
@@ -83,7 +87,7 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
         items.safeTransferFrom(ALICE, address(policy), 5000, 1,
             abi.encode(uint8(0), uint8(0), game.maxLifespan(5000)));
         vm.stopPrank();
-        _erc721(address(policy.animalNFT()), policy.serialAt(ALICE, 0, 0), ALICE);
+        _erc721(policy.animalNFT(), policy.serialAt(ALICE, 0, 0), ALICE);
     }
 
     function testERC721ApprovalAndReceiverRollback() public {
@@ -130,7 +134,7 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
 
     function testSeedAllowanceAndConservation() public {
         _earn(ALICE, 3 ether);
-        IERC20 currency = IERC20(address(seed));
+        ERC20 currency = seed;
         uint256 supply = currency.totalSupply();
         vm.startPrank(ALICE);
         assert(currency.approve(BOB, 2 ether));

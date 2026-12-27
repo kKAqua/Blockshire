@@ -5,6 +5,7 @@ import {IMetadataHome} from "./MetadataNotification.sol";
 import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 
 interface IRosterHome {
+    function equipped(address player) external view returns (bool active, uint256 character, uint256, uint256, bool, bool);
     function currency() external view returns (IVitalCurrency);
     function owner() external view returns (address);
     function admission() external view returns (IRosterAdmission);
@@ -29,7 +30,6 @@ interface IRosterDecor {
     function hasBed(uint256 house) external view returns (bool);
 }
 interface IRosterAssets {
-    function assignmentChanged(uint256 id) external;
     function furniture() external view returns (IRosterDecor);
     function ownerOf(uint256 id) external view returns (address);
 }
@@ -83,7 +83,7 @@ contract FarmRoster {
             revert FarmLimit();
         repeat[crop] = Season(harvestLimit, durationBps);
         emit CropCycles(crop, harvestLimit, durationBps);
-        IMetadataHome(address(home)).animalAppraisal().refresh(4, 3000 + uint256(crop));
+        _notify(4, 3000 + uint256(crop));
     }
     function regrowth(uint8 crop) external view returns (uint8 harvestLimit, uint16 durationBps) {
         Season memory terms = repeat[crop];
@@ -151,7 +151,7 @@ contract FarmRoster {
         delete box.start;
         delete houses[player][key];
         emit HouseChanged(player, key, house, false);
-        home.houses().assignmentChanged(house);
+        _notify(1, house);
     }
 
     function list(address player) external view returns (uint256[] memory result) {
@@ -234,9 +234,35 @@ contract FarmRoster {
         if (prior != key) _show(msg.sender, prior, false);
     }
 
-    function checkpointCharacter(address player) external onlyHome {
+    function _notify(uint8 group, uint256 id) private {
+        IMetadataHome(address(home)).animalAppraisal().refresh(group, id);
+    }
+
+    // Notify both sides of a switch. First-use rights still settle in PaidDraw.
+    function checkpointCharacter(address player, uint256 next) external onlyHome {
         _wake(player, NONE);
         _checkpoint(player);
+        (bool active, uint256 current,,,,) = home.equipped(player);
+        if (active && current == next) return;
+        if (active) _notify(0, current);
+        if (next != NONE) _notify(0, next);
+    }
+
+    // Return the full counterpart ID. A focus change never changes ownership
+    // or assignment, and zero is a legitimate ID on both sides.
+    function assignment(address player, uint8 group, uint256 id) external view returns (bool, uint256) {
+        if (group == 0) {
+            (bool active, uint256 current,,,,) = home.equipped(player);
+            return (active && current == id, NONE);
+        }
+        uint64[] storage owned = keys[player];
+        for (uint256 i; i < owned.length; ++i) {
+            uint256 key = owned[i];
+            uint256 house = houseOf(player, key);
+            if (group == 1 && house == id) return (true, key);
+            if (group == 2 && key == id) return (true, house);
+        }
+        return (false, NONE);
     }
 
     function checkpoint(address player) external onlyHome { _checkpoint(player); }
@@ -259,8 +285,8 @@ contract FarmRoster {
             inbox[player][id].start = _batch() + 1;
             houses[player][key] = word;
             emit HouseChanged(player, key, id, true);
-            home.houses().assignmentChanged(id);
-            home.farms().assignmentChanged(key);
+            _notify(1, id);
+            _notify(2, key);
         }
         _show(player, houses[player][prior] == 0 ? key : prior, false);
     }
@@ -270,7 +296,7 @@ contract FarmRoster {
         if (houses[player][key] != 0) {
             _show(player, key, true);
             _detach(player, key);
-            home.farms().assignmentChanged(key);
+            _notify(2, key);
         }
         _restore(player, prior);
     }
@@ -342,7 +368,7 @@ contract FarmRoster {
         owned.push(key);
         if (owned.length == 1) _show(player, key, false);
         emit FarmChanged(player, key, true);
-        home.farms().assignmentChanged(key);
+        _notify(2, key);
     }
 
     function dropFarm(uint256 key) external available {
@@ -369,7 +395,7 @@ contract FarmRoster {
         owned.pop();
         _restore(player, prior);
         emit FarmChanged(player, key, false);
-        home.farms().assignmentChanged(key);
+        _notify(2, key);
     }
 
     /// The old selector replaces one selected farm. New clients explicitly add
