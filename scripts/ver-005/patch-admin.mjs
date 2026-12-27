@@ -32,7 +32,9 @@ export function patchAdmin(root) {
   // Use the connected deployment only. RC7 public addresses stay out of the 005 build.
   edit(admin+'build.mjs',[
     ["  'image-uri.mjs',",
-     "  'image-uri.mjs',\n  'token-metadata.mjs',\n  'token-metadata.css',\n  'token-session.mjs',"],
+     "  'image-uri.mjs',\n  'token-metadata.mjs',\n  'token-metadata.css',\n  'token-session.mjs',\n  'token-challenge.mjs',\n  'token-editor.mjs',\n  'token-endpoints.mjs',\n  'token-publish.mjs',\n  'token-sync.mjs',\n  'token-transport.mjs',"],
+    ["  write(f.split('/').pop(), pinned)",
+     "  let output = pinned\n  if(f==='index.html'||f==='token-endpoints.mjs'){\n    const trusted = key => {\n      const value = process.env[key] || ''\n      if(value && (new URL(value).protocol!=='https:' || new URL(value).origin!==value)) throw Error('Expected HTTPS origin for '+key)\n      return value\n    }\n    const publisher=trusted('BLOCKSHIRE_METADATA_PUBLISHER')\n    const resolver=trusted('BLOCKSHIRE_METADATA_RESOLVER')\n    if(f==='index.html'){\n      const origins=[publisher || 'https://api.github.com',resolver,'https://kkaqua.github.io'].filter(Boolean)\n      output=output.replace(\"connect-src 'self'\",\"connect-src 'self' \"+origins.join(' '))\n    } else output='export const publisher = '+JSON.stringify(publisher)+'\\nexport const resolver = '+JSON.stringify(resolver)+'\\n'\n  }\n  write(f.split('/').pop(), output)"],
   ])
   edit(admin+'app.mjs',[
     ["import { imageChange, imageIds }",
@@ -56,11 +58,11 @@ export function patchAdmin(root) {
     ["'</div></section></div>'\n  )\n}\nfunction imageUri(r,selected)",
      "'</div></section></div></details>'\n  )\n}\nfunction imageUri(r,selected)"],
     ["  const impact = s.uris[r.collection]\n    ? '当前系列优先使用外部 BaseURI。仅在恢复合约内置 JSON 后才会显示此图片。'\n    : '仅影响这个编号的合约内置 JSON。清空地址可恢复默认图，Studio 原稿和游戏参数保持不变。'",
-     "  const impact = '仅更新所选编号的内联 JSON 图片。清空可恢复默认图。Base URI 只生成 external_url。'"],
+     "  const impact = '仅更新所选编号的链上图片。清空可恢复默认图，固定 JSON 地址保持不变。'"],
     ["目录须以 https:// 或 ipfs:// 开头，以 / 结尾。清空后恢复合约内置展示。",
-     "目录须以 https:// 或 ipfs:// 开头，以 / 结尾。只影响全系列 external_url，JSON 仍由合约按编号生成。"],
+     "目录须以 https:// 或 ipfs:// 开头，以 / 结尾。此操作关闭固定 JSON 目录并恢复内联模式，仅保留 external_url。管理固定地址请使用上方逐件元数据。"],
     ["该系列的全部世代都将改用这个目录。",
-     "全系列 external_url 将更新。请单独发布对应文件。"],
+     "将关闭此集合的固定 JSON 目录，恢复内联显示。此处设置的目录仅用作 external_url。"],
     ["VER. 004 RC7",
      "VER. 005 DEV"],
     ['当前体力恢复与饱腹自然消耗按原速率结算至下次行动。','当前清醒消耗、睡眠恢复和饱腹自然消耗按原速率结算至下次有效行动。'],

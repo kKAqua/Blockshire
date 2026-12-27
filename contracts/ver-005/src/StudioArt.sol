@@ -36,6 +36,12 @@ library StudioArt {
         internal pure returns (string memory)
     {
         if (bytes(base).length == 0) return "";
+        return string.concat(',"external_url":"', metadataPath(base, group, id), '"');
+    }
+
+    function metadataPath(string memory base, Traits.Category group, uint256 id)
+        internal pure returns (string memory)
+    {
         string memory file;
         if (group <= Traits.Category.Pet) {
             file = Strings.toString(id);
@@ -47,6 +53,6 @@ library StudioArt {
             }
             file = string(digits);
         }
-        return string.concat(',"external_url":"', base, file, '.json"');
+        return string.concat(base, file, ".json");
     }
 }

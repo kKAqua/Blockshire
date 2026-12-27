@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · NFT 逐件管理与固定目录
+
+- Ver. 004 的 [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) 增加单项与批量编辑、文件版本检查、按原路径提交和公开回读。外部文件更新无需重设同一 URI。目录或链上图片变更由管理员签名，按钱包能力原子提交或逐笔确认。已部署合约保持不变。
+- Ver. 005 新增 [按集合读取动态 JSON](docs/ver-005/METADATA.zh-CN.md) 的可选固定地址。默认内联，启用后每件 ERC-721 使用完整编号。游戏状态交易改变属性，地址保持不变。服务与合约仍待部署。
+- [中文](docs/MECHANICS.zh-CN.md#v005-metadata) · [English](docs/MECHANICS.en.md#v005-metadata) 同步记录授权、保存顺序与缓存边界。
+
 ## 2026-12-27 · Ver. 005 社交与通信白皮书（开发中）
 
 - [中文白皮书](docs/MECHANICS.zh-CN.md#v005-mailbox)和[英文白皮书](docs/MECHANICS.en.md#v005-mailbox)新增好友、普通邮件、链上加密信与官方反馈章节，说明跨设备同步、通信密钥恢复、两种发信间隔和公开信息。

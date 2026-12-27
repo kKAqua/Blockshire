@@ -36,6 +36,8 @@ try{
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
     'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
+    'contracts/ver-005/admin/token-sync.test.mjs','contracts/ver-005/admin/service/resolver.test.mjs',
+    'contracts/ver-005/admin/service/server.test.mjs',
     'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
     'frontend/ver-005/tests/sealed-crypto.test.mjs','frontend/ver-005/tests/sealed-wallet.test.mjs','frontend/ver-005/tests/sealed-ui.test.mjs',
     'frontend/ver-005/tests/mailbox.test.mjs','frontend/ver-005/tests/release.test.mjs',

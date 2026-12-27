@@ -31,9 +31,19 @@ Changes to ERC-1155 type settings such as tool durability emit a `URI` event. Ti
 
 ### Reviewing and managing metadata in Dashboard
 
-Check the deployment, then select the collection and full ID to inspect the raw URI, decoded JSON, metadata location and `image` URL. The contract generates inline JSON without a separate server file. An external URI points to a document whose image may live elsewhere. Dashboard saves drafts in the current browser, keyed by chain ID, contract address and full token ID. Saving or exporting a draft neither publishes a file nor changes on-chain traits.
+Select the deployment, collection and full token ID to inspect the raw URI, decoded JSON, storage path and `image` URL. After saving an individual edit or editing a batch, review all changes together before submitting them by type.
 
-For collections connected to Genesis, the owner can set the image for one ID with `setImageURI` or change the whole collection’s directory with `setBaseURI`. In 005, the directory supplies only an optional `external_url`. The two farms above would link to files ending in `0.json` and `4294967296.json`. Publishing those files is a separate step. The on-chain JSON continues to reflect game state. Apparel, furniture and live animals have their own metadata renderers.
+| Change | Publication and verification |
+| --- | --- |
+| External JSON files | Farm and Items in 004 RC7 already point to this site. Dashboard checks the source versions, writes one commit per batch to `gh-pages` and reads the published files back at their original URLs. To change an image, edit `image` in the file. The URI stays the same, so no on-chain transaction is needed. |
+| Collection directory | Publish the full collection to the new directory and verify every file there. Dashboard checks the network, contracts and owner. Only after the files pass verification can the owner sign the directory change. |
+| Individual image | For inline metadata that supports image overrides, the Genesis owner can sign a `setImageURI` transaction. The contract generates the inline JSON. Dashboard cannot rewrite it freely. Game transactions update traits. |
+
+Publishing files requires GitHub Contents write access to this repository. With a configured publisher, the owner signs a digest of the reviewed files. Otherwise maintainers can use short-lived repository-scoped authorization directly in the production Dashboard for a single operation. Never send credentials in chat. The wallet signs on-chain changes as an atomic batch where supported or confirms each transaction separately. If any step fails, the batch remains incomplete. Check published files and transaction receipts before retrying to avoid duplicate submissions.
+
+**Stable directories in 005 (in development).** The six Genesis collections start with inline metadata. Once the dynamic endpoint is deployed and verified, the owner can register each collection’s directory once with `setMetadataBaseURI`. The existing `setBaseURI` selects link-only mode for `external_url`. Clearing a directory restores inline responses. Apparel, Furniture and Livestock retain independent on-chain renderers.
+
+Under `/ver-005/nft/Farms/`, two tokens fetch `metadata/0.json` and `metadata/4294967296.json` and can share `images/0.png`. ERC-1155 type filenames use 64 lowercase hexadecimal digits. The service builds each response from chain state on request, using the approved Studio artwork unless an individual override is present. After a game or Dashboard transaction changes traits, the URL stays stable. No separate URI transaction is needed. If the service is unavailable, the on-chain document is still available from Genesis through `metadataURI(collection, id)`.
 
 **Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
 

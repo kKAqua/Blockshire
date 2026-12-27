@@ -14,7 +14,7 @@
 
 - 在仓库根目录运行 `node scripts/ver-005/check.mjs`。脚本在临时目录组装 005，合并 004 的共享源码及 005 的改动，运行 Foundry 测试并核对运行时与构造字节码。独立工作分支 `work/ver-005/metadata` 会触发同一组检查。测试不使用钱包，不向测试网提交交易。
 - 创世图使用 Studio 定稿的 PNG。发布前检查 `https://kkaqua.github.io/Blockshire/ver-004/nft/images/` 下的合集目录与十进制设计编号。游戏内的季节、家具、服装、地块状态和钱包地址均不参与选择封面。后续世代须配置自己的素材，避免套用创世图。
-- 核对实际发行记录中的每一件 NFT。直接读取 ERC-721 的 `tokenURI(id)` 或 ERC-1155 的 `uri(id)`，解码 JSON，检查名称、描述、属性、图片内容及链接。最后逐件确认 BaseScan 上的图片和属性。合约测试只能证明返回格式与事件，不能证明第三方完成了索引。
+- 核对实际发行记录中的每一件 NFT。直接读取 ERC-721 的 `tokenURI(id)` 或 ERC-1155 的 `uri(id)`，按返回类型解码内联 JSON 或下载固定 URL 的响应，检查名称、描述、属性、图片内容及链接。最后逐件确认 BaseScan 上的图片和属性。合约测试只能证明返回格式与事件，不能证明第三方完成了索引。
 
 | 入口 | 定稿图目录 | 取图规则 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 
 ## 游戏内变更
 
-每个回合的 ERC-721 `tokenURI(id)` 和 ERC-1155 `uri(id)` 都返回 `data:application/json;base64,…`。读取时从当前链上状态构造 JSON，无需另开交易、上传副本或逐次设置图片。下列交互在同一笔交易中同时修改游戏状态并通知相应集合。交易回滚时，这些改动和事件也会回滚。
+默认内联模式下，ERC-721 `tokenURI(id)` 和 ERC-1155 `uri(id)` 返回 `data:application/json;base64,…`。读取时从当前链上状态构造 JSON，无需另开交易、上传副本或逐次设置图片。下列交互在同一笔交易中同时修改游戏状态并通知相应集合。交易回滚时，这些改动和事件也会回滚。
 
 | 操作 | 哪个集合更新 | 核对的字段 |
 | --- | --- | --- |
@@ -52,6 +52,22 @@ ERC-721 的显示数据改变时，通过对应 NFT 地址发出 `MetadataUpdate
 
 Genesis 所有者可以通过 `setImageURI(collection,id,uri)` 指定单件图片。空字符串恢复创世设计图。修改发生时由 NFT 合约发出 ERC-4906 的 `MetadataUpdate` 或 ERC-1155 的 `URI`。修改领养券图片也会通知关联动物集合。时间自然推进不会产生交易或事件，动态数值须以当前链上读取为准。
 
-`setBaseURI` 继续接受以斜杠结尾的 HTTPS 或 IPFS 目录。每个集合使用独立目录。四个 ERC-721 集合的 `external_url` 为该目录加完整十进制 token ID 和 `.json`，农牧物品与工具保留 64 位小写十六进制文件名。外部链接可选，只有目录实际提供对应文件时才配置，清空目录可移除链接。游戏交易直接更新链上状态，`tokenURI` 始终从链上读取最新值。此过程不向外部网站自动写入文件，也无需为刷新属性再次签名。更新目录时，四个经 Genesis 读取的 ERC-721 集合发出 `BatchMetadataUpdate`。ERC-1155 没有全系列批量 URI 事件，目录变更需重新读取各类型。服装和家具独立生成 JSON，使用各自的定稿目录。
+### 集合目录与固定地址
+
+默认由各合约直接提供内联 JSON。启用固定目录前先部署[只读解析服务](../../contracts/ver-005/admin/service/resolver.mjs)，在服务端登记经核验的本轮合约地址、Base Sepolia RPC 和 HTTPS 站点。发布时将 `BLOCKSHIRE_METADATA_RESOLVER` 设置为该站点的 HTTPS origin（无路径），重新构建管理台。服务不需要钱包、私钥或仓库写入权限。动态响应禁止缓存，第三方索引器可能仍然缓存独立副本。
+
+| 目录 | 文件示例 | 规则 |
+| --- | --- | --- |
+| `/ver-005/nft/Farms/metadata/` | `0.json`、`4294967296.json` | ERC-721 每件一个固定地址，完整十进制 ID |
+| `/ver-005/nft/Farms/images/` | `0.png` | 按款式指向 Studio 定稿图。改图时优先使用链上覆盖值 |
+| `/ver-005/nft/Farm/metadata/` | `0000000000000000000000000000000000000000000000000000000000000bb8.json` | ERC-1155 每个类型一份 JSON，文件名使用 64 位小写十六进制编号 |
+
+服务针对一次请求选定一个区块，核对部署和集合关系，调用 `Genesis.metadataURI(collection,id)`，返回当时的最新 JSON。同一农场发生开地、播种或收获后，链上交易改变相应属性。下次请求即生成新结果，不需要为每次操作重写 URI、上传 GitHub 文件或额外签名。若解析服务停机，可直接从 Genesis 回读原始数据。
+
+所有者核验整个集合后，调用 `setMetadataBaseURI(collection,base)` 开启固定路径模式。链上记录目录，集合的标准查询返回相应 JSON 地址。原有的 `setBaseURI` 保留外链用途，调用后返回内联模式，目录仅用于 `external_url`。两种接口共用 `baseURI(collection)`，`metadataDirectory(collection)` 标记是否开启固定目录。清空后恢复无外链的内联 JSON。四个 ERC-721 集合切换目录会通知索引器，ERC-1155 需逐类型回读。服装、家具和活体动物保留各自的内联标准接口。
+
+### 批量保存
+
+管理台将文件提交和合约操作分开记录。仅调整已发布的静态 JSON 时，核对源版本后按原路径写入一次 `gh-pages` 提交并在线回读。可选[发布服务](../../contracts/ver-005/admin/service/server.mjs)使用服务器保管的限仓库凭据和短时钱包签名，部署后将对应的 `BLOCKSHIRE_METADATA_PUBLISHER` 设置为实际 HTTPS origin。静态文件的变更不会修改游戏属性。更换目录需要先逐项检查目标，之后由管理员确认交易。钱包支持原子批量时合并请求，否则逐项签名并回读，失败或状态未知时先核对已确认的记录。
 
 [定稿图与权限测试](../../contracts/ver-005/test/assets/StudioMetadata.t.sol) · [农场、角色及房屋测试](../../contracts/ver-005/test/assets/InteractionMetadata.t.sol) · [宠物与牲畜测试](../../contracts/ver-005/test/assets/RanchInteractionMetadata.t.sol) · [封面规则](../../contracts/ver-005/src/StudioArt.sol) · [事件与设置](../../contracts/ver-005/src/Metadata.sol)
