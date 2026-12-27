@@ -1,5 +1,42 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+<a id="v005-metadata"></a>
+## Ver. 005 · NFT identity and dynamic metadata
+
+[简体中文](MECHANICS.zh-CN.md#v005-metadata) · [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) · [Ver. 004 RC7 on-chain checks](https://kkaqua.github.io/Blockshire/ver-004/nft/) · [Ver. 005 contracts and tests](https://github.com/kKAqua/Blockshire/tree/ver-005/contracts/ver-005/test/assets)
+
+**Ver. 004 RC7 is live on Base Sepolia (chain ID 84532). Ver. 005 is in development and has yet to be deployed.** The new rules below apply to 005. Existing assets remain under their original contracts.
+
+### Two farms of the same design
+
+A player can own two identical-looking Plains farms. Suppose their IDs in the same collection are `0` and `4294967296`. Both use the approved Studio cover for design 0. Each tracks its own plots, assigned house and harvest count. After planting on the second farm and switching back to the first, the second farm’s JSON still shows the crop. The first farm’s plots remain unchanged.
+
+The **chain ID, collection contract address and full token ID** identify each ERC-721 asset. For houses and farms, the low 32 bits encode the design and the upper bits distinguish copies. The JSON for characters, houses, farms and pets preserves the full decimal ID as a string in both `token_id` and the `Token ID` attribute. The `Design ID` selects the design rules and default artwork.
+
+Ver. 005 uses OpenZeppelin Contracts 5.4.0.
+
+| Assets | Standard and query | Scope |
+| --- | --- | --- |
+| Characters, houses, farmland (Farms), pets and live animals | ERC-721 · `tokenURI(id)` | Each token has its own record, such as an outfit, interior, planted plots, pet assignment or animal care history |
+| Farm goods (Farm), tools and supplies (Items), apparel and furniture | ERC-1155 · `uri(id)` | Each ID describes a shared item type. Wallet balances and wear on individual tools are tracked separately |
+| SEED | ERC-20 · `balanceOf(account)` | Account balances. Individual currency units have no JSON document |
+
+### When traits change
+
+After a successful interaction, the NFT contract renders `data:application/json;base64,…` from the updated on-chain state. The same transaction updates the affected ERC-721 tokens and signals indexers through the ERC-4906 events `MetadataUpdate` or `BatchMetadataUpdate`. Replacing a house on a farm, for example, affects the farm, the outgoing house and the incoming house. A revert rolls back the state changes and events together. Players need no second signature to refresh metadata.
+
+Changes to ERC-1155 type settings such as tool durability emit a `URI` event. Time can change a computed value without triggering a transaction. Wallets, marketplaces and BaseScan cache their own copies. To verify a change, query the collection with the full token ID after the transaction confirms.
+
+### Reviewing and managing metadata in Dashboard
+
+Check the deployment, then select the collection and full ID to inspect the raw URI, decoded JSON, metadata location and `image` URL. The contract generates inline JSON without a separate server file. An external URI points to a document whose image may live elsewhere. Dashboard saves drafts in the current browser, keyed by chain ID, contract address and full token ID. Saving or exporting a draft neither publishes a file nor changes on-chain traits.
+
+For collections connected to Genesis, the owner can set the image for one ID with `setImageURI` or change the whole collection’s directory with `setBaseURI`. In 005, the directory supplies only an optional `external_url`. The two farms above would link to files ending in `0.json` and `4294967296.json`. Publishing those files is a separate step. The on-chain JSON continues to reflect game state. Apparel, furniture and live animals have their own metadata renderers.
+
+**Directory rules in 004 RC7.** [The transaction at block 77,121,421](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4) set external JSON directories for 55 Farm types and seven Items types. Filenames use 64 lowercase hexadecimal digits. Characters retain inline JSON. Houses, farms and pets also retain inline metadata because 004 builds their external paths from the design or generation and species. Copies would point to the same document.
+
+---
+
 [Ver. 004 contract review and gas measurements (Chinese)](ver-004/OPTIMIZATION.zh-CN.md) · Genesis 13 rules and economic settings remain unchanged. The revised storage layout requires a fresh deployment.
 
 [Ver. 004 · Genesis 13 defaults and plot payback (Chinese)](ver-004/RELEASE-ECONOMY.zh-CN.md)
@@ -41,7 +78,7 @@ These rules apply to fresh Genesis 13 deployments. Existing rounds keep their co
 <a id="v004"></a>
 ## Ver. 004 Genesis 13 · Multiple farms and asset transfers
 
-**Pending a fresh deployment.** The numbers below correspond to the original white paper chapters. [Full rules and defaults](ver-004/MECHANICS.en.md) · [简体中文](MECHANICS.zh-CN.md#v004) · [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
+**Ver. 004 candidate design notes.** RC7 is live. See [NFT metadata](#v005-metadata) for its asset queries. The numbers below correspond to the original white paper chapters. [Full rules and defaults](ver-004/MECHANICS.en.md) · [简体中文](MECHANICS.zh-CN.md#v004) · [Editor practice](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
 
 [Genesis](#v004-draw) · [Equipment](#v004-equipment) · [Crops](#v004-crops) · [Livestock and pets](#v004-animals) · [Treasury and trading](#v004-trade)
 
@@ -413,6 +450,8 @@ Characters settle in request order. A missing earlier word can block later chara
 
 [简体中文](MECHANICS.zh-CN.md#s06)
 
+> **This section records Ver. 002.** In Ver. 004 RC7 and Ver. 005, houses and farms each use ERC-721 and the full token ID. [See current and upcoming rules](#v005-metadata)
+
 Characters and pets move as individual identities. Houses, farms, crops and items of the same type use quantity balances. Asset type, generation and unique identity are distinct fields.
 
 | Asset | Standard | Origin | Primary use |
@@ -479,7 +518,7 @@ These values describe the initial catalog. Check the active on-chain configurati
 
 [Aqua](../nft/ver-002/metadata/GenesisCharacters/0.json) shows `Growth` and 500 under `Bonus (bps)`, adding 5% to crop growth while equipped. [Elowen](../nft/ver-002/metadata/GenesisCharacters/1.json) adds 2,000 bps relative to the first watering credit, taking it from 10% to 12%. A held [Gaia Dragon](../nft/ver-002/metadata/Wildlife/1/5.json) contributes 25%. Equipping Void raises that contribution to 27.5%. The dragon’s file keeps its intrinsic 25%. Genesis characters without an implemented talent and Genesis houses display None and 0. Farms carry a climate. Seeds and livestock list durations by climate.
 
-The Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and design ID, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
+In Ver. 002, the Genesis owner can use `setBaseURI(collection, uri)` to update one display directory at a time. Characters use decimal IDs, pets use generation and design ID, and ERC-1155 files use 64 lowercase hexadecimal digits. An empty path gives on-chain JSON by default. Clearing a path restores it. **A changed or unavailable file can mislead a wallet or hide a card. Settlement continues to use the on-chain records.**
 
 > The game tracks harvests by wallet and farm ID and assigns ranch pens by wallet. Selling a farm transfers one unit. Harvest history, room layout and orders stay with the seller.
 
@@ -2150,6 +2189,8 @@ Ver. 001 uses separate crop and pet reserves in Homestead and Wildlife. Bound Ve
 ## 44　Trading and receiving assets
 
 [简体中文](MECHANICS.zh-CN.md#s44)
+
+> The table below records approvals and partial fills in Ver. 002. In Ver. 004 RC7 and Ver. 005, houses and farms trade as [individual ERC-721 tokens](#v005-metadata).
 
 Sellers and payers must be active. A buyer can receive the asset or name another wallet. The seller cannot pay for or receive the same order. Receipt grants no admission. Buyers equip a house, farm or character separately.
 

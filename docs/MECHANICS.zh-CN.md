@@ -1,5 +1,42 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
+<a id="v005-metadata"></a>
+## Ver. 005 · NFT 身份与动态元数据
+
+[English](MECHANICS.en.md#v005-metadata) · [Dashboard](https://kkaqua.github.io/Blockshire/ver-004/#metadata) · [Ver. 004 RC7 链上核验](https://kkaqua.github.io/Blockshire/ver-004/nft/) · [Ver. 005 合约与测试](https://github.com/kKAqua/Blockshire/blob/ver-005/docs/ver-005/METADATA.zh-CN.md)
+
+**Ver. 004 RC7 已部署于 Base Sepolia（链 ID 84532）。Ver. 005 处于开发阶段，尚未部署。** 以下新规则适用于 005。004 的资产仍由原合约管理。
+
+### 同款农场如何区分
+
+玩家可以拥有两座外观相同的平原农场。假设它们在同一合约中的编号是 `0` 和 `4294967296`。两者共用 Studio 定稿的 0 号封面，分别记录自己的地块、房屋绑定和收获次数。在第二座农场播种后，即使切回第一座，第二座的 JSON 仍显示这次播种，第一座的地块保持原状。
+
+每件 ERC-721 资产由**链 ID、集合合约地址和完整 token ID** 共同标识。房屋和农场编号的低 32 位表示款式，高位区分同款个体。角色、房屋、农场和宠物的 JSON 在 `token_id` 和 `Token ID` 属性中保留完整十进制字符串。`Design ID` 用于匹配款式规则和默认图。
+
+Ver. 005 采用 OpenZeppelin Contracts 5.4.0。
+
+| 资产 | 标准与读取方式 | 记录范围 |
+| --- | --- | --- |
+| 角色、房屋、农场地产（Farms）、宠物、活体动物 | ERC-721 · `tokenURI(id)` | 每件独立。可查角色穿戴、房屋布置、农场地块、宠物配属或动物照料记录 |
+| 农牧物品（Farm）、工具和消耗品（Items）、服装、家具 | ERC-1155 · `uri(id)` | 同一编号共用类型说明。钱包余额和单件工具磨损另查 |
+| SEED | ERC-20 · `balanceOf(account)` | 按账户记账，无单枚代币 JSON |
+
+### 属性何时更新
+
+游戏交易成功后，NFT 合约按最新链上状态生成 `data:application/json;base64,…`。这笔交易同时更新受影响的 ERC-721 个体，并通过 ERC-4906 的 `MetadataUpdate` 或 `BatchMetadataUpdate` 通知索引器。例如更换农场上的房屋会影响农场、原房屋和新房屋。交易回滚时，属性变更与事件一起撤销。玩家无需再为刷新元数据签名。
+
+管理员修改工具耐久等 ERC-1155 类型参数时，对应合约发出 `URI` 事件。时间推移可能改变读取结果，但不会自行触发交易。钱包、市场和 BaseScan 各自缓存数据。核对变更时，应在交易确认后重新读取对应合约和完整编号。
+
+### 在 Dashboard 核对和管理
+
+核对部署轮次，选定集合和完整编号后，可逐项核对原始 URI、解析后的 JSON、元数据存放位置和 `image` 图址。内联 JSON 由合约生成，没有独立的服务器文件。外部 URI 指向实际文档，文档中的图片可以另存于其他位置。草稿按链 ID、合约地址和完整编号分别保存在当前浏览器。保存或导出草稿不会发布文件，也不会改变链上属性。
+
+对接入 Genesis 的集合，所有者可用 `setImageURI` 指定单个编号的图片，或用 `setBaseURI` 修改整个集合的目录。005 中该目录只生成可选的 `external_url`。上例的两份外部文档分别以 `0.json` 和 `4294967296.json` 结尾。发布外部文件需另行完成，链上 JSON 始终反映游戏状态。服装、家具和活体动物由各自的合约生成元数据。
+
+**004 RC7 的目录规则。** [区块 77,121,421 的交易](https://sepolia.basescan.org/tx/0x8bec7a828f6b2558c106bd2ca63fb98e43e2052c1bbbfa80aec2e109d4f593f4)为 Farm 的 55 个类型和 Items 的 7 个类型设置了外部 JSON 目录。类型文件名使用 64 位小写十六进制编号。角色保留内联 JSON。房屋、农场和宠物也保留内联模式，因为 004 的外部路径按款式或世代与品种生成，同款个体会指向同一文档。
+
+---
+
 [Ver. 004 · 合约重构、Gas 实测与安全复核](ver-004/OPTIMIZATION.zh-CN.md)　沿用 Genesis 13 定稿规则和参数。存储布局已变更，适用于独立部署的新世界。
 
 [Ver. 004 · Genesis 13 经营参数定稿与回本测算](ver-004/RELEASE-ECONOMY.zh-CN.md)
@@ -39,7 +76,7 @@ flowchart TD
 <a id="v004"></a>
 ## Ver. 004 Genesis 13 · 多农场与资产流转
 
-**候选版，待独立部署。** 本节按白皮书原章节编号列出新规则。[完整规则与默认值](ver-004/README.md) · [English](MECHANICS.en.md#v004) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
+**Ver. 004 候选期设计记录。** RC7 已部署，资产读取方式见[元数据专章](#v005-metadata)。 本节按白皮书原章节编号列出新规则。[完整规则与默认值](ver-004/README.md) · [English](MECHANICS.en.md#v004) · [Editor 试玩](https://kkaqua.github.io/Blockshire/editor/?view=play&version=004)
 
 [创世与抽卡](#v004-draw) · [装配与卸下](#v004-equipment) · [地块与生长](#v004-crops) · [动物与宠物](#v004-animals) · [金库与交易](#v004-trade)
 
@@ -413,6 +450,8 @@ flowchart TD
 
 [English](MECHANICS.en.md#s06)
 
+> **本节保留 Ver. 002 的资产规则。** Ver. 004 RC7 和 Ver. 005 的房屋与农场均采用 ERC-721，按完整编号读取。[查看新版规则](#v005-metadata)
+
 角色和宠物以独立身份流转。同型号的房屋、农场、作物和道具则按类型与数量管理。资产类型、世代与唯一编号是三个不同字段。
 
 | 资产 | 标准 | 来源 | 主要用途 |
@@ -479,7 +518,7 @@ SEED 是结算币。种子与收获物使用不同的道具 ID。野生怪物是
 
 [角色 Aqua](../nft/ver-002/metadata/GenesisCharacters/0.json)的 `Effect` 为 `Growth`，`Bonus (bps)` 为 500，装配后作物生长速度增加 5%。[Elowen](../nft/ver-002/metadata/GenesisCharacters/1.json) 的 2,000 基点作用于首次浇水的进度增量，使 10% 变为 12%。[大地幼龙](../nft/ver-002/metadata/Wildlife/1/5.json)持有时贡献 25%，若装配 Void，该贡献变为 27.5%。JSON 只记录大地幼龙自身的 25%。尚无加成的创世角色和创世房屋显示 `None` 与 0。农场记录气候，作物种子和动物另列各气候下的周期。
 
-Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和款式 ID取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
+在 Ver. 002 中，Genesis 所有者可用 `setBaseURI(collection, uri)` 单独更新一个系列的展示目录。角色文件按十进制 ID 命名，宠物按世代和款式 ID取文件，ERC-1155 按 64 位小写十六进制 ID 命名。初始路径为空，合约直接返回链上生成的 JSON。清空路径可恢复该模式。**外部文件被改写或离线时，钱包展示可能错误或缺失，合约仍使用链上记录结算。**
 
 > 累计采摘按钱包和农场 ID 记录，牧场栏位按钱包管理。出售一座同型号农场只转移资产份额，历史收获、装饰布局和订单继续归原玩家。
 
@@ -2150,6 +2189,8 @@ Ver. 001 的作物和宠物回收分别使用 Homestead、Wildlife 的余额。�
 ## 44　谁能交易，谁可以收货
 
 [English](MECHANICS.en.md#s44)
+
+> 下表保留 Ver. 002 的授权及部分成交规则。Ver. 004 RC7 和 Ver. 005 的房屋、农场按[独立 ERC-721 编号](#v005-metadata)流转。
 
 卖家与付款钱包须已激活。买家可给自己购买，也可指定其他收货钱包。卖家不能作为付款方或收货方。收货不会自动开通游戏资格，购买房屋、农场或角色后需自行装配。
 
