@@ -13,12 +13,28 @@ function reset(){ready=null;el('send').disabled=true;set('send','确认设置目
 function targets(){return typeCollections.filter(c=>snapshot?.directories[c]==='')}
 function showDirectories(){
  const section=el('bases');section.replaceChildren()
- for(const c of typeCollections){
-  const dest=directory(catalog,c),base=snapshot?.directories[c]
-  const label=c==='Farm'?'Farm · 农牧物品 55 款':'Items · 工具与消耗品 7 款'
+ const groups=[
+  ['GenesisCharacters','角色','设置后只增加 external_url，角色属性由合约生成。'],
+  ['Houses','房屋','设置后同款房屋共用一份 JSON，无法区分序号。'],
+  ['Farms','农场','设置后同款农场共用一份 JSON，无法区分开地、占地和路线状态。'],
+  ['Wildlife','宠物','设置后同世代、同设计的宠物将共用一份 JSON。'],
+  ['Farm','农牧物品','55 个 ERC-1155 类型，包含种子、作物、领养券与产品。'],
+  ['Items','工具与消耗品','7 个 ERC-1155 类型。耐久上限属于款式，实际磨损另行记账。']
+ ]
+ for(const [c,label,note] of groups){
+  const base=snapshot?.directories[c]
   const box=document.createElement('div')
-  const state=!snapshot?'读取中':base===dest?'已设置':base===''?'待设置':'已有其他目录，跳过'
-  box.append(text('b',label+'　'+state),text('code',base||dest))
+  const state=typeof base!=='string'?'未读取':base===''?'未设置':'已设置'
+  box.append(text('b',label+' · '+c+'　'+state))
+  if(typeof base==='string')box.append(text('code',base||'baseURI = ""'))
+  const items=snapshot?.rows.filter(r=>r.c===c)
+  if(items){
+   const n=items.length,inline=items.filter(r=>r.uri?.startsWith('data:application/json;base64,')).length
+   const mode=!n?'当前无可读个体':inline===n?'链上内联 JSON':items.every(r=>r.uri?.startsWith('https://'))?'外部 HTTPS JSON':'请核对各项 URI'
+   box.append(text('p',n?mode+' · '+n+' 份':mode))
+  }
+  box.append(text('span',note))
+  if(typeCollections.includes(c)&&base==='')box.append(text('code','待设置目录 '+directory(catalog,c)))
   section.append(box)
  }
 }
@@ -71,6 +87,11 @@ function display(){
    const a=text('a','　查看 BaseScan');a.href='https://sepolia.basescan.org/nft/'+catalog.addresses[r.c]+'/'+r.id;a.target='_blank';a.rel='noopener';box.append(a)
    if(r.rendered&&r.uri===typeURL(catalog,r.c,r.id)){
     const path=text('a','　标准 URI');path.href=r.uri;path.target='_blank';path.rel='noopener';box.append(path)
+   }
+   if(r.uri?.startsWith('data:application/json;base64,')){
+    const raw=document.createElement('details')
+    raw.append(text('summary',(t?.standard==='ERC-721'?'tokenURI':'uri')+'('+r.id+') · 原始链上返回值'),text('pre',r.uri))
+    box.append(raw)
    }
    if(r.error)box.append(text('p',r.error))
    box.append(text('pre',r.json?JSON.stringify(r.json,null,2):r.uri||r.error))
