@@ -1,5 +1,16 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+<a id="nft-library"></a>
+## Shared NFT designs and individual tokens
+
+[简体中文](MECHANICS.zh-CN.md#nft-library) · [All nine collections](../nft/README.md) · [Furniture #1001 template](../nft/Furniture/metadata/1001.json)
+
+**Each design keeps one approved image and template across game releases.** The launch cover for Furniture #1001 lives at `nft/Furniture/images/1001.png`. A future 65th design would use `1065.png` in that folder. Their templates use `nft/Furniture/metadata/1001.json` and `1065.json`. The example does not imply issuance. The initial library contains 187 templates and 176 images across nine collections. Eleven livestock breeds share their adoption voucher art.
+
+Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
+
+Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
+
 <a id="v004-quest-budget"></a>
 ## Ver. 004 RC7 · NPC task rewards
 

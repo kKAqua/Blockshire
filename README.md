@@ -49,7 +49,7 @@
 | --- | --- | --- |
 | 修改规则或测试合约 | [contracts/](contracts/) | [版本对照](contracts/README.md) · [Ver. 004 测试](contracts/ver-004/test/) · [Ver. 003 测试](contracts/ver-003/test/) · [Ver. 002 测试](contracts/ver-002/test/) |
 | 开发游戏 UI 和交互 | [frontend/](frontend/) | [Ver. 004 客户端](frontend/ver-004/) · [Ver. 003 客户端](frontend/ver-003/) · [Ver. 002 客户端](frontend/ver-002/) · [原版交互](frontend/web/src/) · [游戏素材](frontend/web/art/) · [场景图鉴](frontend/ARTWORK.md) |
-| 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [元数据](nft/ver-002/metadata/) |
+| 管理 NFT、组件和元数据 | [nft/](nft/) | [创世角色](nft/ver-002/characters/genesis/) · [组件](nft/components/) · [统一设计库](nft/README.md) |
 | 维护工具箱 | [tools/](tools/) | [场景编辑器](tools/editor/) · [NFT Studio](tools/toolbox/studio/) · [运营后台](tools/toolbox/admin/) |
 | 核对链上版本 | [deployments/](deployments/) | [Ver. 003 实测清单](deployments/84532/ver-003-rc5/manifest.json) · [Ver. 002 实测清单](deployments/84532/qa-002/manifest.json) · [Ver. 001 原游戏清单](deployments/84532/current.json) |
 | 查阅游戏设计 | [docs/](docs/) | [项目概览](docs/PROJECT.zh-CN.md) · [Project overview](docs/PROJECT.en.md) |
@@ -68,4 +68,4 @@ node --test contracts/growth.test.mjs frontend/tests/*.test.mjs frontend/ver-002
 
 [前端预览](frontend/README.md) · [工具箱本地启动](tools/README.md) · [NFT 离线校验](nft/README.md) · [合约构建与测试](contracts/README.md)
 
-`master` 维护当前开发内容，并按轮次保留合约和资产记录。线上发布由 [gh-pages](https://github.com/kKAqua/Blockshire/tree/gh-pages) 独立管理。查看[版本归档](docs/versions.md)和[命名与发布规范](CONTRIBUTING.md)。
+`master` 维护当前开发内容，并按轮次保留合约与历史记录，按合集管理 NFT 定稿。线上发布由 [gh-pages](https://github.com/kKAqua/Blockshire/tree/gh-pages) 独立管理。查看[版本归档](docs/versions.md)和[命名与发布规范](CONTRIBUTING.md)。

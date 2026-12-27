@@ -1,5 +1,16 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · 游戏机制与经济设计白皮书
 
+<a id="nft-library"></a>
+## NFT 共用设计库与个体数据
+
+[English](MECHANICS.en.md#nft-library) · [九个合集](../nft/README.md) · [家具 #1001 的模板](../nft/Furniture/metadata/1001.json)
+
+**同一款式在各游戏版本使用同一份定稿。** 以家具为例，首发 #1001 的图位于 `nft/Furniture/images/1001.png`。将来第 65 款使用同一目录下的 `1065.png`。设计模板分别为 `nft/Furniture/metadata/1001.json` 和 `1065.json`。示例编号不代表已发行。首批 9 个合集有 187 份模板与 176 张图，其中 11 种活体动物与对应领养券共图。
+
+静态设计只描述款式。实际所有权、绑定、库存及可变属性按相应合约读取。部署这版 005 后，ERC-721 读完整个体编号的 `tokenURI`，ERC-1155 按类型读 `uri`。角色保存后的造型继续由链上 SVG 表达。个体宠物图按链 ID、Wildlife 合约地址和完整编号隔离，链上备份按链、Genesis 地址和合集隔离。发布文件不触发铸造、登记或玩家交易。
+
+已部署的 004 网址与旧版存档继续可用。005 合约、个体出图和备份任务尚未启用。旧版的在线合约目录与本次统一的模板用途不同，均保留原有读取规则。
+
 <a id="v004-quest-budget"></a>
 ## Ver. 004 RC7 · NPC 委托奖励额度
 

@@ -9,6 +9,7 @@ on:
       - 'contracts/ver-004/**'
       - 'frontend/ver-004/**'
       - 'nft/**'
+      - 'scripts/nft-library*.mjs'
       - 'scripts/toolbox-*'
       - '.github/workflows/toolbox.yml'
 permissions:
@@ -34,6 +35,11 @@ jobs:
         with:
           version: v1.11.0
           cache: false
+      - name: Verify shared designs and deployed compatibility map
+        working-directory: .
+        run: |
+          node --test scripts/nft-library.test.mjs
+          node nft/ver-004/rc7/check.mjs
       - run: npm ci --ignore-scripts
       - run: node --test ../../frontend/ver-004/tests/*.test.mjs
       - run: cd ../.. && node --test tools/toolbox/assets/operating.test.mjs tools/toolbox/studio/pets.test.mjs
@@ -47,7 +53,9 @@ jobs:
           persist-credentials: false
       - name: Stage coordinated Pages update
         working-directory: .
-        run: node scripts/toolbox-site.mjs dist/toolbox-004 .site
+        run: |
+          node scripts/toolbox-site.mjs dist/toolbox-004 .site
+          node scripts/nft-library.mjs .site
       - name: Test Dashboard, Studio and Editor in one browser
         working-directory: .
         run: |
@@ -71,6 +79,7 @@ jobs:
           gh auth setup-git
           test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$GITHUB_SHA" || { echo "A newer master must pass the full release checks"; exit 1; }
           git add -- editor toolbox ver-004/index.html ver-004/ops ver-004/play ver-004/usdc-deploy
+          git add -- nft/index.json nft/*/metadata nft/*/images
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -83,7 +92,7 @@ jobs:
         run: |
           url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
           for attempt in {1..20}; do
-            if curl -fsSL "$url/toolbox/sync.json?v=$GITHUB_SHA" | cmp - toolbox/sync.json && curl -fsSL "$url/toolbox/bridge.js?v=$GITHUB_SHA" | cmp - toolbox/bridge.js; then
+            if curl -fsSL "$url/nft/index.json?v=$GITHUB_SHA" | cmp - nft/index.json && curl -fsSL "$url/toolbox/sync.json?v=$GITHUB_SHA" | cmp - toolbox/sync.json && curl -fsSL "$url/toolbox/bridge.js?v=$GITHUB_SHA" | cmp - toolbox/bridge.js; then
               echo "Live toolbox verified $GITHUB_SHA"
               exit 0
             fi

@@ -32,7 +32,7 @@ for(const row of rows){
 // Match InventoryLens and GameEngine field names and JSON types. Only the
 // descriptions, catalog identity, art and editorial labels come from Studio.
 function build(t){
-  const {collection:c,design:id,name,standard,path,image}=t
+  const {collection:c,design:id,name,standard,path}=t
   const k=key(c,id)
   const json=byId.get(k)
   assert(Array.isArray(json?.attributes),'Missing on-chain attributes for '+k)
@@ -63,11 +63,11 @@ function build(t){
   assert.equal(values.size,Object.keys(fixed).length+numeric.length,'Unexpected renderer attribute in '+k)
   assert.equal(standard,'ERC-1155',k)
   assert.equal(path,'metadata/'+c+'/'+id.toString(16).padStart(64,'0')+'.json',k)
-  const target=local(path)
+  const target=local('../../'+c+'/metadata/'+id+'.json')
   const old=readFileSync(target,'utf8')
   const studio=JSON.parse(old)
   assert.equal(studio.name,name,k)
-  assert.equal(studio.image,catalog.artRoot+image,k)
+  assert.equal(studio.image,'https://kkaqua.github.io/Blockshire/nft/'+c+'/images/'+id+'.png',k)
   assert(typeof studio.description==='string'&&studio.description.trim(),k+' description')
   const attributes=[...values].map(([trait_type,value])=>({trait_type,value}))
   attributes.push({trait_type:'Collection',value:c},{trait_type:'Standard',value:standard})
