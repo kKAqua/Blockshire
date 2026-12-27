@@ -1037,6 +1037,17 @@ async function boot(){
     assets=await resources()
     baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
     if(practiceOnly&&!editorMode)baseDesign=design=withGenesisCards(baseDesign)
+    // RC7 Genesis confirmed both ERC-1155 directories at Base Sepolia block 77121421.
+    // Preserve the release manifest, live rule reads, editor drafts and per-token art.
+    if(!practiceOnly&&assets.m.tag==='ver-004-rc7'){
+      for(const row of baseDesign.rows){
+        const {collection,id}=row
+        if(collection!=='Farm'&&collection!=='Items')continue
+        const filename=BigInt(id).toString(16).padStart(64,'0')+'.json'
+        row.metadata=new URL('../nft/metadata/'+collection+'/'+filename,import.meta.url).href
+        row.image=new URL('../nft/images/'+collection+'/'+id+'.png',import.meta.url).href
+      }
+    }
     if(!practiceOnly)farmMemory=createFarmMemory(assets.m)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
