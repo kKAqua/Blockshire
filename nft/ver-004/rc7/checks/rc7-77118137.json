@@ -1,0 +1,14 @@
+{
+  "chainId":84532,
+  "block":77118137,
+  "phase":"after two image batches, before directory changes",
+  "standardReads":145,
+  "parsed":145,
+  "missingImage":48,
+  "missingDescription":65,
+  "missingImageByCollection":{"Farm":41,"Items":7},
+  "priorTransactions":[
+    {"block":77117432,"count":8,"hash":"0x2c3df26f83feddc113c5c75341220dc546a431e77b16f22ef8607c92f1114bc9"},
+    {"block":77118123,"count":8,"hash":"0xfe505e242124a22b3345f6d635684d2965d98fe203a16896e58db9002b455559"}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "Cranberry Seeds",
-  "description": "Cranberry Seeds is a seed in BlockShire.",
+  "description": "Plant these seeds on a BlockShire farm to grow cranberries.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/3013.png",
   "attributes": [
     {
@@ -16,16 +16,40 @@
       "value": "3013"
     },
     {
+      "trait_type": "Category",
+      "value": "Seed"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "13"
+    },
+    {
+      "trait_type": "Maximum Lifespan (ticks)",
+      "value": 864000
+    },
+    {
+      "trait_type": "Harvest limit",
+      "value": 2
+    },
+    {
+      "trait_type": "Regrowth duration (bps)",
+      "value": 12500
+    },
+    {
+      "trait_type": "Water capacity",
+      "value": 2813
+    },
+    {
+      "trait_type": "Water per block",
+      "value": 1
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Seed"
     },
     {
       "trait_type": "Crop tags",

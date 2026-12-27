@@ -1,6 +1,6 @@
 {
   "name": "Tomato Seeds",
-  "description": "Tomato Seeds is a seed in BlockShire.",
+  "description": "Plant these seeds on a BlockShire farm to grow tomatoes.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/3003.png",
   "attributes": [
     {
@@ -16,16 +16,40 @@
       "value": "3003"
     },
     {
+      "trait_type": "Category",
+      "value": "Seed"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "3"
+    },
+    {
+      "trait_type": "Maximum Lifespan (ticks)",
+      "value": 864000
+    },
+    {
+      "trait_type": "Harvest limit",
+      "value": 1
+    },
+    {
+      "trait_type": "Regrowth duration (bps)",
+      "value": 10000
+    },
+    {
+      "trait_type": "Water capacity",
+      "value": 1407
+    },
+    {
+      "trait_type": "Water per block",
+      "value": 1
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Seed"
     },
     {
       "trait_type": "Crop tags",

@@ -1,6 +1,6 @@
 {
   "name": "Hoe",
-  "description": "Hoe is a hoe in BlockShire.",
+  "description": "Use the hoe to open a new planting plot on your farm.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Items/7004.png",
   "attributes": [
     {
@@ -16,16 +16,24 @@
       "value": "7004"
     },
     {
+      "trait_type": "Category",
+      "value": "Hoe"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Durability",
+      "value": 100
+    },
+    {
       "trait_type": "Collection",
       "value": "Items"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Hoe"
     }
   ]
 }

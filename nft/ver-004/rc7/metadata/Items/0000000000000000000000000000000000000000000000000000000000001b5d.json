@@ -1,6 +1,6 @@
 {
   "name": "Hammer",
-  "description": "Hammer is a hammer in BlockShire.",
+  "description": "Use the hammer to build a new pen for ranch animals.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Items/7005.png",
   "attributes": [
     {
@@ -16,16 +16,24 @@
       "value": "7005"
     },
     {
+      "trait_type": "Category",
+      "value": "Hammer"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Durability",
+      "value": 1
+    },
+    {
       "trait_type": "Collection",
       "value": "Items"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Hammer"
     }
   ]
 }

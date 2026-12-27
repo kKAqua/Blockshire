@@ -1,6 +1,6 @@
 {
   "name": "Buffalo Milk",
-  "description": "Buffalo Milk is a product in BlockShire.",
+  "description": "Rich milk from a buffalo on a BlockShire ranch.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/6007.png",
   "attributes": [
     {
@@ -16,16 +16,20 @@
       "value": "6007"
     },
     {
+      "trait_type": "Category",
+      "value": "Product"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "7"
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Product"
     }
   ]
 }

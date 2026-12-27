@@ -1,6 +1,6 @@
 {
   "name": "Buffalo Adoption Voucher",
-  "description": "Adopt a buffalo at a BlockShire ranch with this voucher.",
+  "description": "Redeem this voucher at a BlockShire ranch to adopt a buffalo.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/5007.png",
   "attributes": [
     {
@@ -16,6 +16,26 @@
       "value": "5007"
     },
     {
+      "trait_type": "Category",
+      "value": "Livestock"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "7"
+    },
+    {
+      "trait_type": "Maximum Lifespan (ticks)",
+      "value": 6048000
+    },
+    {
+      "trait_type": "Water capacity",
+      "value": 1036800
+    },
+    {
+      "trait_type": "Water per block",
+      "value": 40
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
@@ -24,7 +44,7 @@
       "value": "ERC-1155"
     },
     {
-      "trait_type": "Category",
+      "trait_type": "Asset Type",
       "value": "Adoption Voucher"
     }
   ]

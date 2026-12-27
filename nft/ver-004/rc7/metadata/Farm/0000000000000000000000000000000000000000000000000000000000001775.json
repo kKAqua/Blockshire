@@ -1,6 +1,6 @@
 {
   "name": "Honey",
-  "description": "Honey is a product in BlockShire.",
+  "description": "Honey gathered from a hive on a BlockShire ranch.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/6005.png",
   "attributes": [
     {
@@ -16,16 +16,20 @@
       "value": "6005"
     },
     {
+      "trait_type": "Category",
+      "value": "Product"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "5"
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Product"
     }
   ]
 }
