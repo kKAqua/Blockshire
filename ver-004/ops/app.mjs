@@ -1,28 +1,29 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=f8b83b3c31f4'
-import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=f8b83b3c31f4'
-import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=f8b83b3c31f4'
-import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=f8b83b3c31f4'
-import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=f8b83b3c31f4'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=f8b83b3c31f4'
-import { searchable, search, renderRows } from './directory.mjs?v=f8b83b3c31f4'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from './vitality-rules.mjs?v=80bab95202fa'
+import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs?v=80bab95202fa'
+import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=80bab95202fa'
+import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs?v=80bab95202fa'
+import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs?v=80bab95202fa'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../play/atlas.mjs?v=80bab95202fa'
+import { searchable, search, renderRows } from './directory.mjs?v=80bab95202fa'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=f8b83b3c31f4'
-import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=f8b83b3c31f4'
-import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=f8b83b3c31f4'
-import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=f8b83b3c31f4'
-import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=f8b83b3c31f4'
+  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=80bab95202fa'
+import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=80bab95202fa'
+import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=80bab95202fa'
+import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=80bab95202fa'
+import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=80bab95202fa'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from './ethers.min.js'
-import {mountTokens,closeTokens} from './token-metadata.mjs?v=f8b83b3c31f4'
-import {mountQuest} from './quest-rc7.mjs?v=f8b83b3c31f4'
-let closeQuest
-import {openPublic} from './token-rc7.mjs?v=f8b83b3c31f4'
+import {mountTokens,closeTokens} from './token-metadata.mjs?v=80bab95202fa'
+import {mountQuest} from './quest-rc7.mjs?v=80bab95202fa'
+import {mountVitality} from './vitality-rc7.mjs?v=80bab95202fa'
+let closeQuest, closeVitality
+import {openPublic} from './token-rc7.mjs?v=80bab95202fa'
 const publicSource = new URL(import.meta.url).pathname.endsWith('/ver-004/ops/app.mjs') ? openPublic : null
 let tokenFocus = null
-import { imageChange, imageIds } from './image-uri.mjs?v=f8b83b3c31f4'
-import { icon } from './icons.mjs?v=f8b83b3c31f4'
-import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=f8b83b3c31f4'
-import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=f8b83b3c31f4'
-import { genesisInput, releaseTag } from './deploy-core.mjs?v=f8b83b3c31f4'
+import { imageChange, imageIds } from './image-uri.mjs?v=80bab95202fa'
+import { icon } from './icons.mjs?v=80bab95202fa'
+import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=80bab95202fa'
+import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from './talents.mjs?v=80bab95202fa'
+import { genesisInput, releaseTag } from './deploy-core.mjs?v=80bab95202fa'
 import {
   key as designHash,
   groups,
@@ -67,7 +68,7 @@ import {
   burnPlan,
   metadata,
   pathOf,
-} from './model.mjs?v=f8b83b3c31f4'
+} from './model.mjs?v=80bab95202fa'
 
 const $ = (q) => document.querySelector(q),
   $$ = (q) => Array.from(document.querySelectorAll(q))
@@ -218,6 +219,7 @@ const pages = {
   npcs: ['user', 'NPC 与任务'],
   policy: ['shield', '轮次控制'],
   treasury: ['bank', '资金金库'],
+  vitality: ['user','人物状态'],
   metadata: ['photo', '元数据'],
   genesis: ['sprout', 'Genesis 配置'],
   history: ['time', '操作记录'],
@@ -300,7 +302,9 @@ function render() {
   closeTokens()
   closeQuest?.()
   closeQuest=null
-  const rc7 = ['metadata','npcs'].includes(page) && !live && publicSource
+  closeVitality?.()
+  closeVitality=null
+  const rc7 = ['metadata','npcs','vitality'].includes(page) && !live && publicSource
   const round = live?.manifest
   if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
@@ -310,14 +314,14 @@ function render() {
     '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
     '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
     (rc7 ? tag('Base Sepolia · RC7') : (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
-    btn(
+    (page==='vitality' ? '' : btn(
       'refresh',
       icon('refresh', 18),
       'square',
       '',
       'title="' + (live ? '刷新链上数据' : '沙盒选项') + '" aria-label="刷新"',
     ) +
-    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary')) +
+    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary'))) +
     '</div></div></header>' +
     '<main><div class="wrap">' +
     (live
@@ -344,11 +348,16 @@ function render() {
       policy: policyPage,
       metadata: metaPage,
       treasury,
+      vitality: () => title('人物状态','Base Sepolia · Ver. 004 RC7 · 查看公开参数无需签名，修改需本轮经济合约所有者确认。')+
+        '<section class="panel" id="vitality-rc7"></section>',
       history: historyPage,
       genesis: planPage,
     }[page]() +
     '</div></main>'
   if (rc7 && page === 'npcs') closeQuest=mountQuest($('#quest-rc7'),{wallets,table:budgetTable,preset:questPreset})
+  if (rc7 && page === 'vitality') closeVitality=mountVitality($('#vitality-rc7'),{
+    wallets,prefill:new URLSearchParams(location.search).get('balance')==='1'
+  })
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
   if (page === 'wardrobe') run(paintWardrobe)
@@ -440,6 +449,7 @@ function reviewOperating(restore) {
 function systemPage(){
   const options=[
     ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
+    ...(!live&&publicSource?[['vitality','人物状态 · RC7','调整线上耐力、饱腹度、劳动与恢复参数']]:[]),
     ['treasury','资金金库','核对收入和资产，试算 SEED 发行、动态定价、交易税和财政预算'],
     ['history','操作记录','按业务筛选变更、交易和资金流水'],
     ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
@@ -477,6 +487,7 @@ function openSearch(){
   input.focus()
 }
 function goto(p, group = '') {
+  if(p==='vitality'&&(live||!publicSource))p='treasury'
   page = Object.hasOwn(pages, p) ? p : 'overview'
   if (page === 'nfts' && group) {
     hub.collection = group
@@ -803,7 +814,7 @@ async function readOffer(id){
 async function paintWardrobe(){
   const current=stillInspecting()
   const [{paintItem},{FURNITURE}]=await Promise.all([
-    import('../play/wardrobe-art.mjs?v=f8b83b3c31f4'),import('../play/furniture.mjs?v=f8b83b3c31f4'),window.BS?.ready])
+    import('../play/wardrobe-art.mjs?v=80bab95202fa'),import('../play/furniture.mjs?v=80bab95202fa'),window.BS?.ready])
   if(!current())return
   for(const tile of $$('canvas[data-garment]')){
     const id=Number(tile.dataset.garment)
@@ -1274,7 +1285,7 @@ async function petDetails(r,token) {
   if(!ids.includes(id))return
   const {Wildlife,Habitat}=session.contracts
   const [owner,pet,profile,{individual}]=await Promise.all([Wildlife.ownerOf(id,at),Wildlife.pets(id,at),
-    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=f8b83b3c31f4')])
+    Habitat.individual(id,at),import('../play/pet-profile.mjs?v=80bab95202fa')])
   const team=await Habitat.equipped(owner,at)
   if(live!==session||s!==snapshot||page!=='nfts')return
   const x=individual(profile.appearance,profile.talentValue)
@@ -1534,7 +1545,7 @@ async function confirm() {
     }
     if(['setPetTuning','setPalette','setEquipLimit'].includes(action.method)||(action.method==='editDesignChecked'&&Number(action.args[0])===3)){
       try{
-        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=f8b83b3c31f4')
+        const {resizeParty}=await import('../../toolbox/pet-rules.mjs?v=80bab95202fa')
         syncPetPreview()
         resizeParty(s.world.equipLimit[0])
         synced=' · 已同步本浏览器预览'
@@ -2755,7 +2766,7 @@ function treasury() {
     ])
   }).join('')
   return (
-    title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', btn('cash', '资金流水')) +
+    title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', (!live&&publicSource?'<a href="#vitality" class="btn primary">线上人物状态 · RC7</a>':'')+btn('cash', '资金流水')) +
     (!live && window.BS?.saveEconomy ? '<bs-economy mode="admin"></bs-economy>' : '') +
     '<div class="metrics">' +
     metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
@@ -3914,6 +3925,7 @@ document.addEventListener('click', (e) => {
       case 'beer':
         return await editBeer()
       case 'vitality':
+        if(!live&&publicSource&&(page!=='treasury'||el.closest('#results')))return goto('vitality')
         return editVitality()
       case 'draftAsset':
         planSection=r.c
@@ -3936,7 +3948,7 @@ document.addEventListener('click', (e) => {
       case 'petLab':
         return window.open('../toolbox/admin/pet-rules.html?asset='+encodeURIComponent('Wildlife/1/'+v),'_blank','noopener')
       case 'sendLimit': {
-        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=f8b83b3c31f4')
+        const {resizeParty,equipLimit}=await import('../../toolbox/pet-rules.mjs?v=80bab95202fa')
         const n=s.world.equipLimit[0]
         return editor('同步到工具箱 · 队伍与个体规则',notice('同步装配、跟随、加成上限和新个体分布。仅影响当前浏览器的预览，不重抽练习收藏。')+
           dl([['当前',equipLimit()+' 只'],['同步后',n+' 只']]),()=>{
@@ -4242,7 +4254,7 @@ function assetInUrl(){
 }
 async function sendTrial(id){
   const selected=s, ticket=nonce
-  const rules=await import('../../toolbox/pet-rules.mjs?v=f8b83b3c31f4')
+  const rules=await import('../../toolbox/pet-rules.mjs?v=80bab95202fa')
   if(selected!==s||ticket!==nonce)return
   const rule=rules.validateRule({...s.spawnRules[id],...s.petRules[id]})
   const record=rules.draft(), rate=s.world.encounterRate[0], cooldown=s.world.scoutCooldown[0]
@@ -4284,7 +4296,7 @@ try {
     decorate(data.rows,bs)
     projectVersion=versionOf(bs)
     bs.on(event=>{
-      if(event.topic==='economy')return // Managed by the simulator, including stale edits.
+      if(event.topic==='economy'||page==='vitality')return // Managed by the simulator, including stale edits.
       if(event.topic==='farms'&&event.remote&&!live){
         const rules=bs.read('farms')
         if(rules)s.farmLimits=farmLimits(rules.limit,rules.perType)
