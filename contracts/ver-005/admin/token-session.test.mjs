@@ -117,6 +117,18 @@ test('checks live animal holders including non-custodied IDs and omits retired s
   assert.equal(inputs.calls.length, before)
 })
 
+test('include the brewery token in the Farm directory, without duplicating a future sale preset',async()=>{
+  const inputs=fixture()
+  const beer=inputs.state.beerStock={c:7,collection:'Farm',id:'6100',zh:'小麦啤酒'}
+  for (const rows of [inputs.state.rows,[...inputs.state.rows,beer]]) {
+    const s=await openSession({...inputs,state:{...inputs.state,rows}})
+    const items=s.rows.filter(row=>row.id==='6100')
+    assert.equal(items.length,1)
+    assert.equal(items[0].collection,'Farm')
+    assert.equal(items[0].standard,'ERC-1155')
+  }
+})
+
 test('missing optional bindings never cause fallback requests', async () => {
   const inputs = fixture()
   for (const key of ['Animals','Apparel','Furniture']) delete inputs.live.contracts[key]

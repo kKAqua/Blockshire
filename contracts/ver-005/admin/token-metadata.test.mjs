@@ -70,16 +70,17 @@ test('batch preserves original JSON, IDs and unresolved URIs without substitutin
 })
 
 const origin='https://meta.example'
-const portrait=origin+'/ver-005/nft/GenesisCharacters/images/looks/0b0b0206d4f6ff03.png'
+const portrait=origin+'/ver-005/nft/GenesisCharacters/images/looks/1b0b0206d4f6ff03.png'
 const controller=new AbortController()
 function auditFixture() {
   const image='https://kkaqua.github.io/Blockshire/ver-004/nft/images/Houses/0.png'
   const base=origin+'/ver-005/nft/Houses/metadata/0.json'
   const body=JSON.stringify({...doc,image}).replace(']}',',{"trait_type":"Huge","value":9007199254740993}]}')
   const hash='0x'+'ac'.repeat(32)
-  const sample={base,body,image,hash,height:579}
+  const contract='0x'+'ab'.repeat(20)
+  const sample={base,body,image,hash,height:579,address:contract.toUpperCase().replace('0X','0x')}
   const calls=[]
-  const runner={chainId:84532,block:550,async atBlock(row,height,blockHash) {
+  const runner={chainId:84532,addresses:{Houses:contract,Farm:contract},block:550,async atBlock(row,height,blockHash) {
     assert.equal(height,sample.height)
     assert.equal(blockHash,hash)
     if(sample.fail) throw Error('模拟分叉')
@@ -95,6 +96,7 @@ function auditFixture() {
       calls.push([url,options.cache])
       if(url.endsWith('.json')) {
         return new Response(sample.served||sample.body,{headers:{'Content-Type':'application/json; charset=utf-8',
+          'X-BlockShire-Collection':sample.address,
           'X-BlockShire-Block':String(sample.height),'X-BlockShire-Block-Hash':sample.hash}})
       }
       return new Response(sample.badPNG?'not image':Buffer.from('89504e470d0a1a0a0000000d494844520000040000000400','hex'),
@@ -114,11 +116,13 @@ test('read-only refresh reloads the public path and image then verifies both aga
   sample.body=sample.body.replace(sample.image,portrait)
   assert.equal((await auditToken(runner,house,options)).directory,false)
   assert.equal(calls.at(-1)[0],portrait)
+  assert.equal(trustedArt(origin+'/ver-005/nft/Wildlife/images/looks/15e11f4100000001.png',origin),true)
 })
 
 test('no false success on stale, wrong identity, differing high-precision traits, tampered JSON or image',async()=>{
   for(const [edit,why] of [
     [s=>s.height=548,/落后/],[s=>s.fail=true,/分叉/],[s=>s.hash='oops',/哈希/],
+    [s=>s.address='0x'+'ff'.repeat(20),/地址/],
     [s=>s.served=s.body.replace('9007199254740993','9007199254740992'),/不一致/],
     [s=>s.served=s.body.replace('"token_id":"0"','"token_id":"1"'),/编号/],
     [s=>s.base='https://wrong.invalid/0.json',/路径/],

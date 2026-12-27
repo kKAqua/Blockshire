@@ -27,7 +27,7 @@ interface IDirectoryPolicy {
 }
 
 interface IStudioPortrait {
-    function portrait(uint256 id) external view returns (string memory);
+    function portrait(address collection, uint256 id, uint256 design) external view returns (string memory);
 }
 
 interface IGameplayModule {
@@ -176,9 +176,10 @@ contract GameEngine is IGameEngine {
         }
         attrs = string.concat(attrs, _effectAttributes(t), resources);
         string memory image = art;
-        if (!directory && t.category == Traits.Category.Character && t.generation == 1 && bytes(art).length == 0) {
+        if (!directory && (t.category == Traits.Category.Character || t.category == Traits.Category.Pet)
+            && t.generation == 1 && bytes(art).length == 0) {
             address room = home.characters().wardrobe();
-            if (room != address(0)) image = IStudioPortrait(room).portrait(id);
+            if (room != address(0)) image = IStudioPortrait(room).portrait(collection, id, t.typeId);
         }
         return support.estates().inlineJSON(home, id, category, image, attrs,
             t.category, t.generation, t.typeId, collection, directory);

@@ -74,8 +74,9 @@ export function trustedArt(image,origin=resolver) {
     const parts = /^([A-Za-z]+)\/(0|[1-9]\d{0,77})\.png$/.exec(image.slice(studio.length))
     return !!parts && Object.hasOwn(labels,parts[1])
   }
-  const prefix=origin+'/ver-005/nft/GenesisCharacters/images/looks/'
-  return !!origin && image.startsWith(prefix) && /^[\da-f]{16}\.png$/.test(image.slice(prefix.length))
+  const prefix=origin+'/ver-005/nft/'
+  return !!origin && image.startsWith(prefix) &&
+    /^(GenesisCharacters|Wildlife)\/images\/looks\/[\da-f]{16}\.png$/.test(image.slice(prefix.length))
 }
 async function bounded(response) {
   if (Number(response.headers.get('Content-Length'))>limit) throw Error('文件超过 2 MiB')
@@ -134,6 +135,9 @@ export async function auditToken(session,row,{
     async function compare(cache) {
       step='公共 JSON'
       const response=await get(report.url,cache,'application/json')
+      const contract=response.headers.get('X-BlockShire-Collection')
+      if (!/^0x[\da-f]{40}$/i.test(contract) || contract.toLowerCase()!==session.addresses[row.collection]?.toLowerCase())
+        throw Error('服务的集合地址与本轮部署不匹配')
       const value=response.headers.get('X-BlockShire-Block')
       const hash=response.headers.get('X-BlockShire-Block-Hash')
       const height=Number(value)
@@ -430,6 +434,7 @@ export async function mountTokens(root,options) {
       (auditEnabled?action('audit','核对本件'):'')+'</div>'+
       '<div id="tm-work"></div><div class="tm-fields">'+info.join('')+'</div>'+
       (session.inlineOnly&&!auditEnabled?hint('未连接 005 动态读取服务，仅展示链上快照。'):'')+
+      (session.inlineOnly&&row.collection==='Wildlife'?hint('创世宠物按物种、毛色和闪光变异选图。相同外观可共用图片，每只宠物保留独立 JSON。'):'')+
       (session.inlineOnly&&row.collection==='GenesisCharacters'?hint('衣柜交易更新外观。初始搭配使用 Studio 定稿图，外观相同可复用图片。管理员覆盖图需单独管理。'):'')+
       (result.directory?hint('固定 URI · 当前面板直接读取快照区块的链上 JSON。外部地址按请求时的最新区块生成，确认游戏交易后即可重新读取。'):
         !inline ? hint('外部文件 · 保存后自动提交并核对公开地址。路径不变时无需链上交易。'):

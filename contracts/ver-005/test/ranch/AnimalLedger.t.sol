@@ -13,7 +13,7 @@ contract AnimalMetadataTest is AnimalLifecycleFixture {
     // The wallet must receive JSON numbers, including the original lifetime after edits.
     function _checkChicken(uint256 born, uint256 fed, uint256 stage, uint256 ready, uint256 place) private view {
         string memory json = string.concat(
-            '{"name":"BlockShire Livestock #1","description":"An individual animal in BlockShire.","image":"ipfs://blockshire/chicken.png","attributes":[',
+            '{"name":"BlockShire Livestock #1","token_id":"1","description":"An individual animal in BlockShire.","image":"ipfs://blockshire/chicken.png","attributes":[{"trait_type":"Token ID","value":"1"},',
             '{"trait_type":"Breed","value":0},',
             '{"trait_type":"Adopted at (tick)","value":', born.toString(), '},',
             '{"trait_type":"Maximum Lifespan (ticks)","value":6048000},',

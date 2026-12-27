@@ -11,6 +11,9 @@ interface IClosetGame { function houses() external view returns (IClosetHouses);
 interface IClosetHouses { function furniture() external view returns (IClosetDecor); }
 interface IClosetDecor { function hasWardrobe(address player) external view returns (bool); }
 
+interface IStudioWildlife { function habitat() external view returns (address); }
+interface IStudioCoat { function individual(uint256 id) external view returns (uint64,uint64,uint16,bool); }
+
 interface IWearer {
     function identity(uint256 id) external view returns (uint256 generation, uint256 raceId);
     function ownerOf(uint256 id) external view returns (address);
@@ -217,13 +220,23 @@ contract Apparel is ShopCollection {
 
     /// The registered HTTPS collection directory and pixel recipe fully determine
     /// the URL. The original look always reuses the archived Studio portrait.
-    function portrait(uint256 id) external view returns (string memory) {
+    function portrait(address collection, uint256 id, uint256 design) external view returns (string memory) {
         IStableDirectory hub = IStableDirectory(address(game));
-        address collection = address(characters);
         if (!hub.metadataDirectory(collection)) return "";
-        (,uint256 rig) = characters.identity(id);
-        bytes8 key = _visual(rig, look(id));
-        if (key == _visual(rig, _original(rig))) return "";
+        bytes8 key;
+        if (collection == address(characters)) {
+            (,uint256 rig) = characters.identity(id);
+            key = _visual(rig, look(id));
+            if (key == _visual(rig, _original(rig))) return "";
+        } else {
+            // GameEngine passes only Genesis pets here. The coat is frozen at mint.
+            if (design == 0 || design > 15) return "";
+            (,uint64 appearance,,) = IStudioCoat(IStudioWildlife(collection).habitat()).individual(id);
+            uint24 coat = uint24(appearance >> 11);
+            bool shimmer = (appearance & 256) != 0;
+            if (coat == 0 && !shimmer) return "";
+            key = bytes8(abi.encodePacked(uint8(0x10 | design), coat, uint32(shimmer ? 1 : 0)));
+        }
         bytes memory base = bytes(hub.baseURI(collection));
         if (base.length < 18 || bytes8(base) != bytes8("https://") ||
             keccak256(Bytes.slice(base, base.length - 10)) != keccak256("/metadata/")) return "";

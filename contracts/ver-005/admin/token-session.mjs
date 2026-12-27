@@ -213,7 +213,10 @@ export async function openSession({live, state, data, releaseTag, signal}) {
     check(!index.has(key), '重复的 Token ID · ' + key)
     index.set(key, Object.freeze({collection, id, standard, ...info}))
   }
-  for (const source of state.rows) {
+  // The brewery lists #6100 in custody separately from the sale presets.
+  const inventory = state.beerStock && !state.rows.some(r=>r.collection==='Farm' && String(r.id)==='6100')
+    ? [...state.rows,state.beerStock] : state.rows
+  for (const source of inventory) {
     const {collection, c} = source
     check(collection === groups[c < 4 ? c : c < 8 ? 4 : 5], '快照中的 NFT 集合不匹配')
     const design = decimal(source.id)

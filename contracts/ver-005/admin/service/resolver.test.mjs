@@ -114,6 +114,8 @@ test('uses Genesis for six collections and independent inline renderers for the 
     const unique = i < 4 || c === 'Livestock'
     const res = await get(path(c,unique ? id : hex(id)))
     assert.equal(res.status,200,c)
+    assert.equal(res.headers.get('x-blockshire-collection'),collections[c])
+    assert.match(res.headers.get('access-control-expose-headers'),/X-BlockShire-Collection/)
     const image = (await res.json()).image
     assert.equal(image,original + (c==='Livestock' ? 'Farm/5003' : c + '/' + (i < 4 ? '1' : id)) + '.png')
     assert.deepEqual(state.renders.at(-1),{c,id,to:i < 6 ? genesis : collections[c],
@@ -196,6 +198,18 @@ test('fixed JSON follows changing on-chain looks and old PNG URLs remain reprodu
       '2b020206d4f6ff03','1bff0206d4f6ff03','1b020600d4f6ff03','1b020206d4f6ff00'])
     assert.equal((await get(png(bad))).status,404,bad)
   assert.deepEqual(state.calls,[])
+})
+
+test('pet recipe follows the individual coat and mutation without using the character renderer',async()=>{
+  const {get} = setup()
+  const png = key => '/ver-005/nft/Wildlife/images/looks/'+key+'.png'
+  const ruby = await get(png('15e11f4100000000'))
+  const shimmer = await get(png('15e11f4100000001'))
+  assert.equal(ruby.status,200)
+  assert.equal(shimmer.headers.get('content-type'),'image/png')
+  assert.notDeepEqual(Buffer.from(await ruby.arrayBuffer()),Buffer.from(await shimmer.arrayBuffer()))
+  for (const key of ['1500000000000002','10e11f4100000001','25e11f4100000001','15E11F4100000001'])
+    assert.equal((await get(png(key))).status,404,key)
 })
 
 test('invalid configuration never starts a resolver', () => {

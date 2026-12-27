@@ -15,6 +15,7 @@ import {IERC1155MetadataURI} from "@openzeppelin/contracts/token/ERC1155/extensi
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 import {WardrobeFixture} from "../economy/Wardrobe.t.sol";
 import {TimeFixture} from "../world/GameTime.t.sol";
+import {AnimalNFT} from "../../src/AnimalLife.sol";
 import {RoundPolicy} from "../../src/RoundPolicy.sol";
 import {Genesis} from "../../src/Genesis.sol";
 
@@ -96,7 +97,7 @@ contract OpenZeppelinAssetsTest is TimeFixture, StandardChecks {
             keccak256(bytes("https://example.org/Livestock/1.json")));
         assert(keccak256(bytes(policy.animalNFT().metadataJSON(id))) == keccak256(bytes(data)));
         vm.expectRevert();
-        policy.animalNFT().metadataChanged(type(uint256).max);
+        AnimalNFT(animal).metadataChanged(type(uint256).max);
         game.setMetadataBaseURI(animal, "");
         assert(keccak256(bytes(policy.animalNFT().tokenURI(id))) == keccak256(bytes(data)));
     }

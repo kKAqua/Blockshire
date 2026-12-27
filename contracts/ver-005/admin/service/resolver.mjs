@@ -12,6 +12,7 @@
 // before activating a collection's .../<Collection>/metadata/ directory.
 // This process needs no private key, publication access or wallet connection.
 import {renderPortrait} from './portrait.mjs'
+import {renderPet} from './pet-portrait.mjs'
 import {createServer} from 'node:http'
 import {pathToFileURL} from 'node:url'
 import {getAddress, Interface, ZeroAddress} from 'ethers'
@@ -75,12 +76,21 @@ function recipe(key) {
   return {design,look}
 }
 
+// Pet v1 uses species, RGB coat, then a four-byte mutation flag.
+function petRecipe(key) {
+  const b = Buffer.from(key,'hex')
+  const design = b[0] & 15, flag = b.readUInt32BE(4)
+  if (b[0]>>4 !== 1 || !design || flag > 1) throw new Missing()
+  return {design,look:{rgb:b.readUIntBE(1,3),shimmer:flag === 1}}
+}
+
 // Bound memory and concurrent renders even if someone requests many dye colors.
 // Failed renders never poison the cache. Retries reuse the same public URL.
 function portraitCache() {
   const ready = new Map(), pending = new Map()
-  return async (key, force) => {
-    const {design,look} = recipe(key)
+  return async (c, encoded, force) => {
+    const pet = c === 'Wildlife', key = c+':'+encoded
+    const {design,look} = pet ? petRecipe(encoded) : recipe(encoded)
     if (pending.has(key)) return pending.get(key)
     if (!force && ready.has(key)) {
       const image = ready.get(key)
@@ -89,7 +99,7 @@ function portraitCache() {
       return image
     }
     if (pending.size >= 8) return null
-    const job = renderPortrait(design,look).then(image=>{
+    const job = (pet ? renderPet(design,look.rgb,look.shimmer) : renderPortrait(design,look)).then(image=>{
       if (ready.size >= 256 && !ready.has(key)) ready.delete(ready.keys().next().value)
       ready.set(key,image)
       return image
@@ -100,8 +110,8 @@ function portraitCache() {
 }
 
 function parseRoute(url, targets) {
-  const look = /^\/ver-005\/nft\/GenesisCharacters\/images\/looks\/([0-9a-f]{16})\.png$/.exec(url)
-  if (look && targets.has('GenesisCharacters')) return {key:look[1]}
+  const look = /^\/ver-005\/nft\/(GenesisCharacters|Wildlife)\/images\/looks\/([0-9a-f]{16})\.png$/.exec(url)
+  if (look && targets.has(look[1])) return {c:look[1],key:look[2]}
   const match = /^\/ver-005\/nft\/([A-Za-z]+)\/(metadata|images)\/([0-9a-f]{1,78})\.(json|png)$/.exec(url)
   if (!match || !targets.has(match[1])) throw new Missing()
   const [,c,kind,file,ext] = match
@@ -180,7 +190,7 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
 
   return async function resolve(req,res) {
     res.setHeader('Access-Control-Allow-Origin','*')
-    res.setHeader('Access-Control-Expose-Headers','X-BlockShire-Block, X-BlockShire-Block-Hash')
+    res.setHeader('Access-Control-Expose-Headers','X-BlockShire-Block, X-BlockShire-Block-Hash, X-BlockShire-Collection')
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Cache-Control','no-store')
     const reply = (status,body) => {
@@ -195,7 +205,7 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
       const {c,id,image,key} = parseRoute(req.url,targets)
       if (key) {
         const refresh = /(?:no-cache|max-age=0)/i.test(req.headers['cache-control'] || '')
-        const png = await portrait(key,refresh)
+        const png = await portrait(c,key,refresh)
         if (!png) {
           res.setHeader('Retry-After','2')
           return reply(503,'{"error":"Render capacity reached"}')
@@ -211,6 +221,7 @@ export function createResolver({rpc,genesis,collections,artRoot}) {
         return res.end()
       }
       const {text,block,hash} = await render(c,id)
+      res.setHeader('X-BlockShire-Collection',targets.get(c))
       res.setHeader('X-BlockShire-Block',block)
       res.setHeader('X-BlockShire-Block-Hash',hash)
       reply(200,text)
