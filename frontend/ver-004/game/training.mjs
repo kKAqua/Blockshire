@@ -1120,6 +1120,12 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       if(!remaining.length)node(panes.active,'p','All practice goals complete.')
       if(remaining.length===goals.length)node(panes.done,'p','No completed goals yet.')
       line((goals.length-remaining.length)+' / '+goals.length+' complete. Daily NPC requests are available in wallet play.')
+      if(editorMode){
+        const limits=node(host,'details',null,'npc-fold')
+        node(limits,'summary','NPC reward limits · Example')
+        node(limits,'p','Example only · 78 SEED across all players and 72 per wallet per UTC day. With 20 paid and 14 reserved, this wallet has 38 left.')
+        node(limits,'p','Each request must fit both limits and the funded task balance. Delivery moves a reservation to paid. Expired requests release it. At 00:00 UTC only paid totals reset.')
+      }
       const visits=nav()
       for(const [i,name] of ['Tavern Maid','Workshop','Produce Stall'].entries()){
         button(visits,'Talk · '+name,()=>visit(i+1),'secondary')

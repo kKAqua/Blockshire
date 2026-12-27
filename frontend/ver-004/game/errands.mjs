@@ -148,6 +148,24 @@ export function renderToolRack(host,{state:s,rows}){
   select(chosen.t,chosen.name)
 }
 
+// availability already caps the world allowance at the uncommitted task
+// funds. Compare it with the daily headroom at the same block to tell why.
+async function readRewards(ctx){
+  const {account,state}=ctx
+  const blockTag=await ctx.provider.getBlockNumber()
+  const at={blockTag},board=(ctx.readAt?.(blockTag)??ctx.c).NpcBoard
+  const [paid,room,day]=await Promise.all([
+    board.budget(account,at),board.availability(account,at),board.currentDay(at)
+  ])
+  if(day!==state.day)return {error:'Refresh for today’s requests.'}
+  const personal=room.walletAvailable,world=room.globalAvailable
+  const daily=paid.globalLimit-paid.globalSpent-room.globalReserved
+  const available=personal<world?personal:world
+  const shared=world<daily?'Task funds':'World limit'
+  const reason=personal===world?'Personal limit & '+shared.toLowerCase():personal<world?'Personal limit':shared
+  return {paid,room,personal,world,available,reason}
+}
+
 export function renderErrands(host,ctx){
   const {state:s,rows,section,detail,open,send,a}=ctx
   const board=box(document.createDocumentFragment(),'')
@@ -192,10 +210,50 @@ export function renderErrands(host,ctx){
     art.alt=''
     art.src=url
   }
+  // Keep accepted tasks interactive while rewards load. Do not make the
+  // wallet read these getters for unrelated services like the Workshop.
+  const summaries=[],newRequests=[]
+  let pending
+  function checkRewards(){
+    if(pending)return pending
+    function update(b){
+      if(board.parentNode!==host)return
+      for(const summary of summaries){
+        summary.textContent=''
+        if(b.error){note(summary,b.error,true);continue}
+        const {paid,room,personal,world}=b
+        el(summary,'b','Personal · '+money(personal)+' left / World · '+money(world)+' left')
+        const info=el(summary,'details',null,'npc-fold')
+        el(info,'summary','Daily rewards & reservations')
+        note(info,'Personal · '+money(paid.walletLimit)+' limit · '+money(paid.walletSpent)+' paid · '+money(room.walletReserved)+' reserved')
+        note(info,'World · '+money(paid.globalLimit)+' limit · '+money(paid.globalSpent)+' paid · '+money(room.globalReserved)+' reserved')
+        note(info,'All residents share these limits. Paid totals reset at 00:00 UTC. Active tasks keep their reservations across resets.')
+        note(info,'Delivery moves a reward from reserved to paid. Expiry frees it. Available task funds can also limit world rewards.')
+      }
+      if(!b.error)for(const offer of newRequests.splice(0))offer(b)
+    }
+    if(!ctx.account)return update({available:s.available,reason:'Reward limit'})
+    pending=readRewards(ctx).then(update,()=>update({error:'Could not check rewards. Refresh to try again.'}))
+    return pending
+  }
+  function newRequest(card,t,ready){
+    const reason=!npcFor(t.npcId)?'This resident is away.':t.day!==s.day?'Refresh for today’s task.':
+      s.jobs?'New tasks are paused.':tasks.length>=5?'Finish a task to free a slot.':''
+    if(reason)return note(card,reason,true)
+    newRequests.push(b=>{
+      if(t.reward>b.available)note(card,b.reason+' · '+money(t.reward-b.available)+' short',true)
+      else ready()
+    })
+  }
   function top(parent){
     const bar=box(parent,'kit-header npc-meta')
     note(bar,'Day '+(s.day+1n)+' · '+tasks.length+' / 5 in progress')
     if(ctx.refresh)button(bar,'Refresh',()=>ctx.refresh(),true)
+    if(ctx.account){
+      const summary=el(parent,'div','Checking rewards…','npc-stock')
+      summary.setAttribute('role','status')
+      summaries.push(summary)
+    }
   }
 
   let rainButton=false
@@ -264,15 +322,11 @@ export function renderErrands(host,ctx){
       else note(card,'Harvest or craft the remaining units before delivery.')
       return
     }
-    const reason=!npc?'This resident is away.':t.day!==s.day?'Refresh for today’s task.':
-      s.jobs?'New tasks are paused.':tasks.length>=5?'Finish a task to free a slot.':
-      t.reward>s.available?'The reward budget is full. Try again later.':''
-    if(reason)note(card,reason,true)
-    else button(buttons,'Accept',()=>send({
+    newRequest(card,t,()=>button(buttons,'Accept',()=>send({
       title:'Accept · '+npc.name,
       summary:title+'. '+last+' Earn '+money(t.reward)+' on delivery.',
       steps:[operation('accept',t)]
-    }))
+    })))
   }
 
   function taskList(){
@@ -296,8 +350,10 @@ export function renderErrands(host,ctx){
       note(card,t.taken?(active?'In progress':'Completed today'):
         !t.reward?(t.water?'Watering':name(t.item))+' · '+(t.stockPause||'Requests paused.'):
         (t.water?'Water crops for '+t.units+(t.units===1n?' day':' days'):t.units+' × '+name(t.item))+' · '+money(t.reward))
-      talk(box(card,'actions'),npc.id)
+      if(active)talk(box(card,'actions'),npc.id)
+      else if(!t.taken&&t.reward)newRequest(card,t,()=>talk(box(card,'actions'),npc.id))
     }
+    return checkRewards()
   }
 
   function workshop(parent,npc){
@@ -390,7 +446,7 @@ export function renderErrands(host,ctx){
   const initial=routes.some(([key])=>key===detail?.npcPage)?detail.npcPage:routes[0][0]
   const {panes}=panelTabs(board,routes,{label:npc?.name||'Former resident',initial,onChange:key=>{
     if(detail)detail.npcPage=key
-    return showService(key)
+    return key==='tasks'?checkRewards():showService(key)
   }})
   const service={}
   function showService(key){
@@ -467,5 +523,5 @@ export function renderErrands(host,ctx){
   }
   if(!offer&&!accepted.length)note(jobs,'No requests here today.')
   button(box(jobs,'actions'),'My tasks',()=>open('tasks'),true)
-  return showService(initial)
+  return initial==='tasks'?checkRewards():showService(initial)
 }

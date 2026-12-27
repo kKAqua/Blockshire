@@ -4,7 +4,7 @@ import {Interface, ZeroAddress, getAddress, keccak256, sha256} from 'ethers'
 import {prepareTransport, validateURL} from './token-transport.mjs'
 
 const pin = '0x95eb4cf5177549169d0c7b35908909dbd99ffdafdf34db58b5a4dae930d64ba1'
-const endpoints = ['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org']
+export const endpoints = Object.freeze(['https://base-sepolia-rpc.publicnode.com', 'https://sepolia.base.org'])
 const controlled = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 const network = 84532n
 const abi = new Interface([
@@ -28,7 +28,7 @@ const encode = (name, ...args) => abi.encodeFunctionData(name, args)
 const same = (a, b) => typeof a === 'string' && getAddress(a) === getAddress(b)
 const hex = n => '0x' + n.toString(16)
 
-function publicRPC(url, signal) {
+export function publicRPC(url, signal) {
   let seq = 0
   return async (method, params = []) => {
     const id = ++seq
@@ -45,7 +45,7 @@ function publicRPC(url, signal) {
   }
 }
 
-async function validateCode(send, catalog, block, keys) {
+export async function validateCode(send, catalog, block, keys) {
   for (let start = 0; start < keys.length; start += 3) {
     await Promise.all(keys.slice(start,start + 3).map(async key => {
       const code = await send('eth_getCode', [catalog.addresses[key], block])

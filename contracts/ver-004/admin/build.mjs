@@ -175,6 +175,7 @@ for (const f of [
   'token-sync.mjs',
   'token-transport.mjs',
   'token-rc7.mjs',
+  'quest-rc7.mjs',
   'directory.mjs',
   'workspace.mjs',
   '../scripts/talents.mjs',

@@ -218,6 +218,20 @@ export function reserveTransfer(state, addresses, input) {
   if (!BigInt(quantity) || BigInt(quantity) > BigInt(t.treasury)) throw Error('划入数量须为正且不超过主金库余额')
   return [addr(addresses.Seed), addr(addresses.BuybackTreasury), quantity]
 }
+// Prefill only. The connected round always gets its limits from NpcBoard.
+export const questPreset = Object.freeze({global:78, wallet:72})
+export function questRoom(b, sandboxFunds) {
+  const left=(limit,used)=>limit>used?limit-used:0n
+  const remaining=scope=>BigInt(b[scope+'Available'] ??
+    left(BigInt(b[scope+'Limit']),BigInt(b[scope+'Spent'])+BigInt(b[scope+'Reserved']??0)))
+  const wallet=remaining('wallet')
+  let global=remaining('global')
+  if(sandboxFunds!=null && b.globalAvailable==null){
+    const free=left(BigInt(sandboxFunds),BigInt(b.globalReserved??0))
+    if(free<global)global=free
+  }
+  return {global,wallet,available:global<wallet?global:wallet}
+}
 export function checkQuestBudgets(state, global, wallet) {
   if ((state.totals?.supplyCap ?? state.totals?.fixedSupply) == null) return
   for (const [label, value, cap] of [['全服', global, 5000], ['单钱包', wallet, 100]]) {
@@ -426,8 +440,8 @@ export function draftPreview(data) {
   s.animalCategorySpent='0'
   s.questBudget = {
     utcDay: String(Math.floor(Date.now() / 86400000)),
-    globalLimit: seed(65),
-    walletLimit: seed(36),
+    globalLimit: seed(questPreset.global),
+    walletLimit: seed(questPreset.wallet),
     globalReserved: seed(36),
     globalSpent: '0',
     walletSpent: '0',

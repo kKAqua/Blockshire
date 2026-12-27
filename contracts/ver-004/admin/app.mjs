@@ -13,6 +13,8 @@ import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from '.
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=usdc1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import {mountTokens,closeTokens} from './token-metadata.mjs'
+import {mountQuest} from './quest-rc7.mjs'
+let closeQuest
 import {openPublic} from './token-rc7.mjs'
 const publicSource = new URL(import.meta.url).pathname.endsWith('/ver-004/ops/app.mjs') ? openPublic : null
 let tokenFocus = null
@@ -42,7 +44,7 @@ import {
   zeros,
   decimal,
   gameSeed, animalTermsArgs, animalStages,
-  checkQuestBudgets,
+  checkQuestBudgets, questPreset, questRoom,
   reserveTransfer,
   units,
   addr,
@@ -296,7 +298,9 @@ function owner(p) {
 const navlink = ([id,[glyph,name]]) => '<a href="#'+id+'"'+(owner(page)===id?' aria-current="page"':'')+'>'+icon(glyph,17)+name+'</a>'
 function render() {
   closeTokens()
-  const rc7 = page === 'metadata' && !live && publicSource
+  closeQuest?.()
+  closeQuest=null
+  const rc7 = ['metadata','npcs'].includes(page) && !live && publicSource
   const round = live?.manifest
   if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
@@ -334,7 +338,9 @@ function render() {
       wardrobe: wardrobePage,
       talents: catalogPage,
       store: catalogPage,
-      npcs: npcPage,
+      npcs: rc7 ? () => title('NPC 与任务','Ver. 004 RC7 · 先读取已部署合约，再由 Homestead 所有者调整。') +
+        '<div class="stack"><section id="quest-rc7" class="panel"></section><details><summary>RC4 沙盒 · 不影响线上玩家</summary>'+
+        npcPage()+'</details></div>' : npcPage,
       policy: policyPage,
       metadata: metaPage,
       treasury,
@@ -342,6 +348,7 @@ function render() {
       genesis: planPage,
     }[page]() +
     '</div></main>'
+  if (rc7 && page === 'npcs') closeQuest=mountQuest($('#quest-rc7'),{wallets,table:budgetTable,preset:questPreset})
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
   if (page === 'wardrobe') run(paintWardrobe)
@@ -2296,7 +2303,7 @@ const maskInputs = (labels, prefix, bits) =>
 const readMask = (labels, prefix) =>
   labels.reduce((mask, _, i) => checked(prefix + i) ? mask | (1 << i) : mask, 0)
 const budgetDate = (b) => new Date(Number(b.utcDay) * 86400000).toISOString().slice(0, 10) + ' UTC'
-function budgetRows(b, wallet) {
+function budgetRows(b, wallet, room) {
   return ['global', 'wallet'].map((scope, i) => {
     const limit = BigInt(b[scope + 'Limit']),
       spent = BigInt(b[scope + 'Spent']),
@@ -2306,12 +2313,16 @@ function budgetRows(b, wallet) {
       fmt(limit),
       fmt(spent),
       fmt(reserved),
-      fmt(b[scope + 'Available'] ?? (limit > spent + reserved ? limit - spent - reserved : 0n)),
+      fmt(room[scope]),
     ])
   }).join('')
 }
-const budgetTable = (b, wallet) =>
-  table(['范围', '日上限 · SEED', '今日已发', '进行中已预留', '可接新单'], budgetRows(b, wallet))
+function budgetTable(b, wallet, onChain=!!live) {
+  const room=questRoom(b,!onChain && s.fiscal?.npc!=null ? parseUnits(String(s.fiscal.npc),18) : null)
+  return table(['范围', '日上限 · SEED', '今日已发', '进行中已预留', '可接新单'], budgetRows(b, wallet, room)) +
+    '<p class="sub pad">'+(onChain?'该钱包':'沙盒示例')+' · 当前额度最多支持 <b>'+fmt(room.available)+
+    ' SEED</b> 的新单。全服和单钱包取较小值，全服可用额还受委托资金限制。</p>'
+}
 function npcPage() {
   const rows = s.npcs.map((n) => tr([
     '#' + n.id,
@@ -2336,11 +2347,13 @@ function npcPage() {
     '</section><section class="panel">' +
     head('任务奖励预算', '<div class="tools">' + tag(budgetDate(s.questBudget), 'grey') +
       (live ? btn('checkWallet', '查询钱包', 'mini') : '') +
-      btn('questBudget', '调整预算', 'primary mini') + '</div>') +
+      btn('questBudget', '调整预算', 'primary mini') +
+      (units(s.questBudget.globalLimit)===String(questPreset.global) && units(s.questBudget.walletLimit)===String(questPreset.wallet)
+        ? '' : btn('questBudget', '预填 '+questPreset.global+' / '+questPreset.wallet, 'mini', 'preset')) + '</div>') +
     budgetTable(s.questBudget, s.account) +
-    '<p class="sub pad">全服与单钱包额度同时生效，所有 NPC 共用，UTC 零点重置已发统计，未到期的任务继续预留奖励。单钱包已发数量' +
-    (live ? '仅显示当前连接钱包。' : '为沙盒示例。') +
-    (s.fiscal?'委托接单时预留公共预算，商品池本金独立核算。当前可用 '+fmt(s.totals.availableReserve)+' SEED。':s.totals.fixedSupply
+    '<p class="sub pad">所有 NPC 共用额度。接单预留整笔报酬，交付转为已发，到期未交释放。每天 00:00 UTC 仅重置已发，未到期预留跨日保留。' +
+    (live ? '上表对应当前连接钱包。' : '沙盒数值不代表链上状态。') +
+    (s.fiscal?'委托与活体回收、活动分账。':s.totals.fixedSupply
       ? '任务和回购共用储备，任务按接单金额预留。当前可用 '+fmt(s.totals.availableReserve)+' SEED。'
       : '商城回购另计预算。') +
     '</p></section></div>'
@@ -2389,21 +2402,25 @@ function removeNpc(id) {
     ]),
   )
 }
-function editQuestBudget() {
+function editQuestBudget(preset=false) {
   const b = s.questBudget
   editor(
     '任务奖励日预算',
     ((s.totals.supplyCap??s.totals.fixedSupply) ? notice('请输入整数 SEED。全服每天最多 5,000，每个钱包每天最多 100。') : '') +
-    grid(field('global', '全服 · SEED', units(b.globalLimit)) +
-      field('wallet', '每个钱包 · SEED', units(b.walletLimit))) +
+    dl([['当前全服 / 单钱包', units(b.globalLimit)+' / '+units(b.walletLimit)+' SEED']]) +
+    (preset?notice('已预填建议值。仅修改每日上限，不增加委托资金。'):'') +
+    grid(field('global', '全服 · SEED', preset?questPreset.global:units(b.globalLimit)) +
+      field('wallet', '每个钱包 · SEED', preset?questPreset.wallet:units(b.walletLimit))) +
     '<hr>' + notice('任一上限设为 0 将暂停新接单。已接委托仍可按原金额交付，已发奖励不会清零。', true),
     () => {
       const global = gameSeed(s, value('global'), 256), wallet = gameSeed(s, value('wallet'), 256)
       checkQuestBudgets(s, global, wallet)
+      if(BigInt(global)===BigInt(b.globalLimit)&&BigInt(wallet)===BigInt(b.walletLimit))
+        throw Error('两项上限均未变化，无需提交。')
       return formOp('NpcBoard', 'setBudgets', [global, wallet], '任务奖励日预算', [
         ['全服 SEED / 日', units(b.globalLimit), units(global)],
         ['单钱包 SEED / 日', units(b.walletLimit), units(wallet)],
-      ])
+      ], {impact:'仅调整新接委托的上限，保留今日已发和进行中预留。不会增发 SEED 或向委托账户划款。'})
     },
   )
 }
@@ -4072,7 +4089,7 @@ document.addEventListener('click', (e) => {
       case 'removeNpc':
         return removeNpc(+v)
       case 'questBudget':
-        return editQuestBudget()
+        return editQuestBudget(v==='preset')
       case 'checkWallet':
         return checkWallet()
       case 'pause':

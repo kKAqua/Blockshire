@@ -1,5 +1,16 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
+<a id="v004-quest-budget"></a>
+## Ver. 004 RC7 · NPC task rewards
+
+[简体中文](MECHANICS.zh-CN.md#v004-quest-budget) · [Dashboard · NPC tasks](https://kkaqua.github.io/Blockshire/ver-004/#npcs)
+
+**RC7 uses the existing contract.** The original daily limits are **65 SEED** worldwide and **36 SEED** per wallet. The Dashboard offers a **78 / 72 SEED** preset. Publishing the interface or filling the form leaves the limits unchanged. The new limits take effect in the selected round once the administrator transaction confirms. A world allowance of 78 covers 13 rewards of 6 SEED. A wallet allowance of 72 covers two rewards of 36 SEED. All players share the world allowance in acceptance order, with no guaranteed individual share.
+
+- **Before accepting.** Tasks and NPC panels read paid, reserved and available amounts for the wallet and world at the same block. When a new reward exceeds the smaller available amount, the card identifies the binding limit and shortfall and hides Talk or Accept for that offer. An exact fit is eligible. Refresh after a failed read or a change of game day. Accepted tasks retain their delivery terms. The Editor illustrates these rules with examples only.
+- **Reservations.** Each daily limit covers payments today and all active reservations. Uncommitted funds in the task account also cap world availability. Acceptance reserves the full reward. Delivery moves it to paid, while expiry without delivery frees it. At 00:00 UTC (08:00 Singapore), paid totals reset and live reservations carry over. With 20 paid and 14 held, raising the wallet cap from 36 to 72 increases personal room from 2 to 38 SEED. The maximum remains 5 active tasks per wallet, each lasting 7 game days.
+- **Administration and costs.** The Dashboard separates the RC7 live panel from the RC4 sandbox. It shows the administrator by default and accepts a player address for lookup. Public lookups require no signature and send the queried address to the RPC provider. Only the Homestead owner may call `NpcBoard.setBudgets` in whole SEED, with a world range of 0–5,000 and wallet range of 0–100. A zero limit pauses new acceptances. The change costs network gas only. It neither mints nor transfers SEED and preserves paid and reserved amounts. Acceptance uses the on-chain state at execution.
+
 <a id="v005-metadata"></a>
 ## Ver. 005 · NFT identity and dynamic metadata
 

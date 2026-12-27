@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2026-12-27 · Ver. 004 RC7 NPC 委托额度与接单提示
+
+- Ver. 004 RC7 源码新增独立的链上查询、预填与交易核验入口，沿用原合约。预设全服 78、单钱包 72 SEED，原值 65 / 36。页面随工具箱检查通过后发布，调额另需 Homestead 所有者签名，链上确认后生效。
+- Tasks 与 NPC 对话显示可用额、预留和差额，在引导玩家前核对新单。已接委托交付、到期和 UTC 重置规则不变。Dashboard 保留自定义额度，Editor 提供示例。
+- [中文白皮书](docs/MECHANICS.zh-CN.md#v004-quest-budget) · [English](docs/MECHANICS.en.md#v004-quest-budget)
+
 ## 2026-12-27 · Ver. 004 RC7 角色换装与 Yuki #11 封面核对
 
 - [中文白皮书](docs/MECHANICS.zh-CN.md#v004-character-appearance)和[英文白皮书](docs/MECHANICS.en.md#v004-character-appearance)补充已部署的衣柜规则。换装更新角色外观属性并使旧挂单失效，保留固定封面。保存一次只付网络 Gas，不收 SEED。
