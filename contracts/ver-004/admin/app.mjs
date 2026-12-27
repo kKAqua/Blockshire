@@ -14,7 +14,8 @@ import { describe, hints, tagText, sections, mechanics, presetRows, provenance, 
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import {mountTokens,closeTokens} from './token-metadata.mjs'
 import {mountQuest} from './quest-rc7.mjs'
-let closeQuest
+import {mountVitality} from './vitality-rc7.mjs'
+let closeQuest, closeVitality
 import {openPublic} from './token-rc7.mjs'
 const publicSource = new URL(import.meta.url).pathname.endsWith('/ver-004/ops/app.mjs') ? openPublic : null
 let tokenFocus = null
@@ -218,6 +219,7 @@ const pages = {
   npcs: ['user', 'NPC 与任务'],
   policy: ['shield', '轮次控制'],
   treasury: ['bank', '资金金库'],
+  vitality: ['user','人物状态'],
   metadata: ['photo', '元数据'],
   genesis: ['sprout', 'Genesis 配置'],
   history: ['time', '操作记录'],
@@ -300,7 +302,9 @@ function render() {
   closeTokens()
   closeQuest?.()
   closeQuest=null
-  const rc7 = ['metadata','npcs'].includes(page) && !live && publicSource
+  closeVitality?.()
+  closeVitality=null
+  const rc7 = ['metadata','npcs','vitality'].includes(page) && !live && publicSource
   const round = live?.manifest
   if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
@@ -310,14 +314,14 @@ function render() {
     '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
     '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
     (rc7 ? tag('Base Sepolia · RC7') : (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
-    btn(
+    (page==='vitality' ? '' : btn(
       'refresh',
       icon('refresh', 18),
       'square',
       '',
       'title="' + (live ? '刷新链上数据' : '沙盒选项') + '" aria-label="刷新"',
     ) +
-    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary')) +
+    btn('connect', icon('wallet', 18) + (live ? esc(short(s.account)) : '连接钱包'), 'primary'))) +
     '</div></div></header>' +
     '<main><div class="wrap">' +
     (live
@@ -344,11 +348,16 @@ function render() {
       policy: policyPage,
       metadata: metaPage,
       treasury,
+      vitality: () => title('人物状态','Base Sepolia · Ver. 004 RC7 · 查看公开参数无需签名，修改需本轮经济合约所有者确认。')+
+        '<section class="panel" id="vitality-rc7"></section>',
       history: historyPage,
       genesis: planPage,
     }[page]() +
     '</div></main>'
   if (rc7 && page === 'npcs') closeQuest=mountQuest($('#quest-rc7'),{wallets,table:budgetTable,preset:questPreset})
+  if (rc7 && page === 'vitality') closeVitality=mountVitality($('#vitality-rc7'),{
+    wallets,prefill:new URLSearchParams(location.search).get('balance')==='1'
+  })
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
   if (page === 'wardrobe') run(paintWardrobe)
@@ -440,6 +449,7 @@ function reviewOperating(restore) {
 function systemPage(){
   const options=[
     ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
+    ...(!live&&publicSource?[['vitality','人物状态 · RC7','调整线上耐力、饱腹度、劳动与恢复参数']]:[]),
     ['treasury','资金金库','核对收入和资产，试算 SEED 发行、动态定价、交易税和财政预算'],
     ['history','操作记录','按业务筛选变更、交易和资金流水'],
     ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
@@ -477,6 +487,7 @@ function openSearch(){
   input.focus()
 }
 function goto(p, group = '') {
+  if(p==='vitality'&&(live||!publicSource))p='treasury'
   page = Object.hasOwn(pages, p) ? p : 'overview'
   if (page === 'nfts' && group) {
     hub.collection = group
@@ -2755,7 +2766,7 @@ function treasury() {
     ])
   }).join('')
   return (
-    title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', btn('cash', '资金流水')) +
+    title('资金金库', '激活和抽卡收入进入主金库。配方材料、官方库存和回购资金分别核算。', (!live&&publicSource?'<a href="#vitality" class="btn primary">线上人物状态 · RC7</a>':'')+btn('cash', '资金流水')) +
     (!live && window.BS?.saveEconomy ? '<bs-economy mode="admin"></bs-economy>' : '') +
     '<div class="metrics">' +
     metric('coins', 'blue', '主金库 USDC', t.USDC, 'USDC') +
@@ -3914,6 +3925,7 @@ document.addEventListener('click', (e) => {
       case 'beer':
         return await editBeer()
       case 'vitality':
+        if(!live&&publicSource&&(page!=='treasury'||el.closest('#results')))return goto('vitality')
         return editVitality()
       case 'draftAsset':
         planSection=r.c
@@ -4284,7 +4296,7 @@ try {
     decorate(data.rows,bs)
     projectVersion=versionOf(bs)
     bs.on(event=>{
-      if(event.topic==='economy')return // Managed by the simulator, including stale edits.
+      if(event.topic==='economy'||page==='vitality')return // Managed by the simulator, including stale edits.
       if(event.topic==='farms'&&event.remote&&!live){
         const rules=bs.read('farms')
         if(rules)s.farmLimits=farmLimits(rules.limit,rules.perType)

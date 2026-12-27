@@ -11,6 +11,30 @@ Templates describe designs. Contracts determine ownership, bindings, inventory a
 
 Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
 
+<a id="v004-vitality-rc7"></a>
+## Ver. 004 RC7 · Stamina, satiety and a three-day routine
+
+[简体中文](MECHANICS.zh-CN.md#v004-vitality-rc7) · [Dashboard character status](https://kkaqua.github.io/Blockshire/ver-004/#vitality) · [Preview the three-day preset](https://kkaqua.github.io/Blockshire/ver-004/?balance=1#vitality)
+
+**Plan for one meal and one sleep every three game days.** This is a balance target for a typical farm, about 90 real minutes at 1×. In 004, awake characters still recover stamina over time and spend it on work. Light workloads allow longer breaks between sleeps. Heavy workloads can cause earlier fatigue. The game never forces meals or sleep and never takes food on a timer. Below 10 stamina, only new plots and pens are blocked. Basic care remains available.
+
+| Parameter | Initial 004 contract value | Three-day preset |
+| --- | --- | --- |
+| Natural and base sleep recovery, real seconds per point | 360, 60 | 900, 6 |
+| Fatigue and hunger thresholds, strictly below | 30, 30 | 65, 70 |
+| Extra stamina cost when tired | 20% | 10% |
+| Stamina per plot for sowing, watering, harvesting or clearing | 1.5, 0.6, 1.4 | 2.5, 1, 2 |
+| Stamina per manual feed and trough refill | 1, 1 | 2, 2 |
+| Satiety cost as a share of base stamina spent | 60% | 10% |
+| Satiety loss per real hour and passive floor | 0.5, 20 | 20, 40 |
+| Satiety from wheat bread | 7 | 36 |
+
+**Food.** After the first successful work action or meal, satiety continues to fall offline and asleep. Time alone takes 3 real hours to reduce 100 to 40. Work can take it down to 0. With the other initial settings, wheat bread raises 40 to 76 and clears hunger. A new tavern meal must wait for the current buff to expire. Beer can be stored ahead of time. By default a cup costs 3 wheat, restores 12 satiety and 12 stamina, and has a 30-minute cooldown. A cup plus 3 corn restores 36 satiety. Dynamic prices, brewing rules and the other 28 vitality settings stay unchanged.
+
+**90-minute example.** Start full on three sunny Plains wheat plots. Sow once and water each plot four times before the first harvest at minute 54, then replant and water three times. Feed three animals and refill one trough at the start. Assume no meals, sleep or extra bonuses. The [same workload](../contracts/ver-004/admin/vitality-rc7.test.mjs) leaves 85.2 stamina and 81.37 satiety under the initial rules. The preset leaves 54.63 and 65, triggering fatigue and hunger. Eat one wheat bread and sleep in a cabin to return to full stamina in about 4 minutes 15 seconds. Players can wake early. Crops and livestock continue to progress during sleep.
+
+**Access and activation.** Dashboard → System → Character status reads all 42 public RC7 rules on Base Sepolia (84532) and shows differences from live values. Reads need no signature. RPC nodes see the requests. RC4 previews, source merges, site publication and prefilling have no on-chain effect. Only the current MonetaryPolicy owner can approve the single VillageEconomy.setVitalityRules transaction. It sends 0 ETH and costs testnet gas. The administrator address and transaction are public. A changed revision or contract requires a refresh. Once confirmed, the rules cover all wallets in this round. The dashboard verifies the receipt event and reads back the rules. Existing intervals keep their old rates until the next work, meal or sleep transition. Work uses the rules at execution. Changing meal recovery invalidates affected quotes. Existing contracts and saves remain in place without redeployment.
+
 <a id="v004-quest-budget"></a>
 ## Ver. 004 RC7 · NPC task rewards
 

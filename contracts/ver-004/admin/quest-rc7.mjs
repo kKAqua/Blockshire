@@ -23,7 +23,7 @@ export function parseLimits(global,wallet){
   })
 }
 
-async function manifest(signal){
+export async function manifest(signal){
   const r=await fetch('./play/manifest-rc7-0ac1a298.json',{credentials:'omit',redirect:'error',cache:'no-store',signal})
   check(r.ok,'暂时无法读取 RC7 部署清单')
   const bytes=new Uint8Array(await r.arrayBuffer())
