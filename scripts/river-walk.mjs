@@ -1,3 +1,21 @@
+// Two street units match a farm pixel. Keep the particle field centered
+// on the viewport, including the zoomed-out arrival and widescreen views.
+export function drawMarketWeather(ctx,view,t,weather,particles){
+  if(weather==='thunder')weather='rain'
+  if(weather!=='rain'&&weather!=='snow')return
+  const pitch=Math.max(2,view.w/768,view.h/512)
+  const w=view.w/pitch,h=view.h/pitch,x=(768-w)/2,y=(512-h)/2
+  ctx.save()
+  ctx.translate(view.x-x*pitch,view.y-y*pitch)
+  ctx.scale(pitch,pitch)
+  if(weather==='rain'){
+    ctx.fillStyle='#608aba24'
+    ctx.fillRect(x-1,y-1,w+2,h+2)
+  }
+  particles(ctx,{x,y,w,h,t,weather,region:0})
+  ctx.restore()
+}
+
 // Extend the shared walk controller after the Editor and daylight passes.
 // Keep its input, camera, multiplayer and game callbacks. If a previous
 // release is opened without a packaged street, use its own atlas end to end.
@@ -10,6 +28,11 @@ export function withRiverWalk(source){
     body=body.replace(before,after)
   }
   body=body.replaceAll('streets.can','roads.can').replaceAll('streets.nearest','roads.nearest').replaceAll('streets.route','roads.route')
+  edit('  const [board,people,woodland,smithy,merchants,quarter]=',`  const {particles}=use('estate/ambient.mjs')
+  ${drawMarketWeather.toString()}
+  const [board,people,woodland,smithy,merchants,quarter]=`)
+  edit('    square.afterLight(c,view,t,sky.lamps)',`    square.afterLight(c,view,t,sky.lamps)
+    drawMarketWeather(c,view,reduced?0:t,live.weather,particles)`)
   edit('const [board,people,woodland,smithy,merchants,quarter]=await Promise.all([',
     `const river=studio?.settings?.background?null:await globalThis.loadRiverMarket?.(BS.plazaDraft)
   const roads=river||streets

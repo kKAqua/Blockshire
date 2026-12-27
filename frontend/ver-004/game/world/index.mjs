@@ -1,3 +1,4 @@
+import {inMarket} from '../market-weather.mjs'
 import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=home5'
 import {OUTLINES} from '../room-outlines.mjs'
 import {inside} from '../interior.mjs?v=home5'
@@ -215,13 +216,16 @@ export function mountWorld(container,initial,interact,onStageError) {
   const hand=()=>!data.visiting&&!data.sleeping&&hands.has(data.hand)?data.hand:undefined
   function snapshot(){
     const {night,weather,plots,pens,followers=[]}=data
+    // A pending Plains read must not carry a coastal storm or highland
+    // snow into the plaza. Soil indicators still belong to the farm.
+    const local=inMarket(scene.kind)&&data.region!==0?data.marketWeather:weather
     const rain=weather==='rain'||weather==='thunder'
     const selected=hand()
     // Keep contract IDs, BigInt block times and balances in the parent.
     return {
       season:treeSeason(),
       hand:selected,
-      visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather,hasSickle:!!data.hasSickle,
+      visiting:!!data.visiting,mail:!data.visiting&&!!data.mail,night:!!night,weather:local,hasSickle:!!data.hasSickle,
       plots:(plots||[]).slice(0,9).map(p=>({
         locked:!!p?.locked,used:!!p?.used,crop:Number(p?.crop),mature:!!p?.mature,dead:!!p?.dead,
         percent:Number(p?.percent||0),watered:!!p?.watered,

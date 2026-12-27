@@ -51,13 +51,18 @@ function practice(t,search=''){
   el('clock').append(new Element('span'),new Element('small'),new Element('img'))
   el('dock').append(new Element('[data-open="tasks"]'))
   let interact,host
+  const view={}
   const close=()=>{el('panel').open=false;if(host)host.isConnected=false}
   const sheet=()=>{close();el('panel').open=true;return host=new Element()}
   const noop=()=>{}
   // The Editor tailor preview transfers 250 SEED from the local practice vault.
   startPractice({design:{rows:[]},sheet,close,editorMode:true,plazaSpot:'tailor',
     seasons:['Spring','Summer','Autumn','Winter'],back:noop,toast:noop,journalBadge:noop,
-    attachWorld(parent,options,dispatch){interact=dispatch;return {update:noop,focus:noop,travel:noop}}})
+    attachWorld(parent,options,dispatch){
+      interact=dispatch
+      Object.assign(view,options)
+      return {update:patch=>Object.assign(view,patch),focus:noop,travel:noop}
+    }})
   const open=(key,detail={})=>{close();interact(key,detail)}
   const scene=kind=>open('scene',{kind,name:kind,id:kind})
   const find=re=>host.all().find(e=>e.tag==='button'&&re.test(e.textContent||e.attrs['aria-label']))
@@ -78,8 +83,36 @@ function practice(t,search=''){
   click(/^Claim all five tools/)
   scene('farm')
   const visible=()=>host.all().map(e=>e.textContent).filter(Boolean).join(' ')
-  return {open,scene,find,click,hold,slot,visible,plot:(plot=0)=>open('plot',{plot}),pen:()=>open('pen',{pen:0})}
+  const sky=()=>el('clock').querySelector('span').lastElementChild.lastElementChild.textContent
+  return {open,scene,find,click,hold,slot,visible,sky,view,plot:(plot=0)=>open('plot',{plot}),pen:()=>open('pen',{pen:0})}
 }
+
+test('Editor updates the clock immediately and targets the plains from the Market without owning a plains farm',t=>{
+  const {open,scene,click,visible,view,sky}=practice(t,'?farms=1')
+  open('forecast')
+  click(/^Start rain/)
+  assert.equal(sky(),'Rain')
+  assert.equal(view.weather,'rain')
+  assert.equal(view.marketWeather,'fair')
+  scene('market')
+  assert.equal(sky(),'Clear')
+  open('forecast')
+  assert.match(visible(),/Market · Clear skies/)
+  click(/^Start rain/)
+  assert.equal(view.marketWeather,'rain')
+  scene('ranch')
+  assert.equal(sky(),'Rain')
+  open('forecast')
+  click(/^Stop rain/)
+  assert.equal(view.weather,'fair')
+  assert.equal(view.marketWeather,'rain')
+  for(const kind of ['market','tavern','workshop']){
+    scene(kind)
+    assert.equal(sky(),'Rain')
+  }
+  scene('farm')
+  assert.equal(sky(),'Clear')
+})
 
 test('practice needs a held seed even for free planting and a hoe even for an affordable plot',t=>{
   const {open,find,click,hold,plot,slot}=practice(t)

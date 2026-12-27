@@ -1,3 +1,4 @@
+import {createMarketWeather} from './market-weather.mjs'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=slots1'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=home5'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs'
@@ -319,7 +320,12 @@ function disconnect(){
   $('toast').hidden=true
   lastClock=waiting=0
 }
-function showClock(s){
+const marketWeather=createMarketWeather({
+  session:()=>session,scene:()=>sceneKind,region:s=>worldGear(s)[2],
+  paint:paintClock,update:patch=>world?.update(patch)
+})
+const {showClock}=marketWeather
+function paintClock(s,frame,quality,local){
   statusHud(s.playing&&!packs?s.vitals:null)
   const clock=$('clock').querySelector('span')
   const control=$('clock'),pic=control.querySelector('img')
@@ -330,17 +336,17 @@ function showClock(s){
     pic.src='./sprout.svg?v=3'
     return
   }
-  const frame=s.live||s
-  const src=weatherIcon(frame.weather,frame.calendar.night)
+  const name=weather[local]??'Syncing…'
+  const src=local==null?'./sprout.svg?v=3':weatherIcon(local,frame.calendar.night)
   if(pic.src!==src)pic.src=src
   const c=frame.calendar,minute=Number(c.minuteOfDay),pad=x=>String(x).padStart(2,'0')
   clock.textContent=seasons[Number(c.season)]+' '+c.dayOfSeason+' · '+pad(Math.floor(minute/60))+':'+pad(minute%60)
-  node(clock,'span',' · '+weather[frame.weather],'subtime')
+  node(clock,'span',' · '+name,'subtime')
   const labels=clockLabels(frame)
   const line=node(clock,'span',null,'clock-progress')
   node(line,'span',labels.day,'day-ticks')
   node(line,'span',labels.chain,'base-height')
-  control.title='Weather forecast · Year '+c.year+' · '+weather[frame.weather]+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
+  control.title='Farm forecast · Year '+c.year+' · '+name+' · '+s.speed+'× speed · 900 ticks per day · '+labels.chain
 }
 let routeGate,badge,lastScout=0,walkOnArrival=false
 function activeTrail(){
@@ -370,7 +376,7 @@ function renderWorld(s){
   const stats=activity(s.journey.garden.plots,s.ranch.pens)
   journalBadge(stats)
   routeGate??=connectFarm()
-  const options={...farmOptions(s,design),...hotbar.projection(),onSlot:hotbar.onSlot}
+  const options={...farmOptions(s,design),marketWeather:marketWeather.sky,...hotbar.projection(),onSlot:hotbar.onSlot}
   if(world)world.update(options)
   else {
     options.plaza=createPlaza({
@@ -392,6 +398,7 @@ function renderWorld(s){
     if(action==='scene'){
       sceneId=detail.id
       sceneKind=detail.kind
+      marketWeather.redraw()
       if(pendingPool&&sceneKind==='market'){
         pendingPool=false
         open('wish')
@@ -843,7 +850,7 @@ async function tick(){
       s.live=frame
       showTrail()
       showClock(s)
-      world?.update(farmSky(frame))
+      world?.update({...farmSky(frame),marketWeather:marketWeather.sky})
     }
     const live=s.live||s
     if(live.calendar.dayIndex!==s.calendar.dayIndex&&

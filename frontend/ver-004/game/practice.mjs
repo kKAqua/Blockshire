@@ -340,7 +340,7 @@ function tend(s,pen,from){
   }
   pen.level=s.rain?pen.capacity:Math.max(0,pen.level-drink-8*(s.tick-last))
 }
-// Only the land, its local weather and its livestock are per farm. A skip,
+// Each farm keeps its own plots and pens. Rain is shared by climate. A skip,
 // real time, or a weather change must never refill the player's well twice.
 export const practiceLands=s=>s.lands?.values()??s.estates?.values()??[s]
 export function advance(s,ticks){
@@ -486,8 +486,10 @@ function practiceAction(s,action,i,j){
       return name+' Seeds added to your bag · '+cost+' SEED paid.'
     }
     case 'rain':
-      s.rain=!s.rain
+    case 'marketRain':
+      s[action]=!s[action]
       advance(s,0)
+      if(action==='marketRain')return s.marketRain?'Rain in the Market and on the plains.':'Clear skies in the Market and on the plains.'
       return s.rain?'Rain waters crops and fills troughs.':'Clear skies. Check water levels.'
     case 'claim':
       check(!s.claimed,'Starter tools already claimed.')

@@ -171,6 +171,15 @@ flowchart TD
 
 A replacement removes the old asset before applying the new one. When replacing a plains farm with a coastal farm, the original crops remain on the plains. Changing a character or house keeps all livestock in place. [Equipment and settlement table](ver-004/MECHANICS.en.md#equipment)
 
+<a id="v004-market-weather"></a>
+### 10　Weather on the plains and in the Market
+
+In the same Ver. 004 RC7 world, **each climate has one weather result per game day**. The day changes at 06:00 game time. If it rains on one player’s plains farm, it rains on every other plains farm. The result does not depend on the wallet, farm design or NFT number. The coast and highlands each use their own seasonal probabilities and share one result across farms in that region.
+
+**The Market is on the plains.** Its outdoor scene and clock show the same clear skies, rain, thunderstorm or snow as the plains. If it is snowing in the highlands and raining on the plains, a visitor from the highlands sees rain in the Market, no rain inside the tavern and snow again on returning home. Opening the clock still shows the six-day forecast for the selected farm. Crops, troughs and production follow each farm’s own climate.
+
+The player uses the on-chain calendar. A plains farm supplies the Market weather directly. From another region, the client reads the plains weather for the same block and game day. The Market clock shows **Syncing…** for pending weather and retries failed reads as the clock updates. Reading weather requires no signature or fee. In Editor, **Time & rain** affects only the local practice session. Practice farms in the same climate share rain. Using the control in the Market changes the weather on the plains.
+
 <a id="v004-crops"></a>
 ### 10 and 13–14　Growth, harvest count and lifespan
 

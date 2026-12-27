@@ -79,6 +79,11 @@ function source(name){
     if(inspect){stop();hover(null);return BS.inspectSelf()}
     go(start,pick(start))`)
   }
+  // Share precipitation with the plaza without drawing farm-specific
+  // splash rings, butterflies or river glints over the street.
+  if(name==='estate/ambient.mjs'){
+    s=patched(s,'function particles(', 'export function particles(')
+  }
   if(name==='estate/scene.mjs'){
     s=installHomeVoid(s)
     // Feed the very same painted board to the ground, wind and foreground.
