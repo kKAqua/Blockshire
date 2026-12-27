@@ -1,6 +1,6 @@
 {
   "name": "Banana",
-  "description": "Banana is a crop in BlockShire.",
+  "description": "Bananas harvested from a BlockShire farm.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/4008.png",
   "attributes": [
     {
@@ -16,16 +16,20 @@
       "value": "4008"
     },
     {
+      "trait_type": "Category",
+      "value": "Crop"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "8"
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Crop"
     },
     {
       "trait_type": "Crop tags",

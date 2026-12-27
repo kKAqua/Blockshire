@@ -1,6 +1,6 @@
 {
   "name": "Fertilizer",
-  "description": "Fertilizer is a fertilizer in BlockShire.",
+  "description": "Apply fertilizer to a planted plot to speed up crop growth.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Items/7000.png",
   "attributes": [
     {
@@ -16,16 +16,28 @@
       "value": "7000"
     },
     {
+      "trait_type": "Category",
+      "value": "Fertilizer"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Effect",
+      "value": "Fertilizer credit"
+    },
+    {
+      "trait_type": "Bonus (bps)",
+      "value": 2000
+    },
+    {
       "trait_type": "Collection",
       "value": "Items"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Fertilizer"
     }
   ]
 }

@@ -1,11 +1,15 @@
 import {Interface,keccak256,getAddress,sha256} from '../ops/ethers.min.js'
+const traits='(uint8,uint32,string,uint256,uint8,uint8,uint16,uint256,(uint16,uint16,uint16,uint16,uint16,uint16),uint32,uint16,uint16,uint8,uint16[7])'
+const engine='0x53Bb4e96b1bcD5a6e00e6b7789B6E75f148af534'
+const engineHash='0xd5ae2070317e852abd6523cc9cbea806091c4c341518a3d2bd1ad264a863b9ee'
 const ABI = new Interface([
 'owner() view returns(address)','ownerOf(uint256) view returns(address)','nextCharacter() view returns(uint256)',
 'issued() view returns(uint256)','totalSupply() view returns(uint256)','tokenByIndex(uint256) view returns(uint256)',
 'holder(uint256) view returns(address)','liveCount() view returns(uint256)','animalNFT() view returns(address)',
 'policy() view returns(address)','wardrobe() view returns(address)','furniture() view returns(address)',
-'imageURI(address,uint256) view returns(string)','baseURI(address) view returns(string)',
-'tokenURI(uint256) view returns(string)','uri(uint256) view returns(string)','setImageURI(address,uint256,string)'
+'engine() view returns(address)','assetTraits(address,uint256) view returns('+traits+')',
+'renderURI('+traits+',uint256,string) view returns(string)','baseURI(address) view returns(string)',
+'tokenURI(uint256) view returns(string)','uri(uint256) view returns(string)','setBaseURI(address,string)'
 ].map(s=>'function '+s))
 const multi = new Interface(['function aggregate3((address target,bool allowFailure,bytes callData)[]) payable returns((bool success,bytes returnData)[])'])
 const mc = '0xca11bde05977b3631167028862be2a173976ca11'
@@ -24,8 +28,8 @@ export async function parallel(list,n,f){
  await Promise.all(Array.from({length:Math.min(n,list.length)},async()=>{while(next<list.length){let i=next++;results[i]=await f(list[i],i)}}))
  return results
 }
-export async function verifyImage(t){
- const res=await fetch('./'+t.image,{cache:'no-cache',redirect:'error'})
+export async function verifyImage(t,root="./"){
+ const res=await fetch(root+t.image,{cache:'no-cache',redirect:'error'})
  requireOk(res.ok&&res.headers.get('content-type')?.startsWith('image/png'),'封面 URL 无效 '+t.image)
  const bytes=await res.arrayBuffer()
  requireOk(sha256(new Uint8Array(bytes))==='0x'+t.sha256,'封面摘要不一致 '+t.image)
@@ -53,7 +57,7 @@ export function rpc(url){
 }
 export function reader(catalog,send,block){
  const a=catalog.addresses
- const q=(name,fn,...args)=>({target:a[name],fn,callData:ABI.encodeFunctionData(fn,args)})
+ const q=(name,fn,...args)=>({target:name==="GameEngine"?engine:a[name],fn,callData:ABI.encodeFunctionData(fn,args)})
  const unpack=(call,res)=>ABI.decodeFunctionResult(call.fn,res)[0]
  const one=async c=>unpack(c,await send('eth_call',[{to:c.target,data:c.callData},block]))
  async function batch(calls,size=14){
@@ -113,58 +117,31 @@ export async function inspect(catalog,send,progress=()=>{}){
  for(const t of catalog.templates)if(t.standard==='ERC-1155')ids.push([t.collection,String(t.design)])
  progress('正在读取 '+ids.length+' 份标准 URI · 区块 '+Number(block))
  const data=await batch(ids.map(([c,i])=>q(c,groups.includes(c)?'tokenURI':'uri',i)),8)
- const rows=ids.map(([c,id],k)=>{
+ const directories=Object.fromEntries(allowed.map((c,i)=>[c,bases[i]]))
+ const external=typeCollections.filter(c=>directories[c]===directory(catalog,c))
+ const originals=external.length?await renderedTypes(catalog,send,block,external):new Map()
+ const rows=await parallel(ids,6,async ([c,id],k)=>{
   const r={c,id,uri:data[k]}
   try{
-   const json=decode(data[k]||'')
-   r.json=json
-   const t=identify(catalog,c,id,json)
+   if(external.includes(c)){
+    r.rendered=originals.get(c+':'+id)
+    requireOk(r.uri===typeURL(catalog,c,id),'返回地址与登记目录不符')
+    r.json=await getJSON(r.uri)
+    validateType(catalog,c,id,r.json,r.rendered)
+   }else{
+    requireOk(!typeCollections.includes(c)||directories[c]==='','未知外部目录，未访问')
+    r.json=decode(r.uri||'')
+   }
+   const t=identify(catalog,c,id,r.json)
    r.design=t.design
    r.expected=catalog.artRoot+t.image
-   r.missing=['name','image','description','attributes'].filter(k=>!json[k])
-   r.writable=allowed.includes(c)&&!json.image&&bases[allowed.indexOf(c)]===''
+   r.missing=['name','image','description','attributes'].filter(k=>!r.json[k])
   }catch(e){r.error=e.message}
   return r
  })
  const end=await send('eth_getBlockByNumber',[block,false])
  requireOk(start.hash&&end.hash===start.hash,'区块发生变化，请再次读取')
- return {block:Number(block),hash:end.hash,owner,rows}
-}
-export function planCall(catalog,r){
- const t=identify(catalog,r.c,r.id,decode(r.uri))
- requireOk(allowed.includes(r.c)&&r.writable===true&&!decode(r.uri).image&&catalog.artRoot+t.image===r.expected,'不可覆盖既有封面')
- return {to:catalog.addresses.Genesis,data:ABI.encodeFunctionData('setImageURI',[catalog.addresses[r.c],r.id,r.expected]),value:'0x0'}
-}
-export async function preflight(catalog,send,account,selected,progress=()=>{}) {
- let done=0
- progress('核实目标合约与当前图片设置…')
- const block=await send('eth_blockNumber',[])
- requireOk(selected.length>0&&selected.length<=65,'请检查操作数量')
- requireOk(getAddress(account)===await assertChain(catalog,send,block),'需要 Genesis 所有者')
- const {q,batch}=reader(catalog,send,block),a=catalog.addresses
- const checks=await batch(selected.flatMap(r=>[q('Genesis','baseURI',a[r.c]),q('Genesis','imageURI',a[r.c],r.id),q(r.c,['Farm','Items'].includes(r.c)?'uri':'tokenURI',r.id)]),9)
- return parallel(selected,2,async(r,k)=>{
-  const [base,art,uri]=checks.slice(k*3,k*3+3)
-  requireOk(base===''&&art===''&&uri,'链上已变更，请重新读取')
-  const call=planCall(catalog,{...r,uri})
-  await verifyImage(identify(catalog,r.c,r.id,decode(uri)))
-  requireOk(await send('eth_call',[{from:account,...call},block])==='0x','模拟失败')
-  progress('模拟通过 '+(++done)+' / '+selected.length+' 项，仅执行 eth_call。')
-  return call
- })
-}
-export async function verifyReceipt(catalog,send,selected,receipt){
- requireOk(receipt?.status==='0x1'&&receipt.blockHash,'交易未成功')
- const block=receipt.blockNumber
- const {batch,q}=reader(catalog,send,block)
- const outputs=await batch(selected.map(r=>q(r.c,['Farm','Items'].includes(r.c)?'uri':'tokenURI',r.id)),8)
- for(const [i,r] of selected.entries()){
-  const json=decode(outputs[i])
-  identify(catalog,r.c,r.id,json)
-  requireOk(json.image===r.expected,'确认区块的 URI 与定稿封面不符')
- }
- const header=await send('eth_getBlockByNumber',[block,false])
- requireOk(header.hash===receipt.blockHash,'交易区块尚未稳定')
+ return {block:Number(block),hash:end.hash,owner,directories,rows}
 }
 
 export function backedOffRead(send) {
@@ -183,12 +160,113 @@ export function backedOffRead(send) {
  }
 }
 
-const events=new Interface(['event ImageChanged(address indexed collection,uint256 indexed id,string uri)'])
+export function checkGenesis(catalog,code){
+ requireOk(keccak256(code)===catalog.codeHashes.Genesis,'钱包返回的 Genesis 合约不匹配')
+}
+
+export const typeCollections=Object.freeze(['Farm','Items'])
+const counts={Farm:55,Items:7}
+const root='https://kkaqua.github.io/Blockshire/ver-004/nft/'
+export function directory(catalog,c){
+ requireOk(catalog.artRoot===root&&typeCollections.includes(c),'仅支持 RC7 农牧物品和工具目录')
+ return root+'metadata/'+c+'/'
+}
+export function typeURL(catalog,c,id){
+ const base=directory(catalog,c)
+ const t=catalog.templates.find(t=>t.collection===c&&String(t.design)===String(id))
+ requireOk(t?.standard==='ERC-1155','该编号不在集合中')
+ const url=base+BigInt(id).toString(16).padStart(64,'0')+'.json'
+ requireOk(root+t.path===url,'款式路径不符合 RC7')
+ return url
+}
+export function planCall(catalog,c){
+ const base=directory(catalog,c)
+ return {to:catalog.addresses.Genesis,data:ABI.encodeFunctionData('setBaseURI',[catalog.addresses[c],base]),value:'0x0'}
+}
+function listTypes(catalog,selected){
+ requireOk(selected.length>0&&selected.length<=2&&new Set(selected).size===selected.length,'请选择不重复的目录')
+ return selected.flatMap(c=>{
+  directory(catalog,c)
+  const types=catalog.templates.filter(t=>t.collection===c)
+  requireOk(types.length===counts[c]&&new Set(types.map(t=>t.design)).size===types.length,'类型清单不完整')
+  return types
+ })
+}
+async function getJSON(url){
+ const response=await fetch(url,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)})
+ requireOk(response.ok&&response.headers.get('content-type')?.toLowerCase().startsWith('application/json'),'无法获取 JSON '+url)
+ return response.json()
+}
+function traitMap(doc){
+ requireOk(Array.isArray(doc?.attributes)&&doc.attributes.length>0,'缺少属性')
+ const map=new Map()
+ for(const {trait_type:k,value:v} of doc.attributes){
+  requireOk(typeof k==='string'&&k.trim()===k&&k.length>0&&!map.has(k)&&
+    ((typeof v==='string'&&v.trim())||Number.isFinite(v)),'无效或重复属性 '+k)
+  map.set(k,v)
+ }
+ return map
+}
+export function validateType(catalog,c,id,doc,rendered){
+ typeURL(catalog,c,id)
+ const original=traitMap(rendered), fields=traitMap(doc)
+ const t=identify(catalog,c,id,rendered)
+ const label=c+' #'+id+' · '
+ requireOk(t===identify(catalog,c,id,doc)&&doc.name===t.name&&typeof doc.description==='string'&&doc.description.trim(),label+'名称或描述无效')
+ requireOk(doc.image===root+t.image&&(!rendered.image||rendered.image===doc.image),label+'定稿图片或现有图片不符')
+ requireOk(fields.get('Collection')===c&&fields.get('Standard')==='ERC-1155',label+'集合或标准不符')
+ for(const [key,value] of original)requireOk(fields.get(key)===value,label+'链上属性不一致 '+key)
+ for(const key of fields.keys())requireOk(original.has(key)||['Collection','Standard','Crop tags','Asset Type'].includes(key),label+'额外属性 '+key)
+ return t
+}
+
+// After switching to an HTTPS directory, the standard uri() no longer
+// returns a data URI. Read the unmodified game renderer at the same block.
+async function renderedTypes(catalog,send,block,selected){
+ const types=listTypes(catalog,selected)
+ const {one,q,batch}=reader(catalog,send,block)
+ requireOk((await one(q('Genesis','engine'))).toLowerCase()===engine.toLowerCase()&&
+  keccak256(await send('eth_getCode',[engine,block]))===engineHash,'RC7 渲染合约不匹配')
+ const records=await batch(types.map(t=>q('Genesis','assetTraits',catalog.addresses[t.collection],t.design)))
+ requireOk(records.every(Boolean),'类型属性读取不完整')
+ const inline=await batch(types.map((t,i)=>q('GameEngine','renderURI',records[i].toArray(true),t.design,'')),8)
+ return new Map(types.map((t,i)=>[t.collection+':'+t.design,decode(inline[i]||'')]))
+}
+export async function preflight(catalog,send,account,selected,progress=()=>{}){
+ const types=listTypes(catalog,selected)
+ const block=await send('eth_blockNumber',[])
+ const header=await send('eth_getBlockByNumber',[block,false])
+ requireOk(BigInt(block)>=BigInt(catalog.firstBlock)&&getAddress(account)===await assertChain(catalog,send,block),'请使用本轮 Genesis 所有者')
+ const {q,batch}=reader(catalog,send,block)
+ const bases=await batch(selected.map(c=>q('Genesis','baseURI',catalog.addresses[c])))
+ requireOk(bases.every(v=>v===''),'已有目录，未覆盖，请重新读链')
+ progress('正在读取 '+types.length+' 项的合约属性…')
+ const values=await batch(types.map(t=>q(t.collection,'uri',t.design)),8)
+ const originals=await renderedTypes(catalog,send,block,selected)
+ let n=0
+ await parallel(types,6,async(t,i)=>{
+  const c=t.collection,id=t.design
+  const doc=await getJSON(typeURL(catalog,c,id))
+  validateType(catalog,c,id,doc,decode(values[i]||''))
+  validateType(catalog,c,id,doc,originals.get(c+':'+id))
+  await verifyImage(t,root)
+  progress('已比对 '+(++n)+' / '+types.length+' 份 JSON、链上属性和定稿图片。')
+ })
+ const calls=await parallel(selected,2,async c=>{
+  const call=planCall(catalog,c)
+  requireOk(await send('eth_call',[{from:account,...call},block])==='0x',c+' 目录模拟失败')
+  return call
+ })
+ const end=await send('eth_getBlockByNumber',[block,false])
+ requireOk(header.hash&&end.hash===header.hash,'预检区块已变化')
+ return {block:Number(block),hash:end.hash,calls,count:types.length}
+}
+
+const events=new Interface(['event BaseURIChanged(address indexed collection,string uri)'])
 export function matchingChanges(catalog,selected,receipts){
- const wanted=new Map(selected.map(row=>[catalog.addresses[row.c].toLowerCase()+':'+row.id,row.expected]))
- requireOk(wanted.size===selected.length&&selected.length>0,'批次编号重复或为空')
- const seen=new Set()
- const blocks=new Set()
+ listTypes(catalog,selected)
+ const wanted=new Map(selected.map(c=>[catalog.addresses[c].toLowerCase(),directory(catalog,c)]))
+ const seen=new Set(),blocks=new Set()
  for(const receipt of receipts){
   requireOk(receipt?.status==='0x1'&&receipt.blockHash&&receipt.transactionHash,'没有成功回执')
   if(seen.has(receipt.transactionHash))continue
@@ -196,16 +274,32 @@ export function matchingChanges(catalog,selected,receipts){
   blocks.add(receipt.blockHash)
   for(const log of receipt.logs??[]){
    if(log.address?.toLowerCase()!==catalog.addresses.Genesis.toLowerCase())continue
-   if(log.topics?.[0]!==events.getEvent('ImageChanged').topicHash)continue
-   const {collection,id,uri}=events.parseLog(log).args
-   const key=collection.toLowerCase()+':'+id
-   requireOk(!log.removed&&wanted.has(key)&&wanted.get(key)===uri,'图片事件与预检内容不一致')
+   if(log.topics?.[0]!==events.getEvent('BaseURIChanged').topicHash)continue
+   const {collection,uri}=events.parseLog(log).args
+   const key=collection.toLowerCase()
+   requireOk(!log.removed&&wanted.get(key)===uri,'目录变更事件与预检内容不一致')
    wanted.delete(key)
   }
  }
- requireOk(blocks.size===1&&wanted.size===0,'回执未覆盖本批全部图片，请核对交易后重新读链')
+ requireOk(blocks.size===1&&wanted.size===0,'回执未覆盖全部目录')
  return receipts[0]
 }
-export function checkGenesis(catalog,code){
- requireOk(keccak256(code)===catalog.codeHashes.Genesis,'钱包返回的 Genesis 合约不匹配')
+export async function verifyReceipt(catalog,send,selected,receipt){
+ requireOk(receipt?.status==='0x1'&&receipt.blockHash,'交易未成功')
+ const block=receipt.blockNumber
+ const types=listTypes(catalog,selected)
+ const {batch,q}=reader(catalog,send,block)
+ const bases=await batch(selected.map(c=>q('Genesis','baseURI',catalog.addresses[c])))
+ requireOk(selected.every((c,i)=>directory(catalog,c)===bases[i]),'回执区块目录不一致')
+ const uris=await batch(types.map(t=>q(t.collection,'uri',t.design)),10)
+ const originals=await renderedTypes(catalog,send,block,selected)
+ await parallel(types,6,async(t,i)=>{
+  const c=t.collection,id=t.design
+  requireOk(uris[i]===typeURL(catalog,c,id),'确认区块 URI 不一致 '+c+' #'+id)
+  validateType(catalog,c,id,await getJSON(uris[i]),originals.get(c+':'+id))
+  await verifyImage(t,root)
+ })
+ const header=await send('eth_getBlockByNumber',[block,false])
+ requireOk(header.hash===receipt.blockHash,'交易区块尚未稳定')
+ return types.length
 }

@@ -1,6 +1,6 @@
 {
   "name": "Pineapple",
-  "description": "Pineapple is a crop in BlockShire.",
+  "description": "Pineapples harvested from a BlockShire farm.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Farm/4009.png",
   "attributes": [
     {
@@ -16,16 +16,20 @@
       "value": "4009"
     },
     {
+      "trait_type": "Category",
+      "value": "Crop"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "9"
+    },
+    {
       "trait_type": "Collection",
       "value": "Farm"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Crop"
     },
     {
       "trait_type": "Crop tags",

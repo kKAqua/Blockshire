@@ -1,6 +1,6 @@
 {
   "name": "Watering Can",
-  "description": "Watering Can is a watering can in BlockShire.",
+  "description": "Fill the watering can at the well to water crops on your farm.",
   "image": "https://kkaqua.github.io/Blockshire/ver-004/nft/images/Items/7002.png",
   "attributes": [
     {
@@ -16,16 +16,32 @@
       "value": "7002"
     },
     {
+      "trait_type": "Category",
+      "value": "Watering can"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "0"
+    },
+    {
+      "trait_type": "Well cost (bps)",
+      "value": 100
+    },
+    {
+      "trait_type": "Uses per fill",
+      "value": 3
+    },
+    {
+      "trait_type": "Durability",
+      "value": 100
+    },
+    {
       "trait_type": "Collection",
       "value": "Items"
     },
     {
       "trait_type": "Standard",
       "value": "ERC-1155"
-    },
-    {
-      "trait_type": "Category",
-      "value": "Watering can"
     }
   ]
 }
