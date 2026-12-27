@@ -1,3 +1,6 @@
+import {patchPropertyTests} from './patch-property-tests.mjs'
+import {patchPropertyPlayer} from './patch-property-player.mjs'
+import {patchPropertyAdmin} from './patch-property-admin.mjs'
 import {patchCatalogPlayer} from './patch-catalog-player.mjs'
 import {patchCatalogTools} from './patch-catalog-tools.mjs'
 import {patchCatalogGoods} from './patch-catalog-goods.mjs'
@@ -58,6 +61,9 @@ export function stage(){
   patchCatalogPlayer(root)
   patchCatalogGoods(root)
   patchCatalogTools(root)
+  patchPropertyTests(root)
+  patchPropertyAdmin(root)
+  patchPropertyPlayer(root)
   for(const folder of ['tests','supabase/functions']){
     copy(join(repo,'social/ver-005',folder),file('contracts/ver-004/social/'+folder))
   }

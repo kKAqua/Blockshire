@@ -52,7 +52,7 @@ export async function readSale(session,kind,token,minimum=0){
   check((typeof token==='bigint'||Number.isSafeInteger(token)||typeof token==='string')&&
     /^(0|[1-9][0-9]{0,77})$/.test(String(token))&&BigInt(token)<1n<<256n)
   const id=BigInt(token),house=kind==='house'
-  check(!house||(id&0xffffffffn)<=2n)
+  check(!house||id<=BigInt(Number.MAX_SAFE_INTEGER))
   await session.identity()
   const {c,a,provider,state,account}=session
   const parent=house?'Houses':'GenesisCharacters',target=house?'Furniture':'Apparel'

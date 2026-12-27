@@ -235,8 +235,8 @@ contract GenesisCharacters is ERC721, GenesisIssued, Outflow, ReadableNFT {
     }
 }
 
-/// @notice One permanent ID per property. The low word selects the immutable
-/// design. The high word is the zero-based serial within that design.
+/// @notice Houses and farms each have an independent, zero-based mint sequence.
+/// A token's design and copy number are immutable and never derived from its ID.
 /// Collection enumeration is append-only, so a paged wish never skips a
 /// property when an owner sends another property to the treasury.
 contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, ReadableNFT {
@@ -261,6 +261,8 @@ contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, Readabl
         ++outflow[ownerOf(id)][id];
         emit MetadataUpdate(id);
     }
+    struct PropertyIdentity { uint32 design; uint32 serial; }
+    mapping(uint256 tokenId => PropertyIdentity) private identity;
     mapping(uint256 design => uint256 count) public issued;
     error InvalidIdentity();
 
@@ -284,7 +286,12 @@ contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, Readabl
 
     function designOf(uint256 id) external view returns (uint32) {
         _requireOwned(id);
-        return uint32(id);
+        return identity[id].design;
+    }
+
+    function serialOf(uint256 id) external view returns (uint32) {
+        _requireOwned(id);
+        return identity[id].serial;
     }
 
     function ownedBy(address player, uint256 id) external view returns (bool) {
@@ -298,10 +305,12 @@ contract PropertyCollection is ERC721Enumerable, GenesisIssued, Outflow, Readabl
 
     function mint(address player, uint256 design) external onlyIssuer returns (uint256 id) {
         uint256 serial = issued[design]++;
-        // A 21-bit serial and 32-bit design keep every ID lossless in the
-        // Editor and wallet views, including the final serial of a design.
+        // Preserve the per-design cap. Even all 2**32 designs at capacity
+        // fit the 53-bit wallet range. This collection has no burn path.
         if (design > type(uint32).max || serial >= (1 << 21)) revert InvalidIdentity();
-        id = (serial << 32) | design;
+        id = totalSupply();
+        // Equipment, furniture and receiver hooks can read the identity during mint.
+        identity[id] = PropertyIdentity(uint32(design), uint32(serial));
         _safeMint(player, id);
     }
 

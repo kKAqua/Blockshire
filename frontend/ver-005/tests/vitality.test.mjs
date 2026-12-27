@@ -48,9 +48,9 @@ test('Real seconds drain stamina at the active hunger rate. Sleep continues at f
     assert.equal(projected(player(10000,food),3700).stamina,10000-loss)
   const partial=effort(player(9000),'plant',102)
   assert.equal(projected(partial,104).stamina,8845)
-  for(const [home,seconds] of [[0,1200],[1,960],[2,800],[2**32+1,960],[2**32+3,1200]]){
+  for(const [home,design,seconds] of [[0,2,800],[1,0,1200],[2,1,960],[3,1,960],[4,0,1200]]){
     const v=player(0,0)
-    rest(v,home,100)
+    rest(v,home,100,design)
     assert.equal(v.fullAt,100+seconds)
     assert.ok(projected(v,v.fullAt-1).stamina<10000)
     const end=projected(v,v.fullAt)
@@ -67,7 +67,7 @@ test('Real seconds drain stamina at the active hunger rate. Sleep continues at f
 
 test('Changing speed and caps never reprices an active interval or refills it retrospectively',()=>{
   const v=player(0,0)
-  rest(v,1,100)
+  rest(v,1,100,1)
   const next=[...rules]
   next[0]=120;next[3]=1
   refreshVitals(v,next)
@@ -277,7 +277,7 @@ test('Awake drain crosses fed, hungry and empty bands at most once, matching a p
 test('Sleeping and waking preserve the food clock, including time after stamina is full',()=>{
   const v=player(0,3010)
   v.rules=rules.with(40,50).with(41,20)
-  rest(v,1,100)
+  rest(v,1,100,1)
   assert.equal(projected(v,3700).satiety,2960)
   assert.equal(projected(v,3700).stamina,10000)
   assert.equal(projected(v,4900).sleeping,true)

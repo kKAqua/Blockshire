@@ -20,7 +20,9 @@ interface IVitalRoster {
 }
 interface IVitalRanch { function workshop() external view returns (address); }
 interface IVitalGame { function checkOpen(uint8 module) external view; }
+interface IVitalHouses { function designOf(uint256 id) external view returns (uint32); }
 interface IVitalHome {
+    function houses() external view returns (IVitalHouses);
     function farmRoster() external view returns (IVitalRoster);
     function cropland() external view returns (address);
     function wildlife() external view returns (IVitalRanch);
@@ -260,7 +262,7 @@ abstract contract Vitality is IVitality {
         _checkpoint(s);
         s.resting=true;
         s.house=house;
-        uint32 design=uint32(house);
+        uint32 design=residence.houses().designOf(house);
         s.factor=rules[design<3 ? 4+design : 4];
         s.secondsPerPoint=rules[3];
         players[msg.sender]=s;

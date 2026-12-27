@@ -31,6 +31,11 @@ contract AwakeDrainTest {
     function cropland() external view returns (address) { return address(this); }
     function wildlife() external view returns (address) { return address(this); }
     function workshop() external view returns (address) { return address(this); }
+    function houses() external view returns (address) { return address(this); }
+    function designOf(uint256 id) external pure returns (uint32) {
+        require(id < 3 || id == 5);
+        return id == 5 ? 2 : uint32(id);
+    }
     function farmRoster() external view returns (address) { return address(this); }
     function admission() external view returns (address) { return address(this); }
     function checkOpen(uint8 module) external pure { require(module == 4); }
@@ -39,11 +44,12 @@ contract AwakeDrainTest {
         return (true,1,1,1,true,true);
     }
     function list(address) external pure returns (uint256[] memory keys) {
-        keys = new uint256[](3);
+        keys = new uint256[](4);
         keys[1] = 1;
         keys[2] = 2;
+        keys[3] = 3;
     }
-    function houseOf(address, uint256 key) external pure returns (uint256) { return key; }
+    function houseOf(address, uint256 key) external pure returns (uint256) { return key == 3 ? 5 : key; }
     function hasBed(uint256) external view returns (bool) { return bed; }
     function consumeFood(address, uint256, uint256) external view { require(msg.sender == address(game)); }
 
@@ -126,6 +132,16 @@ contract AwakeDrainTest {
         _expect(10000, 10000, false, 0);
         vm.warp(T + 1 hours + 90);
         _expect(9900, 9999, false, 0);
+    }
+
+    function testSleepUsesDesignRateButInterruptMatchesExactHouse() public {
+        game.work(address(this), 0, 100);
+        game.sleep(5, 1);
+        vm.warp(T + 6);
+        game.interrupt(address(this), 2);
+        _expect(9925, 9910, true, T + 12);
+        game.interrupt(address(this), 5);
+        _expect(9925, 9910, false, 0);
     }
 
     function testEarlyWakeAndHouseInterruptSettleOnlyOnce() public {

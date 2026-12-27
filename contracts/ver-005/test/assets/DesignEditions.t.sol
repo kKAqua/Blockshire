@@ -32,6 +32,8 @@ contract DesignEditionsTest is HomeMetadataFixture {
         _series(HOUSE);
         catalog.register(7,3,1,"Blue Villa","");
         uint256 id = _release(HOUSE,home.registerProperty(AssetRegistry.Kind.House,2,AssetRegistry.Climate.None));
+        require(id == 1 && home.houses().designOf(id) == 3 && home.houses().serialOf(id) == 0);
+        require(home.houses().traits(id).generation == 2);
         _imageOnly(_decode(home.houses().tokenURI(id)),"https://kkaqua.github.io/Blockshire/nft/Houses/images/3.png");
         require(room.issued(id) && room.hasBed(id));
         catalog.register(5,65,17,"Cloud Bed","");
@@ -55,6 +57,8 @@ contract DesignEditionsTest is HomeMetadataFixture {
         vm.stopPrank();
         catalog.register(8,3,1,"New Coast","");
         id = _release(FARM,_farm());
+        require(id == 1 && home.farms().designOf(id) == 3 && home.farms().serialOf(id) == 0);
+        require(home.farms().traits(id).generation == 2);
         _imageOnly(_decode(home.farms().tokenURI(id)),"https://kkaqua.github.io/Blockshire/nft/Farms/images/3.png");
         require(home.farms().traits(id).climate == 2);
     }

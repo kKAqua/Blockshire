@@ -33,7 +33,7 @@ test('moving and rotating furniture also carries the placed tabletop item',()=>{
 })
 
 test('review and the single arrange call use a fresh copy of the same normalized draft',async()=>{
-  const token=4294967297n,version=8n
+  const token=4n,version=8n
   const [a,b]=basics(1)
   const draft=[loose(a),BigInt(loose(b))]
   const plan=arrangePlan({token,version},draft)
@@ -54,7 +54,7 @@ test('review and the single arrange call use a fresh copy of the same normalized
 
 test('practice and Editor only commit on Save, then transfer each placed copy with its own house',()=>{
   const s={furniture:{3:2}},homes=localHomes()
-  const first=0,second=2**32
+  const first=0,second=1
   homes.issue(s,first,0)
   homes.issue(s,second,0)
   const original=homes.decor(first)

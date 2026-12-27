@@ -407,14 +407,19 @@ contract Workshop is ReentrancyGuard, FarmScope {
 
     error NoActiveFarm();
 
-    function _climate(uint256 key) private view returns (AssetRegistry.Climate region) {
+    function _region(uint256 key) private view returns (uint256 design, AssetRegistry.Climate region) {
         if (key == type(uint256).max) revert NoActiveFarm();
-        (,, region) = home.propertyInfo(AssetRegistry.Kind.Farm, uint32(key));
+        design = home.farms().designOf(key);
+        (,, region) = home.propertyInfo(AssetRegistry.Kind.Farm, design);
+    }
+
+    function _climate(uint256 key) private view returns (AssetRegistry.Climate region) {
+        (, region) = _region(key);
     }
 
     function farmOf(address player) public view returns (uint256 id, uint8 region) {
-        uint256 key = home.farmKey(player);
-        return (uint32(key), uint8(_climate(key)));
+        (uint256 design, AssetRegistry.Climate climate) = _region(home.farmKey(player));
+        return (design, uint8(climate));
     }
 
     function _rules(uint8 breed, uint8 region) private view returns (PenRules memory) {

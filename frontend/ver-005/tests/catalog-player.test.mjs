@@ -203,15 +203,15 @@ test('rendering uses the registered layers on all rigs and preserves original dy
 
 test('the furniture slot survives the house save, room filtering, storage and sale summary',t=>{
   install(t)
-  const home=2n**32n+18n
+  const home=4n,design=18n,designs={[home]:design}
   const words=[213,255].map((id,i)=>pack({id,room:2,x:200+80*i,y:302,turn:2}))
   assert.deepEqual(objects(words,1).map(p=>p.id),[213,255])
   assert.equal(stock(213).sku,2)
-  assert.equal(roomId(Number(home)),'room-1-2')
-  assert(hasCloset(words)&&hasBed(words,home))
+  assert.equal(roomId(design),'room-1-2')
+  assert(hasCloset(words)&&hasBed(words,design))
   assert.match(bundleSummary(words),/Ice chest #1213.*Snow bed #1255/)
-  assert(validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,words,0n]}]))
-  assert(!validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,[255],0n]}]))
+  assert(validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,words,0n]}],undefined,designs))
+  assert(!validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,[255],0n]}],undefined,designs))
   assert.deepEqual(propertyRows([]).map(r=>r.name),['Riverside cottage','Hillside farm'])
 })
 

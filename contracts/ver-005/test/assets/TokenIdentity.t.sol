@@ -9,6 +9,7 @@ import {InteractionChecks, InteractionVm} from "./InteractionMetadata.t.sol";
 import {AssetRegistry} from "../../src/AssetRegistry.sol";
 import {Traits} from "../../src/Traits.sol";
 import {Genesis} from "../../src/Genesis.sol";
+import {FarmRoster} from "../../src/FarmRoster.sol";
 import {Metadata} from "../../src/Metadata.sol";
 
 contract TokenIdentityTest is EconomyFixture, InteractionChecks {
@@ -88,12 +89,50 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         _label(_checkId(nft, a, "ipfs://actors/"), "Equipped", "No");
     }
 
+    function testOfficialStockAndPlayerDrawShareOneSequenceAndDesignQuote() public {
+        _firstEquip(ALICE);
+        address houses = address(home.houses());
+        require(ctrl.mintStock(HOUSE, 1, 1) == 0);
+        require(ctrl.mintStock(HOUSE, 1, 1) == 1);
+        shop.list(houses, 1, 1);
+        (uint256 held, uint256 listed, bytes32 key) = shop.stock(houses, 0);
+        require(held == 1 && listed == 0 && key == shop.keyOf(HOUSE, 1, 1));
+        (held, listed, key) = shop.stock(houses, 1);
+        require(held == 1 && listed == 1 && key == shop.keyOf(HOUSE, 1, 1));
+        _draw(ALICE, Genesis.Category.House, 70);
+        require(home.houses().ownerOf(2) == ALICE && home.houses().designOf(2) == 1);
+        (held, listed, key) = shop.stock(houses, 2);
+        require(held == 0 && listed == 0 && key == shop.keyOf(HOUSE, 1, 1));
+        _number(_checkId(houses, 2, ""), "Serial Number", 3);
+    }
+
+    function testDifferentDesignsKeepGameplayAndArtworkWhenBothTokensAreZero() public {
+        _fundedEquip(ALICE);
+        _draw(ALICE, Genesis.Category.House, 99);
+        _draw(ALICE, Genesis.Category.Farm, 34);
+        require(home.houses().designOf(0) == 2 && home.farms().designOf(0) == 1);
+        vm.startPrank(ALICE);
+        home.equip(AssetRegistry.Kind.Farm, 0);
+        home.equip(AssetRegistry.Kind.House, 0);
+        vm.stopPrank();
+        (,, uint256 houseDesign, uint256 farmDesign, bool hasHouse, bool hasFarm) = home.equipped(ALICE);
+        require(hasHouse && hasFarm && houseDesign == 2 && farmDesign == 1);
+        require(home.farmKey(ALICE) == 0 && home.farmRoster().houseOf(ALICE, 0) == 0);
+        string memory treehouse = _checkId(address(home.houses()), 0, "");
+        string memory coast = _checkId(address(home.farms()), 0, "");
+        _label(treehouse, "Design ID", "2");
+        _label(coast, "Design ID", "1");
+        require(_equal(_image(treehouse), "https://kkaqua.github.io/Blockshire/nft/Houses/images/2.png"));
+        require(_equal(_image(coast), "https://kkaqua.github.io/Blockshire/nft/Farms/images/1.png"));
+        require(home.farms().traits(0).climate == uint8(AssetRegistry.Climate.Coast));
+    }
+
     function testTwoHousesAndFarmsOfDesignZeroUpdateOnlyTheLinkedSerials() public {
         _openFarmFor(ALICE);
         _openFarmFor(BOB);
         address houses = address(home.houses());
         address farms = address(home.farms());
-        uint256 second = 1 << 32;
+        uint256 second = 1;
         require(home.farmKey(ALICE) == 0 && home.farmKey(BOB) == second);
         game.setBaseURI(houses, "ipfs://houses/");
         game.setBaseURI(farms, "ipfs://farms/");
@@ -103,6 +142,12 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
         _number(farmA, "Assigned House", 0);
         string memory homeB = _checkId(houses, second, "ipfs://houses/");
         string memory farmB = _checkId(farms, second, "ipfs://farms/");
+        _label(homeB, "Design ID", "0");
+        _label(farmB, "Design ID", "0");
+        _number(homeA, "Serial Number", 1);
+        _number(farmA, "Serial Number", 1);
+        _number(homeB, "Serial Number", 2);
+        _number(farmB, "Serial Number", 2);
         _number(homeB, "Assigned Farm", second);
         _number(farmB, "Assigned House", second);
         require(_equal(_image(homeA), _image(homeB)) && _equal(_image(farmA), _image(farmB)));
@@ -130,10 +175,17 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
     function testSameWalletSameDesignSowOnSecondFarmThenChangeFocus() public {
         _openFarmFor(ALICE);
         _openFarmFor(BOB);
-        uint256 second = 1 << 32;
-        home.farmRoster().setLimits(3, 2);
+        uint256 second = 1;
         vm.startPrank(BOB);
         home.farms().transferFrom(BOB, ALICE, second);
+        vm.stopPrank();
+        FarmRoster roster = home.farmRoster();
+        vm.startPrank(ALICE);
+        vm.expectRevert(FarmRoster.FarmLimit.selector);
+        roster.addFarm(second);
+        vm.stopPrank();
+        roster.setLimits(3, 2);
+        vm.startPrank(BOB);
         home.houses().transferFrom(BOB, ALICE, second);
         vm.stopPrank();
         address farms = address(home.farms());
@@ -193,7 +245,7 @@ contract TokenIdentityTest is EconomyFixture, InteractionChecks {
 
 contract StableMetadataTest is EconomyFixture, InteractionChecks {
     string private constant base = "https://metadata.example.org/farms/";
-    string private constant sibling = "https://kkaqua.github.io/Blockshire/nft/Farms/overrides/4294967296.png";
+    string private constant sibling = "https://kkaqua.github.io/Blockshire/nft/Farms/overrides/1.png";
 
     function _rejectDirectory(address collection) private {
         string memory previous = game.baseURI(collection);
@@ -206,7 +258,7 @@ contract StableMetadataTest is EconomyFixture, InteractionChecks {
         _openFarmFor(ALICE);
         _openFarmFor(BOB);
         address farms = address(home.farms());
-        uint256 second = 1 << 32;
+        uint256 second = 1;
         game.setBaseURI(farms, base);
         _rejectDirectory(farms);
         string memory first = home.farms().tokenURI(0);
@@ -225,9 +277,9 @@ contract StableMetadataTest is EconomyFixture, InteractionChecks {
         require(!_equal(beforePlant, planted) && _equal(planted, game.metadataURI(farms, second)));
         string memory latest = _decode(planted);
         _number(latest, "Occupied Plots", 1);
-        _label(latest, "Token ID", "4294967296");
-        require(_equal(logsVm.parseJsonString(latest, ".token_id"), "4294967296"));
-        require(_equal(logsVm.parseJsonString(latest, ".external_url"), string.concat(base, "4294967296.json")));
+        _label(latest, "Token ID", "1");
+        require(_equal(logsVm.parseJsonString(latest, ".token_id"), "1"));
+        require(_equal(logsVm.parseJsonString(latest, ".external_url"), string.concat(base, "1.json")));
         game.setImageURI(farms, second, sibling);
         require(_equal(_image(_decode(home.farms().tokenURI(second))), sibling));
         require(_equal(home.farms().tokenURI(0), first));

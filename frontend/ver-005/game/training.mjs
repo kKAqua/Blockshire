@@ -451,15 +451,15 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         repaint()
         open('vitals',{},'Editor preview · Rest or eat to recover.')
       }:null
-      currentPanel.status=statusPanel(host,{practice:true,bed:hasBed(homes.decor(equippedHouse()),equippedHouse()),v:projected(s.vitals),sceneId,house:equippedHouse(),
+      currentPanel.status=statusPanel(host,{practice:true,bed:hasBed(homes.decor(equippedHouse()),house),v:projected(s.vitals),sceneId,house,houseToken:equippedHouse(),
         rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,beer:s.beer,
         submit(method,i,n){
           if(!host.isConnected||ended)return
           if(method==='eat')act(s,'eat',foodIds[i],n)
           else if(method==='drinkBeer')drinkBeer(s,beerRevision)
           else if(method==='sleep'){
-            if(!hasBed(homes.decor(equippedHouse()),equippedHouse()))throw Error('Place a bed in your bedroom first.')
-            rest(s.vitals,equippedHouse())
+            if(!hasBed(homes.decor(equippedHouse()),house))throw Error('Place a bed in your bedroom first.')
+            rest(s.vitals,equippedHouse(),undefined,house)
           }
           else wakeUp(s.vitals)
           repaint()
@@ -682,7 +682,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         line('Crops, cleared plots, pens, feeder unlocks and repairs follow this farm. The house, animals, pets and unused food stay with their owner. Unfinished production ends.','warn')
       }else{
         line(bundleSummary(homes.decor(token)),'study-note')
-        showBundle(host,token,homes.decor(token))
+        showBundle(host,farms.houseDesign(token),homes.decor(token))
         line('Bound furniture keeps its room, position and direction. Other furniture, the farm and its crops stay with the seller.')
       }
       const actions=nav()
@@ -989,7 +989,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
             },'secondary')
           }
           copies('Farms',missing,farms.grant)
-          copies('Houses',homes.map(id=>({id,name:farms.houseName(id)})),farms.grantHouse)
+          copies('Houses',homes.map(id=>({id,name:farms.houseTypeName(id)})),farms.grantHouse)
         }
         entry(4000,s.seed+' SEED · Practice supplies',s.wheat+' wheat · '+s.sugarcane+' sugarcane · '+s.potato+' potatoes · '+s.eggs+(s.eggs===1?' egg':' eggs')+' · '+s.chickens+' chicken voucher'+(s.chickens===1?'':'s'))
         if(foodKeys.some(key=>s[key]))line(foodKeys.filter(key=>s[key]).map(key=>s[key]+' × '+key).join(' · '))
@@ -1330,14 +1330,14 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
         // home. Add missing preview copies only for that design request.
         if((changeRegion||/^(farm|ranch)-/.test(target))&&region!==farms.region){
           const {equipped,owned,limit}=farms.roster(hero)
-          if(!equipped.some(key=>key%2**32===region)){
+          if(!equipped.some(key=>farms.farmDesign(key)===region)){
             if(!owned.some(o=>o.id===region))farms.grant(region)
             const replace=equipped.length===limit?farms.active:undefined
             const home=farms.roster().houses.find(h=>h.design===house&&farms.available(h.id,replace))?.id??farms.grantHouse(house)
             const token=farms.roster().owned.find(o=>o.id===region).tokens[0]
             farms.equip(token,home,replace)
           }
-          farms.select(farms.roster().equipped.find(key=>key%2**32===region))
+          farms.select(farms.roster().equipped.find(key=>farms.farmDesign(key)===region))
         }
         if(changeHouse&&house!==farms.house){
           const token=farms.roster().houses.find(h=>h.design===house&&farms.available(h.id))?.id??farms.grantHouse(house)

@@ -1,5 +1,5 @@
 import {demoFiscal} from './fiscal.mjs'
-import {caps,starterDefaults,propertyToken,demoDraw} from './draw.mjs'
+import {caps,starterDefaults,demoDraw} from './draw.mjs'
 import {farmLimits,farmName,regrowthDefaults,regrowthArgs} from './farm-roster.mjs'
 import {
   Interface,
@@ -460,6 +460,7 @@ export function draftPreview(data) {
     treasury: '0',
   }
   // Clearly marked, in-memory sample balances. No wallet or account is implied.
+  const nextProperty={1:0,2:0}
   let pet = 1
   for (const r of s.rows) {
     const i = Number(r.id),
@@ -468,7 +469,7 @@ export function draftPreview(data) {
     r.issued = r.supply = String(n + (pool?.stock ?? 0))
     if (n && r.c === 3) r.tokens = [String(pet++)]
     if (n && r.c === 0) r.tokens = [r.id]
-    if ([1,2].includes(r.c)) r.tokens=Array.from({length:n},(_,j)=>propertyToken(r.id,j))
+    if ([1,2].includes(r.c)) r.tokens=Array.from({length:n},()=>String(nextProperty[r.c]++))
   }
   s.vaultBalances[vaults[0]] = '0'
   const house = s.rows.find((r) => r.key === '1-1-0')
@@ -692,7 +693,11 @@ export function applyDemo(s, op) {
         s.free[r.c]=String(Number(s.free[r.c])-1)
         if(s.availableByDesign?.[r.c])s.availableByDesign[r.c][Number(r.id)]--
       }
-      const token = [1,2].includes(r.c) ? propertyToken(r.id,r.issued) : r.c === 3 || (r.c === 0 && r.g > 1) ? String(100 + s.history.length) : r.id
+      // Demo issuance is per collection, across all generations and designs.
+      const issued = s.rows.reduce((n,row)=>row.c===r.c?n+BigInt(row.issued):n,0n)
+      const token = [1,2].includes(r.c) ? String(issued)
+        : r.c === 3 ? String(issued+1n)
+        : r.c === 0 && r.g > 1 ? String(issued) : r.id
       if (unique(r.c)) (r.tokens ??= []).push(token)
       r.issued = String(BigInt(r.issued) + 1n)
       r.supply = String(BigInt(r.supply) + 1n)

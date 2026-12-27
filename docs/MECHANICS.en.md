@@ -30,6 +30,17 @@ Existing 004 URLs and saved games remain valid. The 005 contracts, individual im
 
 **Budget simulation.** The [nine-plot model](../scripts/ver-005/quest-balance.mjs) compares 65 / 36 with 78 / 72. Of the 13 wallets, 7 play 2 hours daily and 6 play 4 hours daily. Across 24 paired runs of 360 real days with matched seeds, the lower median of cumulative world payouts rose from 22,246.31 to 26,096.93 SEED (+17.31%). The task account ran short in 0/24 runs at either setting and in 24/24 at 260 / 72. This comparison retains the original production and stamina assumptions and excludes random offers, travel and overnight reservations. Actual payouts can differ.
 
+<a id="v005-property-ids"></a>
+## Ver. 005 · House and farm IDs in mint order
+
+[中文](MECHANICS.zh-CN.md#v005-property-ids)
+
+**Applies only to a new Ver. 005 deployment.** Houses and Farms each start at 0. Within each collection, all designs, generations and issuance paths share one sequence in the order of successful on-chain mints. Reservations, failures and reverts consume no IDs. Transfers, equipment, decoration and trait updates preserve IDs. A wallet may hold only a subset, so its list can have gaps.
+
+Minting a cottage, a villa and another cottage gives house token IDs 0, 1 and 2. The cottages share design 0 and display serial numbers 1 and 2. The first farm still gets its own ID 0. Use the collection address and full token ID for ownership, equipment, trades and individual JSON. Use `designOf(id)` for the design, cover and rules, and `serialOf(id) + 1` for the copy number within that design. A resolved draw identifies only the design until minting.
+
+Genesis characters 0–12 correspond to specific portraits and can be drawn in any order. Later characters count up from 13. Pets and live animals count up independently from 1. Farm goods, tools and consumables, clothing and furniture use ERC-1155 type IDs with balances per type. Public reads need no signature. RPC providers can see query parameters. Mint permissions, supply caps, fees and equipment rules remain unchanged. Existing 004 assets keep their IDs and saves without migration or reminting.
+
 <a id="v005-metadata"></a>
 ## Ver. 005 · NFT identity and dynamic metadata
 
@@ -79,17 +90,18 @@ The `image` field contains a PNG URL under `https://kkaqua.github.io/Blockshire/
 | Live animals | The 11 breeds share artwork with Farm voucher types 5000–5010. Each animal keeps its own feeding and production records |
 | The four ERC-1155 collections | Each item type has its own image. The character records worn clothing and the house records placed furniture |
 
-For example, Plains farms #0 and #4294967296 both have design 0 in the low 32 bits. The upper bits distinguish individual farms. Both use the same cover in the shared library. Planting only on the second farm changes its `Occupied Plots` from 0 to 1 and leaves the first farm untouched. The following excerpt shows the second farm’s decoded JSON.
+For example, mint a Plains farm, a Coast farm and another Plains farm. Farms #0 and #2 share design 0 and its cover. Planting on #2 changes its `Occupied Plots` from 0 to 1 and leaves #0 untouched. The following excerpt shows the decoded JSON for #2.
 
 ```json
 {
-  "name": "BlockShire Farm #4294967296",
-  "token_id": "4294967296",
+  "name": "BlockShire Farm #2",
+  "token_id": "2",
   "image": "https://kkaqua.github.io/Blockshire/nft/Farms/images/0.png",
   "attributes": [
     {"trait_type": "Design ID", "value": "0"},
+    {"trait_type": "Serial Number", "value": 2},
     {"trait_type": "Occupied Plots", "value": 1},
-    {"trait_type": "Token ID", "value": "4294967296"}
+    {"trait_type": "Token ID", "value": "2"}
   ]
 }
 ```

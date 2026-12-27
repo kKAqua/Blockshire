@@ -97,9 +97,6 @@ export function characterCard(row,token){
   change('actions','validSlot,baseSlot',[
     ['item>=1n&&item<=11n||item>=101n&&item<=105n:item>=1001n&&item<=1255n',
      'item>0n&&item<=100n&&validSlot(1,Number(item))||item>100n&&validSlot(2,Number(item-100n)):item>1000n&&validSlot(5,Number(item-1000n))'],
-    ['(id&0xffffffffn)<=2n','baseSlot(7,id&0xffffffffn)<=2'],
-    ['(args[0]&0xffffffffn)<=2n','baseSlot(7,args[0]&0xffffffffn)<=2'],
-    ['type=Number(house&0xffffffffn)','type=baseSlot(7,house&0xffffffffn)'],
     ['if(!id||(x>=768','if(!id||!validSlot(5,id)||(x>=768'],
     ['[1,17,33].includes(id)','[1,17,33].includes(baseSlot(5,id))'],
     ['range(outfit,11)&&range(hat,5)&&range(hair,11)&&range(dye,0xffffff)&&range(iris,8)',
@@ -127,27 +124,16 @@ export function characterCard(row,token){
 })
 export const stock=id=>FURNITURE.find(row=>row.id===Number(id))`],
     ['  const turn=direction(p),i=p.sku-1','  const turn=direction(p),i=p.sku-1\n  if(p.angles)return {...p,turn,flip:!!(turn&1),art:p.angles[turn],crop:null}'],
-    ['bedroom(Number(token)%2**32)','bedroom(baseSlot(7,Number(token)%2**32))'],
+    ['hasBed=(words,token)','hasBed=(words,design)'],
+    ['bedroom(Number(token)%2**32)','bedroom(baseSlot(7,design))'],
   ])
   change('decorate','',[
     ['1000+p.sku','1000+p.id'],
     ['b.dataset.sku=p.sku','b.dataset.sku=p.id'],
   ])
-  change('sale-lock','baseSlot',[['(id&0xffffffffn)<=2n','baseSlot(7,id&0xffffffffn)<=2']])
-  change('interior','baseSlot',[['const design=Number(BigInt(token)&0xffffffffn)','const design=baseSlot(7,BigInt(token)&0xffffffffn)']])
-  change('vitality','baseSlot',[
-    ["'room-2-3'][house%2**32]","'room-2-3'][baseSlot(7,house%2**32)]"],
-    ["'Bough Bedroom'][house%2**32]","'Bough Bedroom'][baseSlot(7,house%2**32)]"],
-  ])
-  change('first-equip','baseSlot',[
-    ['const property=id=>','const property=(id,kind)=>'],
-    ['(id&0xffffffffn)<3n','baseSlot(kind,id&0xffffffffn)<3'],
-    ['property(e.mintedToken)','property(e.mintedToken,e.pool===1?7:8)'],
-    ['property(draws[i].tokenId)&&draws[i].tokenId<3n','property(draws[i].tokenId,i===1?7:8)&&draws[i].tokenId<2n**32n'],
-    ['property(args[0])&&property(args[1])','property(args[0],8)&&property(args[1],7)'],
-    ['property(replacement.args[0])','property(replacement.args[0],8)'],
-    ['args.every(property)','property(args[0],8)&&property(args[1],7)'],
-    ['!property(args[0])||edit','!property(args[0],7)||edit'],
+  change('interior','baseSlot',[
+    ['showBundle(host,token,words)','showBundle(host,houseDesign,words)'],
+    ['const design=Number(BigInt(token)&0xffffffffn)','const design=baseSlot(7,houseDesign)']
   ])
   // Studio's compositing pass also supplies the original scene sprites.
   // Keep those sprites intact while retaining the canonical cover on cards.
@@ -228,7 +214,7 @@ function item(ctx,key,id,traits) {`],
   change('plaza-profile','baseSlot,characterDesign',[
     ['const hero=characterProfile?.race??Number(gear.character),house=Number(gear.house),farm=Number(gear.farm)',
      'const hero=baseSlot(13,characterProfile?.race??gear.character),house=baseSlot(7,gear.house),farm=baseSlot(8,gear.farm)'],
-    ['Number(token&0xffffffffn)===house','baseSlot(7,token&0xffffffffn)===house'],
+    ['Number(token&0xffffffffn)===house','await c.Houses.designOf(token,at)===gear.house'],
     ['{look:readLook(appearance)}','{look:{...readLook(appearance),...(characterProfile.race>12?{race:characterProfile.race}:{})}}'],
     ['name:p.name||(p.characterProfile?.generation>1?', 'name:p.name||characterDesign(p.characterProfile)?.name||(p.characterProfile?.generation>1?'],
   ])

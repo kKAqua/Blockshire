@@ -8,7 +8,7 @@
 
 角色、房屋、农场、宠物和活体动物以链 ID、集合合约地址和完整 token ID 共同标识。即使名称、款式、默认图和其他属性相同，每件的链上 JSON 也包含独立的 `token_id` 和 `Token ID` 属性。二者使用十进制字符串，保留所有有效位。`Design ID` 用于匹配基础规则和 Studio 定稿图。跨集合或跨轮次保存索引时必须保留合约地址。
 
-房屋和农场的低 32 位代表款式，高位代表同款内的序号。例如同一集合的 #0 和 #4294967296 都使用 0 号定稿图。查询各自的完整编号可分别读取链上 JSON，无需外部目录。宠物同样以捕获或铸造时分配的完整 ID 区分。参见[个体隔离测试](../../contracts/ver-005/test/assets/TokenIdentity.t.sol)。
+房屋和农场各自从 0 按成功铸造顺序编号，跨款式和世代连续。以合集地址和 Token ID 查个体，按同一区块的 `designOf(id)` 取款式，按 `serialOf(id) + 1` 核对同款序号。示例中先铸造平原、海岸、平原，农场 #0 和 #2 共享 0 号定稿图，各自独立生成 JSON。宠物以捕获或铸造时分配的完整 ID 区分。参见[编号测试](../../contracts/ver-005/test/assets/PropertyIds.t.sol)与[个体隔离测试](../../contracts/ver-005/test/assets/TokenIdentity.t.sol)。
 
 ## 安装链上角色图包
 

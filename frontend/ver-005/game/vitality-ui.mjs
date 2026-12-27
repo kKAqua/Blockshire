@@ -74,7 +74,7 @@ export function awayPreview(v){
 export function staminaNote(v,house,bed,now=nowSeconds()){
   if(v.sleeping){
     const time=v.fullAt?'Full in '+duration(Math.max(0,v.fullAt-now))+'.':'Fully rested.'
-    return roomName(v.house)+' · '+time+' You stay asleep until you wake up or act.'
+    return (v.houseDesign==null?'House #'+v.house:roomName(v.houseDesign))+' · '+time+' You stay asleep until you wake up or act.'
   }
   const r=v.rules,base=3600*condition(v).rate/(10000*(v.period??r[2]))
   const awake=v.fresh?'Equip a character to start the clock.':v.stamina===0?
@@ -86,7 +86,7 @@ export function staminaNote(v,house,bed,now=nowSeconds()){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
+export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -112,7 +112,7 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
   }
   if(asleep)button(controls,'Wake up',()=>run('wake'),false)
   else if(bed&&sceneId===home)button(controls,'Sleep here',()=>run('sleep'),false)
-  if(sceneId!==home&&(!asleep||v.house===house))button(controls,bed?'Go to bed':'Go to bedroom',()=>travel(home),false)
+  if(sceneId!==home&&(!asleep||v.house===houseToken))button(controls,bed?'Go to bed':'Go to bedroom',()=>travel(home),false)
   button(controls,'Visit tavern',()=>travel('tavern'))
   make(host,'small',practice?'Stamina and satiety use real time during practice. Skipping game ticks does not change them.':
     'Awake stamina loss and sleep continue offline. Work or eat to wake up.','muted')
@@ -172,12 +172,13 @@ export function statusPanel(host,{v,house,sceneId,rows,travel,submit,stock,previ
 
 export function liveStatus(host,ctx,sceneId){
   const {state:s,c,account,send,travel,rows}=ctx
-  const house=Number(s.journey.draws[1].equippedToken)
-  const v=s.vitals
+  const homes=s.journey.draws[1],house=Number(homes.equipped),houseToken=Number(homes.equippedToken)
+  const withDesign=v=>v?.sleeping?{...v,houseDesign:homes.designs[v.house]}:v
+  const v=withDesign(s.vitals)
   const submit=async(method,i,n)=>{
     if(method==='drinkBeer')return send(await beerPlan(ctx,s.beer,method))
     const eating=method==='eat',resting=method==='sleep'
-    const args=eating?[BigInt(foodIds[i]),BigInt(n),v.revision]:resting?[BigInt(house),v.revision]:[]
+    const args=eating?[BigInt(foodIds[i]),BigInt(n),v.revision]:resting?[BigInt(houseToken),v.revision]:[]
     const title=eating?'Eat '+foodNames[i]:resting?'Sleep at home':'Wake up'
     const summary=eating?'Use '+n+' × '+foodNames[i]+' from your bag. Items are consumed immediately. Excess points are lost.':
       resting?'Sleep in '+roomName(house)+'. You stay asleep at full stamina. Crops and animals continue aging.':'Wake up and resume losing stamina over time.'
@@ -191,6 +192,6 @@ export function liveStatus(host,ctx,sceneId){
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{v,house,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
-  ctx.onClock(()=>{if(host.isConnected&&update(s.vitals))ctx.open('vitals')})
+  const update=statusPanel(host,{v,house,houseToken,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
+  ctx.onClock(()=>{if(host.isConnected&&update(withDesign(s.vitals)))ctx.open('vitals')})
 }

@@ -287,7 +287,7 @@ contract Cropland {
             return (bed, false, weather, 0);
         }
         _settle(bed, player, tick);
-        (,,AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, uint32(key));
+        (,,AssetRegistry.Climate climate) = home.propertyInfo(AssetRegistry.Kind.Farm, home.farms().designOf(key));
         _hydrate(bed, climate, bed.matureAt == 0 ? tick : bed.matureAt);
         if (bed.dead || bed.matureAt == 0) return (bed, false, weather, 0);
         mature = true;
@@ -307,7 +307,7 @@ contract Cropland {
             // A new planting or regrowth also starts hydrated. Distinguish it
             // from a rainy tick so rain never spends the first manual credit.
             if (bed.hydratedAt == nowTick) {
-                (, WorldClock.Weather w,) = home.currentWorld(uint32(key));
+                (, WorldClock.Weather w,) = home.currentWorld(home.farms().designOf(key));
                 if (w == WorldClock.Weather.Rain || w == WorldClock.Weather.Thunderstorm) {
                     revert Homestead.AlreadyTended();
                 }

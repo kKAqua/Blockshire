@@ -32,6 +32,7 @@ interface IRosterDecor {
     function hasBed(uint256 house) external view returns (bool);
 }
 interface IRosterAssets {
+    function designOf(uint256 id) external view returns (uint32);
     function furniture() external view returns (IRosterDecor);
     function ownerOf(uint256 id) external view returns (address);
 }
@@ -359,17 +360,23 @@ contract FarmRoster {
     /// a matching design, otherwise slot zero. Existing release checks still run.
     function redraw(address player, uint256 id, uint256 house) external onlyHome {
         uint64[] storage owned = keys[player];
-        uint256 count;
-        uint256 index;
+        (uint256 count, uint256 index) = _matching(owned, id);
+        if (count >= perType || owned.length >= total) _drop(player, index);
+        _bind(player, _add(player, id), house);
+        _show(player, id, false);
+    }
+
+    // The type limit counts designs. The equipped slots always store actual tokens.
+    function _matching(uint64[] storage owned, uint256 id) private view returns (uint256 count, uint256 index) {
+        IRosterAssets farms = home.farms();
+        uint32 design = farms.designOf(id);
         for (uint256 i; i < owned.length; ++i) {
-            if (uint32(owned[i]) == uint32(id)) {
+            if (owned[i] == id) revert FarmLimit();
+            if (farms.designOf(owned[i]) == design) {
                 index = i;
                 ++count;
             }
         }
-        if (count >= perType || owned.length >= total) _drop(player, index);
-        _bind(player, _add(player, id), house);
-        _show(player, id, false);
     }
 
     function _add(address player, uint256 id) private returns (uint64 key) {
@@ -377,11 +384,7 @@ contract FarmRoster {
         uint64[] storage owned = keys[player];
         if (owned.length >= total) revert FarmLimit();
         if (id > type(uint64).max || home.farms().ownerOf(id) != player) revert MissingAsset();
-        uint256 count;
-        for (uint256 i; i < owned.length; ++i) {
-            if (owned[i] == id) revert FarmLimit();
-            if (uint32(owned[i]) == uint32(id)) ++count;
-        }
+        (uint256 count,) = _matching(owned, id);
         if (count >= perType) revert FarmLimit();
         key = uint64(id);
         home.resumeFarm(player, key);

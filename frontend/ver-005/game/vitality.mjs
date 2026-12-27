@@ -1,5 +1,6 @@
 // One balance per wallet. Vitals use hundredths of a point, durations use
 // real seconds and the farm clock never advances a paid effect or a rest.
+import {baseSlot} from './catalog-definitions.mjs'
 export const vitalityDefaults=Object.freeze([
   100,100,90,12,10000,12500,15000,90,30,10,30,500,2000,12500,15000,
   150,60,140,100,100,1200,6000,6,0,8,0,6,2,12,5,7,3,16,8,68,12,34,15,100,20,50,20
@@ -7,8 +8,8 @@ export const vitalityDefaults=Object.freeze([
 export const foodIds=[4001,4004,4006,6001]
 export const foodKeys=['carrot','corn','strawberry','milk']
 export const foodNames=['Carrot','Corn','Strawberry','Milk']
-export const roomId=house=>['room-0-0','room-1-2','room-2-3'][house%2**32]||'room-0-0'
-export const roomName=house=>['Hearth Room','Canopy Suite','Bough Bedroom'][house%2**32]||'Hearth Room'
+export const roomId=house=>['room-0-0','room-1-2','room-2-3'][baseSlot(7,house)]||'room-0-0'
+export const roomName=house=>['Hearth Room','Canopy Suite','Bough Bedroom'][baseSlot(7,house)]||'Hearth Room'
 export const nowSeconds=()=>Math.floor(Date.now()/1000)
 const check=(v,reason='Refresh your character status.')=>{if(!v)throw Error(reason)}
 export function validVitality(r){
@@ -36,10 +37,13 @@ export function condition(v){
     wear:e>=r[7]*100?r[11]:0,
     extra:e<r[8]*100?r[12]:0,
     blocked:e<r[9]*100,
-    rate:v.currentRate??(v.sleeping?v.speed??sleepRate(r,v.house):drainRate(v))
+    rate:v.currentRate??(v.sleeping?v.speed??sleepRate(r,v.houseDesign):drainRate(v))
   }
 }
-export const sleepRate=(r,key)=>key%2**32<3?r[4+key%2**32]:r[4]
+export const sleepRate=(r,design)=>{
+  const slot=Number(design)
+  return slot>=0&&slot<3?r[4+slot]:r[4]
+}
 const precision=1e9
 // Satiety is in hundredths. The remainder is measured in 1/3600 of a hundredth.
 function clockTerms(r){
@@ -62,7 +66,7 @@ function elapsedStatus(v,elapsed){
   const secondsAbove=limit=>food<limit?0:stop>=limit||!perHour?elapsed:
     Math.min(elapsed,Math.ceil(((food-limit+1)*3600-prior)/perHour))
   const fed=secondsAbove(hungry),notEmpty=secondsAbove(1)
-  const weighted=v.sleeping?elapsed*(v.speed??sleepRate(v.rules,v.house)):
+  const weighted=v.sleeping?elapsed*(v.speed??sleepRate(v.rules,v.houseDesign)):
     fed*10000+(notEmpty-fed)*hungryBps+(elapsed-notEmpty)*empty
   return {satiety,foodCarry:satiety<=stop?0:loss%3600,weighted}
 }
@@ -80,7 +84,7 @@ export function projected(v,now=nowSeconds()){
   const before=v.stamina*precision+(v.carry||0)
   const sleeping=v.sleeping
   const value=Math.max(0,Math.min(cap*precision,before+(sleeping?1:-1)*Number(delta)))
-  const speed=v.speed??sleepRate(r,v.house)
+  const speed=v.speed??sleepRate(r,v.houseDesign)
   // A full bed keeps the character asleep. A wake or another action ends protection.
   const fullAt=sleeping&&value<cap*precision?v.at+fillSeconds(cap*precision-before,period,speed):0
   return {...v,stamina:Math.floor(value/precision),carry:value%precision,satiety:Math.min(satiety,r[1]*100),
@@ -100,12 +104,12 @@ export function wakeUp(v,now=nowSeconds()){
   Object.assign(v,projected(v,now))
   resume(v)
 }
-export function rest(v,key,now=nowSeconds()){
+export function rest(v,key,now=nowSeconds(),design=0){
   const next=projected(v,now),r=v.rules
   check(Number.isSafeInteger(key)&&key>=0&&!next.sleeping,'Choose an equipped house.')
   const missing=r[0]*100-next.stamina
-  const speed=sleepRate(r,key)
-  Object.assign(v,next,{sleeping:true,house:key,speed,period:r[3],ceiling:r[0],fresh:false,
+  const speed=sleepRate(r,design)
+  Object.assign(v,next,{sleeping:true,house:key,houseDesign:design,speed,period:r[3],ceiling:r[0],fresh:false,
     fullAt:missing>0?next.at+fillSeconds(missing*precision-(next.carry??0),r[3],speed):0})
   snapshot(v)
 }
@@ -202,5 +206,5 @@ export async function readVitals(c,account,at){
   const clock={...clockTerms(rules),perHour:Number(perHour),floor:Number(floor)}
   return {rules,clock,fresh:!started,currentRate:Number(rate),period:Number(period),
     stamina:Number(e),satiety:Number(s),sleeping,fullAt:Number(fullAt),
-    house:sleeping?Number(house):0,revision}
+    house:sleeping?Number(house):0,speed:Number(rate),revision}
 }

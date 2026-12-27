@@ -375,7 +375,7 @@ export async function connect(wallet, assets, report, changed) {
   async function execute(steps,mode,onStatus,starter=false) {
     await identity()
     check(!pending(),'Check your previous wallet request before continuing.')
-    check(validPlan(a,steps,account),'Unknown action or approval. Check the amount and recipient.')
+    check(validPlan(a,steps,account,session.state.journey?.draws?.[1]?.designs),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
     const redraw=steps[0].method==='requestAdminBundle'
     if(redraw)check(starter==='redraw'&&steps.length===1,'Review the full redraw first.')

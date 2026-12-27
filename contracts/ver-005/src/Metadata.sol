@@ -7,6 +7,7 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Homestead} from "./Homestead.sol";
+import {PropertyCollection} from "./GenesisAssets.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
 import {ITraitReader, Traits} from "./Traits.sol";
 
@@ -94,9 +95,8 @@ abstract contract Metadata is ITraitReader {
             bool farm = group == Collection.Farm;
             t.category = farm ? Traits.Category.Farm : Traits.Category.House;
             AssetRegistry.Kind kind = farm ? AssetRegistry.Kind.Farm : AssetRegistry.Kind.House;
-            IERC721(collection).ownerOf(id);
-            // Only immutable design rules use the low word. Never truncate the instance ID.
-            uint32 design = uint32(id);
+            // designOf verifies existence, including for design zero.
+            uint32 design = PropertyCollection(collection).designOf(id);
             (, uint32 gen, AssetRegistry.Climate climate) = home.propertyInfo(kind, design);
             if (gen == 0) revert UnknownType();
             t.generation = gen;

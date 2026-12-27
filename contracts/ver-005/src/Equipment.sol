@@ -47,9 +47,9 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
         Loadout storage current = equipped[player];
         current.hasFarm = key != type(uint256).max;
         selected[player] = key;
-        current.farm = current.hasFarm ? uint32(key) : 0;
+        current.farm = current.hasFarm ? farms.designOf(key) : 0;
         current.hasHouse = house != type(uint256).max;
-        current.house = current.hasHouse ? uint32(house) : 0;
+        current.house = current.hasHouse ? houses.designOf(house) : 0;
         if (settle) _settleFarm(player, key, false);
     }
 

@@ -103,7 +103,7 @@ contract StudioMetadataTest is FarmScenario {
         address farm = address(home.farms());
         require(home.farms().supportsInterface(0x49064906));
         string memory initial = home.farms().tokenURI(id);
-        _check(initial, string.concat(root, "Farms/images/", Strings.toString(uint32(id)), ".png"));
+        _check(initial, string.concat(root, "Farms/images/", Strings.toString(home.farms().designOf(id)), ".png"));
         bytes32 originalTraits = keccak256(abi.encode(game.assetTraits(farm, id)));
         reader.recordLogs();
         game.setImageURI(farm, id, custom);
@@ -117,7 +117,7 @@ contract StudioMetadataTest is FarmScenario {
         (uint256 start, uint256 end) = abi.decode(evt.data, (uint256,uint256));
         require(start == 0 && end == type(uint256).max);
         string memory doc = _check(home.farms().tokenURI(id),
-            string.concat(root, "Farms/images/", Strings.toString(uint32(id)), ".png"));
+            string.concat(root, "Farms/images/", Strings.toString(home.farms().designOf(id)), ".png"));
         _same(reader.parseJsonString(doc, ".external_url"), string.concat("ipfs://reference/", Strings.toString(id), ".json"));
         require(keccak256(abi.encode(game.assetTraits(farm, id))) == originalTraits);
         require(home.farms().ownerOf(id) == ALICE);
@@ -150,7 +150,7 @@ contract StudioMetadataTest is FarmScenario {
         _same(home.characters().tokenURI(0), uri);
         _houses();
         uint256 id = home.houses().tokensOf(ALICE)[0];
-        _check(home.houses().tokenURI(id), string.concat(root, "Houses/images/", Strings.toString(uint32(id)), ".png"));
+        _check(home.houses().tokenURI(id), string.concat(root, "Houses/images/", Strings.toString(home.houses().designOf(id)), ".png"));
     }
 
     function testERC1155ActualURIAndAuthorization() public {

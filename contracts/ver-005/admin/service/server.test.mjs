@@ -1,10 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Readable} from 'node:stream'
-import {Wallet, zeroPadValue} from 'ethers'
+import {Interface, Wallet, zeroPadValue} from 'ethers'
 import {createPublisher} from './server.mjs'
 import {challengeMessage} from '../token-challenge.mjs'
 
+const views = new Interface([
+  'function houses() view returns(address)',
+  'function farms() view returns(address)',
+  'function designOf(uint256) view returns(uint32)',
+])
+const houses='0x'+'2'.repeat(40),farms='0x'+'3'.repeat(40)
 const genesis = '0x' + '1'.repeat(40)
 const origin = 'https://kkaqua.github.io'
 const sha = 'a'.repeat(40)
@@ -28,7 +34,19 @@ async function fixture(t, version = '004') {
   const server = createPublisher({version, genesis, now:() => state.time,
     rpc:async (method,params) => {
       if (method === 'eth_chainId') return state.chain
+      if (method === 'eth_blockNumber') return '0x99'
       assert.equal(method,'eth_call')
+      if (params[1] === '0x99') {
+        const {name,args} = views.parseTransaction(params[0])
+        if (name === 'designOf') {
+          const house = params[0].to === houses
+          assert.equal(params[0].to,house ? houses : farms)
+          assert.equal(args[0],house ? 5n : (1n<<160n)+2n)
+          return views.encodeFunctionResult(name,[house ? (state.houseDesign??0) : 2])
+        }
+        assert.equal(params[0].to,genesis)
+        return views.encodeFunctionResult(name,[name === 'houses' ? houses : farms])
+      }
       assert.deepEqual(params,[{to:genesis,data:'0x8da5cb5b'},'latest'])
       state.reads++
       return zeroPadValue(state.owner,32)
@@ -126,10 +144,19 @@ test('005 preserves uint256 identity, rejects mixed versions and disallowed coll
   const s = await fixture(t,'005')
   const big = String((1n<<160n)+2n)
   const farm = mirror('005','Farms',big,'2')
-  const files = [farm,mirror('005','Houses','4294967296','0'),mirror('005','Wildlife','123','7'),
+  const files = [farm,mirror('005','Houses','5','0'),mirror('005','Wildlife','123','7'),
     mirror('005','GenesisCharacters','1'), ...[item(),item('3000','Farm')].map(f=>({...f,path:f.path.replace('004','005')}))]
   const signed = await s.sign(files)
   assert.equal((await s.request('/publish',signed)).status,200)
+  const pending = await s.sign(files)
+  s.houseDesign = 1
+  assert.equal((await s.request('/publish',pending)).status,400)
+  s.houseDesign = 0
+  assert.equal(s.published.length,1)
+  for (const design of ['5','4294967296','01','-1']){
+    const mismatched = mirror('005','Houses','5',design)
+    assert.equal((await s.request('/challenge',{files:[mismatched]})).status,400)
+  }
   for (const file of [item(),mirror('005','Apparel','1'),mirror('005','Farms','01','1'),
     mirror('005','Houses',String(1n<<256n),'0'),{...farm,content:farm.content.replace(big,'2')},
     {...farm,content:farm.content.replace('token_id','missing')}, {...farm,content:farm.content.replace('"'+big+'"',big)}]) {

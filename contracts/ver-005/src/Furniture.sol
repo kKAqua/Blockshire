@@ -11,6 +11,7 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 
 interface IFurnishedHouses {
+    function designOf(uint256 id) external view returns (uint32);
     function ownerOf(uint256 id) external view returns (address);
     function furniture() external view returns (address);
     function interiorChanged(uint256 id) external;
@@ -112,7 +113,7 @@ contract Furniture is SaleBundle {
     function layout(uint256 house) public view returns (uint256 revision, uint32[] memory props) {
         Interior storage scene = interiors[house];
         revision = scene.version;
-        if (revision == 1) return (1, _starter(uint32(house)));
+        if (revision == 1) return (1, _starter(houses.designOf(house)));
         props = scene.props;
     }
 
@@ -125,7 +126,7 @@ contract Furniture is SaleBundle {
     }
 
     function _issue(address owner, uint256 house) private {
-        uint32[] memory words = _starter(uint32(house));
+        uint32[] memory words = _starter(houses.designOf(house));
         Interior storage scene = interiors[house];
         scene.version = 1;
         scene.bed = true;
@@ -186,7 +187,7 @@ contract Furniture is SaleBundle {
         if (props.length > 64) revert InvalidPlacement();
         uint32[] memory next = props;
         _release(msg.sender, prior);
-        uint256 floor = _floor(uint32(house));
+        uint256 floor = _floor(houses.designOf(house));
         uint256 rooms = 1 + floor * 2;
         bool bed;
         for (uint256 i; i < props.length; ++i) {
@@ -220,7 +221,8 @@ contract Furniture is SaleBundle {
     function transition(address from, address to, uint256 house) external nonReentrant {
         if (msg.sender != address(houses)) revert Unauthorized();
         if (from == address(0)) {
-            if (uint32(house) > 2 && !catalog.exists(7,uint32(house))) return;
+            uint32 design = houses.designOf(house);
+            if (design > 2 && !catalog.exists(7,design)) return;
             if (to.code.length == 0) _issue(to, house);
             else {
                 try this.issueOriginal{gas: 300_000}(to, house) {}

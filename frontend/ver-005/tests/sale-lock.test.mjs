@@ -6,7 +6,7 @@ import {pack} from '../game/furniture.mjs'
 
 const adr=n=>'0x'+String(n).repeat(40),hash=n=>'0x'+String(n).repeat(64)
 const now=Math.floor(Date.now()/1000)-5,ok=()=>true
-const houseId=4294967297n
+const houseId=4n
 function fixture(){
   const a={Houses:adr(1),Furniture:adr(2),GenesisCharacters:adr(3),Apparel:adr(4),Genesis:adr(5)}
   const f={owner:adr(6),head:71,ts:now,digest:hash(1),lock:[hash(0),0n],calls:[],
