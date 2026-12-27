@@ -2,7 +2,7 @@ import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=69e0bb16ac7abc7d'
+import {readPlot} from './rc7-field-refresh.mjs?v=204421fcc30a7148'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -20,18 +20,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=4c628ecfb1df78fe'
+import {createArrival} from './chain-arrival.mjs?v=74eccee0f9232b42'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=237b4acfcaf95bdd'
-import {capability} from './rc7-batch.mjs?v=c95151ea7b6cae3a'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=8b25320621534060'
+import {capability} from './rc7-batch.mjs?v=0091373210f9fc6c'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=194c59fd4e07d427'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=079e69e5ae9b2185'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -274,6 +274,7 @@ function open(section,detail={}){
   if(section==='account'&&current&&!practiceOnly){
     ctx.redraw=redrawChoice(current)
     ctx.onRequestChange=fn=>{page.updateRequest=fn}
+    ctx.reviewRequest=prior=>valid()&&reviewRequest(current,prior)
   }
   const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
@@ -320,6 +321,8 @@ async function repeatPack(pool){
 function disconnect(){
   clearTimeout(retryTimer)
   retryCount=0
+  reviewQueued?.resolve()
+  reviewQueued=undefined
   showStarter(null)
   stopDecorating()
   pendingPool=false;lastMail=0
@@ -488,9 +491,13 @@ function starterChoice(current){
     return true
   }}
 }
-function showStarter(choice){
+function showStarter(choice,draws){
+  // An equipped player can still have an older reservation. The draw screen
+  // handles delivery and claiming. Never offer a draw from Wallet.
+  const claim=draws?.some(d=>d.state===3&&d.request>0n&&d.tokenId!=null)
+  const delivery=claim||draws?.some(d=>d.state===2&&d.request>0n)
   let host=$('starterKit')
-  if(!choice){host?.remove();return}
+  if(!choice&&!delivery){host?.remove();return}
   if(!host){
     host=document.createElement('div')
     host.id='starterKit'
@@ -501,6 +508,11 @@ function showStarter(choice){
     $('game').append(host)
   }
   host.replaceChildren()
+  if(delivery){
+    button(host,'Genesis draw',()=>setPacks(true),'wood')
+    node(host,'div',claim?'Pack ready to claim':'Check delivery').style.cssText='font-size:14px;margin-top:6px'
+    return
+  }
   const action=button(host,'Wardrobe',()=>open('wardrobe',{wardrobeTab:'characters'}),'wood')
   action.style.cssText='width:100%;min-height:33px;font-size:17px;padding:3px 12px;margin:0 0 8px'
   node(host,'div',choice.items).style.cssText='font-size:14px;line-height:1.35;color:#ffdf8d'
@@ -517,7 +529,7 @@ function render(){
   if(!s.playing)packs=false
   const inGame=s.playing&&!packs
   const starter=starterChoice(session)
-  showStarter(inGame?starter:null)
+  showStarter(inGame?starter:null,inGame&&!practiceOnly&&!s.journey.adminSupply?s.journey.draws:null)
   $('dock').hidden=!inGame
   if(inGame){
     hotbar??=mountHotbar($('hotbar'),{
@@ -618,8 +630,9 @@ async function refresh(force=false,key,change,source=dialog){
       if(change){c.applied(change);showTrail()}
       if(notice)toast(notice)
       waiting=Date.now()
+      if(change?.reviewed)return true
     }catch(e){
-      if(change&&c.changes()===change)throw e
+      if(change?.reviewed||change&&c.changes()===change)throw e
       if(c===session&&ticket===revision)toast(message(e))
     }finally{
       if(ticket===revision){refreshing=null;$('sync').disabled=false}
@@ -627,7 +640,37 @@ async function refresh(force=false,key,change,source=dialog){
   })()
   return refreshing
 }
-let retryTimer,retryCount=0
+let retryTimer,retryCount=0,reviewQueued
+// Submit no game action here. If a receipt read is already running, finish it
+// first. The session checks the exact ID again before and after the snapshot.
+async function reviewRequest(c,prior){
+  if(c!==session||!prior||review.open||reviewQueued||c.reviewing)return
+  if(submitting){
+    notice('Finishing the current wallet check…')
+    await new Promise(resolve=>{reviewQueued={c,resolve}})
+  }
+  if(refreshing)await refreshing
+  if(c!==session||!c.pending()||submitting||review.open)return
+  clearTimeout(retryTimer)
+  c.reviewing=submitting=true
+  try{
+    await c.recoverRequest(prior,change=>refresh(true,undefined,change,null))
+    if(c!==session)return
+    if(prior.id)c.mode='unsupported'
+    if(dialog?.section==='account'&&panel.open)open('account')
+    showTrail()
+    notice(c.pending()?'Farm synced. Check the next request.':'Farm synced. Nothing resent. Check your inventory.')
+  }catch(e){
+    if(c===session)notice(e.review?e.message:'Could not complete the check. Review Wallet and try again.')
+  }finally{
+    c.reviewing=false
+    if(c===session){
+      submitting=false
+      retryConfirmation(c)
+      if(dialog?.section==='account')dialog.updateRequest?.()
+    }
+  }
+}
 function retryConfirmation(c){
   clearTimeout(retryTimer)
   const p=c.pending()
@@ -641,6 +684,14 @@ function retryConfirmation(c){
 }
 async function send(plan,automatic=false){
   if(!session)return false
+  if(plan&&!automatic&&!review.open&&session.recoverRequest){
+    const previous=session.pending()
+    if(previous?.id||previous?.hash){
+      open('account')
+      notice('Check your wallet before continuing. Nothing sent.')
+      return false
+    }
+  }
   if(submitting){notice('Checking your wallet and Base Sepolia. No need to sign again.');return false}
   const c=session
   if(refreshing)await refreshing
@@ -672,7 +723,7 @@ async function send(plan,automatic=false){
       else if(prior.sync){
         if(!automatic||!recovering?.sync)notice('Confirmed. Updating your game in the background.')
       }else if(!automatic)notice(e?.pending?
-        'Still waiting. Check wallet activity. No need to sign again.':
+        'Check wallet activity. If finished, tap SEED → Recover game.':
         'Could not verify the last request. Check your wallet before trying again.')
     }
     return false
@@ -681,6 +732,11 @@ async function send(plan,automatic=false){
       submitting=false
       retryConfirmation(c)
       if(dialog?.section==='account')dialog.updateRequest?.()
+      if(reviewQueued?.c===c){
+        const queued=reviewQueued
+        reviewQueued=undefined
+        queued.resolve()
+      }
       if(!automatic&&!panel.open)world?.focus()
     }
   }
@@ -938,7 +994,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=1cbdadbe98ebf83a')
+    const {startPractice}=await import('./training.mjs?v=156e98a3d818560b')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'

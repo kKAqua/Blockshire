@@ -12,8 +12,8 @@ import {renderRanch} from './ranch.mjs?v=held-090fa394638e'
 import {renderAtlas,renderFarmBag} from './atlas.mjs?v=south-17fc43f72'
 import {renderAlbum} from './album.mjs?v=orchard-031a0ade'
 import {renderForecast} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {renderField,renderFertilizer} from './field.mjs?v=727c793c8551fd88'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=92f78ef37aef64f2'
+import {renderField,renderFertilizer} from './field.mjs?v=a04a9201e96d7671'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=45a9504ade1cdfc4'
 import {characterStarter,renderCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {equipOp} from './draw/rc7-pools.mjs?v=tabs-5eed6bd719'
 
@@ -242,29 +242,48 @@ export async function renderPanel(host,ctx){
     node(wallet,'p',units(s.balance)+' SEED')
     node(wallet,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
     const requestBox=node(wallet,'div',null,'stack')
+    let shownRequest
     function updateRequest(){
       const pending=ctx.pending()
       requestBox.hidden=!pending
-      if(!pending){delete requestBox.dataset.state;requestBox.replaceChildren();return}
-      const text=pending.sync?'Confirmed. Updating your game.':
-        pending.hash?'Waiting for this transaction on Base Sepolia. Check it in your wallet.':
-        pending.id?'Waiting for the group of actions. Check your wallet activity.':
-        'No request ID returned. Check your wallet activity before continuing.'
-      if(requestBox.dataset.state===text+(pending.hash||''))return
-      requestBox.dataset.state=text+(pending.hash||'')
+      if(!pending){shownRequest=null;requestBox.replaceChildren();return}
+      const snapshot=JSON.stringify(pending)
+      if(shownRequest===snapshot)return
+      shownRequest=snapshot
       requestBox.replaceChildren()
+      const text=pending.sync?'Confirmed. Updating your game.':
+        pending.hash?'Check this transaction in your wallet.':
+        pending.id?'Check the group of actions in your wallet.':
+        'No request ID returned. Check your wallet activity before continuing.'
       node(requestBox,'p',text,'muted')
       if(pending.hash)node(requestBox,'code',pending.hash)
+      if(pending.id){
+        const id=pending.id
+        node(requestBox,'code','Group '+(id.length>24?id.slice(0,10)+'…'+id.slice(-8):id))
+      }
       button(requestBox,'Check previous request',()=>ctx.send())
+      if(!ctx.reviewRequest||!(pending.id||pending.hash))return
+      button(requestBox,'Recover game',()=>{
+        requestBox.replaceChildren()
+        node(requestBox,'p','Check wallet activity first. Continue only if nothing is pending.','warn')
+        node(requestBox,'p','Sync your farm and set aside this local request. This cannot cancel or resend it. Check your inventory before repeating an action.','muted')
+        if(pending.id)node(requestBox,'p','Further actions will use separate confirmations this session.','muted')
+        button(requestBox,'Nothing pending · Sync farm',async()=>{
+          requestBox.replaceChildren()
+          node(requestBox,'p','Checking wallet and syncing farm…','muted').setAttribute('role','status')
+          try{await ctx.reviewRequest(pending)}
+          finally{shownRequest=null;updateRequest()}
+        })
+        button(requestBox,'Back',()=>{shownRequest=null;updateRequest()},'secondary')
+      },'secondary')
     }
     updateRequest()
     ctx.onRequestChange?.(updateRequest)
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
-      if(!s.playing&&ctx.c.PaidDraw)button(wallet,'Wishing Pool',()=>open('wish'),'secondary')
-      if(s.playing&&(adminSupply||draws.some(d=>d.state===2||d.state===3)))
-        button(wallet,'Open Genesis packs',ctx.openPacks)
       if(adminSupply){
+        if(s.playing&&draws.some(d=>d.state===2||d.state===3))
+          button(panes.draw,'Open Genesis packs',ctx.openPacks)
         const box=node(panes.draw,'article')
         node(box,'h3','Genesis draw · Administrator')
         node(box,'p','Full redraws automatically switch your equipment. Individual draws only add to your collection.')

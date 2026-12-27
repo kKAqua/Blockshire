@@ -1,4 +1,4 @@
-import {batchReceipt} from './wallet-recovery.mjs?v=38c4a5de5fa82d99'
+import {batchReceipt,groupStatus} from './wallet-recovery.mjs?v=0da79c66e725657c'
 // Base Sepolia. EIP-5792 v2 only. A rejected or ambiguous write is never
 // replayed as individual transactions. Only read requests may be repeated.
 // https://eips.ethereum.org/EIPS/eip-5792
@@ -120,7 +120,7 @@ async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, 
     while (Date.now() < deadline) {
       const started=Date.now()
       await verifyAccount(wallet,account)
-      const result = await read(wallet,'wallet_getCallsStatus',[id],Math.min(readTimeout,Math.max(1,deadline-Date.now())))
+      const result = groupStatus(await read(wallet,'wallet_getCallsStatus',[id],Math.min(readTimeout,Math.max(1,deadline-Date.now()))))
       if (result?.id !== id || result.chainId?.toLowerCase() !== CHAIN ||
           result.version !== '2.0.0' || !Number.isInteger(result.status))
         throw error('Unexpected wallet response. Check your wallet activity.')
@@ -165,11 +165,33 @@ async function track(wallet, account, id, {onStatus, onMined, timeoutMs=120000, 
   }
 }
 
+// Manual review is separate from track(). A completed review never submits
+// calls, never reports success and never changes another account's record.
+export async function reviewStored(account,prior,action){
+  return exclusive(account,async()=>{
+    const checkCurrent=()=>{
+      const current=pendingBatch(account)
+      if(prior?.hash?!hash(prior.hash)||current:!validId(prior?.id)||current?.id!==prior.id)
+        throw error('Review the current wallet request.')
+    }
+    checkCurrent()
+    return action(()=>{
+      checkCurrent()
+      try{
+        const record=prior.hash?{hash:prior.hash}:{id:prior.id}
+        globalThis.localStorage?.setItem(key(account)+':last-reviewed',JSON.stringify(record))
+      }catch{} // Private browsing may disable history.
+      if(prior.id)save(account,null)
+    })
+  })
+}
+
 export async function resumeBatch(wallet,account,id,options={}) {
   return exclusive(account, async () => {
     const prior = pendingBatch(account)
     if (!validId(id) || (prior && prior.id !== id)) throw pendingError(prior?.id ?? null,'Check the original wallet request.')
     await verifyAccount(wallet,account).catch(e => { throw pendingError(id,e.message) })
+    if (!prior && options.requireExisting) throw error('This wallet request is no longer pending.')
     if (!prior) save(account,{id})
     return track(wallet,account,id,options)
   })

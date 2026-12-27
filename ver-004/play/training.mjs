@@ -1,41 +1,41 @@
-import {mountHotbar,hotbarStock} from './hotbar.mjs?v=c48500a5f82c8acc'
-import {panelTabs} from './panel-tabs.mjs?v=c48500a5f82c8acc'
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=c48500a5f82c8acc'
-import {fieldPages,moistureTimeline} from './field.mjs?v=c48500a5f82c8acc'
-import {soilState} from './soil.mjs?v=c48500a5f82c8acc'
-import {renderBrew,renderDrink} from './beer-ui.mjs?v=c48500a5f82c8acc'
-import {brewWheat,drinkBeer} from './beer.mjs?v=c48500a5f82c8acc'
-import {beerMarket} from './beer-market.mjs?v=c48500a5f82c8acc'
-import {statusHud,statusPanel} from './vitality-ui.mjs?v=c48500a5f82c8acc'
-import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=c48500a5f82c8acc'
-import {hoeBudget} from './expansion.mjs?v=c48500a5f82c8acc'
-import {toolPrice,toolLife,seedWei,practiceSeedItems} from './practice.mjs?v=c48500a5f82c8acc'
-import {renderSeedCart} from './seed-cart.mjs?v=c48500a5f82c8acc'
-import {starterCrops} from './starter.mjs?v=c48500a5f82c8acc'
-import {cropWater} from '../ops/economy-data.mjs?v=c48500a5f82c8acc'
+import {mountHotbar,hotbarStock} from './hotbar.mjs?v=085cceca312a26b2'
+import {panelTabs} from './panel-tabs.mjs?v=085cceca312a26b2'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=085cceca312a26b2'
+import {fieldPages,moistureTimeline} from './field.mjs?v=085cceca312a26b2'
+import {soilState} from './soil.mjs?v=085cceca312a26b2'
+import {renderBrew,renderDrink} from './beer-ui.mjs?v=085cceca312a26b2'
+import {brewWheat,drinkBeer} from './beer.mjs?v=085cceca312a26b2'
+import {beerMarket} from './beer-market.mjs?v=085cceca312a26b2'
+import {statusHud,statusPanel} from './vitality-ui.mjs?v=085cceca312a26b2'
+import {foodKeys,foodIds,projected,rest,wakeUp,condition,discountedWear} from './vitality.mjs?v=085cceca312a26b2'
+import {hoeBudget} from './expansion.mjs?v=085cceca312a26b2'
+import {toolPrice,toolLife,seedWei,practiceSeedItems} from './practice.mjs?v=085cceca312a26b2'
+import {renderSeedCart} from './seed-cart.mjs?v=085cceca312a26b2'
+import {starterCrops} from './starter.mjs?v=085cceca312a26b2'
+import {cropWater} from '../ops/economy-data.mjs?v=085cceca312a26b2'
 // Disposable practice farms. No account, provider, signer or real inventory.
-import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=c48500a5f82c8acc'
-import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=c48500a5f82c8acc'
-import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=c48500a5f82c8acc'
-import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=c48500a5f82c8acc'
-import {practiceRelease} from './practice-release.mjs?v=c48500a5f82c8acc'
-import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=c48500a5f82c8acc'
-import {renderCharacterName,characterStarter} from './admission.mjs?v=c48500a5f82c8acc'
-import {FURNITURE,hasBed,bundleSummary} from './furniture.mjs?v=c48500a5f82c8acc'
-import {localHomes,showBundle} from './interior.mjs?v=c48500a5f82c8acc'
-import {decorate,arranging,stopDecorating} from './decorate.mjs?v=c48500a5f82c8acc'
-import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs?v=c48500a5f82c8acc'
-import {renderFarmBag} from './atlas.mjs?v=c48500a5f82c8acc'
-import {previewRules as petPreview} from './pet-profile.mjs?v=c48500a5f82c8acc'
-import {createPlaza,sharedProfile} from './plaza.mjs?v=c48500a5f82c8acc'
-import {showDiscard} from './discard.mjs?v=c48500a5f82c8acc'
-import {showWish,wishRewards} from './plaza-wish.mjs?v=c48500a5f82c8acc'
-import {mountWorld} from './world/index.mjs?v=c48500a5f82c8acc'
-import {renderJournal,activity} from './journal.mjs?v=c48500a5f82c8acc'
-import {node,button,renderPanel,heading} from './panels.mjs?v=c48500a5f82c8acc'
-import {renderToolRack,toolReadout,purpose} from './errands.mjs?v=c48500a5f82c8acc'
-import {weatherIcon} from './forecast.mjs?v=c48500a5f82c8acc'
-import {inMarket} from './market-weather.mjs?v=c48500a5f82c8acc'
+import {createPractice,planting,settleDay,produceIds,produceQuote,tradeProduce,careTime,chickenTicks,troughMinimum,practiceTools,syncPracticeRepair,createShopExample,createFeederExample,rules,act,advance,feedSchedule,canEat,listChicken,animalFee,chickenQuote,tradeChicken,animalBudget,animalQuote,sellChicken,watchPracticeRules} from './practice.mjs?v=085cceca312a26b2'
+import {mealNames,mealBonus,renderMenu,activeMeal,orderText,priceText,effectText,ingredients,drawCost} from './tavern.mjs?v=085cceca312a26b2'
+import {kitchenText,kitchenExample,mealQuote,purchaseMeal,practicePantry,villagePreview} from './monetary.mjs?v=085cceca312a26b2'
+import {allFields,talentNames,flatten,specialRow,petBase} from '../ops/talents.mjs?v=085cceca312a26b2'
+import {practiceRelease} from './practice-release.mjs?v=085cceca312a26b2'
+import {practiceFarms,propertyCaps} from './practice-farms.mjs?v=085cceca312a26b2'
+import {renderCharacterName,characterStarter} from './admission.mjs?v=085cceca312a26b2'
+import {FURNITURE,hasBed,bundleSummary} from './furniture.mjs?v=085cceca312a26b2'
+import {localHomes,showBundle} from './interior.mjs?v=085cceca312a26b2'
+import {decorate,arranging,stopDecorating} from './decorate.mjs?v=085cceca312a26b2'
+import {renderWardrobe,practiceWardrobe} from './wardrobe.mjs?v=085cceca312a26b2'
+import {renderFarmBag} from './atlas.mjs?v=085cceca312a26b2'
+import {previewRules as petPreview} from './pet-profile.mjs?v=085cceca312a26b2'
+import {createPlaza,sharedProfile} from './plaza.mjs?v=085cceca312a26b2'
+import {showDiscard} from './discard.mjs?v=085cceca312a26b2'
+import {showWish,wishRewards} from './plaza-wish.mjs?v=085cceca312a26b2'
+import {mountWorld} from './world/index.mjs?v=085cceca312a26b2'
+import {renderJournal,activity} from './journal.mjs?v=085cceca312a26b2'
+import {node,button,renderPanel,heading} from './panels.mjs?v=085cceca312a26b2'
+import {renderToolRack,toolReadout,purpose} from './errands.mjs?v=085cceca312a26b2'
+import {weatherIcon} from './forecast.mjs?v=085cceca312a26b2'
+import {inMarket} from './market-weather.mjs?v=085cceca312a26b2'
 
 const $=id=>document.getElementById(id)
 const time=ticks=>{
@@ -59,8 +59,8 @@ export function practiceRack(s){
   return {active:true,tools:gear,gearRules:{can:{uses:rules.canSize},bucket:{uses:1}},
     rules:{wear:{7002:1n,7003:1n,7006:1n}},npcs:[{id:2n,enabled:true,categories:0xf800n,actions:1n}]}
 }
-import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=c48500a5f82c8acc'
-import {realms,trailBadge,trailLabel} from './scout.mjs?v=c48500a5f82c8acc'
+import {practiceRoutes,mountPracticeGate,expedition} from './practice-trail.mjs?v=085cceca312a26b2'
+import {realms,trailBadge,trailLabel} from './scout.mjs?v=085cceca312a26b2'
 
 export function startPractice({interior,attachWorld,design,previewRules,plan,startRegion,startPlaza=false,startWorkshop=false,plazaSpot,seasons,startSeason=-1,editorMode=false,editorVisible=true,sheet,close,toast,journalBadge,back,leave}){
   const homes=localHomes()
@@ -569,7 +569,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     }
     if(section==='paidRename'){
       const valid=()=>host.isConnected&&!ended&&site==='market'&&farms.playable
-      return import('./release.mjs?v=c48500a5f82c8acc').then(({renderPaidRename})=>{
+      return import('./release.mjs?v=085cceca312a26b2').then(({renderPaidRename})=>{
         if(!valid())return
         return renderPaidRename(host,{practice:true,rows:design.rows,open,previewRename:farms.previewRename,
           buyRename:async(quote,name)=>{
@@ -599,7 +599,7 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
       const mailbox=section==='mailbox'
       back(mailbox?null:openPool)
       const valid=()=>host.isConnected&&!ended&&(mailbox?farms.playable:!farms.playable||site==='market')
-      return import('./release.mjs?v=c48500a5f82c8acc').then(async({renderRelease,renderMail})=>{
+      return import('./release.mjs?v=085cceca312a26b2').then(async({renderRelease,renderMail})=>{
         if(!valid())return
         const ctx={
           rows:design.rows,practice:true,open,previewRelease:releases.previewRelease,

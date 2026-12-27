@@ -1,7 +1,7 @@
-import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=c48500a5f82c8acc'
-import {individual} from './pet-profile.mjs?v=c48500a5f82c8acc'
-import {readInterior} from './interior.mjs?v=c48500a5f82c8acc'
-import {readLook} from './wardrobe-wallet.mjs?v=c48500a5f82c8acc'
+import {createFarmPreviews,farmPicture} from './farm-preview.mjs?v=085cceca312a26b2'
+import {individual} from './pet-profile.mjs?v=085cceca312a26b2'
+import {readInterior} from './interior.mjs?v=085cceca312a26b2'
+import {readLook} from './wardrobe-wallet.mjs?v=085cceca312a26b2'
 
 const breeds=['chicken','cow','sheep','pig','duck','bee','peacock','buffalo','alpaca','yak','reindeer']
 const valid=(id,end)=>Number.isInteger(id)&&id>=0&&id<end
@@ -136,7 +136,7 @@ async function actorFrames(design,id){
   }}
 }
 async function petFrames(id){
-  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=c48500a5f82c8acc')
+  const {study,cadence,decodeMotion,drawPose,cell,flying}=await import('../../toolbox/pet-motion.mjs?v=085cceca312a26b2')
   const atlas=await decodeMotion(study(id))
   return {width:cell,height:cell,flies:flying(id),draw(ctx,face,action,ms){
     ctx.save()
@@ -241,7 +241,7 @@ function details(host,{row,label,pet,character},ctx){
   }
   list(row.visualTraits||[])
   let failed=false
-  import('./album.mjs?v=c48500a5f82c8acc').then(({albumCard,albumTraits})=>
+  import('./album.mjs?v=085cceca312a26b2').then(({albumCard,albumTraits})=>
     albumTraits({...albumCard(row),character},()=>{failed=true},ctx)).then(traits=>{
       if(!dl.isConnected)return
       list(traits)

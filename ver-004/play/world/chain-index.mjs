@@ -1,10 +1,10 @@
-import {inMarket} from '../market-weather.mjs?v=c48500a5f82c8acc'
-import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=c48500a5f82c8acc'
-import {OUTLINES} from '../room-outlines.mjs?v=c48500a5f82c8acc'
-import {inside} from '../interior.mjs?v=c48500a5f82c8acc'
-import {ROOM_PLANS} from '../room-plans.mjs?v=c48500a5f82c8acc'
-import {roomId} from '../vitality.mjs?v=c48500a5f82c8acc'
-import {spriteChange} from './look.mjs?v=c48500a5f82c8acc'
+import {inMarket} from '../market-weather.mjs?v=085cceca312a26b2'
+import {HOMES,objects,background,order,sortObjects,footprint} from '../furniture.mjs?v=085cceca312a26b2'
+import {OUTLINES} from '../room-outlines.mjs?v=085cceca312a26b2'
+import {inside} from '../interior.mjs?v=085cceca312a26b2'
+import {ROOM_PLANS} from '../room-plans.mjs?v=085cceca312a26b2'
+import {roomId} from '../vitality.mjs?v=085cceca312a26b2'
+import {spriteChange} from './look.mjs?v=085cceca312a26b2'
 // The read-only renderer has an opaque origin, no RPC access and no transaction API.
 // Only these interaction intents can open a panel in the wallet-owning shell.
 const channel='blockshire:world:3'
@@ -194,7 +194,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     if(![5,7,9,13,15].includes(n))return
     if(!clips.has(n)){
       clips.set(n,null)
-      import('../../../toolbox/pet-motion.mjs?v=c48500a5f82c8acc').then(({study,cadence})=>{
+      import('../../../toolbox/pet-motion.mjs?v=085cceca312a26b2').then(({study,cadence})=>{
         if(closed)return
         const art=study(n),data={ms:cadence(n,'walk')}
         for(const face of ['front','back','side'])data[face]=art[face+'-walk']
@@ -287,7 +287,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=1576b91666cdbb15',import.meta.url).href
+    frame.src=new URL('scene.html?v=45288d5ab7f22cf4',import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

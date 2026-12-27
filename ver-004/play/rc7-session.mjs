@@ -1,8 +1,8 @@
-import {readMined,getHeader,fastRefresh} from './wallet-recovery.mjs?v=38c4a5de5fa82d99'
+import {readMined,getHeader,fastRefresh,inspectRequest,sameRequest} from './wallet-recovery.mjs?v=0da79c66e725657c'
 import {snapshotContracts,disableSnapshotBatch} from './snapshot-reads.mjs?v=24a49547f54d'
 import {createWorldFeed} from './world-feed.mjs?v=25789b3389a7'
 import {verifyMinedCall} from './rc7-receipt.mjs?v=c1fa6180031a'
-import {refreshAction} from './rc7-refresh.mjs?v=d36d5bfce7912918'
+import {refreshAction} from './rc7-refresh.mjs?v=9bc29f6b14504636'
 import {sameKit} from './rc7-first-equip.mjs?v=667341d4d8a6'
 import {ids as toolIds} from './tool-actions.mjs?v=3dbdbf28b02f0a67'
 import {readInterior} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -19,12 +19,12 @@ import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActio
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs?v=3dbdbf28b02f0a67'
 import {bindPaidDraw,hasMail} from './release.mjs?v=3dbdbf28b02f0a67'
-import {readBoard} from './board.mjs?v=a32c59bdd0d8e5b9'
+import {readBoard} from './board.mjs?v=6aa78d1b13995795'
 import {readFarmRules,disableRuleBatch} from './rule-batch.mjs?v=24e178fe942e'
 import {readGearRules} from './balance.mjs?v=3dbdbf28b02f0a67'
 import {validSpeed} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {readRanch} from './ranch.mjs?v=3dbdbf28b02f0a67'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './rc7-batch.mjs?v=c95151ea7b6cae3a'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewStored} from './rc7-batch.mjs?v=0091373210f9fc6c'
 
 const chain = '0x14a34'
 const pins = {
@@ -390,13 +390,39 @@ export async function connect(wallet, assets, report, changed) {
       },
       finish:()=>confirmed(id,blockNumber,mined)}
   }
+  // Only the two-step Wallet review calls this. Do not resume or execute
+  // the previous plan. Apply a verified full snapshot before retiring its ID.
+  async function recoverRequest(prior,apply){
+    return reviewStored(account,prior,async retire=>{
+      const match=()=>check(sameRequest(prior,pending()),'The previous wallet request changed.')
+      await identity()
+      match()
+      const proofs=await inspectRequest(provider,wallet,prior)
+      for(const [n,h] of dirty?.proofs??[]){
+        check(!proofs.has(n)||proofs.get(n).toLowerCase()===h.toLowerCase(),'Conflicting wallet blocks.')
+        proofs.set(n,h)
+      }
+      await identity()
+      match()
+      const change={reviewed:true,full:true,proofs,steps:[],
+        blockNumber:Math.max(session.state.blockTag??0,dirty?.blockNumber??0,...proofs.keys())}
+      check(await apply(change)===true,'Farm sync interrupted. Please try again.')
+      await identity()
+      match()
+      retire()
+      if(prior.hash)rememberTx(account,null)
+      check(!sameRequest(prior,pending()),'Could not save the wallet review.')
+      dirty=flight=undefined
+      return true
+    })
+  }
   async function resume(onStatus){
     await identity()
     const p=pending()
     if(p?.hash)return receipt(p)
     if(p?.id){
       const options=batchOptions(onStatus)
-      await resumeBatch(wallet,account,p.id,options)
+      await resumeBatch(wallet,account,p.id,{...options,requireExisting:true})
       options.finish()
     }else if(p?.id===null&&await acknowledgeUnknown(account)){
       dirty={full:true,steps:[],blockNumber:session.state.blockTag}
@@ -560,7 +586,7 @@ export async function connect(wallet, assets, report, changed) {
     }
     // 'ready' requires a wallet upgrade. Never propose changing account type.
     session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
-      a,account,provider,logProvider,clockSource,readAt,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
+      a,account,provider,logProvider,clockSource,readAt,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,recoverRequest,reload,execute,discoverWish,changes,applied}
     return session
   }catch(e){close();throw e}
 }

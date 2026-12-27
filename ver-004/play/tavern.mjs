@@ -1,5 +1,5 @@
-import {foodNames,serving} from './vitality.mjs?v=c48500a5f82c8acc'
-import {beerTime,drinkBlock} from './beer.mjs?v=c48500a5f82c8acc'
+import {foodNames,serving} from './vitality.mjs?v=085cceca312a26b2'
+import {beerTime,drinkBlock} from './beer.mjs?v=085cceca312a26b2'
 
 // One wallet can have one order in effect. Times are real UTC seconds, not
 // crop ticks, and each order keeps the recipe in force at the time of sale.

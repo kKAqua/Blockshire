@@ -1,5 +1,5 @@
-import {readPlanting,readCounts,starterLeft} from '../play/starter.mjs?v=c2d0d187ddcb'
-import {readPlot} from '../play/soil.mjs?v=c2d0d187ddcb'
+import {readPlanting,readCounts,starterLeft} from '../play/starter.mjs?v=f9a5af268e51'
+import {readPlot} from '../play/soil.mjs?v=f9a5af268e51'
 // The player board uses one pinned block for all contract reads.
 const check = (ok, msg = 'The plot changed. Refresh before continuing.') => {
   if (!ok) throw Error(msg)

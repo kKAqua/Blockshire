@@ -1,7 +1,7 @@
 // Shared by the in-game dressing room, Dashboard and the Studio reference.
 // The slot-local codes are stable even when a garment's label changes.
-import {parts,dyeHex} from './model.mjs?v=c48500a5f82c8acc'
-import {layers,palettes,W,H} from './human.mjs?v=c48500a5f82c8acc'
+import {parts,dyeHex} from './model.mjs?v=085cceca312a26b2'
+import {layers,palettes,W,H} from './human.mjs?v=085cceca312a26b2'
 
 const choices=slot=>parts[slot].map(([code,name])=>({id:Number(code.split('-')[1]),name}))
 export const outfits=choices('outfit').slice(1)
