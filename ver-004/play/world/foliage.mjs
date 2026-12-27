@@ -1,4 +1,4 @@
-import {treeAtlas} from './tree-atlas.mjs?v=607fb9ead19a3841'
+import {treeAtlas} from './tree-atlas.mjs?v=ccfa14d31dbeb46c'
 
 // Keep the original bitmap for summer, for every subsequent season and
 // for non-leaf materials. build.mjs also embeds this factory in the sandbox.

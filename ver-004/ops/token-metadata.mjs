@@ -1,7 +1,7 @@
-import {createEditor} from './token-editor.mjs?v=81c9c6460f4c'
-import {canEdit} from './token-sync.mjs?v=81c9c6460f4c'
-import {resolver} from './token-endpoints.mjs?v=81c9c6460f4c'
-import {openSession} from './token-session.mjs?v=81c9c6460f4c'
+import {createEditor} from './token-editor.mjs?v=90e721662b5d'
+import {canEdit} from './token-sync.mjs?v=90e721662b5d'
+import {resolver} from './token-endpoints.mjs?v=90e721662b5d'
+import {openSession} from './token-session.mjs?v=90e721662b5d'
 
 const labels = {
   GenesisCharacters:'角色', Houses:'房屋', Farms:'农场', Wildlife:'宠物', Livestock:'活体动物',

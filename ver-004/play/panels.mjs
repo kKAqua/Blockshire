@@ -1,21 +1,21 @@
-import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=607fb9ead19a3841'
-import {walletPlanting} from './starter.mjs?v=607fb9ead19a3841'
-import {panelTabs} from './panel-tabs.mjs?v=607fb9ead19a3841'
-import {claimHomePlan} from './interior.mjs?v=607fb9ead19a3841'
-import {wardrobePlan} from './wardrobe-wallet.mjs?v=607fb9ead19a3841'
-import {renderDrink} from './beer-ui.mjs?v=607fb9ead19a3841'
-import {beerPlan} from './beer.mjs?v=607fb9ead19a3841'
+import {inventory,renderInventory,addEquipment,inspectStock} from './inventory.mjs?v=ccfa14d31dbeb46c'
+import {walletPlanting} from './starter.mjs?v=ccfa14d31dbeb46c'
+import {panelTabs} from './panel-tabs.mjs?v=ccfa14d31dbeb46c'
+import {claimHomePlan} from './interior.mjs?v=ccfa14d31dbeb46c'
+import {wardrobePlan} from './wardrobe-wallet.mjs?v=ccfa14d31dbeb46c'
+import {renderDrink} from './beer-ui.mjs?v=ccfa14d31dbeb46c'
+import {beerPlan} from './beer.mjs?v=ccfa14d31dbeb46c'
 import {formatEther} from '../ops/ethers.min.js'
-import {supportsAnimals} from './livestock.mjs?v=607fb9ead19a3841'
-import {renderMarket} from './market.mjs?v=607fb9ead19a3841'
-import {renderRanch} from './ranch.mjs?v=607fb9ead19a3841'
-import {renderAtlas,renderFarmBag} from './atlas.mjs?v=607fb9ead19a3841'
-import {renderAlbum} from './album.mjs?v=607fb9ead19a3841'
-import {renderForecast} from './forecast.mjs?v=607fb9ead19a3841'
-import {renderField,renderFertilizer} from './field.mjs?v=607fb9ead19a3841'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=607fb9ead19a3841'
-import {characterStarter,renderCharacterName} from './admission.mjs?v=607fb9ead19a3841'
-import {equipOp} from './draw/pools.mjs?v=607fb9ead19a3841'
+import {supportsAnimals} from './livestock.mjs?v=ccfa14d31dbeb46c'
+import {renderMarket} from './market.mjs?v=ccfa14d31dbeb46c'
+import {renderRanch} from './ranch.mjs?v=ccfa14d31dbeb46c'
+import {renderAtlas,renderFarmBag} from './atlas.mjs?v=ccfa14d31dbeb46c'
+import {renderAlbum} from './album.mjs?v=ccfa14d31dbeb46c'
+import {renderForecast} from './forecast.mjs?v=ccfa14d31dbeb46c'
+import {renderField,renderFertilizer} from './field.mjs?v=ccfa14d31dbeb46c'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=ccfa14d31dbeb46c'
+import {characterStarter,renderCharacterName} from './admission.mjs?v=ccfa14d31dbeb46c'
+import {equipOp} from './draw/pools.mjs?v=ccfa14d31dbeb46c'
 
 export function node(host,tag,value,cls){
   const el=document.createElement(tag)
@@ -241,7 +241,24 @@ export async function renderPanel(host,ctx){
     node(wallet,'code',ctx.account)
     node(wallet,'p',units(s.balance)+' SEED')
     node(wallet,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
-    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())
+    const requestBox=node(wallet,'div',null,'stack')
+    function updateRequest(){
+      const pending=ctx.pending()
+      requestBox.hidden=!pending
+      if(!pending){delete requestBox.dataset.state;requestBox.replaceChildren();return}
+      const text=pending.sync?'Confirmed. Updating your game.':
+        pending.hash?'Waiting for this transaction on Base Sepolia. Check it in your wallet.':
+        pending.id?'Waiting for the group of actions. Check your wallet activity.':
+        'No request ID returned. Check your wallet activity before continuing.'
+      if(requestBox.dataset.state===text+(pending.hash||''))return
+      requestBox.dataset.state=text+(pending.hash||'')
+      requestBox.replaceChildren()
+      node(requestBox,'p',text,'muted')
+      if(pending.hash)node(requestBox,'code',pending.hash)
+      button(requestBox,'Check previous request',()=>ctx.send())
+    }
+    updateRequest()
+    ctx.onRequestChange?.(updateRequest)
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       if(!s.playing&&ctx.c.PaidDraw)button(wallet,'Wishing Pool',()=>open('wish'),'secondary')

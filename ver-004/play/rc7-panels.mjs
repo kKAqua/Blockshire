@@ -12,8 +12,8 @@ import {renderRanch} from './ranch.mjs?v=held-090fa394638e'
 import {renderAtlas,renderFarmBag} from './atlas.mjs?v=south-17fc43f72'
 import {renderAlbum} from './album.mjs?v=orchard-031a0ade'
 import {renderForecast} from './forecast.mjs?v=3dbdbf28b02f0a67'
-import {renderField,renderFertilizer} from './field.mjs?v=9696b018dcd5e29b'
-import {renderErrands,toolReadout,purpose} from './errands.mjs?v=100bc51b39869820'
+import {renderField,renderFertilizer} from './field.mjs?v=709cd2ea830c6c13'
+import {renderErrands,toolReadout,purpose} from './errands.mjs?v=0cb817a9d1d6a217'
 import {characterStarter,renderCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {equipOp} from './draw/rc7-pools.mjs?v=tabs-5eed6bd719'
 
@@ -241,7 +241,24 @@ export async function renderPanel(host,ctx){
     node(wallet,'code',ctx.account)
     node(wallet,'p',units(s.balance)+' SEED')
     node(wallet,'p',ctx.mode==='ready'?'Your wallet offers optional smart account setup for grouped actions.':ctx.mode==='supported'?'Your wallet supports grouped actions.':'Your wallet confirms each transaction separately.','muted')
-    if(ctx.pending())button(wallet,'Check previous request',()=>ctx.send())
+    const requestBox=node(wallet,'div',null,'stack')
+    function updateRequest(){
+      const pending=ctx.pending()
+      requestBox.hidden=!pending
+      if(!pending){delete requestBox.dataset.state;requestBox.replaceChildren();return}
+      const text=pending.sync?'Confirmed. Updating your game.':
+        pending.hash?'Waiting for this transaction on Base Sepolia. Check it in your wallet.':
+        pending.id?'Waiting for the group of actions. Check your wallet activity.':
+        'No request ID returned. Check your wallet activity before continuing.'
+      if(requestBox.dataset.state===text+(pending.hash||''))return
+      requestBox.dataset.state=text+(pending.hash||'')
+      requestBox.replaceChildren()
+      node(requestBox,'p',text,'muted')
+      if(pending.hash)node(requestBox,'code',pending.hash)
+      button(requestBox,'Check previous request',()=>ctx.send())
+    }
+    updateRequest()
+    ctx.onRequestChange?.(updateRequest)
     if(s.active&&s.journey.draws){
       const {draws,adminSupply}=s.journey
       if(!s.playing&&ctx.c.PaidDraw)button(wallet,'Wishing Pool',()=>open('wish'),'secondary')

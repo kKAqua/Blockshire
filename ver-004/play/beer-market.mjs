@@ -1,4 +1,4 @@
-import {animalFee,beerListing,listBeer,beerQuote,tradeBeer} from './practice.mjs?v=607fb9ead19a3841'
+import {animalFee,beerListing,listBeer,beerQuote,tradeBeer} from './practice.mjs?v=ccfa14d31dbeb46c'
 
 export function beerMarket(s,{entry,nav,node,line,button,order}){
   if(!s.beer.units&&!s.neighbor?.beer?.units)return

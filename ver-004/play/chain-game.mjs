@@ -2,7 +2,7 @@ import {createMarketWeather} from './market-weather.mjs?v=503f25fa8459b58a'
 import {mountHotbar,walletStock} from './hotbar.mjs?v=held-090fa394638e'
 import {createAccountWatch} from './account-changes.mjs?v=11e3b547b5fb'
 import {createVisibleFarm} from './visible-farm.mjs?v=e296c451ede7'
-import {readPlot} from './rc7-field-refresh.mjs?v=dc4dfd0740116692'
+import {readPlot} from './rc7-field-refresh.mjs?v=d75d3ed45078499c'
 import {readPens} from './rc7-board-ranch.mjs?v=39c34b65332f'
 import {decorate,arranging,stopDecorating} from './decorate.mjs?v=3dbdbf28b02f0a67'
 import {furnitureBag,arrangePlan,claimHomePlan} from './interior.mjs?v=3dbdbf28b02f0a67'
@@ -20,18 +20,18 @@ import {createHudClock,auditClock,validWorld} from './rc7-hud-clock.mjs?v=63c334
 import {clockLabels} from './clock.mjs?v=3dbdbf28b02f0a67'
 import {title} from './title.mjs?v=3dbdbf28b02f0a67'
 import {createFarmMemory,rememberedFarm,equippedFarm,farmOptions,farmSky,worldGear,worn} from './chain-welcome-farm.mjs?v=leaves-f7e9a0fd'
-import {createArrival} from './chain-arrival.mjs?v=3912bc99bb6a7dc6'
+import {createArrival} from './chain-arrival.mjs?v=9b6ed652a5ee7aad'
 import {discover} from './connect.mjs?v=3dbdbf28b02f0a67'
 import {readFailure} from './wallet-reads.mjs?v=f34df7d994e7'
 import {activity,renderJournal} from './journal.mjs?v=held-090fa394638e'
-import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=2ca94b193ed2c9b1'
+import {resources,connect,practiceOnly,editorMode} from './rc7-session.mjs?v=57fccd59ef713764'
 import {capability} from './rc7-batch.mjs?v=f7ea3c61690f'
 import {publishedDesign,watchDesign,readDesign} from './design.mjs?v=orchard-031a0ade'
 import {renderDraw,unopenedBundle} from './draw/rc7-index.mjs?v=tabs-5eed6bd719'
 import {weatherIcon} from './forecast.mjs?v=3dbdbf28b02f0a67'
 import {realms,connectTrail,trailNotice,trailBadge} from './scout.mjs?v=64a1465cfb08'
 import {scoutChanged} from './ranch.mjs?v=held-090fa394638e'
-import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=8c1b4d21dbd5da4c'
+import {node,button,units,heading,renderPanel} from './rc7-panels.mjs?v=52519354940c20a5'
 import {checkout,message,renderAdmission} from './rc7-checkout.mjs?v=2213ae324961'
 import {rehearseOffer,starterUpdate,characterStarter,validCharacterName} from './rc7-admission.mjs?v=53d8a5661fdd'
 import {prepareStart} from '../ops/onboarding.mjs?v=3dbdbf28b02f0a67'
@@ -271,7 +271,10 @@ function open(section,detail={}){
         onSave:submit,onBack})
     }
   }
-  if(section==='account'&&current&&!practiceOnly)ctx.redraw=redrawChoice(current)
+  if(section==='account'&&current&&!practiceOnly){
+    ctx.redraw=redrawChoice(current)
+    ctx.onRequestChange=fn=>{page.updateRequest=fn}
+  }
   const display=section==='paidRename'?renderPaidRename:section==='release'?renderRelease:section==='mailbox'?renderMail:renderPanel
   display(host,ctx).catch(error=>{
     if(!valid())return
@@ -518,8 +521,8 @@ function render(){
   $('dock').hidden=!inGame
   if(inGame){
     hotbar??=mountHotbar($('hotbar'),{
-      enabled:()=>!!session?.state.playing&&!packs&&!submitting&&!panel.open&&!review.open&&
-        !arranging()&&!$('game').inert&&!session.pending(),
+      enabled:()=>!!session?.state.playing&&!packs&&!panel.open&&!review.open&&
+        !arranging()&&!$('game').inert,
       changed:hand=>world?.update(hand),focus:()=>world?.focus()
     })
     hotbar.update(walletStock(design.rows,s))
@@ -631,20 +634,22 @@ function retryConfirmation(c){
   if(!p||p.id===null||session!==c){retryCount=0;return}
   retryTimer=setTimeout(()=>{
     if(session!==c||!c.pending()||c.pending().id===null)return
+    if(document.hidden)return
     if(submitting||refreshing)retryConfirmation(c)
-    else void send()
-  },Math.min(12000,1200*2**Math.min(4,retryCount++)))
+    else void send(undefined,true)
+  },Math.min(60000,1200*2**Math.min(6,retryCount++)))
 }
-async function send(plan){
+async function send(plan,automatic=false){
   if(!session)return false
   if(submitting){notice('Checking your wallet and Base Sepolia. No need to sign again.');return false}
   const c=session
   if(refreshing)await refreshing
   if(session!==c||submitting)return false
-  submitting=true
   const recovering=c.pending(),source=dialog
+  if(automatic&&(!recovering||recovering.id===null||plan))return false
+  submitting=true
   try{
-    const ok=await checkout(c,plan,(key,change)=>refresh(true,key,change,source),()=>session===c,notice)
+    const ok=await checkout(c,plan,(key,change)=>refresh(true,key,change,source),()=>session===c,automatic?()=>{}:notice)
     if(c!==session)return false
     if(ok)notice('Confirmed on Base Sepolia.')
     else if(recovering&&recovering.id!==null&&!c.pending())notice('Wallet activity checked. Your game is up to date.')
@@ -661,15 +666,22 @@ async function send(plan){
     if(session===c){
       if(review.open)review.close()
       const prior=c.pending()
-      notice(prior?.sync?'Confirmed. Retrying the affected game data…':
-        prior?.id||prior?.hash?'Still confirming automatically. No need to sign again.':message(e))
+      // Never repeat a pending notice on the timer. A terminal error
+      // or a transition to confirmed-but-stale inventory still matters.
+      if(!prior||prior.id===null)notice(message(e))
+      else if(prior.sync){
+        if(!automatic||!recovering?.sync)notice('Confirmed. Updating your game in the background.')
+      }else if(!automatic)notice(e?.pending?
+        'Still waiting. Check wallet activity. No need to sign again.':
+        'Could not verify the last request. Check your wallet before trying again.')
     }
     return false
   }finally{
     if(session===c){
       submitting=false
       retryConfirmation(c)
-      if(!panel.open)world?.focus()
+      if(dialog?.section==='account')dialog.updateRequest?.()
+      if(!automatic&&!panel.open)world?.focus()
     }
   }
 }
@@ -926,7 +938,7 @@ async function enterPractice(mode='direct'){
   $('admission').inert=true
   try{
     if(editorMode&&parent!==window)await parent.BS?.ready
-    const {startPractice}=await import('./training.mjs?v=d88a11af0eb444ba')
+    const {startPractice}=await import('./training.mjs?v=4b6d042ec04f91b1')
     const previewRules=editorMode&&parent!==window?(await import('../../editor/trails/gate.mjs?v=3dbdbf28b02f0a67')).editorRoutes:undefined
     function enter(selection){
       const direct=mode==='direct'
@@ -1197,7 +1209,16 @@ async function boot(){
     }
     if(!practiceOnly){
       setInterval(pulse,500)
-      const resume=()=>pulse(true)
+      const resume=event=>{
+        pulse(true)
+        // Focusing a hotbar button from the farm iframe also fires focus.
+        if(event.type==='focus'||document.hidden||!session||submitting)return
+        const p=session.pending()
+        if(!p||p.id===null)return
+        if(refreshing)return retryConfirmation(session)
+        clearTimeout(retryTimer)
+        void send(undefined,true)
+      }
       document.addEventListener('visibilitychange',resume)
       for(const event of ['focus','pageshow','online'])window.addEventListener(event,resume)
     }
