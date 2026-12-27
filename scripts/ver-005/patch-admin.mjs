@@ -32,7 +32,9 @@ export function patchAdmin(root) {
   // Use the connected deployment only. RC7 public addresses stay out of the 005 build.
   edit(admin+'build.mjs',[
     ["  'image-uri.mjs',",
-     "  'image-uri.mjs',\n  'token-metadata.mjs',\n  'token-metadata.css',\n  'token-session.mjs',"],
+     "  'image-uri.mjs',\n  'token-metadata.mjs',\n  'token-metadata.css',\n  'token-session.mjs',\n  'token-challenge.mjs',\n  'token-editor.mjs',\n  'token-endpoints.mjs',\n  'token-publish.mjs',\n  'token-sync.mjs',\n  'token-transport.mjs',"],
+    ["  write(f.split('/').pop(), pinned)",
+     "  let output = pinned\n  if(f==='index.html'||f==='token-endpoints.mjs'){\n    const trusted = key => {\n      const value = process.env[key] || ''\n      if(value && (new URL(value).protocol!=='https:' || new URL(value).origin!==value)) throw Error('Expected HTTPS origin for '+key)\n      return value\n    }\n    const publisher=trusted('BLOCKSHIRE_METADATA_PUBLISHER')\n    const resolver=trusted('BLOCKSHIRE_METADATA_RESOLVER')\n    if(f==='index.html'){\n      const origins=[publisher || 'https://api.github.com',resolver,'https://kkaqua.github.io'].filter(Boolean)\n      output=output.replace(\"connect-src 'self'\",\"connect-src 'self' \"+origins.join(' '))\n    } else output='export const publisher = '+JSON.stringify(publisher)+'\\nexport const resolver = '+JSON.stringify(resolver)+'\\n'\n  }\n  write(f.split('/').pop(), output)"],
   ])
   edit(admin+'app.mjs',[
     ["import { imageChange, imageIds }",
