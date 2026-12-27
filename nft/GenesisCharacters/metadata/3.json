@@ -1,0 +1,79 @@
+{
+  "name": "Luna",
+  "description": "Luna is a Genesis character in BlockShire. The portrait shows the original Studio design.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/GenesisCharacters/images/3.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "3"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "GenesisCharacters"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#a88aba"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Lunari"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Short Bob"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Orchid"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#ac79c6"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Bunny Teeth"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Violet"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Maid Dress"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "Crescent"
+    }
+  ]
+}

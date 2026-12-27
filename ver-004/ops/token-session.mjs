@@ -1,5 +1,5 @@
 import {Contract, getAddress, Interface, keccak256, ZeroAddress} from './ethers.min.js'
-import {prepareTransport, validateURL} from './token-transport.mjs?v=d9d7797e3df3'
+import {prepareTransport, validateURL} from './token-transport.mjs?v=f8b83b3c31f4'
 
 const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 const shops = ['Apparel', 'Furniture']

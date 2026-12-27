@@ -1,9 +1,9 @@
-import {poolPrices} from './fiscal.mjs?v=d9d7797e3df3'
-import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=d9d7797e3df3'
-import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=d9d7797e3df3'
+import {poolPrices} from './fiscal.mjs?v=f8b83b3c31f4'
+import { petBase, allFields, flatten, specialRow, tagNames } from './talents.mjs?v=f8b83b3c31f4'
+import { current, effects, kindNames, races, units, fixedWaterDays, cropCare, climates, initialPetRule, recipesFor, initialDurability, initialMaterial } from './model.mjs?v=f8b83b3c31f4'
 
-import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=d9d7797e3df3'
-import { cropWater } from './economy-data.mjs?v=d9d7797e3df3'
+import { cleanupFee, tiers, worldDefaults, elapsedText } from './world.mjs?v=f8b83b3c31f4'
+import { cropWater } from './economy-data.mjs?v=f8b83b3c31f4'
 
 export const labels = ['热带', '花卉', '寒带']
 export const tagText = (mask) => tagNames(mask, labels) || '无标签'
@@ -67,7 +67,7 @@ export function careFacts(crop, ratios, cost=1) {
   facts.push(['收获与清理', '每格消耗镰刀 '+cost+' 点耐久。清理死亡作物没有产出。'])
   return facts
 }
-import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=d9d7797e3df3'
+import { initialSpawnRule, spawnFacts } from './spawn.mjs?v=f8b83b3c31f4'
 const tierNames = ['普通', '稀有', '史诗', '传说', '神话']
 export function provenance(data, s, r, live) {
   if (live) return '链上'

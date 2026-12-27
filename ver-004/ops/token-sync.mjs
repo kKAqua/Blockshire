@@ -1,7 +1,7 @@
 import {getAddress, hexlify, toUtf8Bytes} from './ethers.min.js'
-import {challengeMessage} from './token-challenge.mjs?v=d9d7797e3df3'
-import {pagesRoot,publishFiles,validatePath,verifyFiles} from './token-publish.mjs?v=d9d7797e3df3'
-import {validateURL} from './token-transport.mjs?v=d9d7797e3df3'
+import {challengeMessage} from './token-challenge.mjs?v=f8b83b3c31f4'
+import {pagesRoot,publishFiles,validatePath,verifyFiles} from './token-publish.mjs?v=f8b83b3c31f4'
+import {validateURL} from './token-transport.mjs?v=f8b83b3c31f4'
 
 const check=(ok,message)=>{ if(!ok) throw Error(message) }
 const key=row=>row.collection+':'+row.id

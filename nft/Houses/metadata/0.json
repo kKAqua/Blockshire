@@ -1,0 +1,31 @@
+{
+  "name": "Wooden Cottage",
+  "description": "Wooden Cottage is a Genesis home in BlockShire.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Houses/images/0.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "0"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Houses"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "House"
+    }
+  ]
+}
