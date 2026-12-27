@@ -47,8 +47,9 @@ function memory(){
       case 'send':{
         const original=letters.find(m=>m.requestId===d.requestId&&m.from===actor)
         if(original)return {id:original.id}
+        if(!d.official&&letters.some(m=>m.from===actor&&Date.now()<m.sentAt+1000*cooldown))throw Error('cooldown')
         const id=String(letters.length+1)
-        letters.unshift({...d,id,from:actor,read:false})
+        letters.unshift({...d,id,from:actor,read:false,sentAt:Date.now()})
         return {id}
       }
       case 'page':{
@@ -73,7 +74,9 @@ function postgres(scope,actor,action,data){
   if(p.status!==0)throw Error(p.stderr.match(/ERROR:\s+(\w+)/)?.[1]||'offline')
   return JSON.parse(p.stdout)
 }
-function server(){
+// A new scope isolates cooldowns and mail history between fixtures while
+// preserving the same scope across all devices within a test.
+function server(genesis=address(wallet())){
   const db=process.env.SOCIAL_PG_TEST==='1'?postgres:memory()
   const handler=createHandler({origin,genesis,db,roles,ethers})
   const signed=[],inputs=[]
@@ -96,10 +99,10 @@ function server(){
       return signer.signMessage(message)
     }},opts)
   }
-  return {device,request,signed,inputs,lose:()=>{lost=true}}
+  return {genesis,device,request,signed,inputs,lose:()=>{lost=true}}
 }
 test('two independent devices share contacts, sent, inbox and read state; retries deliver once',async()=>{
-  const {device,signed,inputs,lose}=server(),tab=storage()
+  const {genesis,device,signed,inputs,lose}=server(),tab=storage()
   const phone=device(a,tab),laptop=device(a),peer=device(b),secondPeer=device(b)
   await Promise.all([phone.connect(),phone.connect(),laptop.connect(),peer.connect(),secondPeer.connect()])
   assert.equal(signed.length,4)
@@ -118,6 +121,7 @@ test('two independent devices share contacts, sent, inbox and read state; retrie
   const attempts=inputs.filter(i=>i.action==='send')
   assert.equal(attempts[0].data.requestId,attempts[1].data.requestId)
   assert.equal((await laptop.page('sent')).total,1)
+  await assert.rejects(laptop.send(address(b),'Too soon','Second delivery'),{code:'cooldown'})
   const first=await peer.page('inbox')
   assert.equal(first.items[0].body,args[2])
   assert.equal(first.items[0].id,sent.id)
@@ -137,7 +141,7 @@ test('two independent devices share contacts, sent, inbox and read state; retrie
   assert.equal(laptop.connected,true)
 })
 test('replay, wrong signer, origin, chain, account and revoked credentials fail closed',async()=>{
-  const {device,inputs,request}=server(),tab=storage(),one=device(a,tab)
+  const {genesis,device,inputs,request}=server(),tab=storage(),one=device(a,tab)
   await assert.rejects(device(a,storage(),b).connect(),{code:'unauthorized'})
   await assert.rejects(device(other).connect(),{code:'denied'})
   await one.connect()
@@ -156,7 +160,7 @@ test('replay, wrong signer, origin, chain, account and revoked credentials fail 
   assert.equal(createSocial({account:address(a),genesis,chainId:31337,signMessage(){}},{endpoint,origin}).configured,false)
 })
 test('authority is read server-side and only valid mail can be sent',async()=>{
-  const {device,request}=server(),store=storage(),ops=device(admin),player=device(a,store),peer=device(b)
+  const {genesis,device,request}=server(),store=storage(),ops=device(admin),player=device(a,store),peer=device(b)
   await Promise.all([ops.connect(),player.connect(),peer.connect()])
   await assert.rejects(player.setCooldown(0),{code:'denied'})
   await ops.setCooldown(45)
