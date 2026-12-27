@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {reviewConfirmed} from './token-editor.mjs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {pagesRoot,publishFiles,verifyFiles,validatePath} from './token-publish.mjs'
@@ -122,6 +123,28 @@ test('005 fixed URL activation verifies all IDs and never writes a static JSON f
   await assert.rejects(executePlan(plan,{session:{...s,prepareBatch:async()=>({send:()=>{sent=true}})},signal,
     checkDynamic:async()=>{throw Error('bad token')},review:async()=>true}),/bad token/)
   assert.equal(sent,false)
+})
+
+test('post-save readback checks all active URLs at or above receipts and never retries a write',async()=>{
+  const plan={changes:[{row:seed,kind:'directory',next:'https://example.org/'},
+    {row:farm,kind:'image',priorDirectory:true},{row:farm,kind:'image',priorDirectory:false}],
+    verify:[{token:seed},{token:carrot}]}
+  const receipts=[{index:0,status:'confirmed',block:510},{index:1,status:'confirmed',block:520},
+    {index:2,status:'skipped'}]
+  const calls=[]
+  const view=await reviewConfirmed(plan,receipts,async row=>{
+    calls.push(row.id)
+    return row===carrot?{ok:false,error:'invalid image'}:{ok:true,directory:true,block:510}
+  })
+  assert.deepEqual(calls,[seed.id,carrot.id,farm.id])
+  assert.equal(view.total,3)
+  assert.match(view.failures[0],/invalid image/)
+  assert.match(view.failures[1],/尚未反映/)
+  const fresh=await reviewConfirmed(plan,receipts,async()=>({ok:true,directory:true,block:520}))
+  assert.deepEqual(fresh,{total:3,failures:[]})
+  plan.changes[0].next=''
+  receipts[1].status='unknown'
+  assert.equal((await reviewConfirmed(plan,receipts,()=>assert.fail())).total,0)
 })
 
 test('005 directory management includes the three independently rendered collections without enabling image overrides',()=>{

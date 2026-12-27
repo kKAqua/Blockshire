@@ -9,6 +9,32 @@ const link=(url,text)=>'<a target="_blank" rel="noopener noreferrer" href="'+e(u
 const nameOf=x=>x.row.collection+' #'+x.row.id
 const check=(ok,message)=>{if(!ok)throw Error(message)}
 const sameRow=(a,b)=>a.collection===b.collection && a.id===b.id
+// A switch can activate dynamic images for the first time. Preflight sees the
+// old state. Recheck every affected public URL after the wallet has finished.
+// This function has no access to the wallet or the transaction submission path.
+export async function reviewConfirmed(plan,results,audit,progress=()=>{}) {
+  const checks=[]
+  for(const {index,status,block} of results) {
+    if(status!=='confirmed')continue
+    const {kind,row,next,priorDirectory}=plan.changes[index]
+    if(kind==='image' && priorDirectory)checks.push({row,block})
+    if(kind==='directory' && next)
+      for(const {token} of plan.verify)if(token.collection===row.collection)checks.push({row:token,block})
+  }
+  const failures=[]
+  for(let i=0;i<checks.length;i+=3) {
+    const outcomes=await Promise.all(checks.slice(i,i+3).map(async ({row,block})=>{
+      const entry=await audit(row)
+      if(!entry.ok)return nameOf({row})+' · '+entry.error
+      if(!entry.directory || !Number.isSafeInteger(block) || !(entry.block>=block))
+        return nameOf({row})+' · 公开地址尚未反映已确认的设置'
+    }))
+    failures.push(...outcomes.filter(Boolean))
+    progress(Math.min(i+3,checks.length),checks.length)
+  }
+  return {total:checks.length,failures}
+}
+
 export function createEditor({host,session,signal,collectMetadata,validateDraft,auditToken,reload,notify}) {
   const $=s=>host.querySelector(s)
   let busy=false,currentPlan,commit,sources=[],kind,revision=0
@@ -88,7 +114,7 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
         sources=selected.map((r,i)=>editableEntry(session,r,records[i]))
         const first=sources[0]
         const files=sources.filter(x=>x.file).length
-        const help=batch?'可删除不修改的条目。metadata 是原路径文件，只有 image 的条目为合约图片设置。':
+        const help=batch?(session.inlineOnly?'可删除不修改的条目。仅修改 image 覆盖值，留空恢复合约自动选图。游戏属性由相应的链上操作更新。':'可删除不修改的条目。metadata 是原路径文件，只有 image 的条目为合约图片设置。'):
           first.file?'原路径 · '+first.record.jsonURL:'仅设置此编号的链上图片覆盖值。留空恢复合约自动选图。'
         $('#sync-fields').innerHTML='<p>'+e(help)+'</p>'+
           '<p class="tm-note">外部文件 '+files+' 份 · 链上图片 '+(sources.length-files)+' 条'+
@@ -178,11 +204,21 @@ export function createEditor({host,session,signal,collectMetadata,validateDraft,
       if(!active())return
       $('#sync-fields').replaceChildren()
       $('#sync-preview').innerHTML=button('reload','刷新并查看最新数据',true)
-      status(result.ok?'同步完成 · 已回读 '+plan.files.length+' 份文件，确认 '+plan.changes.length+' 项链上设置。':
-        '本批未全部确认。请核对已完成项和钱包记录，刷新后只重试剩余项。',!result.ok)
       currentPlan=null
+      const partial='本批未全部确认。请核对钱包记录，刷新后只处理未完成的设置。'
+      const checked=session.inlineOnly && result.outcome
+        ?await reviewConfirmed(plan,result.outcome.results,row=>auditToken(session,row,{signal}),
+          (n,total)=>{if(active())status('正在回读公开 JSON 和图片 · '+n+' / '+total)})
+        :{total:0,failures:[]}
+      if(!active())return
+      if(checked.failures.length){
+        status((result.ok?'链上操作已确认。':partial)+'公开回读待核对 '+checked.failures.length+' / '+checked.total+
+          '。请刷新后核对异常项，无需重发已确认的交易。'+checked.failures.slice(0,3).join(' · '),true)
+        return
+      }
+      if(!result.ok)status(partial,true)
       if(result.ok) {
-        const summary='同步完成 · '+plan.files.length+' 份文件，'+plan.changes.length+' 项链上设置。已请求最新数据。'
+        const summary='同步完成 · '+plan.changes.length+' 项链上设置，'+(session.inlineOnly?'已回读 '+checked.total+' 份公开 JSON 和图片':plan.files.length+' 份文件')+'。已请求最新数据。'
         lock(false)
         await reload()
         notify(summary)

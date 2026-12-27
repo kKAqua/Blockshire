@@ -69,7 +69,7 @@ export function planEdits(session,sources,edits,validateDraft) {
       if(next===before.image || next===record.imageOverride)continue
       validateURL('image',next)
       changes.push({row,kind:'image',next,prior:record.imageOverride,priorDirectory:record.directory})
-      summary.push({id,label:'setImageURI',target:next||'恢复默认图'})
+      summary.push({id,label:'setImageURI',target:next||'恢复合约自动选图'})
     }
   }
   check(summary.length,'内容未变化，无需发布或签名')

@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {StudioArt} from "./StudioArt.sol";
 import {Cropland} from "./Cropland.sol";
 import {VaultFactory} from "./VaultFactory.sol";
-import {Homestead} from "./Homestead.sol";
+import {Homestead, IWildlife} from "./Homestead.sol";
 import {Traits} from "./Traits.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
@@ -118,9 +118,10 @@ contract EstateFactory {
         uint8 pens;
         uint256 feeders;
         bool repaired;
-        if (address(home.wildlife()) != address(0)) {
-            (plots, pens) = IEstateWorkshop(address(home.wildlife().workshop())).expansionOf(id);
-            repaired = IEstateHabitat(home.wildlife().habitat()).repairedFarm(id);
+        IWildlife ranch = home.wildlife();
+        if (address(ranch) != address(0)) {
+            (plots, pens) = IEstateWorkshop(address(ranch.workshop())).expansionOf(id);
+            repaired = IEstateHabitat(ranch.habitat()).repairedFarm(id);
             for (uint8 i; i < pens; ++i) if (home.balanceRules().feederOn(id, i)) ++feeders;
         }
         return string.concat(

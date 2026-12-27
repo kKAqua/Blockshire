@@ -54,7 +54,7 @@ export function patchAdmin(root) {
     ["const path = token ? pathOf(r, token) : ''",
      "const path = token != null && token !== '' ? pathOf(r, token) : ''"],
     ["function metaPage() {\n  return (\n    title(\n      '元数据',\n      '独立管理六个系列的 BaseURI。外部 JSON 仅用于展示。',\n      btn('batch', '批量导出', 'primary'),\n    ) +\n",
-     "function metaPage() {\n  const templates = live ? '款式模板与集合设置' : '沙盒款式模板 · 不影响线上资产'\n  return (\n    title('NFT 元数据','按集合和完整 Token ID 核对合约返回值、JSON 与图片。ERC-1155 按类型列出。',\n      '<a class=\"btn\" target=\"_blank\" rel=\"noopener\" href=\"https://github.com/kKAqua/Blockshire/blob/master/docs/MECHANICS.zh-CN.md#v005-metadata\">白皮书 ↗</a>') +\n    '<div id=\"token-browser\"></div><details class=\"tm-legacy\"><summary>'+templates+'</summary>' +\n    notice('以下导出使用款式库快照。链上个体原文请在上方选择编号并下载。') +\n    btn('batch','导出款式模板','mini') +\n"],
+     "function metaPage() {\n  const templates = live ? '款式模板与集合设置' : '沙盒款式模板 · 不影响线上资产'\n  return (\n    title('NFT 元数据','按集合和完整 Token ID 核对合约返回值、JSON 与图片。ERC-1155 按类型列出。',\n      '<a class=\"btn\" target=\"_blank\" rel=\"noopener\" href=\"https://github.com/kKAqua/Blockshire/blob/ver-005/docs/MECHANICS.zh-CN.md#v005-nft-sync\">白皮书 ↗</a>') +\n    '<div id=\"token-browser\"></div><details class=\"tm-legacy\"><summary>'+templates+'</summary>' +\n    notice('以下导出使用款式库快照。链上个体原文请在上方选择编号并下载。') +\n    btn('batch','导出款式模板','mini') +\n"],
     ["'</div></section></div>'\n  )\n}\nfunction imageUri(r,selected)",
      "'</div></section></div></details>'\n  )\n}\nfunction imageUri(r,selected)"],
     ["  const impact = s.uris[r.collection]\n    ? '当前系列优先使用外部 BaseURI。仅在恢复合约内置 JSON 后才会显示此图片。'\n    : '仅影响这个编号的合约内置 JSON。清空地址可恢复默认图，Studio 原稿和游戏参数保持不变。'",
