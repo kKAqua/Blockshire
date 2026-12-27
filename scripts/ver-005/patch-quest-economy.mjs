@@ -27,6 +27,7 @@ export function patchQuestEconomy(root) {
     ['w.reward+6*SEED<=36*SEED','w.reward+6*SEED<=questWalletLimit*SEED',2]
   ])
   update('pilot-balance.test.mjs',[['questLimit:65',defaults]])
+  update('../admin/directory.test.mjs',[['[seed(65),seed(36)]','[seed(78),seed(72)]']])
   update('economy.mjs',[
     ["'walletBudget=36ether'","'walletBudget='+releaseDefaults.questWalletLimit+'ether'"],
     ['每钱包 36 SEED','每钱包 ${releaseDefaults.questWalletLimit} SEED']
