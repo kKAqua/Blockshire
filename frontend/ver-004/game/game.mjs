@@ -292,6 +292,7 @@ function disconnect(){
   packs=false
   revision++
   const old=session??waitingWallet?.wallet
+  waitingWallet?.stop?.()
   waitingWallet=paintedState=cardBook=null
   if(baseDesign)design=baseDesign
   statusHud(null)
@@ -647,20 +648,101 @@ function connectionError(entry,error){
   if(![4001,4902,-32002].includes(Number(error?.code)))button(host,'Reconnect',()=>start(entry))
   button(host,'Back',close,'secondary')
 }
-async function syncWelcome(ticket){
-  const {wallet}=ticket,s=wallet.state
+async function syncWelcome(ticket,renew=false){
+  const {wallet}=ticket
   if(waitingWallet!==ticket)return false
-  playLabel('Syncing farm…',true)
+  if(!renew)playLabel('Syncing farm…',true)
+  // reload verifies the account and network at both ends of the read.
+  const s=renew?await wallet.reload():wallet.state
+  if(waitingWallet!==ticket||ticket.stopped)return false
   const ready=equippedFarm(s)
   if(s.playing&&!ready)throw Error('Check your equipped character, house and farm.')
   design=walletDesign(s)
+  wallet.state=s
   const options=ready?farmOptions(s,design):arrival.defaults(baseDesign)
-  if(!await arrival.stage(options)||waitingWallet!==ticket)return false
-  await wallet.identity()
-  if(waitingWallet!==ticket)return false
+  const same=ticket.scene&&ready===ticket.ready&&
+    ['hero','house','region','project','cast','art'].every(k=>ticket.scene[k]===options[k])
+  if(same){
+    // Only the live fields changed. Keep the frame that Enter will adopt.
+    arrival.paint(design,options)
+  }else{
+    if(renew)playLabel('Syncing farm…',true)
+    if(!await arrival.stage(options)||waitingWallet!==ticket)return false
+    await wallet.identity()
+    if(waitingWallet!==ticket)return false
+  }
   farmMemory.save(s)
+  ticket.scene=options
+  ticket.ready=ready
   ticket.synced=Date.now()
   return true
+}
+
+// Keep a verified frame available during a slow read, but only until its
+// original deadline. Never restart a timer for an old wallet or a live game.
+function watchWelcome(ticket){
+  const expiresAt=45000,renewAt=expiresAt-10000
+  const age=()=>Date.now()-ticket.synced
+  let refreshTimer,deadline,busy=false,recheck=false
+  function clear(){
+    clearTimeout(refreshTimer)
+    clearTimeout(deadline)
+  }
+  function hold(){
+    if(waitingWallet===ticket)playLabel('Syncing farm…',true)
+  }
+  function pause(){
+    clear()
+    recheck=true
+    hold()
+  }
+  function schedule(){
+    clear()
+    if(document.hidden)return pause()
+    playLabel('Enter')
+    refreshTimer=setTimeout(check,renewAt-age())
+    deadline=setTimeout(hold,expiresAt-age())
+  }
+  async function check(){
+    if(waitingWallet!==ticket||document.hidden||busy)return
+    busy=true
+    recheck=false
+    try{
+      if(age()>=renewAt){
+        if(!await syncWelcome(ticket,true))return
+      }else await ticket.wallet.identity()
+    }catch(error){
+      if(waitingWallet===ticket&&!ticket.stopped){
+        farmMemory.clear()
+        connectionError(ticket.entry,error)
+      }
+      return
+    }finally{busy=false}
+    if(waitingWallet!==ticket||ticket.stopped||document.hidden)return
+    if(recheck||age()>=expiresAt)return check()
+    schedule()
+  }
+  function resume(){
+    if(document.hidden)return pause()
+    if(recheck||age()>=expiresAt)hold()
+    if(recheck||age()>=renewAt)void check()
+  }
+  ticket.canEnter=()=>{
+    // Timers may have been frozen by the mobile browser.
+    if(document.hidden||age()>=expiresAt){resume();return false}
+    return !play.disabled
+  }
+  ticket.stop=()=>{
+    ticket.stopped=true
+    clear()
+    document.removeEventListener('visibilitychange',resume)
+    window.removeEventListener('pagehide',pause)
+    window.removeEventListener('pageshow',resume)
+  }
+  document.addEventListener('visibilitychange',resume)
+  window.addEventListener('pagehide',pause)
+  window.addEventListener('pageshow',resume)
+  schedule()
 }
 async function start(entry){
   if(connecting||session||waitingWallet||!assets)return
@@ -679,25 +761,22 @@ async function start(entry){
     })
     if(waitingWallet!==ticket){wallet.close();return}
     ticket.wallet=wallet
-    if(await syncWelcome(ticket)&&waitingWallet===ticket)playLabel('Enter')
+    if(await syncWelcome(ticket)&&waitingWallet===ticket)watchWelcome(ticket)
   }catch(error){
     if(waitingWallet===ticket)connectionError(entry,error)
   }finally{connecting=false}
 }
 async function enterWallet(){
   const ticket=waitingWallet
-  if(!ticket?.synced||connecting||play.disabled||session)return
+  if(!ticket?.synced||connecting||session||!ticket.canEnter())return
   const {wallet,entry}=ticket
   connecting=true
   play.disabled=true
   try{
-    // A tab can be left on the title for hours. Recheck the session without
-    // requesting permission or a signature, and renew an old snapshot.
-    if(Date.now()-ticket.synced>45000){
-      playLabel('Syncing farm…',true)
-      wallet.state=await wallet.reload()
-      if(!await syncWelcome(ticket))return
-    }else await wallet.identity()
+    ticket.stop()
+    // Event-capable wallets invalidate the ticket on account, chain or
+    // connection changes. Legacy providers still require a final check.
+    if(typeof entry.provider?.on!=='function')await wallet.identity()
     if(waitingWallet!==ticket)return
     waitingWallet=null
     session=wallet

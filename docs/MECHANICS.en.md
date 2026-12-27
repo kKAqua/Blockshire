@@ -141,6 +141,10 @@ Genesis has 13 characters, 39 houses (24 / 12 / 3) and 39 farms (13 / 13 / 13). 
 
 Connect the same Base Sepolia wallet address in Ver. 004 RC7. Once the game verifies that your character, house and farm are equipped and `Homestead.canPlay` returns true, select **Enter** to go straight to your farm. Changing phones or browsers or clearing site data requires no extra pack reveals, equipment changes or signatures.
 
+The title screen syncs your farm and loads the scene before it shows **Enter**. If you stay on this screen, the game starts refreshing 35 seconds after the last sync. You can enter with the verified snapshot for up to 45 seconds. If the refresh takes longer or your scene changes, the button shows **Syncing farm…** until the farm is ready. When the scene stays the same, the game keeps the frame you see on the title screen.
+
+Scheduled refreshes pause while the page is hidden. When you return, the game checks the wallet and network and refreshes the farm if needed. Wallets that report account and network changes let you enter immediately once the button is ready. Other wallets require one last identity check on tap. Neither flow requires a signature.
+
 When your first draw arrives during play, you can still reveal each card. The browser remembers which animations you watched. That history has no effect on access to your farm. If you still need to activate, wait for your first draw or finish equipping, the game resumes that step. Switching addresses loads the progress of the newly connected wallet.
 
 <a id="v004-equipment"></a>
