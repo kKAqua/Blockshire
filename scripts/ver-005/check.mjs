@@ -75,7 +75,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['GameSessions','RelayMock','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
+  const suites=['GameSessions','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/ExtendedWear','assets/DesignEditions','assets/TokenIdentity','assets/PropertyIds','assets/InteractionMetadata','assets/SaleZone',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/PlotGrant','workshop/PenGrant','workshop/FeederGrant','wildlife/RouteGrant','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
@@ -101,6 +101,8 @@ try{
     }
     run(process.execPath,['scripts/check-contracts.mjs'],contracts)
   }
+  // RelayMock has no test methods. Foundry can omit it during test discovery.
+  run('forge',['build','test/RelayMock.t.sol'],contracts)
   run(process.execPath,['scripts/session-relay-integration.mjs'],contracts)
 
   // Retain the wallet's full code identity checks after the 005 source overlays.
