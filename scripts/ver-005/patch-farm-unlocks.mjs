@@ -17,11 +17,11 @@ export function patchFarmUnlocks(root) {
   // live 004 pins when validating this candidate's linked contracts.
   edit(root,'scripts/deploy-core.mjs',[
     ['0x69e091e9d33136b8744a511ecc2093d6cf1b3b5806c86bdf384aea2db89eec4e',
-      '0xa4e569a909ec5e164d7e43a18915154610a553f2df2cfb5faa05631f98ea7a94'],
+      '0x8640bfe8bcb1ba5764bc9e1d7ff6681cb2e2e1f8159c3f79bb77eb4a8a6cee4e'],
     ['0x1193dc2537379c4a50c21e1fb0a033d8b0ac868b8d681dea6be4f8e82126a60a',
-      '0x6fcf5cc8de36e67852dcfde0ee9d451f32c8542acb64cf633de0ce2ea1a3a310'],
+      '0xa256b712b3146ac49b0f69031c1da6b5e22cbd0e1573fb0db0f0c60289f10588'],
     ['0xbe2b43524d449283992c8baceea871218488ab7ed36440c70e3f740dc2159e40',
-      '0x989b90851df150f36c1880f4ff428f39265c7600887570b1931ee0b428e27884'],
+      '0x6e2df407841c7ce57b16154b0f0f413fbe48e74a269471b8f27aa184ff2cc16f'],
     ["  requireMethod('Workshop','unlockChecked'",`  requireMethod('Homestead','grantUnlock','address,uint256,uint8,uint8,uint8,uint8')
   requireMethod('Workshop','expansionOf','uint256','uint8,uint8')
   requireMethod('Workshop','unlockChecked'`]

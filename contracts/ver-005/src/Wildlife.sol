@@ -194,7 +194,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
         visit.stage = Stage.Scouting;
         nextPeriod[msg.sender] = period + 1;
         emit Scouted(msg.sender, farmId, visit.eligible, period);
-        return _request(visit, tick);
+        return _request(visit, tick, msg.sender);
     }
 
     function feed() external admitted nonReentrant returns (uint256) {
@@ -209,15 +209,15 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
         visit.chance = chance;
         visit.stage = Stage.Feeding;
         emit Fed(msg.sender, visit.species, ++visit.attempts, visit.chance);
-        return _request(visit, tick);
+        return _request(visit, tick, msg.sender);
     }
 
-    function _request(Encounter storage visit, uint256 tick) private returns (uint256 id) {
+    function _request(Encounter storage visit, uint256 tick, address player) private returns (uint256 id) {
         id = ++requestCount;
         visit.request = id;
         visit.requestedAt = tick;
-        requester[id] = msg.sender;
-        emit Requested(msg.sender, id, visit.stage);
+        requester[id] = player;
+        emit Requested(player, id, visit.stage);
         source.request(id);
     }
 

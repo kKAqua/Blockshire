@@ -1,7 +1,7 @@
 name: Ver. 005 watering
 on:
   push:
-    branches: ['work/ver-005/watering', 'work/ver-005/plot-grants', 'ver-005']
+    branches: ['work/ver-005/watering', 'work/ver-005/plot-grants', 'work/ver-005/game-sessions', 'ver-005']
   workflow_dispatch:
 permissions:
   contents: read

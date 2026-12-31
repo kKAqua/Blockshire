@@ -86,6 +86,13 @@ contract Homestead is WorldClock {
         }
     }
 
+    // Use the same exact-length static getter for every controller check.
+    function _controller() private view returns (address) {
+        uint256 word = _read(address(attributes), bytes4(keccak256("controller()")), 0, 0, 4);
+        if (word > type(uint160).max) revert InvalidModule();
+        return address(uint160(word));
+    }
+
     function harvests(address, uint256 key) external view returns (uint256) { return _read(address(cropland), bytes4(keccak256("harvests(uint256)")), key, 0, 36); }
     function farmRevision(uint256 key) external view returns (uint256) { return _read(address(cropland), bytes4(keccak256("revision(uint256)")), key, 0, 36); }
     function plantedOn(uint256 key) public view returns (uint8) { return uint8(_read(address(cropland), bytes4(keccak256("planted(uint256)")), key, 0, 36)); }
@@ -269,7 +276,7 @@ contract Homestead is WorldClock {
     function canPlay(address player) public view returns (bool) {
         Loadout storage gear = equipped[player];
         return admission.active(player) && !farmRoster.releasing()
-            && (attributes.controller() == address(0) || (gear.hasCharacter && gear.hasHouse && gear.hasFarm));
+            && (_controller() == address(0) || (gear.hasCharacter && gear.hasHouse && gear.hasFarm));
     }
     modifier playing() {
         if (!canPlay(msg.sender)) revert Inactive();
@@ -292,7 +299,7 @@ contract Homestead is WorldClock {
     }
 
     function controllerItem(address recipient, uint256 id) external nonReentrant {
-        if (msg.sender != attributes.controller()) revert InvalidModule();
+        if (msg.sender != _controller()) revert InvalidModule();
         (id < 7000 ? farmGoods : items).issue(
             recipient, id, 1, id > 7006 ? Inventory.Route.LaterItem : Inventory.Route.OfficialStock
         );
@@ -337,7 +344,7 @@ contract Homestead is WorldClock {
     }
 
     function plant(uint8 plot, uint8 crop) external playing nonReentrant {
-        if (plot >= (attributes.controller() == address(0) ? PLOTS : _read(address(care), ICare.unlockedPlots.selector, uint160(msg.sender), 0, 36))) {
+        if (plot >= (_controller() == address(0) ? PLOTS : _read(address(care), ICare.unlockedPlots.selector, uint160(msg.sender), 0, 36))) {
             revert InvalidPlot();
         }
         (uint64 target, bool covered) = cropland.sow(msg.sender, plot, crop, _climate(msg.sender));
@@ -434,7 +441,7 @@ contract Homestead is WorldClock {
         (uint256 credit, uint8 cost) = cropland.tend(msg.sender, plot, fertilizer);
         if (fertilizer) items.consume(msg.sender, FERTILIZER, 1);
         else {
-            if (attributes.controller() != address(0)) care.spendWater(msg.sender, cost);
+            if (_controller() != address(0)) care.spendWater(msg.sender, cost);
             address board = IRoundAccess(address(admission)).npcBoard();
             if (board != address(0)) IBoard(board).recordWater(msg.sender);
         }
@@ -450,7 +457,7 @@ contract Homestead is WorldClock {
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.
     function redeem(uint8 crop, uint256 units) external playing nonReentrant {
-        if (attributes.controller() != address(0)) revert InvalidCrop();
+        if (_controller() != address(0)) revert InvalidCrop();
         (,,uint16 price,,,,) = crops(crop);
         if (price == 0) revert InvalidCrop();
         if (units == 0) revert InvalidQuantity();
