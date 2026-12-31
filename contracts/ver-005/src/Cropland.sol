@@ -77,6 +77,11 @@ contract Cropland {
         home.animalAppraisal().refresh(2, key);
     }
 
+    /// A grant changes the market version and metadata of exactly this token.
+    function recordUnlock(uint256 key) external onlyHome {
+        _changed(key);
+    }
+
     /// Persisted token data only. Unlike a player's growth projection this
     /// view works for inactive, listed and transferred farms without focus.
     function snapshot(uint256 key, uint8 plot) external view returns

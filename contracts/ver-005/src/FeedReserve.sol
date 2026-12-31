@@ -85,7 +85,7 @@ abstract contract FeedReserve is ReentrancyGuard, FarmScope {
 
     // A permanent upgrade belongs to a unique farm. Its escrow must be
     // settled and returned before the farm is detached or transferred.
-    mapping(uint256 => mapping(uint8 => Feeder)) private feeders;
+    mapping(uint256 => mapping(uint8 => Feeder)) internal feeders;
 
     function feederOn(uint256 key, uint8 slot) external view returns (bool) {
         return feeders[key][slot].unlocked;

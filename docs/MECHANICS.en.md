@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [Admin farm unlocks](#v005-farm-unlocks) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="nft-library"></a>
 ## Shared NFT designs and individual tokens
@@ -14,6 +14,24 @@ NFT Studio and Editor export the design template JSON and item PNG using the sam
 Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
 
 Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
+
+<a id="v005-farm-unlocks"></a>
+## Ver. 005 · Admin farm unlocks
+
+[中文](MECHANICS.zh-CN.md#v005-farm-unlocks)
+
+**Candidate feature, pending deployment.** In Dashboard, open Parameters → Planting and irrigation → Player farm unlocks. Look up a wallet and select one Farm NFT by its full token ID, including unequipped farms. Anyone with a connected wallet can inspect progress. Only the Homestead owner can review and sign a permanent upgrade for the selected farm. The administrator pays network gas. The player signs nothing and spends no SEED, tool durability, stamina or satiety. Previous payments are not refunded.
+
+| Upgrade | Effect |
+| --- | --- |
+| Plots | Raise the total from its current value to at most nine. Each farm starts with one. |
+| Pens | Raise the total from zero or more to at most three. New pens start empty. Existing animals, feed and water stay in place. |
+| Automatic feeder | Unlock the shared feeder of one existing pen. The player still supplies food. |
+| Route | Restore the plains bridge, highlands bridge or coastal skiff for the farm's region. Scouting conditions, cooldowns and taming rules still apply. |
+
+At execution the contract rechecks the administrator, current holder, pause group and previous progress. Stale ownership or progress, duplicates, decreases and out-of-range requests revert atomically. A successful grant refreshes the selected token's metadata and market version, invalidating prior in-game listings. The upgrade follows the NFT on transfer and appears when the player syncs. Standard paid paths and global prices stay unchanged. The public event records the administrator, holder, farm ID, upgrade kind, slot and before/after values.
+
+Future paid mechanics must include an administrator path for free unlocks. For farm upgrades, extend `Homestead.grantUnlock` with an explicit ID, scope, pause group, prerequisites and limit. Include Dashboard reads, review and confirmation tests. Kinds 1 through 4 are plots, pens, feeder and route. The feeder uses the zero-based pen slot. All other kinds use slot zero. New entries require reviewed code and tests. Administrators cannot supply an arbitrary contract address or method.
 
 <a id="v005-vitality"></a>
 ## Ver. 005 · When stamina and satiety changes take effect

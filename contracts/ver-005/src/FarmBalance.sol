@@ -249,6 +249,13 @@ contract FarmBalance is WeatherRules, FeedReserve {
         emit AnimalCareSet(id, balanceRevision, h, s, c, d, capacity);
     }
 
+    /// Homestead has checked the owner, pen and pause for this precise farm.
+    /// No inventory, animal clocks or escrow are changed by an unlock.
+    function applyUnlock(uint256 key, uint256 slot, uint256) external {
+        if (msg.sender != address(home)) revert Unauthorized();
+        feeders[key][uint8(slot)].unlocked = true;
+    }
+
     function setFeederPrice(uint32 price, uint64 expectedRevision) external checked(expectedRevision) {
         if (price == 0 || price > 65535) revert InvalidTerms();
         feederPrice = price;

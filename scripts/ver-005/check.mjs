@@ -51,6 +51,7 @@ try{
     'frontend/ver-005/tests/draw.test.mjs','frontend/ver-005/tests/plaza-wish.test.mjs',
     'frontend/ver-005/tests/property-ids.test.mjs','frontend/ver-005/tests/farm-wallet.test.mjs',
     'frontend/ver-005/tests/first-equip.test.mjs','frontend/ver-005/tests/practice-farms.test.mjs',
+    'contracts/ver-005/admin/farm-unlocks.test.mjs','contracts/ver-005/admin/farm-unlock-panel.test.mjs',
     'contracts/ver-005/admin/property-ids.test.mjs','contracts/ver-005/admin/onboarding.test.mjs',
     'contracts/ver-005/admin/quest-budget.test.mjs','frontend/ver-005/tests/quest-rewards.test.mjs',
     'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
@@ -74,7 +75,7 @@ try{
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
   const suites=['SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/ExtendedWear','assets/DesignEditions','assets/TokenIdentity','assets/PropertyIds','assets/InteractionMetadata','assets/SaleZone',
-    'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
+    'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/PlotGrant','workshop/PenGrant','workshop/FeederGrant','wildlife/RouteGrant','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
     'economy/NpcBoard','economy/QuestDefaults','farming/*','genesis/Generations','ranch/RanchBalance',
     'assets/OfficialInventory','assets/TreasuryExits','assets/Collections','genesis/Genesis','genesis/GenesisBundle',
@@ -98,6 +99,19 @@ try{
     }
     run(process.execPath,['scripts/check-contracts.mjs'],contracts)
   }
+  // Retain the wallet's full code identity checks after the 005 source overlays.
+  run(process.execPath,['--input-type=module','-e',`
+    import {readFileSync} from 'node:fs'
+    import {keccak256} from 'ethers'
+    import assert from 'node:assert/strict'
+    const core=readFileSync('scripts/deploy-core.mjs','utf8')
+    for(const [name,pin] of [['FarmBalance','currentLogicHash'],['AnimalAppraisal','appraisalHash'],['TalentLogic','talentHash']]){
+      const code=JSON.parse(readFileSync('out/'+name+'.sol/'+name+'.json','utf8')).deployedBytecode.object
+      const live=keccak256(code)
+      console.log('005 runtime',name,live)
+      assert.equal(core.split("const "+pin+" = '")[1].split("'")[0],live,name+' deployment hash')
+    }
+  `],contracts)
   await buildPracticeSite(root)
 }finally{
   rmSync(root,{recursive:true,force:true})

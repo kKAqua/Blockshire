@@ -135,14 +135,25 @@ contract Workshop is ReentrancyGuard, FarmScope {
     event TroughChanged(address indexed player, uint8 indexed pen, uint256 level, uint256 rate);
     event Boosted(address indexed player, uint8 indexed pen, uint8 indexed position, uint256 duration);
 
+    // Use one decoder for fixed, no-argument getters. The factory embeds
+    // this entire constructor in its runtime. All links come from the same home.
+    function _module(Homestead farm, bytes4 selector) private view returns (address result) {
+        assembly ("memory-safe") {
+            mstore(0, selector)
+            if iszero(staticcall(gas(), farm, 0, 4, 0, 32)) { revert(0, 0) }
+            if or(iszero(eq(returndatasize(), 32)), shr(160, mload(0))) { revert(0, 0) }
+            result := mload(0)
+        }
+    }
+
     constructor(Homestead farm, address ranch_) {
         home = farm;
-        supplies = farm.items();
-        roundGame = farm.admission();
-        currency = Seed(address(farm.currency()));
-        talents = farm.talentLogic();
-        balance = farm.balanceRules();
-        notices = IMetadataNotification(address(farm.animalAppraisal()));
+        supplies = Inventory(_module(farm, bytes4(keccak256("items()"))));
+        roundGame = IAdmission(_module(farm, bytes4(keccak256("admission()"))));
+        currency = Seed(_module(farm, bytes4(keccak256("currency()"))));
+        talents = TalentLogic(_module(farm, bytes4(keccak256("talentLogic()"))));
+        balance = FarmBalance(_module(farm, bytes4(keccak256("balanceRules()"))));
+        notices = IMetadataNotification(_module(farm, bytes4(keccak256("animalAppraisal()"))));
         ranch = ranch_;
     }
     modifier playing() {
@@ -251,6 +262,27 @@ contract Workshop is ReentrancyGuard, FarmScope {
     function expansionOf(uint256 key) external view returns (uint8 plots, uint8 pens) {
         Land storage land = sites[key];
         return (land.cleared + 1, land.pens);
+    }
+
+    /// @dev Homestead's fixed policy checks ownership, progress and limits.
+    /// No wallet focus changes. Existing troughs and occupants are untouched.
+    function applyUnlock(uint256 key, uint256 option, uint256 target) external {
+        if (msg.sender != address(home)) revert Forbidden();
+        Land storage land = sites[key];
+        if (option == 0) {
+            land.cleared = uint8(target - 1);
+            return;
+        }
+        uint256 nowTick = _tick();
+        (uint32 capacity, uint16 evaporation) = balance.troughRule();
+        for (uint8 i = land.pens; i < target; ++i) {
+            Trough storage t = land.troughs[i];
+            t.capacity = capacity;
+            t.evaporation = evaporation;
+            t.checkpoint = nowTick;
+            t.dormant = option == 2;
+        }
+        land.pens = uint8(target);
     }
 
     /// @notice Each farm starts with one plot, even after changing owners.

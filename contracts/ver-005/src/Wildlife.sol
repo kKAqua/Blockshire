@@ -383,6 +383,18 @@ contract Habitat is FarmScope {
         emit RepairPriceChanged(++petRevision, price);
     }
 
+    /// @dev Homestead validates the owner, route pause and grant request.
+    /// Its grant transaction also records the change against this exact NFT.
+    function applyUnlock(uint256 key, uint256, uint256) external {
+        if (msg.sender != address(farm)) revert InvalidRepair();
+        _repair(key);
+    }
+
+    function _repair(uint256 key) private {
+        if (repairedFarm[key]) revert InvalidRepair();
+        repairedFarm[key] = true;
+    }
+
     function repair(uint8 expectedRegion, uint256 expectedPrice) external {
         Wildlife token = Wildlife(wildlife);
         Homestead home = farm;
@@ -390,10 +402,10 @@ contract Habitat is FarmScope {
         IRoundAccess(address(home.admission())).checkOpen(6);
         (, uint8 region) = token.workshop().farmOf(msg.sender);
         uint256 key = home.farmKey(msg.sender);
-        if (expectedRegion != region || region == 0 || region > 3 || repairedFarm[key]) {
+        if (expectedRegion != region || region == 0 || region > 3) {
             revert InvalidRepair();
         }
-        repairedFarm[key] = true;
+        _repair(key);
         home.currency().safeTransferFrom(msg.sender, home.shop(), expectedPrice * 1 ether);
         emit RouteRepaired(msg.sender, region, expectedPrice);
         _notify(2, key);
@@ -473,20 +485,19 @@ contract Habitat is FarmScope {
         meals[player] = Meal(spawnRule(species).maxFeeds, food, chance);
     }
 
+    function _showVisit(address player) private view returns (bool) {
+        if (msg.sender == wildlife) return true;
+        Wildlife.Stage stage = Wildlife(wildlife).encounter(player).stage;
+        return stage == Wildlife.Stage.Visiting || stage == Wildlife.Stage.Feeding;
+    }
+
     function visitLimit(address player) external view returns (uint8) {
-        if (msg.sender != wildlife) {
-            Wildlife.Stage stage = Wildlife(wildlife).encounter(player).stage;
-            if (stage != Wildlife.Stage.Visiting && stage != Wildlife.Stage.Feeding) return 0;
-        }
-        return meals[player].limit;
+        return _showVisit(player) ? meals[player].limit : 0;
     }
 
     /// @notice No active visitor returns an empty meal. Pending feeds retain their quote.
     function visitMeal(address player) external view returns (Bestiary.Recipe memory food, uint16 chance) {
-        if (msg.sender != wildlife) {
-            Wildlife.Stage stage = Wildlife(wildlife).encounter(player).stage;
-            if (stage != Wildlife.Stage.Visiting && stage != Wildlife.Stage.Feeding) return (food, 0);
-        }
+        if (!_showVisit(player)) return (food, 0);
         Meal storage m = meals[player];
         // Public quotes show the unmodified base rate. Apply the originating
         // farm's talents exactly once, on the actual feed, before requesting VRF.

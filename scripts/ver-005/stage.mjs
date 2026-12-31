@@ -1,5 +1,6 @@
 import {patchPropertyTests} from './patch-property-tests.mjs'
 import {patchPropertyPlayer} from './patch-property-player.mjs'
+import {patchFarmUnlocks} from './patch-farm-unlocks.mjs'
 import {patchPropertyAdmin} from './patch-property-admin.mjs'
 import {patchCatalogPlayer} from './patch-catalog-player.mjs'
 import {patchCatalogTools} from './patch-catalog-tools.mjs'
@@ -63,6 +64,7 @@ export function stage(){
   patchCatalogTools(root)
   patchPropertyTests(root)
   patchPropertyAdmin(root)
+  patchFarmUnlocks(root)
   patchPropertyPlayer(root)
   for(const folder of ['tests','supabase/functions']){
     copy(join(repo,'social/ver-005',folder),file('contracts/ver-004/social/'+folder))
@@ -97,8 +99,6 @@ export function stage(){
   for(const [name,before,after] of [
     ['Genesis','left > 315_000 ? 295_000','left > 420_000 ? 400_000'],
     ['WorldClock','Property memory farm = propertyInfo','Property storage farm = propertyInfo'],
-    ['Homestead','return (uint256(duration(crop, climate)) * interval + 9999) / 10000;',
-      '// A uint64 duration times a uint16 interval plus 9999 fits uint256.\n        unchecked { return (uint256(duration(crop, climate)) * interval + 9999) / 10000; }']
   ]){
     const path=join(contracts,'src',name+'.sol'),source=text(path)
     if(source.split(before).length!==2)throw Error('Review 005 property integration in '+name)
