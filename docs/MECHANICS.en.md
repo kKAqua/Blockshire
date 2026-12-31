@@ -45,7 +45,7 @@ The gateway binds nine modules once per round. It verifies chain, contract, play
 
 Dashboard → System → Game sessions shows policy, revocation epochs and usage. The owner can change maximum duration, SEED, materials, actions and seven permission categories. Initial ceilings are 24 hours, 100 SEED, 500 units and 500 actions. Any policy change immediately invalidates all prior grants. Clearing all permissions pauses sessions. Administrators cannot grant access for a player. Activation requires a deployed round, verified code and addresses, a funded relay and a matching published client. This candidate has not been independently audited.
 
-The local relay check uses a test contract to verify that two water draws share one sponsored transaction. It also checks that a rejected signature, a forbidden action, a replay and a revoked grant cannot trigger another payment by the sponsor.
+The local relay check first confirms the isolated node and network, then uses a test contract to verify that two water draws share one sponsored transaction. It also checks that a rejected signature, a forbidden action, a replay and a revoked grant cannot trigger another payment by the sponsor.
 
 <a id="v005-farm-unlocks"></a>
 ## Ver. 005 · Admin farm unlocks
