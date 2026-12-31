@@ -13,6 +13,9 @@ import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from '.
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=usdc1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
 import { imageChange, imageIds } from './image-uri.mjs'
+import {gameSessionAbi, defaultPolicy, permissions, inspectSession, policyRows,
+  policyArgs as sessionPolicyArgs, policyChange, policyReadback} from './game-session-admin.mjs'
+import {relayURL} from './game-session-config.mjs'
 import { icon } from './icons.mjs'
 import { openRound,wishingAbi,isBoutique,boutiqueFor } from './chain.mjs?v=collections2'
 import { petPrimary,talentNames,bonusFields, allFields, effectIds, supports, specialFields } from '../scripts/talents.mjs?v=tv1'
@@ -210,6 +213,7 @@ const pages = {
   store: ['shop', '官方商城'],
   npcs: ['user', 'NPC 与任务'],
   policy: ['shield', '轮次控制'],
+  sessions: ['wallet', '游戏会话'],
   treasury: ['bank', '资金金库'],
   metadata: ['photo', '元数据'],
   genesis: ['sprout', 'Genesis 配置'],
@@ -329,6 +333,7 @@ function render() {
       store: catalogPage,
       npcs: npcPage,
       policy: policyPage,
+      sessions: sessionPage,
       metadata: metaPage,
       treasury,
       history: historyPage,
@@ -420,6 +425,7 @@ function reviewOperating(restore) {
 function systemPage(){
   const options=[
     ['policy','轮次控制','暂停或恢复各项业务，检查游戏时钟与随机数余额'],
+    ['sessions','游戏会话','核对授权范围、时限和每次会话额度，查询撤销版本与已用额度'],
     ['treasury','资金金库','核对收入和资产，试算 SEED 发行、动态定价、交易税和财政预算'],
     ['history','操作记录','按业务筛选变更、交易和资金流水'],
     ['genesis','部署草稿','设置新轮次初始参数，同步到 Studio、Editor 与部署页'],
@@ -1331,7 +1337,7 @@ async function review(next, restore) {
   try {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
-    const abi = new Interface(isBoutique(next.target)?data[next.target.toLowerCase()].abi:next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
+    const abi = new Interface(isBoutique(next.target)?data[next.target.toLowerCase()].abi:next.target==='GameSessions'?gameSessionAbi:next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
     const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
       ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
       : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
@@ -1422,6 +1428,11 @@ async function confirm() {
         throw Error('未读回对应资产提取事件，请核对交易收据')
       if(action.target==='MonetaryPolicy'&&action.method!=='settle'&&!next.history.some(e=>e.tx===hash&&e.contract==='MonetaryPolicy'))
         throw Error('未读回财政操作事件，请核对交易收据')
+      if(action.target==='GameSessions'){
+        policyReadback(action.args,next.gameSessionPolicy)
+        if(!next.history.some(e=>e.contract==='GameSessions'&&e.event==='PolicyChanged'&&e.tx===hash))
+          throw Error('未读回会话规则变更事件，请核对交易收据')
+      }
       if(action.target==='VillageEconomy'){
         const v=next.fiscal?.village,[id]=action.args
         const event={setDemandRules:'DemandRulesChanged',setBeerRules:'BeerRulesChanged',setVitalityRules:'VitalityChanged',setMeal:'MealChanged',setSeasonRule:'SeasonChanged',setWeights:'WeightsChanged'}[action.method]
@@ -1477,6 +1488,11 @@ async function confirm() {
         if(!bs?.writable||!bs.saveBoutique)throw Error('请先开启本地工具箱存储。')
         const sold=bs.read('boutique',String(id))?.sold??0
         await bs.saveBoutique(String(id),{price,cap,sold,active},action.offerRevision)
+        s.history.unshift({contract:action.target,event:action.title,detail:readable(action.diff),time:new Date().toLocaleTimeString()})
+      }else if(action.target==='GameSessions'){
+        const current=s.gameSessionPolicy??defaultPolicy
+        policyChange(current,action.args)
+        s.gameSessionPolicy=action.args.with(5,current[5]+1n)
         s.history.unshift({contract:action.target,event:action.title,detail:readable(action.diff),time:new Date().toLocaleTimeString()})
       }else applyDemo(s, action)
       const record = s.history[0]
@@ -2421,6 +2437,62 @@ function checkWallet() {
     },
     '查询',
   )
+}
+function sessionPage(){
+  const header=title('游戏会话','仅限制临时密钥。转账、上架、授权和管理操作仍需主钱包签名。')
+  if(live&&!s.gameSessionPolicy)return header+notice(s.gameSessionIssue||
+    '本轮尚未配置会话合约。玩家可继续使用主钱包逐笔签名。',true)
+  const policy=s.gameSessionPolicy??defaultPolicy
+  const canEdit=!live||s.owners.GameSessions===s.account
+  const status=policy[4]?'允许授权':'已暂停'
+  return header+'<div class="stack"><section class="panel">'+
+    head('每次授权的上限','<div class="tools">'+tag(status,policy[4]?'':'amber')+
+      (canEdit?btn('sessionPolicy',live?'修改规则':'沙盒试算','primary mini'):tag('只读','grey'))+'</div>')+
+    '<div class="pad">'+dl(policyRows(policy))+'<hr>'+
+    notice('玩家自行选择权限。默认时长为 '+(policy[0]>=7200n?'2 小时':'30 分钟')+
+      '，自动消费为 0 SEED。修改任何规则都会使全服旧会话失效。',true)+
+    '</div></section>'+
+    (live?'<section class="panel">'+head('授权核对',btn('sessionUsage','查询钱包或授权','mini'))+
+      '<div class="pad">'+dl([['会话合约',live.contracts.GameSessions.target],
+        ['规则管理员',s.owners.GameSessions],['代付服务',relayURL?'已配置 · 服务额度另计':'未配置']])+
+      '<hr>'+notice('玩家在 Wallet 撤销本人授权。管理员只能调整全服规则。')+'</div></section>':
+      notice('本地试算只保留至重置或离开沙盒。连接已核验的 Ver. 005 轮次后可查询真实额度。'))+'</div>'
+}
+function editSessionPolicy(){
+  const current=s.gameSessionPolicy??defaultPolicy
+  if(live&&(!s.gameSessionPolicy||s.owners.GameSessions!==s.account))throw Error('需要本轮会话规则管理员钱包')
+  const rows=policyRows(current)
+  const fields=rows.slice(0,4).map(([key,val],i)=>field('session'+i,key,val,
+    'inputmode="'+(i===1?'decimal':'numeric')+'"')).join('')
+  const toggles=permissions.map(([bit,name])=>check('allow'+bit,name,Number(current[4])&bit)).join('')
+  editor('修改游戏会话规则',grid(fields)+
+    '<p class="hint">时限 1,800–86,400 秒，消费 0–1,000 SEED，材料 1–10,000 份，操作 1–2,000 次。</p>'+
+    '<h3>允许玩家授权的范围</h3>'+grid(toggles)+
+    notice('全部取消可暂停游戏会话。允许许愿时须同时允许 SEED 消费。玩家仍须自行开启相应权限。')+
+    notice('任何改动都会使全服现有会话失效。',true),()=>{
+    const mask=permissions.reduce((m,[bit])=>checked('allow'+bit)?m|bit:m,0)
+    const args=sessionPolicyArgs([0,1,2,3].map(i=>value('session'+i)),mask,current[5])
+    return {...policyChange(current,args),block:s.block}
+  })
+}
+function sessionUsage(){
+  const session=live,state=s,ticket=nonce
+  if(!session||!state.gameSessionPolicy)return
+  let seq=0
+  editor('查询会话记录',notice('只填一项。公开查询会把地址或授权摘要发送至当前 RPC。请勿输入私钥或签名。')+
+    field('player','钱包地址 · 查看撤销版本','','autocomplete="off"')+
+    field('grantId','授权摘要 · 查看累计消耗','','autocomplete="off"')+
+    '<div id="sessionResult" aria-live="polite"></div>',async()=>{
+      const target=$('#sessionResult'),request=++seq
+      target.replaceChildren()
+      const info=await inspectSession(session.contracts.GameSessions,{blockTag:state.block},value('player'),value('grantId'))
+      if(request!==seq||live!==session||state!==s||nonce!==ticket||!dialog.open||!target.isConnected)return
+      dialog.querySelector('.err').textContent=''
+      target.innerHTML='<hr>'+dl([['查询区块',state.block],...(info.player?
+        [['玩家钱包',info.player],['撤销版本',info.epoch]]:
+        [['授权摘要',info.id],['成功批次',info.nonce],['已占用 SEED 额度',info.spent],['已用材料额度',info.items],['操作次数',info.actions]])])+
+        notice(info.player?'撤销版本低于当前值的授权均已失效。':'零用量可能表示尚未执行或摘要不存在。累计用量无法证明授权仍有效。')
+    },'查询')
 }
 function policyPage() {
   const rows = pauseModules.map(([id, name]) => tr([
@@ -3896,6 +3968,10 @@ document.addEventListener('click', (e) => {
         return await editBeer()
       case 'vitality':
         return editVitality()
+      case 'sessionPolicy':
+        return editSessionPolicy()
+      case 'sessionUsage':
+        return sessionUsage()
       case 'draftAsset':
         planSection=r.c
         goto('genesis')

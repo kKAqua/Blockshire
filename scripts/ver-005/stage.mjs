@@ -1,3 +1,7 @@
+import {patchSessionFeedback} from './patch-session-feedback.mjs'
+import {patchGameSession} from './patch-game-session.mjs'
+import {patchSessionContracts} from './patch-session-contracts.mjs'
+import {patchSessionAdmin} from './patch-session-admin.mjs'
 import {patchPropertyTests} from './patch-property-tests.mjs'
 import {patchPropertyPlayer} from './patch-property-player.mjs'
 import {patchPropertyAdmin} from './patch-property-admin.mjs'
@@ -41,7 +45,7 @@ export function stage(){
     'frontend/ver-004/game','frontend/ver-004/tests','tools/toolbox']
   for(const p of shared)copy(join(repo,p),file(p))
   const overlays=['contracts/ver-005/src','contracts/ver-005/test','contracts/ver-005/admin',
-    'contracts/ver-005/foundry.toml','frontend/ver-005/game','frontend/ver-005/tests','tools/ver-005/toolbox']
+    'contracts/ver-005/scripts','contracts/ver-005/foundry.toml','frontend/ver-005/game','frontend/ver-005/tests','tools/ver-005/toolbox']
   for(const p of overlays)copy(join(repo,p),file(p.replace('tools/ver-005/','tools/').replace('/ver-005/','/ver-004/')))
   copy(join(repo,'contracts/ver-005/integration/WalletClock.t.sol'),file('contracts/ver-004/test/WalletClock.t.sol'))
   copy(join(repo,'contracts/ver-005/integration/watering/WaterStamina.t.sol'),file('contracts/ver-004/test/economy/WaterStamina.t.sol'))
@@ -151,6 +155,10 @@ export function stage(){
     if(!text(file(p)).includes('ver-005-dev'))throw Error('Missing operating snapshot binding for '+p)
   }
   if(existsSync(file('deployments')))throw Error('A candidate cannot contain deployments')
+  patchSessionContracts(root)
+  patchSessionAdmin(root)
+  patchGameSession(root)
+  patchSessionFeedback(root)
   return root
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)console.log(stage())

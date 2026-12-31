@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [Game sessions](#v005-game-sessions) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="nft-library"></a>
 ## Shared NFT designs and individual tokens
@@ -14,6 +14,36 @@ NFT Studio and Editor export the design template JSON and item PNG using the sam
 Templates describe designs. Contracts determine ownership, bindings, inventory and changing traits. Once deployed, Ver. 005 reads ERC-721 `tokenURI` by full individual ID and ERC-1155 `uri` by type. Saved character appearances continue to use on-chain SVG. Individual pet images use chain ID, Wildlife address and full token ID. Backups use chain ID, Genesis address and collection. Publishing files does not register designs, mint assets or trigger player transactions.
 
 Existing 004 URLs and saved games remain valid. The 005 contracts, individual image jobs and backup jobs are pending activation. Existing on-chain directory settings retain their original interpretation independently of these templates.
+
+<a id="v005-game-sessions"></a>
+## Ver. 005 · Game sessions and wallet confirmation
+
+[中文](MECHANICS.zh-CN.md#v005-game-sessions) · [Deployment, permissions and tests](ver-005/GAME-SESSIONS.md)
+
+**Undeployed candidate.** Players can opt in at entry or from Wallet → Game session. Manual confirmation remains available. The deployed 004 contracts, assets and saves are unchanged.
+
+### Player consent
+
+1. Connect and sync an equipped farm. Select 30 minutes, 2 hours (default), 8 hours or 24 hours of real time. Check the farm ID, permissions, action count, material units and SEED cap. Sign one EIP-712 grant in the main wallet. Signing this message costs no gas. The defaults are 100 actions, 100 material units and 0 SEED, subject to the round limits.
+2. The temporary key lives in tab memory. The game signs the actions the player chooses and the sponsor submits them to Base Sepolia. The wallet retains ownership and receives the output. Reloading, leaving, disconnecting or changing accounts stops local signing. Other devices require independent grants with separate counters. Grants do not renew automatically.
+3. Wallet shows expiry and remaining limits. A grant cannot follow the player to another farm. Stopping locally leaves submitted requests outstanding. To retire all previous grants across devices, use Revoke all sessions in the main wallet and pay the network fee. Revocation takes effect when mined and preserves settled actions.
+
+| Activity | Confirmation |
+| --- | --- |
+| Movement, conversations, public reads, layout and clothing drafts | No on-chain write. Friends and regular mail keep their separate off-chain login. |
+| Filling tools, planting, watering, fertilizing, harvesting and clearing dead crops, filling troughs, feeding with or without a boost, collecting produce, pet followers, eating, sleeping, waking, brewing, drinking, accepting tasks, recording rain and claiming watering rewards | Four categories selected by default. Only explicit, eligible actions are signed. |
+| Buying seeds, feed, fertilizer, tools or meals, scouting, donating, delivering eligible seeds, crops, animal products, feed or fertilizer, crafting supplies | Off by default. Review in game after enabling the relevant permission. Wishes also require a separate donation permission. A new token approval sends the entire plan to the main wallet. |
+| USDC, draws, trades, sales, external transfers, approvals, disposal, animal withdrawal, expansion, bridge repairs, character, house and farm loadouts, binding garments or furniture, on-chain communication and administration | Main wallet confirmation. All unlisted writes retain their original flow. |
+
+**Accounting.** Each operation counts once, including within batches. Each planting counts one unit, including starter plots. Fertilizing counts one. Feeding uses the locked pen recipe plus one unit for a boost. Food, brewing, delivery and crafting use input quantities. The original contracts still charge water, tool wear and stamina, with use bounded by the action count. The full signed maximum counts toward SEED usage, including the full donation at request time. Later discounts or waived payments do not replenish this cap. Sessions cannot issue allowances. In-game review is a UI safeguard. Signed scope and cumulative limits are enforced on-chain. Enable sessions only on a trusted device.
+
+### Submission and recovery
+
+Similar farm actions can queue briefly in groups of up to nine. The client shows pending activity and refreshes from confirmed receipts. Expected produce cannot be traded before settlement. A failed operation rolls back the entire batch, counters and nonce. The submitter still pays any network fee incurred. After interruptions the client checks the request digest and transaction hash without resubmitting. If sponsorship is unavailable, reconcile outstanding requests and return to manual mode.
+
+The gateway binds nine modules once per round. It verifies chain, contract, player, farm, time, permissions, usage, grant versions and batch nonce. It accepts specified methods and arguments and builds the farm wrapper itself. The sponsor can observe IP addresses, wallets, signatures and calls. Grants and results become public on-chain. Per-wallet and global UTC-day gas budgets limit sponsorship.
+
+Dashboard → System → Game sessions shows policy, revocation epochs and usage. The owner can change maximum duration, SEED, materials, actions and seven permission categories. Initial ceilings are 24 hours, 100 SEED, 500 units and 500 actions. Any policy change immediately invalidates all prior grants. Clearing all permissions pauses sessions. Administrators cannot grant access for a player. Activation requires a deployed round, verified code and addresses, a funded relay and a matching published client. This candidate has not been independently audited.
 
 <a id="v005-vitality"></a>
 ## Ver. 005 · When stamina and satiety changes take effect

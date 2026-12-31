@@ -145,8 +145,12 @@ contract Workshop is ReentrancyGuard, FarmScope {
         notices = IMetadataNotification(address(farm.animalAppraisal()));
         ranch = ranch_;
     }
-    modifier playing() {
+    // Share the same guard across tool, refill and crafting entry points.
+    function _requirePlaying() private view {
         if (!home.canPlay(msg.sender) || address(home.wildlife()) != ranch) revert Forbidden();
+    }
+    modifier playing() {
+        _requirePlaying();
         _;
     }
     modifier onlyRanch() {

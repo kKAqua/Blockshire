@@ -47,6 +47,8 @@ try{
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
   run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
+    'contracts/ver-005/admin/game-session-admin.test.mjs','frontend/ver-005/tests/game-session.test.mjs','frontend/ver-005/tests/game-session-feedback.test.mjs',
+    'contracts/ver-005/scripts/session-relay.test.mjs',
     'frontend/ver-005/tests/token-display.test.mjs','frontend/ver-005/tests/album.test.mjs',
     'frontend/ver-005/tests/draw.test.mjs','frontend/ver-005/tests/plaza-wish.test.mjs',
     'frontend/ver-005/tests/property-ids.test.mjs','frontend/ver-005/tests/farm-wallet.test.mjs',
@@ -72,7 +74,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
+  const suites=['GameSessions','RelayMock','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/ExtendedWear','assets/DesignEditions','assets/TokenIdentity','assets/PropertyIds','assets/InteractionMetadata','assets/SaleZone',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
@@ -85,7 +87,7 @@ try{
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vvv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance','MonetaryPolicy','FarmRoster','PropertyCollection',
+    for (const contract of ['GameSessions','DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance','MonetaryPolicy','FarmRoster','PropertyCollection',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({PropertyCollection:'GenesisAssets',WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
@@ -98,6 +100,7 @@ try{
     }
     run(process.execPath,['scripts/check-contracts.mjs'],contracts)
   }
+  run(process.execPath,['scripts/session-relay-integration.mjs'],contracts)
   await buildPracticeSite(root)
 }finally{
   rmSync(root,{recursive:true,force:true})

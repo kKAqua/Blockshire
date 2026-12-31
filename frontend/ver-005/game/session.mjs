@@ -1,4 +1,6 @@
 import {readConfirmedSnapshot,verifyBlock} from './confirmed-refresh.mjs'
+import {createGameSession} from './game-session.mjs'
+import {gateway,gatewayHash,relayURL} from './game-session-config.mjs'
 import {verifyMinedCall} from './receipt.mjs'
 import {refreshAction} from './refresh.mjs'
 import {sameKit} from './first-equip.mjs'
@@ -292,6 +294,7 @@ export async function connect(wallet, assets, report, changed) {
   let closed=false
   const close=()=>{
     if(closed)return
+    session?.gameSession?.stop()
     closed=true
     for(const e of events)wallet.removeListener?.(e,changed)
     opening=false
@@ -305,7 +308,7 @@ export async function connect(wallet, assets, report, changed) {
       'The account or network changed. Reconnect your wallet.')
   }
   let flight,dirty
-  const pending=()=>pendingBatch(account)||lastTx(account)||(dirty?{sync:true}:null)
+  const pending=()=>session?.gameSession?.pending()||pendingBatch(account)||lastTx(account)||(dirty?{sync:true,unverified:dirty.unverified}:null)
   const changes=()=>dirty
   const applied=change=>{if(dirty===change)dirty=undefined}
   // Hold the affected reads until they succeed. A slow node neither unlocks
@@ -365,6 +368,7 @@ export async function connect(wallet, assets, report, changed) {
   async function resume(onStatus){
     await identity()
     const p=pending()
+    if(p?.session)return session.gameSession.resume()
     if(p?.hash)return receipt(p)
     if(p?.id){
       const options=batchOptions(onStatus)
@@ -372,8 +376,9 @@ export async function connect(wallet, assets, report, changed) {
       options.finish()
     }else if(p?.id===null)return acknowledgeUnknown(account)
   }
-  async function execute(steps,mode,onStatus,starter=false) {
+  async function execute(steps,mode,onStatus,starter=false,manualOverride=false) {
     await identity()
+    check(!session?.gameSession?.busy()&&(manualOverride||!session?.gameSession?.queued()),'Check your game session before proceeding.')
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account,session.state.journey?.draws?.[1]?.designs),'Unknown action or approval. Check the amount and recipient.')
     check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
@@ -511,6 +516,44 @@ export async function connect(wallet, assets, report, changed) {
     // 'ready' requires a wallet upgrade. Never propose changing account type.
     session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
       a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
+    session.gameSession=createGameSession({
+      config:{gateway,gatewayHash,relayURL},account,provider,addresses:a,contracts:c,
+      state:()=>session.state,identity,request:req,blocked:pending,canonical,
+      async verify(steps,roster){
+        check(c.FarmRoster&&roster?.equipped.includes(roster.active)&&
+          validPlan(a,steps,account,session.state.journey?.draws?.[1]?.designs),'Invalid farm action.')
+        const routed=farmSteps(c,a,roster,steps)
+        // All sessions are farm-bound, even when the original method also
+        // works without atFarm (e.g. eating or accepting a task).
+        await Promise.all([
+          checkFarmIntent(c,account,roster,routed,provider,true),
+          verifyTargets(a,m,steps,provider,keccak256)
+        ])
+      },
+      confirmed:(id,blockNumber,steps,farm,verified)=>{
+        flight={id,steps:steps||[],farm}
+        confirmed(id,blockNumber)
+        if(!verified)dirty.unverified=true
+      },
+      async revokeTransaction(call){
+        // Owner revocation stays available during relay outages and even
+        // while a sponsored transaction is unconfirmed.
+        const hash=await req('eth_sendTransaction',[{from:account,chainId:chain,...call}])
+        check(/^0x[0-9a-f]{64}$/i.test(hash),'Check the revocation in your wallet.')
+        for(let i=0;i<24&&!closed;i++){
+          if(i)await new Promise(resolve=>setTimeout(resolve,1250))
+          const receipt=await provider.getTransactionReceipt(hash)
+          if(!receipt)continue
+          const [transaction]=await Promise.all([provider.getTransaction(hash),
+            canonical(receipt.blockNumber,receipt.blockHash),identity()])
+          if(!transaction)continue
+          check(receipt.status===1,'Revocation failed. Check your wallet.')
+          verifyMinedCall({transaction,receipt,hash,account,expected:call})
+          return hash
+        }
+        throw Error('Revocation is still pending. Check your wallet before taking further action.')
+      }
+    })
     return session
   }catch(e){close();throw e}
 }
