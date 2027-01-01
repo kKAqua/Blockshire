@@ -53,6 +53,8 @@ try{
     'frontend/ver-005/tests/draw.test.mjs','frontend/ver-005/tests/plaza-wish.test.mjs',
     'frontend/ver-005/tests/property-ids.test.mjs','frontend/ver-005/tests/farm-wallet.test.mjs',
     'frontend/ver-005/tests/first-equip.test.mjs','frontend/ver-005/tests/practice-farms.test.mjs',
+    'contracts/ver-005/admin/unlock-catalog.test.mjs','contracts/ver-005/admin/unlock-admin.test.mjs',
+    'frontend/ver-005/tests/unlock-player.test.mjs','frontend/ver-005/tests/unlock-practice.test.mjs',
     'contracts/ver-005/admin/farm-unlocks.test.mjs','contracts/ver-005/admin/farm-unlock-panel.test.mjs',
     'contracts/ver-005/admin/property-ids.test.mjs','contracts/ver-005/admin/onboarding.test.mjs',
     'contracts/ver-005/admin/quest-budget.test.mjs','frontend/ver-005/tests/quest-rewards.test.mjs',
@@ -75,7 +77,7 @@ try{
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
-  const suites=['GameSessions','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
+  const suites=['UnlockCatalog','GameSessions','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/ExtendedWear','assets/DesignEditions','assets/TokenIdentity','assets/PropertyIds','assets/InteractionMetadata','assets/SaleZone',
     'assets/RanchInteractionMetadata','ranch/AnimalLedger','workshop/PlotGrant','workshop/PenGrant','workshop/FeederGrant','wildlife/RouteGrant','workshop/ExpansionTools','workshop/ToolDurability',
     'economy/Wardrobe','economy/Decor',
@@ -88,7 +90,7 @@ try{
     run('forge',['test','--match-path','test/{'+suites.join(',')+'}.t.sol','-vvv'],contracts)
   } finally {
     // Always show bytecode headroom, including on a failed integration test.
-    for (const contract of ['GameSessions','DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance','MonetaryPolicy','FarmRoster','PropertyCollection',
+    for (const contract of ['UnlockCatalog','GameSessions','DesignCatalog','StudioPortrait','Apparel','Furniture','SaleZone','WishingPool','SealedPost','Genesis','EstateFactory','Wildlife','RoundFactory','Homestead','FarmBalance','MonetaryPolicy','FarmRoster','PropertyCollection',
       'FarmSupport','VaultFactory','WorkshopFactory','GameEngine','AnimalNFT','RoundPolicy','TalentBook',
       'AnimalAppraisal','LaunchMarket','LaunchFactory','BalanceFactory','RoundRandomness','PaidDrawFactory']) {
       const file=({PropertyCollection:'GenesisAssets',WorkshopFactory:'Workshop',AnimalNFT:'AnimalLife',LaunchMarket:'Launch',
@@ -110,6 +112,16 @@ try{
     import {readFileSync} from 'node:fs'
     import {keccak256} from 'ethers'
     import assert from 'node:assert/strict'
+    const {unlockHash,unlockAbi}=await import('./admin/unlock-catalog.mjs')
+    const {Interface}=await import('ethers')
+    const artifact=JSON.parse(readFileSync('out/UnlockCatalog.sol/UnlockCatalog.json','utf8'))
+    assert.equal(keccak256(artifact.deployedBytecode.object),unlockHash,'Unlock catalog runtime')
+    const compiled=new Interface(artifact.abi)
+    for(const fragment of new Interface(unlockAbi).fragments){
+      const key=fragment.format('sighash')
+      const deployed=fragment.type==='event'?compiled.getEvent(key):compiled.getFunction(key)
+      assert.equal(deployed.format('minimal'),fragment.format('minimal'),key)
+    }
     const core=readFileSync('scripts/deploy-core.mjs','utf8')
     for(const [name,pin] of [['FarmBalance','currentLogicHash'],['AnimalAppraisal','appraisalHash'],['TalentLogic','talentHash']]){
       const code=JSON.parse(readFileSync('out/'+name+'.sol/'+name+'.json','utf8')).deployedBytecode.object

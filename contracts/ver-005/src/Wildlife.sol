@@ -376,17 +376,23 @@ contract Habitat is FarmScope {
         if (expected != petRevision) revert StalePetRule();
     }
 
+    // Prior to catalog installation, retain the standalone round API.
+    // Once installed, only its revision-checked route operations may write.
+    function _routes() private view returns (address) { return farm.unlockCatalog(); }
+
     function setRepairPrice(uint256 price, uint64 expectedPetRevision) external {
+        if (_routes() != address(0)) revert InvalidRepair();
         _checkAdmin(expectedPetRevision);
         if (price == 0 || price > 9999) revert InvalidRepair();
         repairPrice = price;
         emit RepairPriceChanged(++petRevision, price);
     }
 
-    /// @dev Homestead validates the owner, route pause and grant request.
-    /// Its grant transaction also records the change against this exact NFT.
+    /// Only the bound catalog may settle native routes once it is installed.
+    /// Keep the same progress for scouting, metadata and ownership transfers.
     function applyUnlock(uint256 key, uint256, uint256) external {
-        if (msg.sender != address(farm)) revert InvalidRepair();
+        address book = _routes();
+        if (msg.sender != (book == address(0) ? address(farm) : book)) revert InvalidRepair();
         _repair(key);
     }
 
@@ -398,7 +404,7 @@ contract Habitat is FarmScope {
     function repair(uint8 expectedRegion, uint256 expectedPrice) external {
         Wildlife token = Wildlife(wildlife);
         Homestead home = farm;
-        if (!home.canPlay(msg.sender) || expectedPrice != repairPrice) revert InvalidRepair();
+        if (_routes() != address(0) || !home.canPlay(msg.sender) || expectedPrice != repairPrice) revert InvalidRepair();
         IRoundAccess(address(home.admission())).checkOpen(6);
         (, uint8 region) = token.workshop().farmOf(msg.sender);
         uint256 key = home.farmKey(msg.sender);

@@ -17,27 +17,22 @@ export function patchFarmUnlocks(root) {
   // live 004 pins when validating this candidate's linked contracts.
   edit(root,'scripts/deploy-core.mjs',[
     ['0x69e091e9d33136b8744a511ecc2093d6cf1b3b5806c86bdf384aea2db89eec4e',
-      '0x8640bfe8bcb1ba5764bc9e1d7ff6681cb2e2e1f8159c3f79bb77eb4a8a6cee4e'],
+      '0x0d673e25d6816f1b9fc50cbb533856c760040f60ce57d69f5a7b9e7ccdc1a0a3'],
     ['0x1193dc2537379c4a50c21e1fb0a033d8b0ac868b8d681dea6be4f8e82126a60a',
-      '0xa256b712b3146ac49b0f69031c1da6b5e22cbd0e1573fb0db0f0c60289f10588'],
+      '0xa3389fd6692ede1d379a82149b6fa8f79f6d906b0f7c6cb084f7e7559a02893e'],
     ['0xbe2b43524d449283992c8baceea871218488ab7ed36440c70e3f740dc2159e40',
-      '0x6e2df407841c7ce57b16154b0f0f413fbe48e74a269471b8f27aa184ff2cc16f'],
-    ["  requireMethod('Workshop','unlockChecked'",`  requireMethod('Homestead','grantUnlock','address,uint256,uint8,uint8,uint8,uint8')
+      '0xa3818d0af2cdf0b3d08948ebc29b5790d3abd400498e569a8880a714167bd089'],
+    ["  requireMethod('Workshop','unlockChecked'",`  requireMethod('Homestead','unlockCatalog','','address')
+  requireMethod('Homestead','grantUnlock','address,uint256,uint8,uint8,uint8,uint8')
   requireMethod('Workshop','expansionOf','uint256','uint8,uint8')
   requireMethod('Workshop','unlockChecked'`]
   ])
   edit(root,'scripts/rounds.test.mjs',[
     ["'function unlockChecked(bool,uint8,uint256,uint256)'","'function expansionOf(uint256) view returns(uint8,uint8)','function unlockChecked(bool,uint8,uint256,uint256)'"],
-    ["'function cropExpiresAt(address,uint8) view returns(uint256)'","'function grantUnlock(address,uint256,uint8,uint8,uint8,uint8)','function cropExpiresAt(address,uint8) view returns(uint256)'"]
+    ["'function cropExpiresAt(address,uint8) view returns(uint256)'","'function unlockCatalog() view returns(address)','function grantUnlock(address,uint256,uint8,uint8,uint8,uint8)','function cropExpiresAt(address,uint8) view returns(uint256)'"]
   ])
   edit(root,'admin/build.mjs',[
     ["  'farm-roster.mjs',","  'farm-roster.mjs',\n  'farm-unlocks.mjs',\n  'farm-unlock-panel.mjs',"]
-  ])
-  edit(root,'admin/directory.mjs',[
-    ["  if(s.farmLimits)add(1,'农场装配上限'",`  if(scope.live&&s.farmLimits)add(1,'玩家农场解锁','农田、牧栏、自动喂食槽、修桥和修船',[
-    action(s.owners.Homestead===s.account?'查询并解锁':'查看','farmUnlock','','Homestead.grantUnlock 一键开满 全解锁 开地 开垦 农田 地块 钱包 牧场 牧栏 喂食槽 修桥 修船'),
-  ])
-  if(s.farmLimits)add(1,'农场装配上限'`]
   ])
   edit(root,'admin/chain.mjs',[
     ["import { rosterAbi,","import {checkFarmUnlock} from './farm-unlocks.mjs'\nimport { rosterAbi,"],
@@ -65,8 +60,8 @@ import {readFarmUnlocks,grantChoices,verifyFarmUnlock} from './farm-unlocks.mjs'
 import { rosterAbi,`],
     ["      case 'farmLimits':",`      case 'farmUnlock': {
         const session=live,state=s,ticket=nonce
-        return farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress:addr,readFarmUnlocks,grantChoices,
-          canGrant:!!session&&farmAccess(),current:()=>live===session&&state===s&&ticket===nonce})
+        return farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress:addr,readFarmUnlocks,grantChoices,kind:Number(v)||0,
+          canGrant:!!session&&farmAccess()&&!state.paused[Number(v)===4?6:4],current:()=>live===session&&state===s&&ticket===nonce})
       }
       case 'farmLimits':`],
     ["      if(action.method==='setLimits'&&",`      if(action.method==='grantUnlock'){

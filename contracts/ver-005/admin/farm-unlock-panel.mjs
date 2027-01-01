@@ -1,7 +1,7 @@
 // Only the native Dashboard review can open the wallet. This panel selects
 // one owned NFT and one supported upgrade. Totals are absolute.
-export function farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress,canGrant,current,readFarmUnlocks,grantChoices}) {
-  const title='玩家农场解锁'
+export function farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress,canGrant,current,readFarmUnlocks,grantChoices,kind=0}) {
+  const title=['玩家农场解锁','农田解锁','牧栏解锁','自动喂食槽解锁','路线修复'][kind]
   const at=selector=>dialog.querySelector(selector)
   const button=name=>at('[data-act="'+name+'"]')
   const active=node=>node.isConnected && dialog.open && current()
@@ -83,9 +83,9 @@ export function farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddre
     }
     picker.onchange=()=>{
       const farm=selected()
-      choices=farm?grantChoices(farm):[]
+      choices=farm?grantChoices(farm).filter(x=>(!kind||x.kind===kind)&&(!live.contracts.UnlockCatalog||x.kind!==4)):[]
       const first=choices.find(available)
-      at('#plotStatus').textContent=!farm?'':choices.map(progress).join(' · ')+
+      at('#plotStatus').textContent=!farm?'':!choices.length?'请先解锁牧栏。':choices.map(progress).join(' · ')+
         (!first?' · 已全部解锁':!farm.pens?' · 开通牧栏后可解锁自动喂食槽':'')
       at('#grantControls').hidden=item.disabled=!canGrant||!first
       item.innerHTML=choices.map(c=>'<option value="'+esc(key(c))+'"'+(available(c)?'':' disabled')+'>'+

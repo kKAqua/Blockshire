@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {UnlockCatalog} from "./UnlockCatalog.sol";
 import {DesignCatalog} from "./DesignCatalog.sol";
 import {StudioPortrait} from "./StudioPortrait.sol";
 import {SaleZone} from "./SaleZone.sol";
@@ -28,6 +29,9 @@ interface IRoomRoster { function bedRemoved(address owner, uint256 house) extern
 /// may move reserved copies and all saved placements travel with the house.
 contract Furniture is SaleBundle {
     DesignCatalog public catalog;
+    // Same deployment transaction as the design catalog. No authority
+    // over unlocks, pricing or fees is delegated to the collection.
+    UnlockCatalog public unlockCatalog;
     mapping(address => uint256) private wardrobes;
     string public constant name = "BlockShire Furniture";
     string public constant symbol = "BSFUR";
@@ -67,6 +71,7 @@ contract Furniture is SaleBundle {
         houses = IFurnishedHouses(collection);
         saleZone = new SaleZone(round);
         catalog = new DesignCatalog(round);
+        unlockCatalog = new UnlockCatalog(address(IRoomGame(round).homestead()));
     }
 
     function _linked() internal view override returns (bool) {

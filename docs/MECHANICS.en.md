@@ -1,6 +1,6 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [Game sessions](#v005-game-sessions) · [Admin farm unlocks](#v005-farm-unlocks) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [Unlock management](#v005-unlock-catalog) · [Game sessions](#v005-game-sessions) · [Admin farm unlocks](#v005-farm-unlocks) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
 
 <a id="nft-library"></a>
 ## Shared NFT designs and individual tokens
@@ -47,12 +47,35 @@ Dashboard → System → Game sessions shows policy, revocation epochs and usage
 
 The local relay check first confirms the isolated node and network, then uses a test contract to verify that two water draws share one sponsored transaction. It also checks that a rejected signature, a forbidden action, a replay and a revoked grant cannot trigger another payment by the sponsor.
 
+<a id="v005-unlock-catalog"></a>
+## Ver. 005 · Region, facility and feature unlocks
+
+[中文](MECHANICS.zh-CN.md#v005-unlock-catalog) · [Contract](../contracts/ver-005/src/UnlockCatalog.sol)
+
+**Candidate feature, pending deployment.** Dashboard → Parameters → Unlock management brings regions, facilities and features together. The Homestead owner uses their primary wallet to register entries, change prices, stop or resume sales, and grant access to a specific player. Players can use the scene entrance or Wallet → Unlocks. Each one-time purchase or free claim requires wallet confirmation. A zero price waives SEED, with network gas still payable. An administrator signs and pays gas for a targeted grant. Game sessions cannot perform these operations.
+
+| Existing route | Permanent key | Eligible farm | Initial price |
+| --- | --- | --- | --- |
+| Plains bridge | `plains-bridge` | Plains | 100 SEED |
+| Coastal skiff | `coast-skiff` | Coast | 100 SEED |
+| Highlands bridge | `highlands-bridge` | Highlands | 100 SEED |
+
+Each route has independent terms. Binding the catalog disables writes through the shared repair price, direct repair and legacy route grant. The catalog, scouting checks and NFT metadata share `Habitat.repairedFarm`. A farm keeps its repair without paying again. Built-in routes follow the scouting pause. Registered entries follow the official commerce pause. Repricing and closing a sale preserve existing rights. Closing blocks new purchases, free claims and grants. Each round has its own records. Ver. 004 progress is not imported.
+
+**Connecting a finished scene.** At the entrance call `ctx.enterRegion('mist-island', enterIsland)` with the game's own navigation callback. In Unlock management, register a region with the same key, choose wallet or Farm NFT ownership, set its SEED price and decide when to open it. For a coastal island that requires the repaired skiff, select Farm NFT and prerequisite 2. The game checks the wallet and farm, presents requirements and a quote if locked, then verifies access before entering. Unknown keys stay locked. Once the scene supports this interface, operators can manage it and add more entries of the same type without redeploying contracts.
+
+Keys are unique and consist of 1–32 lowercase ASCII letters, digits or hyphens. Titles allow up to 64 UTF-8 bytes. The key, title, category, scope and prerequisite are permanent. One older entry of the same scope can be required, allowing chains of prerequisites. Editing price or availability advances the revision and invalidates older quotes. The contract checks activation, ownership, climate, pause status, prerequisites and duplicate claims. SEED goes to the round's shop settlement pool. Events distinguish purchases, zero-price claims and grants. Wallet rights remain with the player. Farm rights transfer with the NFT. Unlocking advances its market version and invalidates old in-game listings.
+
+**Installation and toolbox.** The round extension creates a separate catalog during Furniture construction. The client verifies the catalog returned by the current Homestead's `unlockCatalog()`. Furniture has no pricing, payment or grant authority. Confirmed additions and edits sync public terms to Editor and NFT Studio in the same browser. A manual sync is also available. The tools show keys, titles, scope, prerequisites and quotes. Editor previews each native route independently, defaults to 100 SEED before sync and declines prices finer than two decimals. Preview data contains no player entitlements and has no authority over chain state.
+
+Scene assets, interactions and navigation remain in the frontend. New rewards, production and settlement behavior require their own implementation. On-chain consumers must call the round catalog's `requireAccess(key, player, farm)` for the authenticated actor and actual asset, passing 0 for wallet scope. Hiding an entrance cannot protect on-chain rewards.
+
 <a id="v005-farm-unlocks"></a>
 ## Ver. 005 · Admin farm unlocks
 
 [中文](MECHANICS.zh-CN.md#v005-farm-unlocks)
 
-**Candidate feature, pending deployment.** In Dashboard, open Parameters → Planting and irrigation → Player farm unlocks. Look up a wallet and select one Farm NFT by its full token ID, including unequipped farms. Anyone with a connected wallet can inspect progress. Only the Homestead owner can review and sign a permanent upgrade for the selected farm. The administrator pays network gas. The player signs nothing and spends no SEED, tool durability, stamina or satiety. Previous payments are not refunded.
+**Candidate feature, pending deployment.** In Dashboard, open Parameters → Unlock management. Look up a wallet and select one Farm NFT by its full token ID, including unequipped farms. Anyone with a connected wallet can inspect progress. Only the Homestead owner can review and sign a permanent upgrade for the selected farm. The administrator pays network gas. The player signs nothing and spends no SEED, tool durability, stamina or satiety. Previous payments are not refunded.
 
 | Upgrade | Effect |
 | --- | --- |
@@ -61,9 +84,9 @@ The local relay check first confirms the isolated node and network, then uses a 
 | Automatic feeder | Unlock the shared feeder of one existing pen. The player still supplies food. |
 | Route | Restore the plains bridge, highlands bridge or coastal skiff for the farm's region. Scouting conditions, cooldowns and taming rules still apply. |
 
-At execution the contract rechecks the administrator, current holder, pause group and previous progress. Stale ownership or progress, duplicates, decreases and out-of-range requests revert atomically. A successful grant refreshes the selected token's metadata and market version, invalidating prior in-game listings. The upgrade follows the NFT on transfer and appears when the player syncs. Standard paid paths and global prices stay unchanged. The public event records the administrator, holder, farm ID, upgrade kind, slot and before/after values.
+At execution the contract rechecks the administrator, current holder, pause group and previous progress. Stale ownership or progress, duplicates, decreases and out-of-range requests revert atomically. A successful grant refreshes the selected token's metadata and market version, invalidating prior in-game listings. The upgrade follows the NFT on transfer and appears when the player syncs. Targeted grants leave global prices unchanged. The public event records the administrator, holder, farm ID, upgrade kind, slot and before/after values.
 
-Future paid mechanics must include an administrator path for free unlocks. For farm upgrades, extend `Homestead.grantUnlock` with an explicit ID, scope, pause group, prerequisites and limit. Include Dashboard reads, review and confirmation tests. Kinds 1 through 4 are plots, pens, feeder and route. The feeder uses the zero-based pen slot. All other kinds use slot zero. New entries require reviewed code and tests. Administrators cannot supply an arbitrary contract address or method.
+Use the [unlock catalog](#v005-unlock-catalog) for regions and new one-time permissions. Plots, pens and automatic feeders use the same management panel and retain their individual costs, tool wear, capacity and progress checks. The admin path uses `Homestead.grantUnlock` kinds 1–3. Feeder slots are zero-based. Other upgrades use slot zero. The old route kind 4 is available only before catalog installation. Operators cannot choose arbitrary calls or recipients for fees.
 
 <a id="v005-vitality"></a>
 ## Ver. 005 · When stamina and satiety changes take effect

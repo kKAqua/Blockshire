@@ -116,6 +116,14 @@ contract Homestead is WorldClock {
         emit WildlifeLinked(address(module));
     }
 
+    /// The one-time round extension installs the catalogs together. Only
+    /// the verified collection linked by Genesis can supply this address.
+    function unlockCatalog() public view returns (address) {
+        address registry = address(uint160(_read(address(houses), bytes4(keccak256("furniture()")), 0, 0, 4)));
+        if (registry == address(0)) return address(0);
+        return address(uint160(_read(registry, bytes4(keccak256("unlockCatalog()")), 0, 0, 4)));
+    }
+
     // Stable Dashboard IDs. New paid upgrades must explicitly choose a
     // target, a scope, a pause group and a progress check. No caller-defined
     // address, method or calldata is accepted.

@@ -25,7 +25,7 @@ interface ISpawnRules {
 }
 
 /// @notice Production ledger indexed by the permanent Farm token. Only Homestead
-/// can change it. Ownership changes never rewind a roll, lifespan or harvest.
+/// manages crops. The bound unlock catalog can also advance the NFT revision. Ownership changes never rewind a roll, lifespan or harvest.
 contract Cropland {
     using SafeCast for uint256;
     Homestead public home; // Set only by the constructor.
@@ -77,8 +77,9 @@ contract Cropland {
         home.animalAppraisal().refresh(2, key);
     }
 
-    /// A grant changes the market version and metadata of exactly this token.
-    function recordUnlock(uint256 key) external onlyHome {
+    /// A grant or a purchase changes the market version and metadata of exactly this token.
+    function recordUnlock(uint256 key) external {
+        if (msg.sender != address(home) && msg.sender != home.unlockCatalog()) revert Homestead.InvalidModule();
         _changed(key);
     }
 

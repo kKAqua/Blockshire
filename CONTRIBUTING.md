@@ -29,7 +29,9 @@
 
 ## Ver. 005 起的收费玩法
 
-新增收费玩法须同时接入管理员免费解锁。按玩法实际归属绑定玩家或资产，保留前置条件与暂停检查，记录公开事件，禁止通过全局改价、任意调用或修改本地存档代替。农场设施沿用 [Homestead.grantUnlock](contracts/ver-005/src/Homestead.sol) 与 [Dashboard 操作规则](docs/MECHANICS.zh-CN.md#v005-farm-unlocks)。同时验证普通付费、管理员免费、未授权、过期预览和重复解锁。
+新增一次性权限优先使用 [UnlockCatalog](contracts/ver-005/src/UnlockCatalog.sol) 和 [Dashboard 解锁管理](docs/MECHANICS.zh-CN.md#v005-unlock-catalog)。前端场景用固定入口标识与 `ctx.enterRegion` 接入。在授予链上奖励或产出前，由对应模块对真实操作人与资产验证 `requireAccess`。禁止从地图数据读取交易目标或任意调用，禁止用本地存档替代链上权限。
+
+新收费玩法须支持管理员免费授予。农田、牧栏、喂食槽等需要修改具体设施状态的项目沿用专用合约和 `Homestead.grantUnlock`，统一纳入解锁管理，保留前置、容量与暂停检查。测试付费、零价、定向授予、过期报价、越权、转手与重复解锁。同步 Dashboard、玩家端、工具箱预览和两种语言的说明。
 
 ## 白皮书与日志同步
 

@@ -1,3 +1,4 @@
+import {patchEditorUnlocks} from './patch-unlock-preview.mjs'
 import {stageLibrary} from '../nft-library.mjs'
 // Build an isolated practice site from the candidate. No wallet kit, round
 // manifest, Pages checkout, signing credentials or deployment is involved.
@@ -68,6 +69,13 @@ export function verifyTools(site){
   }
   for(const name of ['catalog-definitions','catalog-furniture','catalog-goods','catalog-layers','catalog-reader','wardrobe-art'])
     assert(existsSync(join(play,name+'.mjs')),'Missing game module '+name)
+  for(const folder of [admin,play,join(site,'toolbox')]){
+    for(const file of ['unlock-catalog.mjs','unlock-preview.mjs'])
+      assert.equal(read(join(folder,file)),read(join(admin,file)),'Unexpected unlock module '+file)
+  }
+  for(const file of ['unlock-admin.mjs','unlock-panel.mjs'])assert(existsSync(join(admin,file)))
+  assert(existsSync(join(site,'toolbox/unlock-directory.mjs')))
+  assert(existsSync(join(play,'unlock-player.mjs')))
   assert(read(join(admin,'app.mjs')).includes('launchCatalog()'))
   assert(read(join(admin,'chain.mjs')).includes('c.DesignCatalog'))
   assert(read(join(site,'editor/workspace.mjs')).includes('../ver-005/play/editor.html'))
@@ -100,6 +108,7 @@ export async function buildPracticeSite(root){
   const contracts=join(root,'contracts/ver-005'),site=join(root,'preview')
   const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
   supplement(root)
+  patchEditorUnlocks(root)
   stageLibrary(site)
   const admin=join(site,'ver-005')
   execFileSync(process.execPath,['admin/build.mjs',admin],{cwd:contracts,env,stdio:'inherit'})
