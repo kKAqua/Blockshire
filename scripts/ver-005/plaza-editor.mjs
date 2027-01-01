@@ -1,3 +1,4 @@
+import {installPracticeGates} from './plaza-gates.mjs'
 // Build the 005 Editor directly from the same mesh, navigation and painting
 // sources used by river-street. No 004 page, storage writer or game is deployed.
 import assert from 'node:assert/strict'
@@ -23,6 +24,8 @@ export function buildPlaza(out,standalone=false){
   for(const f of ['brand.png','blockshire-pixel.woff'])cpSync(join(studio,f),join(out,f))
   put('studio.css',change(read(street,'studio.css'),'../blockshire-pixel.woff','blockshire-pixel.woff'))
   const css=read(world,'plaza.css'),storage=read(world,'plaza-storage.mjs')
+  const workspace=read(world,'plaza-workspace.mjs')
+  put('plaza-workspace.mjs',workspace)
   put('plaza.css',css)
   put('plaza-storage.mjs',storage)
   const modules=['core','shops','stalls','smithyard','heritage','inn','workshops','rooms','path','water',
@@ -39,9 +42,9 @@ export function buildPlaza(out,standalone=false){
   engine=change(engine,"version:'004'","version:'005'")
   engine=change(engine,'BS-004 /','BS-005 /')
   engine=change(engine,"new URL('../../../editor/?version=004&view=design&scene=layout',location.href)","new URL(location.pathname,location.origin)")
-  engine=change(engine,'if(!ui.ready)return\n const dt=',"if(!ui.ready)return\n if(!el('practice').hidden){requestAnimationFrame(animate);return}\n const dt=")
+  engine=change(engine,'if(!ui.ready)return\n const dt=',"if(!ui.ready)return\n if(!el('practice').hidden||!el('worldFrame').hidden){requestAnimationFrame(animate);return}\n const dt=")
   const entry=change(read(world,'plaza.mjs'),"'./plaza-storage.mjs'","'./plaza-storage.mjs?v="+hash(storage)+"'")
-  const script=engine+'\n'+entry
+  const script=engine+'\n'+change(entry,"'./plaza-workspace.mjs'","'./plaza-workspace.mjs?v="+hash(workspace)+"'")
   put('river-editor.mjs',script)
   let page=change(read(world,'plaza.html'),'src="./river-editor.mjs"','src="./river-editor.mjs?v='+hash(script)+'"')
   page=change(page,'href="plaza.css"','href="plaza.css?v='+hash(css)+'"')
@@ -58,6 +61,7 @@ export function exportPlaza(site,out){
   assert(read(game,'world/river-street.js').includes(JSON.stringify(JSON.parse(read(street,'BlockShire-Plaza-Layout.json')))))
   buildPlaza(out,true)
   cpSync(game,target,{recursive:true,filter:path=>!['index.html','manifest.json','testnet.html','wallet.js'].includes(path.slice(game.length+1))})
+  installPracticeGates(target)
   for(const file of ['ver-005/data.json','ver-005/scenes',
     ...['deploy-core.mjs','economy-data.mjs','ethers.min.js','ethers-LICENSE.md','garden.mjs','onboarding.mjs','property-ids.mjs','talents.mjs'].map(f=>'ver-005/'+f),
     'nft','editor/art','editor/trails/gate.mjs','toolbox/pet-motion.mjs','toolbox/pet-rules.mjs'])

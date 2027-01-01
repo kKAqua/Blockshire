@@ -124,3 +124,90 @@ dialog .paneTitle{padding:0 0 12px;margin-bottom:13px;font-size:16px;min-height:
 @media(max-width:810px){#mobileHistory{display:inline-block}header #home strong{display:none}#drawer{z-index:5}}
 @media(max-width:1100px){#placebar #inspectModel{display:inline-flex}}
 @media(max-width:620px){#placebar #inspectModel{display:none}#home{margin-right:auto}}
+
+/* Keep scene switching available in both the native plaza and the grid editor. */
+#sceneBar{display:flex;align-items:center;gap:8px;flex:none;padding:9px 16px;background:#14171e;border-bottom:1px solid var(--edge)}
+#sceneBar button{flex:none}
+.studioTitle{display:flex;align-items:center;gap:9px;font-size:14px;white-space:nowrap;margin-right:4px}
+.studioTitle::before{content:"";width:15px;height:15px;background:linear-gradient(var(--accent),var(--accent)) 0 0/6px 6px space;border-radius:2px}
+#sceneChoice,#addForm select{min-width:0;color:var(--paper);background:var(--soft);border:1px solid #414955;border-radius:6px;min-height:33px;cursor:pointer;padding:5px 9px;font:500 13px/1.35 system-ui,sans-serif}
+#sceneChoice{flex:0 1 220px;text-overflow:ellipsis}
+#sceneHint{min-width:0;max-width:35%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub);font-size:12px}
+#addScene,dialog button.primary{font-weight:650;background:var(--accent);color:#142920;border-color:var(--accent)}
+#addScene:hover:not(:disabled),dialog button.primary:hover:not(:disabled){background:#aff8db}
+#sceneBar :focus-visible,#addForm :focus-visible,#gateSheet :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#backPlaza{color:var(--accent);border-color:#436b5d;background:#223832}
+body.customScene>header,body.customScene>main{display:none}
+#worldFrame{display:block;flex:1;height:0;min-height:0;width:100%;border:none;background:var(--ink)}
+/* Mobile drawers follow the lower edge of both toolbars, even when wrapped. */
+main{position:relative}
+#drawer,#properties{top:0}
+
+#addSheet,#gateSheet{width:min(548px,95vw);max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#46505e transparent}
+#addForm label,#blueprints legend{color:#c9d1dd;font-size:13px;font-weight:500}
+#newName,#addForm select{display:block;width:100%;height:38px;margin-top:6px}
+#newName{font-size:15px;cursor:text}
+#addForm select:disabled{opacity:.6;cursor:default}
+#blueprints{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;border:0;padding:0;margin:16px 0;min-width:0}
+#blueprints legend{padding:0;margin-bottom:7px}
+#blueprints label{position:relative;cursor:pointer;display:block}
+#blueprints input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+#blueprints span{display:grid;justify-items:center;gap:3px;padding:10px 4px;border:1px solid #393f4c;border-radius:8px;background:#232730;color:var(--paper)}
+#blueprints b{font-size:13px;font-weight:600}
+#blueprints small,.gateRow small{font-size:11px;line-height:1.55;color:#a6b0bf}
+#blueprints label:hover span{border-color:#657284}
+#blueprints input:checked+span{background:#203d34;color:var(--accent);border-color:var(--accent)}
+#blueprints input:checked+span small{color:#b4cfc3}
+#blueprints input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+/* Tiny map previews made of sharp-edged tiles. */
+#blueprints span::before{content:"";display:block;width:100%;height:40px;border-radius:4px;margin-bottom:4px;box-shadow:inset 0 0 0 1px #0002;background:linear-gradient(#ffffff24 1px,transparent 1px),linear-gradient(90deg,#ffffff24 1px,transparent 1px),#668452;background-size:10px 10px}
+#blueprints [value=river]+span::before{background:linear-gradient(#cca66d,#cca66d) center/50% 6px no-repeat,linear-gradient(105deg,#365943 23%,#739956 23% 35%,#629799 35% 39%,#3c7293 39% 61%,#629799 61% 65%,#739956 65% 80%,#365943 80%)}
+#blueprints [value=village]+span::before{background:linear-gradient(#bb654c 52%,#edbc84 52%) 18% 16%/24% 32% no-repeat,linear-gradient(#435f7f 52%,#edbc84 52%) 84% 84%/28% 32% no-repeat,linear-gradient(90deg,transparent 46%,#cbb279 46% 55%,transparent 55%),linear-gradient(#6a884f 44%,#cbb279 44% 58%,#6a884f 58%)}
+#blueprints [value=room]+span::before{background:linear-gradient(#d29f70,#d29f70) 18% 50%/16% 55% no-repeat,linear-gradient(#a34f53,#a34f53) 61% 50%/38% 55% no-repeat,linear-gradient(#554142 14%,#976c53 14% 86%,#554142 86%)}
+#blueprints [value=plaza]+span::before{background:radial-gradient(circle at 40% 50%,#6bc1c5 0 6px,#ead5a4 6px 8px,#a3927a 8px 13px,transparent 13px),linear-gradient(90deg,transparent 71%,#45849b 71% 86%,transparent 86%),linear-gradient(#58774a 40%,#beaa76 40% 60%,#58774a 60%)}
+.dimensions{display:flex;gap:12px}
+.dimensions label{flex:1}
+#templateInfo{margin:10px 0}
+#addForm .connect{display:flex;gap:9px;align-items:center;color:var(--paper);cursor:pointer}
+#connectPlaza{width:17px;height:17px;cursor:pointer;margin:0;flex:none}
+dialog p.problem{color:#ffb49d;overflow-wrap:anywhere}
+dialog p:empty{display:none}
+dialog button.primary{display:block;width:100%;min-height:40px;margin-top:16px}
+.gateRow{display:flex;align-items:center;gap:7px;padding:10px 0;border-top:1px solid var(--edge)}
+.gateRow>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gateRow b,.gateRow small{display:block}
+.gateRow b{font-size:13px;font-weight:600}
+.gateRow button{flex:none}
+.gateRow button+button{color:#ffbaa6}
+#placeGate{position:fixed;z-index:9;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;pointer-events:none;max-width:95vw;width:max-content;padding:8px 10px 8px 15px;border-radius:9px;border:1px solid #527e70;box-shadow:0 4px 24px #0007;background:#162924f7;color:#d6f8ea;font-size:13px;overflow-wrap:anywhere}
+#abortGate{flex:none;pointer-events:auto}
+
+@media(max-width:860px){
+ #sceneHint,.studioTitle{display:none}
+ #sceneBar{padding:7px 10px;gap:6px}
+ #sceneBar .spacer{display:none}
+ #sceneChoice{flex:1;width:0}
+}
+@media(max-width:560px){
+ #sceneBar{padding:6px;gap:4px}
+ #sceneBar button,#sceneChoice{font-size:12px;min-height:35px;padding-inline:7px}
+ #addSheet,#gateSheet{padding:12px 14px 16px}
+ #blueprints{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
+ #blueprints label:last-child{grid-column:1/-1}
+ #blueprints span{grid-template-columns:36px auto;justify-items:start;align-items:center;column-gap:8px;row-gap:0;padding:7px}
+ #blueprints span::before{grid-row:span 2;height:34px;margin:0}
+ #blueprints label:last-child span{grid-template-columns:36px auto 1fr}
+ #blueprints label:last-child span::before{grid-row:1}
+ #newName,#addForm select{font-size:16px}
+ .gateRow button{padding-inline:7px;font-size:12px}
+ #placeGate{gap:8px;padding:6px 7px 6px 10px;font-size:12px}
+}
+@media(max-width:435px){
+ #sceneBar:has(#backPlaza:not([hidden])):has(#editTerrain:not([hidden])):has(#editGates:not([hidden])){flex-wrap:wrap}
+ #sceneBar:has(#backPlaza:not([hidden])):has(#editTerrain:not([hidden])):has(#editGates:not([hidden])) #sceneChoice{flex:1 1 calc(100% - 100px)}
+}
+@media(max-width:360px){
+ #sceneBar button,#sceneChoice{padding-inline:5px}
+ #blueprints span{column-gap:6px;padding:6px;grid-template-columns:30px auto}
+}
+@media(max-height:540px){#sceneBar{padding-block:4px}#sceneBar button,#sceneChoice{min-height:31px}}

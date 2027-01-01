@@ -1,4 +1,6 @@
 import {panels,initial,validate,makeMap,items,terrain,groups,hero,grid,reach,nearby,R,spot,inside,idx,tiles,size,obj,land,cells} from './world.mjs'
+import {paintTerrain} from './terrain-tools.mjs'
+import {createScene} from './scene-templates.mjs'
 import {ground,compose,thumb,model,tile,unproject,rotate} from './renderer.mjs'
 const $=id=>document.getElementById(id),root=$('studio'),cloud=root.dataset.cloud==='1'
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -20,6 +22,13 @@ const projectKey='BlockShire:005:world:',live=readOnly||new URL(location.href).s
 const practice=readOnly&&!embedded&&parent!==window&&new URL(location.href).searchParams.get('practice')==='1'
 if(practice)root.classList.add('practice')
 let project=initial(),current=project.start,sel=1,mode='select',leftTab='组件',category='全部',placing=null,brush='p',radius=1,lines=false,collision=false,hidden=new Set(),playing=false,player,hover,drag,pick=()=>{},last=0,dirty=true,undo=[],redo=[],path=[],interact,space=false,revision=0,changed=false,saving=false,remote=true,seq=0,pointer,rotation=0,viewAngle=0
+const hosted=!cloud&&!live&&window.frameElement?.id==='worldFrame'&&parent!==window
+const shapes={brush:'画笔',line:'直线',rect:'矩形',fill:'填充'}
+let shape='brush'
+function reportHost(kind='sync'){
+ if(hosted)window.frameElement.dispatchEvent(new CustomEvent('scene-'+kind))
+}
+if(hosted)root.classList.add('hosted')
 const cam={r:0,cx:19.3,cy:19.3,zoom:2}
 const map=()=>project.maps.find(m=>m.id===current)||project.maps[0]
 const selected=()=>map().objs.find(o=>o.id===sel)
@@ -28,7 +37,7 @@ const opt=(v,s,match)=>'<option value="'+esc(v)+'" '+(v===match?'selected':'')+'
 const short=(s)=>'<span class="biglabel">'+s+'</span>'
 root.innerHTML=`<header>
  <div class="logo"><svg viewBox="0 0 24 24" width="27" height="27"><path fill="#88eaba" d="M2 4h7v2h3v6H8V9H4V7H2zM13 8V5h3V3h7v6h-3v2h-5v4h-2v5h-3v-8h3z"/><path fill="#46ad83" d="M2 7h3v2h4v3H7v-1H4V9H2zm16 1h5v2h-3v2h-5v3h-2v5h-2v-3h1v-6h4V9h2z"/></svg><strong>BlockShire</strong><span class="badge">005</span></div>
- ${root.dataset.plaza?'<a class="plazaBack" href="../../" title="回到河畔广场">广场</a>':''}<i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出')}
+ ${root.dataset.plaza&&!hosted?'<a class="plazaBack" href="../../" title="回到河畔广场">广场</a>':''}<i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile',hosted?'地形 / 组件':'')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出','flat icon',hosted?short('场景管理'):'')}
  <div class="grow"></div><span id="status" class="muted"></span>
  ${b('undo','undo','撤销 Ctrl Z','icon flat extra')}${b('redo','redo','重做 Ctrl Shift Z','icon flat extra')}${b('history','clock','版本记录','icon flat extra')}${b('properties','tune','属性','mobile right flat icon')}
  ${b('save','save','保存草稿 Ctrl S','flat',short('保存'))}${b('play','play','试玩 P','',short('试玩'))}${b('publish','publish','保存并发布','accent',short('保存并发布'))}
@@ -79,6 +88,7 @@ function home(){
  const m=map()
  cam.cx=cam.cy=m.id==='quay'?19:m.n/2
  cam.zoom=Math.min(3,Math.max(.85,Math.round(Math.min(cv.width/456,cv.height/304)*4)/4))
+ if(hosted&&m.id.startsWith('scene-'))cam.zoom=Math.min(2.5,Math.max(.125,Math.min((cv.width-40)/(32*m.n),(cv.height-70)/(16*m.n))))
  if(m.id==='hall')cam.zoom=Math.max(cam.zoom,1.5)
  cam.r=0;invalidate()
 }
@@ -89,6 +99,7 @@ function chooseMap(id){
  current=id;sel=map().objs[0]?.id;hidden.clear();resetMode();home();refresh()
 }
 function sync(){
+ if(hosted&&window.worldWorkspace)reportHost()
  set('maps',project.maps.map(m=>opt(m.id,m.title,current)).join(''))
  const m=map(),focus=selected()
  set('count',m.n+' × '+m.n+' 格　·　'+m.objs.length+' 个组件')
@@ -102,7 +113,7 @@ function sync(){
   if(['rotate','trash','copy'].includes(id))el.disabled=(!focus&&!placing)||(id!=='copy'&&!placing&&focus?.locked)
   if(id==='save'||id==='publish')el.disabled=saving
  }
- const msg=placing?'点击空格放置 '+placing.name+' · R 旋转 · Esc 结束':mode==='brush'?'拖动绘制 '+terrain[brush][0]+' · '+radius+' × '+radius:mode==='erase'?'点击移除组件或拖动恢复草地':collision?'红色区域无法通行':''
+ const msg=placing?'点击空格放置 '+placing.name+' · R 旋转 · Esc 结束':mode==='brush'?shapes[shape]+' · '+terrain[brush][0]+(['line','brush'].includes(shape)?' · '+radius+' × '+radius:''):mode==='erase'?'点击移除组件或拖动恢复草地':collision?'红色区域无法通行':''
  $('help').textContent=msg;$('help').hidden=!msg
  cv.style.cursor=playing?'pointer':mode==='hand'?'grab':mode==='select'&&!placing?'default':'crosshair'
 }
@@ -116,7 +127,7 @@ function library(){
  set('tabs',['组件','地形','层级'].map((name,i)=>b('tab:'+name,['cube','grid','layers'][i],name,leftTab===name?'on':'',name)).join(''))
  const q=$('query').value.toLowerCase(),m=map()
  $('query').placeholder=leftTab==='层级'?'搜索场景对象…':'搜索'+leftTab+'…'
- set('filters',leftTab==='组件'?['全部',...Object.keys(groups)].map(n=>b('cat:'+n,null,n,n===category?'on':'',n)).join(''):leftTab==='地形'?[1,3,5].map(n=>b('radius:'+n,null,'笔刷 '+n,radius===n?'on':'',n+' × '+n)).join(''):'')
+ set('filters',leftTab==='组件'?['全部',...Object.keys(groups)].map(n=>b('cat:'+n,null,n,n===category?'on':'',n)).join(''):leftTab==='地形'?'<div class="paintTools">'+Object.entries(shapes).map(([k,title])=>b('shape:'+k,null,title,shape===k?'on':'',title)).join('')+'</div>'+(['line','brush'].includes(shape)?[1,3,5].map(n=>b('radius:'+n,null,'笔刷 '+n,radius===n?'on':'',n+' × '+n)).join(''):''):'')
  let html=''
  if(leftTab==='地形'){
   html='<div class="cards">'+Object.keys(terrain).filter(k=>terrain[k][0].includes(q)).map(k=>'<button class="item '+(mode==='brush'&&brush===k?'on':'')+'" data-act="tile:'+k+'"><canvas data-tile="'+k+'" width="96" height="64"></canvas>'+terrain[k][0]+'</button>').join('')+'</div>'
@@ -152,7 +163,7 @@ function inspector(){
  <div class="row"><span>配色</span><select data-prop="v" ${lock}>${['原色','配色 II','配色 III'].map((n,i)=>opt(i,n,o.v)).join('')}</select><input type="color" value="${o.tint||'#d19366'}" data-prop="tint" title="叠加色" ${lock}></div>${o.tint?b('clearTint',null,'还原默认颜色','flat','清除叠加色'):''}
  </section><section><h3>${icon('block')}对象设置</h3><input data-prop="name" value="${esc(o.name)}" maxlength="32" ${lock}>${o.kind==='hero'?'':check('solid','阻挡通行')}${placing?'':check('locked','锁定位置')}</section>
  ${o.kind==='hero'?'':`<section><h3>${icon('flag')}交互</h3>
- <div class="stack"><select aria-label="目标场景" data-prop="target" ${lock}>${opt('','留在本场景',o.target)+project.maps.filter(x=>x.id!==current).map(x=>opt(x.id,'前往 · '+x.title,o.target)).join('')}</select>
+ <div class="stack"><select aria-label="目标场景" data-prop="target" ${lock}>${opt('','留在本场景',o.target)+(hosted||o.target==='@plaza'?opt('@plaza','返回 · 河畔广场',o.target):'')+project.maps.filter(x=>x.id!==current).map(x=>opt(x.id,'前往 · '+x.title,o.target)).join('')}</select>
  ${!o.target?'<select aria-label="练习交互" data-prop="panel" '+lock+'>'+opt('','原地对话',o.panel||'')+Object.entries(panels).map(([key,name])=>opt(key,'005 练习 · '+name,o.panel)).join('')+'</select>'+(o.panel?'<small>在 005 练习模式打开面板。独立试玩使用下方对话。</small>':'')+'<textarea placeholder="输入靠近后可触发的对话" data-prop="text" maxlength="240" '+lock+'>'+esc(o.text)+'</textarea>':''}</div></section>`}
  <section class="board">${b('copy','copy','复制','grow','复制')}${b('trash','trash','删除','grow','删除')}</section>`)
  thumb($('prop'),o)
@@ -182,7 +193,7 @@ function updateModel(){
 
 function moveCamera(f,px=cv.width/2,py=cv.height/2){
  const [dx,dy]=unproject(px-cv.width/2,py-cv.height/2,cam.r),old=cam.zoom
- cam.zoom=Math.max(.5,Math.min(5,Math.round((old+f)*4)/4))
+ cam.zoom=Math.max(hosted ? .125 : .5,Math.min(5,Math.round((old+f)*8)/8))
  cam.cx+=dx*(1/old-1/cam.zoom);cam.cy+=dy*(1/old-1/cam.zoom)
  dirty=true;sync()
 }
@@ -220,10 +231,15 @@ function paint(p){
     invalidate();return
   }
  }
- const d=mode==='erase'?0:radius>>1
- for(let x=p.x-d;x<=p.x+d;x++)for(let y=p.y-d;y<=p.y+d;y++){
-   if(mode!=='erase'&&'wv'.includes(brush)&&m.objs.some(o=>cells(o).some(([a,b])=>x===a&&y===b)))continue
-   tiles(m,x,y,mode==='erase'?'g':brush)
+ if(mode==='erase')tiles(m,p.x,p.y,'g')
+ else{
+  const d=drag
+  if(shape==='fill'&&d.last)return
+  if((shape==='rect'||shape==='line')&&d.last)m.tiles=d.base.slice()
+  const from=shape==='brush'?d.last||d.start:d.start
+  const result=paintTerrain(m,{from,to:p,shape,tile:brush,size:radius})
+  d.last=p
+  d.skipped=shape==='brush'?d.skipped+result.skipped:result.skipped
  }
  invalidate()
 }
@@ -243,7 +259,7 @@ cv.onpointerdown=e=>{
  }
  if(placing){place(ghost(p,placing));return}
  const before=snapshot()
- if(mode==='brush'||mode==='erase'){drag={type:'brush',before};paint(p);return}
+ if(mode==='brush'||mode==='erase'){drag={type:'brush',before,start:p,base:map().tiles.slice(),skipped:0};paint(p);return}
  const o=pick(p.px,p.py)
  if(!o){sel=null;drag={type:'pan',...p,cx:cam.cx,cy:cam.cy};refresh();return}
  sel=o.id
@@ -274,7 +290,10 @@ cv.onpointermove=e=>{
 }
 cv.onpointerup=e=>{
  pointers.delete(e.pointerId)
- const d=drag;drag=null
+ const d=drag
+ if(d?.type==='brush'&&mode==='brush'&&shape!=='fill')paint(point(e))
+ drag=null
+ if(d?.skipped)toast('水面和深渊已避开现有组件及出生点')
  if(d?.type==='pan'&&d.walk&&Math.hypot(point(e).px-d.px,point(e).py-d.py)<7)walk(d)
  if(d?.type==='obj'&&hover){
   if(hover.ok){Object.assign(d.o,hover.o);edit(d.before)}
@@ -284,7 +303,7 @@ cv.onpointerup=e=>{
  hover=null;dirty=true
 }
 function cancelDrag(){
- if(drag?.type==='brush')edit(drag.before)
+ if(drag?.type==='brush'){({project,current,sel}=JSON.parse(drag.before));invalidate()}
  drag=null;hover=null;dirty=true
 }
 cv.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
@@ -312,6 +331,11 @@ function play(id=current){
 function finishInteraction(){
  if(!interact)return
  const o=interact;interact=null
+ if(o.target==='@plaza'){
+  if(hosted)queueMicrotask(()=>reportHost('return'))
+  else toast('请在 005 全场景编辑器内往返河畔广场')
+  return
+ }
  if(o.target){play(o.target);return}
  if(practice&&Object.hasOwn(panels,o.panel)){
    parent.postMessage({type:'blockshire:005:inspect',action:o.panel},location.origin)
@@ -335,6 +359,7 @@ function walk(p){
 }
 let lastFrame=0
 function frame(time){
+ if(hosted&&window.frameElement?.hidden){lastFrame=time;requestAnimationFrame(frame);return}
  const m=map(),dt=Math.min(.05,(time-lastFrame)*.001);lastFrame=time
  if(playing&&player&&!$('dialog').open){
   player.moving=!!path.length
@@ -399,6 +424,7 @@ async function save(publish=false){
    const url=cloud?location.pathname+'?play=1':'../../ver-005/scenes/'
    dialog('已发布 v'+revision,'<p>'+esc(copy.maps.find(m=>m.id===copy.start).title)+' · '+copy.maps.length+' 个场景</p><p>'+(cloud?'仅本人可访问。打开试玩页即可载入此版。':'当前浏览器的试玩页已更新，其他设备请导入工程。')+'</p><a target="_blank" rel="noopener" href="'+esc(url)+'">打开已发布的试玩页</a>'+(cloud?'':'<p><a target="_blank" rel="noopener" href="../../ver-005/play/editor.html?world=1">进入 005 练习模式</a></p>')+'<div class="row">'+b('close',null,'继续编辑','fill','继续编辑')+'</div>')
   }else toast('已保存 v'+revision)
+  return !changed
  }catch(e){toast(e.message);status('未保存',true)}
  finally{saving=false;sync()}
 }
@@ -442,6 +468,7 @@ async function act(action){
  if(id==='applyCut'){const el=$('cutoff');apply('slice',el.value===el.max?null:Number(el.value));close();return}
  if(id==='menu')return renderMenu()
  if(id==='model')return inspectModel()
+ if(id==='new'&&hosted){close();reportHost('new');return}
  if(id==='new'||id==='clone')return newMap(id==='clone')
  if(id==='history')return history()
  if(id==='tab'||id==='cat'){
@@ -453,14 +480,17 @@ async function act(action){
  if(id==='tile'){resetMode();brush=key;mode='brush';sel=null;$('left').classList.remove('open');refresh();return}
  if(id==='focus'){resetMode();sel=Number(key);const a=selected();cam.cx=a.x+size(a)[0]/2;cam.cy=a.y+size(a)[1]/2;refresh();return}
  if(id==='layer'){hidden.has(key)?hidden.delete(key):hidden.add(key);refresh();return}
+ if(id==='shape'){resetMode();shape=key;mode='brush';sel=null;refresh();return}
  if(id==='radius'){radius=Number(key);mode='brush';refresh();return}
  if(id==='assets'||id==='properties'){
   const A=id==='assets'?'left':'right'
   $(A==='left'?'right':'left').classList.remove('open');$(A).classList.toggle('open');return
  }
  if(id==='create'||id==='duplicate'){
+  if(project.maps.length>=24)throw Error('当前工程已满 24 张地图，请先备份并整理场景')
   const name=$('mapname').value.trim()||'新场景',uid='scene-'+Date.now().toString(36)
   const next=id==='create'?makeMap(uid,name,Number($('length').value),$('floor').value):{...structuredClone(m),title:name,id:uid}
+  delete next.plazaGate
   if(!hero(next))next.objs.push(obj('hero',next.n/2,next.n/2,0,0,1))
   modify(()=>{project.maps.push(next);chooseMap(uid)});close();return
  }
@@ -485,6 +515,7 @@ async function act(action){
  if(id==='play')return play()
  if(id==='edit'){
    if(readOnly)return
+   if(hosted)reportHost('edit')
    playing=false;player=null;root.classList.remove('play');if(live){location.replace(location.pathname);return}
    chooseMap(current);return
  }
@@ -600,13 +631,71 @@ async function boot(){
   if(live){play(project.start);if(!revision)toast('尚无发布版本，当前为示例场景')}
  }catch(e){status('离线 · 可导出工程',true);if(live){play(project.start);toast('读取发布版本失败，当前为示例场景')}}
 }
-boot()
+// This adapter is installed only in the same-origin 005 authoring frame.
+function ensureReturn(m){
+ if(m.objs.some(o=>o.target==='@plaza'))return
+ const start=hero(m)
+ if(!start)throw Error('请先放置旅人出生点')
+ const graph=reach(m,start),id=Math.max(0,...m.objs.map(o=>o.id))+1
+ for(let r=1;r<m.n;r++)for(let dx=r;dx>=-r;dx--)for(const dy of [r-Math.abs(dx),Math.abs(dx)-r]){
+  const sign=obj('sign',start.x+dx,start.y+dy,0,0,id)
+  if(!spot(m,sign)||!graph.has(sign.x,sign.y))continue
+  sign.name='返回河畔广场';sign.target='@plaza';sign.solid=false
+  m.objs.push(sign);return
+ }
+ throw Error('出生点附近没有可用的返程位置')
+}
+function endPlay(){
+ playing=false;player=null;path=[];interact=null;root.classList.remove('play');close()
+}
+if(hosted){
+ window.worldWorkspace=Object.freeze({
+  info:()=>({current,playing,changed,maps:project.maps.map(({id,title,plazaGate})=>({id,title,gate:plazaGate&&{...plazaGate}}))}),
+  open(id){
+   endPlay();chooseMap(id);resize();home();refresh()
+  },
+  create(options){
+   if(project.maps.length>=24)throw Error('当前工程已满 24 张地图，请先备份并整理场景')
+   const id='scene-'+Date.now().toString(36)
+   const m=createScene({...options,id})
+   if(options.gate){m.plazaGate={...options.gate};ensureReturn(m)}
+   validate({format:project.format,start:id,maps:[m]},true)
+   const first=project.maps.every(x=>['quay','mine','hall'].includes(x.id))
+   endPlay()
+   modify(()=>{
+    project.maps.push(m)
+    if(first)project.start=id
+    chooseMap(id);sel=null;lines=true
+    leftTab='地形';mode='brush';brush=options.tile==='p'?'s':'p';shape='brush';radius=1
+    $('query').value='';$('left').classList.remove('open');$('right').classList.remove('open')
+   })
+   resize();home();refresh()
+   return id
+  },
+  gate(id,gate){
+   const m=project.maps.find(s=>s.id===id)
+   if(!m||playing)throw Error('请先退出场景试玩')
+   const copy=structuredClone(m)
+   if(gate){copy.plazaGate={...gate};ensureReturn(copy)}
+   else delete copy.plazaGate
+   validate({...project,maps:project.maps.map(s=>s===m?copy:s)})
+   modify(()=>{if(gate)Object.assign(m,copy);else delete m.plazaGate})
+   refresh()
+  },
+  play(id){endPlay();resize();play(id);cv.focus();return playing},
+  stop(){endPlay();chooseMap(current)},
+  check(){validate(project,true)},
+  async save(){return await save()===true},
+  menu(){if(!playing)renderMenu()}
+ })
+}
+boot().then(()=>reportHost('ready'))
 
 // Package only public client source and a validated scene. Loading the exported
 // HTML needs neither a local server nor access to the editor's revision store.
 async function exportPlayer(){
  const scene=JSON.stringify(validate(project,true)).replaceAll('<','\\u003c')
- const paths=['models-buildings.mjs','models-nature.mjs','models-props.mjs','world.mjs','renderer.mjs','editor.mjs','editor.css']
+ const paths=['models-buildings.mjs','models-nature.mjs','models-props.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','renderer.mjs','editor.mjs','editor.css']
  const source=await Promise.all(paths.map(async name=>{
    const res=await fetch(new URL(name,import.meta.url))
    if(!res.ok)throw Error('无法读取试玩资源 · '+name)
