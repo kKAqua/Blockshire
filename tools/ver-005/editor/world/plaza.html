@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c24">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; connect-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>河畔广场 · BlockShire Editor 005</title>
+<link rel="icon" href="brand.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="plaza.css">
+</head>
+<body data-runtime="./">
+<header>
+ <a id="home" href="../" target="_blank" rel="noopener" title="打开原 Editor"><img src="brand.png" width="27" height="27" alt=""><strong>BlockShire</strong><span>005</span></a>
+ <i></i><h1>河畔广场</h1>
+ <button id="gallery">组件</button>
+ <span class="spacer"></span>
+ <span id="savedState" role="status">读取场景中</span>
+ <button id="files">工程</button>
+ <button id="details">属性</button>
+ <button id="historyList">历史</button>
+ <button id="arrange" disabled>回到编辑</button>
+ <button id="showMap">广场全景</button>
+ <button id="cancelPlan" hidden>还原</button>
+ <button id="storePlan" hidden>保存</button>
+ <button id="testGame" disabled>▷ 试玩</button>
+</header>
+<main>
+ <aside id="drawer">
+  <div class="eyebrow">组件库 <span> / </span> <b>建筑档案</b> <small>10</small></div>
+  <div id="paletteTabs" hidden><button data-tab="lot">建筑</button><button data-tab="prop">景物</button><button data-tab="road">铺路</button></div>
+  <nav id="propList" hidden></nav>
+  <div id="roadTools" hidden>
+   <div class="slabDemo"></div>
+   <button data-tool="pave">铺石板</button><button data-tool="erase">橡皮擦</button>
+   <p>画笔宽度</p><div class="widths"><button data-size="18">单块</button><button data-size="45">中</button><button data-size="78">宽</button></div>
+   <p>在地上拖动绘制。按住空格或拖动鼠标中键平移地图。</p>
+   <button id="bare">清空石板路</button><button id="original">还原默认石板路</button>
+  </div>
+  <nav id="catalog"></nav>
+ </aside>
+ <section id="stage">
+  <div id="bar">
+   <div id="maptools"><button id="wide">全景</button><button id="follow">跟随人物</button><button id="labels">地标</button><button id="grid">路网</button><button id="night">夜景</button></div>
+   <div id="placebar" hidden>
+    <button id="selectMode" title="结束添加或绘制，移动对象">选取</button>
+    <button id="toggleGrid" aria-pressed="false">网格</button>
+    <button id="viewNight" aria-pressed="false">夜景</button>
+    <button id="inspectModel" title="在广场走动或查看建筑拆分与室内">看模型</button>
+    <div class="cluster" id="turnControl">
+      <button id="rotateLeft" title="逆时针 15° · Shift + R">↶</button>
+      <input type="range" min="0" max="360" step="1" id="angleRange" aria-label="旋转建筑">
+      <label class="exact"><input id="bearing" type="number" min="0" max="360" step="1" aria-label="建筑角度">°</label>
+      <button id="rotateRight" title="顺时针 15° · R">↷</button><span id="heading"></span>
+    </div>
+    <div id="propControl" class="cluster" hidden><button id="mirrorProp">翻转</button><button id="copyProp">复制</button><button id="removeProp">移除</button></div>
+    <div id="brushControl" class="cluster" hidden><button data-tool="pave">铺石板</button><button data-tool="erase">擦除</button><button id="brushSize">中笔</button></div><i></i>
+    <button id="undoPlan" title="撤销 · Ctrl / ⌘ Z">撤销</button><button id="redoPlan" title="重做 · Ctrl / ⌘ Shift Z">重做</button>
+    <button id="snap" aria-pressed="false" title="对齐等距网格">吸附</button><button id="fitPlan">全景</button>
+   </div>
+   <div id="views" hidden><button data-mode="outside">外观</button><button data-mode="exploded">拆分</button><button data-mode="ground">1F 营业</button><button data-mode="upper">2F 卧室</button></div>
+   <div class="spacer"></div>
+   <button id="roomZoom" hidden>室内全景</button>
+   <div id="options" hidden><button id="shell" hidden>空房</button><button id="clay">白模</button><button id="prev" aria-label="向左旋转">↶</button><input id="modelAngle" type="range" min="0" max="360" step="1" aria-label="外观角度" hidden><span id="angle"></span><button id="next" aria-label="向右旋转">↷</button></div>
+   <button id="full" title="收起组件库" aria-label="收起侧边栏">⛶</button>
+  </div>
+  <div id="frame">
+   <canvas id="scene" tabindex="0" aria-label="点击广场行走，点击建筑前往。方向键移动，E 互动，Esc 回到广场。"></canvas>
+   <div id="loading"><img alt="" src="brand.png" width="38" height="38"><p id="loadText">装配广场模型…</p><progress max="10" value="0"></progress></div>
+   <div id="status" role="status" hidden></div>
+   <div id="controls"><button id="fullView" title="全景">⌖</button><output id="zoomRead"></output><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></div>
+   <div id="actions"><button id="back" hidden>回到广场</button><button id="act" hidden class="hot"></button></div>
+  </div>
+  <footer id="placefoot" hidden>
+    <div class="legend"><strong id="lotName">选择建筑</strong><span id="position"></span></div>
+    <p id="guidance" role="status"></p>
+    <button id="verify">检查通行</button>
+  </footer>
+  <footer id="regular">
+   <div class="legend"><strong id="area">河畔广场</strong><span id="sub">RIVER MARKET</span></div>
+   <p id="hint">点击地面行走，点击建筑前往。方向键移动，E 互动。</p>
+   <div id="exports"><button id="notes" hidden>设计记录</button><button id="exportPlan" class="hot" title="下载当前广场布局 JSON 文件" hidden>导出布局</button><button id="save">导出全景图</button></div>
+  </footer>
+ </section>
+ <section id="properties" aria-label="属性检查器">
+  <div class="paneTitle">属性检查器<button id="hideDetails" aria-label="关闭属性">×</button></div>
+  <section class="info">
+   <div class="line"><strong id="itemLabel">河畔广场</strong><small id="itemType">场景</small></div>
+   <p id="binding">选择建筑或景物查看属性。</p>
+   <div id="coordinates" hidden>
+    <div class="line coords"><label>X<input type="number" min="0" max="3470" id="coordX"></label><label>Y<input type="number" min="0" max="1707" id="coordY"></label></div>
+    <button id="locate">定位</button> <button id="modelInfo">拆分模型</button>
+    <p id="entryPoint"></p>
+   </div>
+   <div class="stats"><div><b id="nSites">–</b>建筑</div><div><b id="nObjects">–</b>景物</div><div><b id="nTiles">–</b>石板</div></div>
+  </section>
+  <div class="objectsTitle">场景对象 <small id="total"></small></div>
+  <input type="search" id="query" placeholder="搜索建筑、景物或坐标" aria-label="搜索场景对象" autocomplete="off">
+  <div id="outline"></div>
+ </section>
+</main>
+<dialog id="project">
+ <div class="paneTitle">广场工程<button data-close aria-label="关闭">×</button></div>
+ <p>保存和版本记录仅在此浏览器生效。换设备前请先导出布局。</p>
+ <button id="mobileHistory">版本历史</button>
+ <button id="migrate">从 004 复制本机广场</button>
+ <p id="legacyState"></p>
+    <div class="filebar">
+     <button id="resetPlan">还原默认</button><button id="readPlan">导入</button><input type="file" accept="application/json,.json" id="planFile" hidden>
+     <button id="writePlan" class="hot" title="下载当前广场布局 JSON 文件">导出布局</button><button id="sharePlan" title="复制当前布局链接，对方可打开预览">复制布局链接</button>
+    </div>
+
+ <p>导入、复制或还原后，请检查布局再保存。原存档会保留。</p>
+ <div class="links"><a id="gridEditor" href="./editor/world/" target="_blank" rel="noopener">立体网格工程 ↗</a><a href="../" target="_blank" rel="noopener">原 Editor ↗</a></div>
+</dialog>
+<dialog id="revisions">
+ <div class="paneTitle">本机历史<button data-close aria-label="关闭">×</button></div>
+ <p>选取记录可预览该版，保存后才会替换本机布局。</p>
+ <div id="versions"></div>
+</dialog>
+<section id="practice" hidden>
+ <div class="paneTitle"><strong>河畔广场 · 005 试玩</strong><span>本机布局 · 无钱包</span><button id="stopGame">返回编辑</button></div>
+ <iframe id="game" title="河畔广场试玩" allow="fullscreen"></iframe>
+</section>
+<dialog id="record">
+ <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
+ <div class="eyebrow" id="ref"></div><h2></h2><p id="desc"></p><p id="meta"></p>
+ <label for="memo">审阅笔记 · 仅保存在此浏览器</label>
+ <textarea id="memo" maxlength="1600" placeholder="记录比例、轮廓、材质或陈设需要调整的地方…"></textarea>
+ <div id="history"></div>
+ <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
+</dialog>
+<script type="module" src="./river-editor.mjs"></script>
+</body></html>

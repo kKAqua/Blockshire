@@ -1,3 +1,4 @@
+import {buildPlaza} from './plaza-editor.mjs'
 import {stageLibrary} from '../nft-library.mjs'
 // Build an isolated practice site from the candidate. No wallet kit, round
 // manifest, Pages checkout, signing credentials or deployment is involved.
@@ -42,6 +43,7 @@ function copyTool(root,site,name){
     if(!entry.isFile()||/(?:\.test|^test|^build)\.mjs$/.test(entry.name)||entry.name.startsWith('.'))continue
     const path=join(entry.parentPath,entry.name)
     const out=join(site,name,path.slice(input.length+1))
+    if(name==='editor'&&path.startsWith(join(input,'world','plaza')))continue
     if(/\.(?:html|m?js)$/.test(path)&&!path.endsWith('/app.html'))write(out,candidateLinks(read(path)))
     else{
       mkdirSync(dirname(out),{recursive:true})
@@ -130,6 +132,7 @@ export async function buildPracticeSite(root){
   const revision=createHash('sha256').update(read(join(admin,'data.json'))).digest('hex').slice(0,12)
   const {stageInteriors}=await import(pathToFileURL(join(root,'scripts/toolbox-interiors.mjs')))
   stageInteriors(site,revision)
+  buildPlaza(join(site,'editor/005'))
   verifyTools(site)
   console.log('Verified Dashboard, NFT Studio, Editor and 005 catalog interfaces')
   return site
