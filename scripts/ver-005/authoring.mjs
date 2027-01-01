@@ -57,7 +57,26 @@ export function stageWorld(out,standalone=false){
  return {editor:page(standalone?'./editor/world/':'../../editor/world/','realm'),player:page('../../editor/world/','player')}
 }
 export function publishWorld(site,standalone){
+ stageAssembly(join(site,standalone?'assembly':'editor/005/assembly'))
  const pages=stageWorld(join(site,'editor/world'),standalone)
  writeFileSync(join(site,standalone?'index.html':'editor/005/index.html'),pages.editor)
  writeFileSync(join(site,'ver-005/scenes/index.html'),pages.player)
+}
+
+// Independent model workshop
+function stageAssembly(dest){
+ const source=join(world,'../assembly')
+ mkdirSync(dest,{recursive:true})
+ const imports={}
+ for(const name of ['kit','solids','market','harbor','tavern','workshop']){
+  const key='./'+name+'.mjs',code=text(join(source,key))
+  imports[key]=key+'?v='+hash(code)
+  writeFileSync(join(dest,key),code)
+ }
+ const css=text(join(source,'workshop.css'))
+ writeFileSync(join(dest,'workshop.css'),css)
+ cpSync(join(source,'tour.mp4'),join(dest,'tour.mp4'))
+ const page=text(join(source,'index.html')).replace('href="./workshop.css"','href="./workshop.css?v='+hash(css)+'"')
+  .replace('<script type="module"','<script type="importmap">'+JSON.stringify({imports})+'</script>\n<script type="module"')
+ writeFileSync(join(dest,'index.html'),page)
 }
