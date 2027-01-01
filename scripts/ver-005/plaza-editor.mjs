@@ -1,3 +1,4 @@
+import {marketArt,installMarketArt} from './plaza-art.mjs'
 import {installPracticeGates} from './plaza-gates.mjs'
 // Build the 005 Editor directly from the same mesh, navigation and painting
 // sources used by river-street. No 004 page, storage writer or game is deployed.
@@ -25,6 +26,11 @@ export function buildPlaza(out,standalone=false){
   put('studio.css',change(read(street,'studio.css'),'../blockshire-pixel.woff','blockshire-pixel.woff'))
   const css=read(world,'plaza.css'),storage=read(world,'plaza-storage.mjs')
   const workspace=read(world,'plaza-workspace.mjs')
+  const atlasCSS=read(world,'plaza-atlas.css'),directory=read(world,'../scenes.mjs')
+  const atlas=change(read(world,'plaza-atlas.mjs'),"'./plaza-directory.mjs'","'./plaza-directory.mjs?v="+hash(directory)+"'")
+  put('plaza-atlas.css',atlasCSS)
+  put('plaza-atlas.mjs',atlas)
+  put('plaza-directory.mjs',directory)
   put('plaza-workspace.mjs',workspace)
   put('plaza.css',css)
   put('plaza-storage.mjs',storage)
@@ -36,7 +42,7 @@ export function buildPlaza(out,standalone=false){
   assert.equal(app.length,2)
   let engine=sources.concat(app[0]).join('\n')
   engine=change(engine,"const inEditor=parent!==window&&new URLSearchParams(location.search).get('workspace')==='editor'",'const inEditor=true')
-  engine=change(engine,'return {prepare,paint,stroke,pack,parse,apply}','return {prepare,paint,stroke,pack,parse,apply,count:()=>stones.size}')
+  engine=marketArt(engine)
   engine=change(engine,"blockshire.studio.plaza.004.1","blockshire.studio.plaza.005.1")
   engine=change(engine,'blockshire.plaza.004.log.','blockshire.plaza.005.log.')
   engine=change(engine,"version:'004'","version:'005'")
@@ -45,9 +51,11 @@ export function buildPlaza(out,standalone=false){
   engine=change(engine,'if(!ui.ready)return\n const dt=',"if(!ui.ready)return\n if(!el('practice').hidden||!el('worldFrame').hidden){requestAnimationFrame(animate);return}\n const dt=")
   const entry=change(read(world,'plaza.mjs'),"'./plaza-storage.mjs'","'./plaza-storage.mjs?v="+hash(storage)+"'")
   const script=engine+'\n'+change(entry,"'./plaza-workspace.mjs'","'./plaza-workspace.mjs?v="+hash(workspace)+"'")
-  put('river-editor.mjs',script)
-  let page=change(read(world,'plaza.html'),'src="./river-editor.mjs"','src="./river-editor.mjs?v='+hash(script)+'"')
+  const bundle=change(script,"'./plaza-atlas.mjs'","'./plaza-atlas.mjs?v="+hash(atlas)+"'")
+  put('river-editor.mjs',bundle)
+  let page=change(read(world,'plaza.html'),'src="./river-editor.mjs"','src="./river-editor.mjs?v='+hash(bundle)+'"')
   page=change(page,'href="plaza.css"','href="plaza.css?v='+hash(css)+'"')
+  page=change(page,'href="plaza-atlas.css"','href="plaza-atlas.css?v='+hash(atlasCSS)+'"')
   if(!standalone)page=change(page,'data-runtime="./"','data-runtime="../../"')
   put('index.html',page)
 }
@@ -62,6 +70,7 @@ export function exportPlaza(site,out){
   buildPlaza(out,true)
   cpSync(game,target,{recursive:true,filter:path=>!['index.html','manifest.json','testnet.html','wallet.js'].includes(path.slice(game.length+1))})
   installPracticeGates(target)
+  installMarketArt(target)
   for(const file of ['ver-005/data.json','ver-005/scenes',
     ...['deploy-core.mjs','economy-data.mjs','ethers.min.js','ethers-LICENSE.md','garden.mjs','onboarding.mjs','property-ids.mjs','talents.mjs'].map(f=>'ver-005/'+f),
     'nft','editor/art','editor/trails/gate.mjs','toolbox/pet-motion.mjs','toolbox/pet-rules.mjs'])
