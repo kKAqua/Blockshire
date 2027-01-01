@@ -8,12 +8,13 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; connect-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <title>河畔广场 · BlockShire Editor 005</title>
-<link rel="icon" href="brand.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="plaza.css">
+<link rel="icon" href="brand.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="plaza.css"><link rel="stylesheet" href="plaza-atlas.css">
 </head>
 <body data-runtime="./">
 <section id="sceneBar" aria-label="世界场景">
  <strong class="studioTitle">世界场景</strong>
  <select disabled id="sceneChoice" aria-label="切换场景"><option value="">河畔广场</option></select>
+ <button disabled type="button" id="openAtlas">场景目录</button>
  <button disabled id="addScene">＋ 新建场景</button>
  <button disabled id="editTerrain" title="将当前广场转为可重绘地形的网格副本">编辑地形</button>
  <button disabled id="editGates">广场入口</button>
@@ -33,7 +34,7 @@
  <button id="arrange" disabled>回到编辑</button>
  <button id="showMap">广场全景</button>
  <button id="cancelPlan" hidden>还原</button>
- <button id="storePlan" hidden>保存</button>
+ <button id="storePlan" hidden>存本机</button>
  <button id="testGame" disabled>▷ 试玩</button>
 </header>
 <main>
@@ -56,6 +57,8 @@
    <div id="placebar" hidden>
     <button id="selectMode" title="结束添加或绘制，移动对象">选取</button>
     <button id="toggleGrid" aria-pressed="false">网格</button>
+    <button id="viewCast" title="显示或隐藏人物比例参考，不写入布局" aria-pressed="true">人物</button>
+    <button id="marketWalk" title="带着当前修改在广场走动，不写入存档">漫游</button>
     <button id="viewNight" aria-pressed="false">夜景</button>
     <button id="inspectModel" title="在广场走动或查看建筑拆分与室内">看模型</button>
     <div class="cluster" id="turnControl">
@@ -77,9 +80,10 @@
   </div>
   <div id="frame">
    <canvas id="scene" tabindex="0" aria-label="点击广场行走，点击建筑前往。方向键移动，E 互动，Esc 回到广场。"></canvas>
+   <div id="walkControls"><button id="leaveWalk">返回编辑</button><button id="skyWalk">昼夜</button><button id="resetWalk">跟随</button></div>
    <div id="loading"><img alt="" src="brand.png" width="38" height="38"><p id="loadText">装配广场模型…</p><progress max="10" value="0"></progress></div>
    <div id="status" role="status" hidden></div>
-   <div id="controls"><button id="fullView" title="全景">⌖</button><output id="zoomRead"></output><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></div>
+   <div id="controls"><button id="squareView" title="聚焦市场中心">近景</button><button id="fullView" title="全景">全景</button><output id="zoomRead"></output><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></div>
    <div id="actions"><button id="back" hidden>回到广场</button><button id="act" hidden class="hot"></button></div>
   </div>
   <footer id="placefoot" hidden>

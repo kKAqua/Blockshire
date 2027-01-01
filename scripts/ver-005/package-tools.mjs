@@ -1,3 +1,4 @@
+import {installMarketArt} from './plaza-art.mjs'
 import {installPracticeGates} from './plaza-gates.mjs'
 import {buildPlaza} from './plaza-editor.mjs'
 import {stageLibrary} from '../nft-library.mjs'
@@ -135,6 +136,7 @@ export async function buildPracticeSite(root){
   stageInteriors(site,revision)
   buildPlaza(join(site,'editor/005'))
   installPracticeGates(join(admin,'play'))
+  installMarketArt(join(admin,'play'))
   verifyTools(site)
   console.log('Verified Dashboard, NFT Studio, Editor and 005 catalog interfaces')
   return site

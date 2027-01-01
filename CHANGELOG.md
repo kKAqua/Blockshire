@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2027-01-01 · Ver. 005 河畔市场与实景目录
+
+- [河畔市场](https://kkaqua.github.io/Blockshire/editor/005/)近景、全景和[漫游](https://kkaqua.github.io/Blockshire/editor/005/?view=walk)沿用同一张广场。重新处理十栋建筑的瓦面、木梁、窗灯及招牌，调整树木投影、泥路与许愿池夜景。保留旧布局的坐标、通行规则与逐格铺路数据。
+- 「场景目录」提供 37 个实景入口、2 个无钱包模拟和返回广场布置。目录供逐处核对画面，尚未完成所有场景的独立编辑迁移。
+- 广场「存本机」仅写入当前浏览器。此次源码属于 ver-005，页面仅在 `editor/005/` 单独部署。原 `editor/`、004、正式玩家端、合约和玩家资产保持不变。[操作指南](docs/ver-005/SCENES.zh-CN.md)
+
 ## 2027-01-01 · Ver. 005 青瓦街市与可编辑环境
 
 - [青瓦街市](https://kkaqua.github.io/Blockshire/editor/005/?template=village)取代「村镇」模板，可直接[无钱包试玩](https://kkaqua.github.io/Blockshire/editor/005/ver-005/scenes/?demo=village)。新建默认仍选平原农场。农场、街市、空白地图、森林河谷和广场副本默认由独立地块和对象组成。可按层级选取遮挡下的物件，或临时隐藏建筑、设施、自然和人物。

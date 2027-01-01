@@ -1,3 +1,4 @@
+import {installSceneAtlas} from './plaza-atlas.mjs'
 // Entry point bundled in the same module as the Studio geometry. Keep the
 // native 2:1 projection, degree bearings, thresholds and road encoding intact.
 import {installWorkspace} from './plaza-workspace.mjs'
@@ -171,13 +172,14 @@ function showModel(s){
   else overview()
 }
 function backToEdit(){
+  document.body.classList.remove('roaming')
   const before=modelState
   startPlan()
   if(before){
     Object.assign(edit,{base:before.base,past:before.past,future:before.future})
     Object.assign(cam,before.camera)
     chooseLot(sites.find(s=>s.id===before.selection)||null)
-    reposition()
+    resize();inspector()
     modelState=null
   }
 }
@@ -243,9 +245,82 @@ function closeGame(){
   el('practice').hidden=true
   display.focus()
 }
+// These are scale and sight-line guides, never saved actors or new colliders.
+// Use the same merchant sprites and accessible counter positions as practice.
+let previewCast=true
+const hostSheet=new Image(),castOffsets=new Map()
+function counterPeople(c,t){
+  if(!previewCast||!hostSheet.naturalWidth||edit.drag||edit.brush||edit.stamp||edit.problem)return
+  const rowFor={produce:0,trade:1,camp:2}
+  const signature=sites.map(s=>[s.x,s.y,s.angle]).join('/')+scenery.map(s=>[s.kind,s.x,s.y,s.face]).join('/')
+  if(signature!==counterPeople.signature){
+    castOffsets.clear()
+    for(const s of sites){
+      if(rowFor[s.id]==null)continue
+      const [x,y]=door(s),sign=x<s.x?-1:1
+      const options=[[-sign*50,19],[sign*50,12],[-sign*40,-20],[sign*40,-18],[0,42]]
+      const free=options.map(([a,b])=>[x+a,y+b]).filter(p=>walkable(...p)&&visibleStep([x,y],p))
+      const pos=free.find(p=>!pickObject(...p))||free[0]
+      if(pos)castOffsets.set(s,pos)
+    }
+    counterPeople.signature=signature
+  }
+  for(const [s,[x,y]] of castOffsets){
+    if(edit.active&&edit.selected===s)continue
+    const row=rowFor[s.id],steps=[[0,0,0,0,1,2,3,3,2,1],[0,1],[0,1,2,3]][row]
+    const frame=steps[reduced?0:Math.floor(t*1000/[125,360,120][row])%steps.length]
+    const scale=[68,67,66][row]/64
+    c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale)
+    c.fillStyle='#36233266';c.beginPath();c.ellipse(0,-2,19,5,0,0,Math.PI*2);c.fill()
+    c.drawImage(hostSheet,frame*80,row*72,80,72,-40,-70,80,72)
+    c.restore()
+  }
+}
+function marketCamera(){
+  const w=display.width,h=display.height
+  const fit=Math.min(w/bounds[2],h/bounds[3])
+  const scale=Math.max(w/1660,Math.min(w/940,h/1050))
+  Object.assign(cam,{zoom:clamp(scale/fit,1,9),anchor:[1090,667],panX:0,panY:0})
+  optState.follow=false
+  reposition()
+  el('zoomRead').textContent=Math.round(cam.zoom*100)+'%'
+}
+function followMarket(){
+  overview(true)
+  cam.zoom=display.width<600?.78:.62
+  cam.panY=-Math.min(109,display.height/7)
+  reposition()
+  el('zoomRead').textContent=Math.round(cam.zoom*100)+'%'
+}
+function walkMarket(){
+  if(edit.drag||!edit.active)return
+  showModel(null)
+  if(edit.active)return
+  document.body.classList.add('roaming')
+  resize()
+  followMarket()
+  display.focus({preventScroll:true})
+}
 function mountPanel(){
   workspace=installWorkspace({el,runtime,notify,display,coords,packPlan,walkable,route,plazaEntry,
     canEdit:()=>edit.active&&!edit.drag,finishAngle,selectMode,closeGame,backToEdit,testGame})
+  hostSheet.src=new URL('ver-005/play/world/vendors.png',runtime).href
+  installSceneAtlas({runtime,notify})
+  el('viewCast').onclick=()=>{
+    previewCast=!previewCast;el('viewCast').setAttribute('aria-pressed',String(previewCast))
+  }
+  el('leaveWalk').onclick=backToEdit
+  el('skyWalk').onclick=()=>{optState.night=!optState.night;updateControls()}
+  el('resetWalk').onclick=followMarket
+  el('squareView').onclick=marketCamera
+  el('marketWalk').onclick=walkMarket
+  const view=new URLSearchParams(location.search)
+  if(edit.active){
+    resize()
+    if(view.get('view')!=='wide')marketCamera()
+    if(view.get('light')==='night')optState.night=true
+    if(view.get('view')==='walk')walkMarket()
+  }
   const nativeDraw=drawPlaza
   drawPlaza=function(c,t,way,hover,printing){
     nativeDraw(c,t,way,hover,printing)
@@ -272,7 +347,7 @@ function mountPanel(){
   el('stopGame').onclick=closeGame
   el('toggleGrid').onclick=()=>{gridVisible=!gridVisible;el('toggleGrid').setAttribute('aria-pressed',String(gridVisible))}
   el('viewNight').onclick=()=>{optState.night=!optState.night;inspector()}
-  el('fullView').onclick=()=>overview()
+  el('fullView').onclick=()=>{overview();el('zoomRead').textContent='100%'}
   for(const field of [el('coordX'),el('coordY')]){
     field.onchange=()=>{
       const s=edit.selected
