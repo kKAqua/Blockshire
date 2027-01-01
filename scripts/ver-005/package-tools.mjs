@@ -57,7 +57,7 @@ export function verifyTools(site){
   assert(read(join(site,'toolbox/studio/buildings/arrange.js')).includes('blockshire.studio.plaza.005.1'))
   assert(read(join(play,'world/index.mjs')).includes('blockshire.studio.plaza.005.1'))
   assert(read(join(admin,'scenes/index.html')).includes('../../editor/world/editor.mjs'))
-  for(const name of ['editor.mjs','editor.css','renderer.mjs','world.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','terrain-tools.mjs','models-buildings.mjs','models-props.mjs','models-nature.mjs'])
+  for(const name of ['editor.mjs','editor.css','renderer.mjs','world.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','terrain-tools.mjs','models-buildings.mjs','models-props.mjs','models-nature.mjs'])
     assert.equal(read(join(site,'editor/world',name)), read(join(repo,'tools/ver-005/editor/world',name)))
   assert(!existsSync(join(admin,'manifest.json')),'Unexpected round manifest')
   for(const folder of [admin,join(site,'toolbox')]){

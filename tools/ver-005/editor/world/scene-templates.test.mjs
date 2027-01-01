@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {createScene} from './scene-templates.mjs'
-import {hero,grid,idx,nearby,reach,validate,obj,spot} from './world.mjs'
+import {surround} from './estate-layout.mjs'
+import {appearance,cells,copyLook,hero,grid,idx,nearby,reach,validate,obj,spot,trees} from './world.mjs'
 
 const read=file=>readFileSync(new URL('../../../toolbox/studio/buildings/'+file,import.meta.url),'utf8')
 const plan=JSON.parse(read('BlockShire-Plaza-Layout.json'))
@@ -15,6 +16,7 @@ test('blank maps start as editable, independent ground with a single spawn',()=>
     const m=create('blank',{tile,n:23})
     assert.equal(m.id,'garden')
     assert.equal(m.title,'桥边花园')
+    assert.equal(m.style,'meadow')
     assert.equal(m.objs.length,1)
     assert.deepEqual(m.tiles,Array(23*23).fill(tile))
     m.tiles[0]='w'
@@ -23,6 +25,78 @@ test('blank maps start as editable, independent ground with a single spawn',()=>
     assert.equal(other.tiles[0],tile)
     assert.notEqual(hero(other).name,'first')
   }
+})
+
+test('facade presets copy only appearance and preserve the destination’s identity and interactions',()=>{
+  const source={...obj('inn',3,4,2,1,6),name:'青瓦酒馆',h:3,form:0,glow:0,tint:'#5c748a',
+    target:'@plaza',panel:'bag',text:'进门',locked:true,slice:12}
+  const look={kind:'inn',v:1,form:0,glow:0,tint:'#5c748a'}
+  assert.deepEqual(appearance(source),look)
+  const target={...obj('inn',14,8,3,0,99),name:'路边旅店',h:2,solid:false,text:'休息',panel:'tasks'}
+  const before=structuredClone(target)
+  assert.equal(copyLook(source,target),true)
+  assert.deepEqual(target,{...before,...look})
+  assert.equal(copyLook(obj('inn',0,0),target),true)
+  assert.deepEqual(target,before,'applying a plain look should also remove stale optional fields')
+  assert.equal(copyLook(target,target),false)
+  for(const protectedObject of [{...target,locked:true},obj('shop',0,0)]){
+    const original=structuredClone(protectedObject)
+    assert.equal(copyLook(source,protectedObject),false)
+    assert.deepEqual(protectedObject,original)
+  }
+})
+
+test('preset imports reject position, behavior and invalid visual properties',()=>{
+  const m=create('blank')
+  const preset={name:'灯火酒馆',kind:'inn',v:1,form:2,glow:3,tint:'#be8230'}
+  const load=entry=>validate({format:'blockshire.world.005',maps:[m],start:m.id,presets:[entry]},true)
+  assert.deepEqual(load(preset).presets,[preset])
+  for(const [key,value] of Object.entries({x:3,y:4,id:7,h:0,r:0,solid:true,locked:true,slice:9,
+    panel:'tasks',target:'@plaza',text:'进门'})){
+    assert.throws(()=>load({...preset,[key]:value}),/预设不能携带/,key)
+  }
+  for(const invalid of [{kind:'oak'},{kind:'lamp'},{glow:4},{form:-1},{v:3},{tint:'blue'},{name:' '}]){
+    assert.throws(()=>load({...preset,...invalid}),/预设/)
+  }
+})
+
+test('every farm size has a stream and preserves access to the pier and landmarks',()=>{
+  for(let n=16;n<=64;n++){
+    const m=create('farm',{n}),graph=reach(m,hero(m))
+    assert(m.tiles.includes('w')&&m.tiles.includes('b'),n+' needs a stream and pier')
+    for(const [i,tile] of m.tiles.entries()){
+      if(tile==='b')assert(graph.has(i%n,Math.floor(i/n)),n+' inaccessible pier tile '+i)
+    }
+    for(const kind of ['cottage','well','villager',...(n>=24?['field']:[])]){
+      const o=m.objs.find(o=>o.kind===kind)
+      assert(o&&nearby(m,graph,o),n+' inaccessible '+kind)
+    }
+  }
+})
+
+test('rebuilding a meadow preserves authored ground and objects, then leaves ordinary editable trees and water',()=>{
+  const m=create('blank',{n:32})
+  m.objs.push({...obj('cottage',2,3,1,0,9),locked:true,text:'门口'},
+    {...obj('sign',4,26,0,0,18),target:'@plaza'},obj('flowers',2,28,0,1,19))
+  for(let y=0;y<m.n;y++)m.tiles[idx(m,1,y)]='s'
+  const before=structuredClone(m.objs)
+  const added=surround(m,{brook:true})
+  assert.equal(added,m.objs.length-before.length)
+  assert.deepEqual(m.objs.slice(0,before.length),before)
+  for(let y=0;y<m.n;y++)assert.equal(m.tiles[idx(m,1,y)],'s')
+  const generated=m.objs.slice(before.length)
+  for(const o of generated){
+    assert(!o.locked&&!o.target&&!o.panel&&!o.text)
+    for(const [x,y] of cells(o))assert.equal(m.tiles[idx(m,x,y)],'g')
+  }
+  check(m)
+  const tree=generated.find(o=>trees.includes(o.kind)),water=m.tiles.indexOf('w')
+  assert(tree&&water>=0)
+  m.objs.splice(m.objs.indexOf(tree),1)
+  m.tiles[water]='a'
+  const saved=check(JSON.parse(JSON.stringify(m))).maps[0]
+  assert(!saved.objs.some(o=>o.id===tree.id))
+  assert.equal(saved.tiles[water],'a')
 })
 
 test('every size reserves space for a return sign and a route to all authored interactions',()=>{
@@ -121,7 +195,7 @@ test('plains templates store movable buildings and editable roads, preserve styl
     assert(cabin&&!cabin.locked&&nearby(m,reach(m,hero(m)),cabin))
     assert(m.objs.some(o=>o.kind==='well'))
     assert(m.tiles.includes('p')&&m.tiles.includes('g'))
-    assert.equal(m.style,'estate')
+    assert.equal(m.style,'meadow')
     m.tiles.fill('g')
     m.objs.splice(m.objs.indexOf(cabin),1)
     check(JSON.parse(JSON.stringify(m)))

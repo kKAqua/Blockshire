@@ -1,4 +1,4 @@
-import {cells,idx,inside,terrain} from './world.mjs'
+import {cells,idx,inside,terrain,obj,trees,hero,reach,nearby,copyLook} from './world.mjs'
 
 const point=p=>Number.isSafeInteger(p?.x)&&Number.isSafeInteger(p?.y)
 
@@ -61,4 +61,41 @@ export function paintTerrain(map,{from,to=from,shape='brush',tile,size=1}){
     result.changed++
   }
   return result
+}
+
+// Tree strokes create ordinary independent objects. Reuse the line rasteriser
+// so that quick drags and low frame rates do not leave gaps in a row.
+export function grove(m,seed){
+ if(!trees.includes(seed.kind))throw Error('请选择一种树木')
+ const used=new Set(m.objs.flatMap(o=>cells(o).map(([x,y])=>idx(m,x,y))))
+ const start=hero(m),graph=reach(m,start)
+ const targets=m.objs.filter(o=>o!==start&&(o.text||o.panel||o.target)&&nearby(m,graph,o))
+ const initial=m.objs.length
+ let id=Math.max(0,...m.objs.map(o=>o.id))+1
+ return {
+  paint(from,to){
+   if(!point(from)||!point(to))return
+   const region=new Set()
+   stroke(m,region,from,to,0)
+   for(const k of region){
+    if(m.objs.length>=1200||id>1e8)break
+    const x=k%m.n,y=Math.floor(k/m.n)
+    const tree=obj(seed.kind,x-1,y-1,seed.r,seed.v,id)
+    const roots=cells(tree)
+    if(!roots.every(([a,b])=>inside(m,a,b)&&!used.has(idx(m,a,b))&&
+     ['g','m'].includes(m.tiles[idx(m,a,b)])&&(!start||Math.max(Math.abs(start.x-a),Math.abs(start.y-b))>1)))continue
+    copyLook(seed,tree)
+    tree.name=seed.name
+    m.objs.push(tree);id++
+    for(const [a,b] of roots)used.add(idx(m,a,b))
+   }
+  },
+  finish(){
+   if(targets.length&&m.objs.length>initial){
+    const after=reach(m,start)
+    if(targets.some(o=>!nearby(m,after,o))){m.objs.length=initial;return -1}
+   }
+   return m.objs.length-initial
+  }
+ }
 }

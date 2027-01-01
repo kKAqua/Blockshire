@@ -178,7 +178,186 @@ function recolor(g,variant,tint){
  g.putImageData(image,0,0)
 }
 
-function bake(spec,art,flip,variant,tint){
+// Mounts are measured on the unmirrored paintings. Each sign is hung from
+// an end post. Awnings follow the lower eaves and clear the doorways.
+// Source coordinates keep the trim registered while moving and rotating.
+const frontage={
+ cabin:{
+  board:[565,339,1,1], barrel:[579,451,.76], flowers:[322,435,-.85],
+  awning:[391,391,117,.39,27,18,11]
+ },
+ hall:{
+  board:[165,271,1.22,-1], barrel:[560,467,1.08], flowers:[234,329,-1.27],
+  awning:[356,385,164,.38,32,21,11]
+ },
+ tree:{
+  board:[522,247,1.67,1], barrel:[545,451,1.27], flowers:[615,424,1.26],
+  awning:[239,308,132,.397,44,35,9]
+ }
+}
+const outline='#362035',brass='#e9a95c'
+function trim(g,d,paint,edge=outline,width=1.7){
+ const path=new Path2D(d)
+ if(paint){g.fillStyle=paint;g.fill(path)}
+ if(edge){g.strokeStyle=edge;g.lineWidth=width;g.stroke(path)}
+}
+function shade(g,x,y,u,v,...stops){
+ const gradient=g.createLinearGradient(x,y,u,v)
+ stops.forEach((color,i)=>gradient.addColorStop(i/(stops.length-1),color))
+ return gradient
+}
+function emblem(g,image){
+ const gold='#ffe4a4',ochre='#c27b38'
+ if(image==='cabin'){
+  trim(g,'M44 47V30',null,brass,2.5)
+  trim(g,'M44 33Q38 28 44 23Q50 28 44 33M43 38Q35 38 34 30Q41 31 43 38M45 38Q52 38 54 30Q47 31 45 38M43 45Q34 45 33 37Q41 38 43 45M45 45Q53 45 55 37Q47 38 45 45',gold,null)
+ }else if(image==='hall'){
+  trim(g,'M50 32H56V39L51 41',null,brass,3)
+  trim(g,'M35 30H51V46H35Z',ochre,outline,1.3)
+  trim(g,'M38 33V43M43 33V43M48 33V43',null,gold,2)
+  trim(g,'M34 30Q31 25 38 26Q42 20 46 25Q53 23 53 29L50 31H42L40 36H38V31Z',gold,outline,1)
+  trim(g,'M35 45H51',null,brass,2.4)
+ }else{
+  trim(g,'M31 31L44 34L57 31V44L44 47L31 44Z',ochre,outline,1)
+  trim(g,'M33 27Q40 26 44 30Q49 26 55 27V41Q50 40 44 44Q39 40 33 41Z',gold,outline,1)
+  trim(g,'M44 30V44M36 31L41 32M36 35L41 36M47 32L52 31M47 36L52 35',null,ochre,1.4)
+ }
+}
+function hangingSign(g,image,[x,y,k,side]){
+ g.save()
+ g.translate(x,y)
+ g.transform(k*side,k*.37,0,k,0,0)
+ g.save()
+ g.globalCompositeOperation='source-atop'
+ trim(g,'M-9 -7H11L8 34H-9ZM13 23H65V57H13Z','#220f2459',null)
+ g.restore()
+ // Corner iron, mortised oak arm, exposed end grain and two chain loops.
+ trim(g,'M-6 -7H6V28L0 31L-6 28Z','#64393a')
+ trim(g,'M-2 23L23 0H29L3 27H-2Z','#965137')
+ trim(g,'M3 22L24 2',null,brass,1.4)
+ trim(g,'M-7 -4L69 -4L74 -1V5L69 7H-7Z','#6c3833')
+ trim(g,'M-5 -3H68V1H-5Z','#a8673a',null)
+ trim(g,'M-3 -3H68M70 -2V4M4 1H19M33 2H48',null,'#d89651',1.3)
+ trim(g,'M-3 -7H3V7H-3ZM64 -5H69V7H64Z','#51414b',outline,1.3)
+ for(const px of [25,61]){
+  g.save();g.translate(px,0)
+  trim(g,'M-2 2L-3 11L-1 13V21H2V13L3 11L2 2Z','#975634',outline,1.5)
+  trim(g,'M-1 3V10M0 13V18',null,'#fff0a7',1.3)
+  g.restore()
+ }
+ const plaque='M20 17H67L73 23V46L67 53H20L14 47V23Z'
+ g.save()
+ g.translate(-3,2)
+ trim(g,plaque,'#603838')
+ g.restore()
+ trim(g,plaque,shade(g,18,17,68,54,'#d78946','#8f4d34','#63332f'))
+ const paint=image==='tree'?'#316264':image==='hall'?'#963c33':'#456151'
+ trim(g,'M22 21H64L69 26V44L64 49H22L18 44V26Z',shade(g,40,18,40,51,'#2e1d2f',paint,'#41212b'),'#412132',1.8)
+ trim(g,'M17 23L21 18H65M19 45L23 48H62',null,'#f6b05c',1.3)
+ trim(g,'M64 21L68 26V44M24 25H31M53 28H59M22 41H28M57 40H63',null,'#ffe8a42b',1.1)
+ trim(g,'M21 32H32M21 39H65M56 32H67',null,'#2c141b49',1)
+ trim(g,'M0 0H.5M0 23H.5M66 0H67M20 25H21M65 45H66',null,brass,1.7)
+ trim(g,'M19 35L23 32L27 35L23 38ZM61 35L65 32L69 35L65 38Z',brass,null)
+ emblem(g,image)
+ g.restore()
+}
+
+// The flower boxes and casks use the painted cottage's own timber, brass
+// and blossom colours. Clip the small details independently of its walls.
+function furnishing(g,cabin,[x,y,k],box=false){
+ g.save()
+ g.translate(x,y);g.scale(k,Math.abs(k))
+ if(!box){
+  trim(g,'M-21 -23H21V-9Q21 2 0 2Q-20 1 -21 -9Z','#543033')
+ }else{
+  g.save();g.globalCompositeOperation='source-atop'
+  trim(g,'M-32 -15H29V-6L-11 9L-32 1Z','#29132c70',null)
+  g.restore()
+ }
+ g.translate(box?-436:-328,box?-462:-497)
+ const contour=box?
+  'M405 438L406 431 412 428 416 422 421 419 426 421 432 416 439 417 446 413 452 413 458 416 461 421 466 423 468 432 468 446 425 462 405 454Z':
+  'M310 441Q314 424 340 431L348 436 350 448 353 452 353 461 351 464 351 475 345 479 344 486 339 489 336 496 326 497 313 493 309 486 309 479 305 475 306 457 307 450 310 449Z'
+ g.clip(new Path2D(contour))
+ g.drawImage(cabin,0,0)
+ g.restore()
+}
+
+function lantern(g,x,y,k){
+ g.save();g.translate(x,y);g.scale(k,k)
+ const glow=g.createRadialGradient(0,19,2,0,19,27)
+ glow.addColorStop(0,'#ffb224ee');glow.addColorStop(.42,'#ff9c2677');glow.addColorStop(1,'#fe722000')
+ g.fillStyle=glow;g.fillRect(-27,-8,54,54)
+ trim(g,'M0 0V7',null,outline,2.6)
+ trim(g,'M-9 13L0 6L9 13V24L0 28L-9 24Z','#754032',outline,1.7)
+ trim(g,'M-7 14H7V23L0 26L-7 23Z',shade(g,-7,14,7,24,'#ffb031','#fffbb3','#ffb327'),'#c67522',1)
+ trim(g,'M0 14V26M-9 13H9M0 28V30',null,'#803d24',1.7)
+ trim(g,'M-5 15V21M2 16V22',null,'#fffcd2',2)
+ g.restore()
+}
+function awning(g,image,[x,y,w,slope,dx,dy,count],variant){
+ // Local coordinates lie in the wall plane. The front rail projects out
+ // at the pitch of the return wall, the valance hangs vertically from it.
+ const k=w/count/10,u=dx/k,v=(dy+dx*slope)/k,span=count*10
+ const red=['#77223a','#ac3b3b','#df5f4e','#f09361']
+ const blue=['#263958','#325e8b','#4797b1','#72c5c8']
+ const ivory=['#8a5040','#c09866','#efd092','#ffefbc']
+ const pattern=(image==='tree'||variant===1)?blue:red
+ g.save()
+ g.translate(x,y)
+ g.transform(k,-k*slope,0,k,0,0)
+ g.save()
+ g.globalCompositeOperation='source-atop'
+ trim(g,'M0 0H'+span+'l3 36L14 49L0 40Z',shade(g,0,0,0,49,'#271329ca','#34163040'),null)
+ g.restore()
+ // A pair of rafters and their diagonal braces seat the cloth in the wall.
+ for(const p of [0,span]){
+  g.save();g.translate(p,0)
+  trim(g,'M-2 0H2V32H-2Z','#884731')
+  trim(g,'M1 29L'+u+' '+(v+4),null,outline,5)
+  trim(g,'M1 28L'+u+' '+(v+3),null,'#a76139',2.6)
+  g.restore()
+ }
+ trim(g,'M-3 -3H'+(span+3)+'V4H-3Z','#955539')
+ trim(g,'M-1 -2H'+(span+1),null,'#dfa458',1.1)
+ g.save()
+ g.transform(1,0,u/v,1,0,0)
+ for(let i=0;i<count;i++){
+  const colors=i%2?ivory:pattern
+  const x=i*10,b=x+10
+  g.fillStyle=shade(g,0,0,0,v,colors[0],colors[1],colors[2],colors[2],colors[3])
+  g.fillRect(x,1,b-x+.65,v)
+  g.fillStyle='#65313844';g.fillRect(x,2,1,v-2)
+  g.fillStyle='#fff8c235';g.fillRect(b-1.5,8,1,v-9)
+ }
+ g.strokeStyle=outline;g.lineWidth=1.8;g.strokeRect(0,0,span,v)
+ g.restore()
+ g.translate(u,v)
+ trim(g,'M-2 2H'+(span+3),null,outline,4)
+ for(let i=0;i<count;i++){
+  const colors=i%2?ivory:pattern
+  g.save();g.translate(i*10,0)
+  trim(g,'M0 0H10.3V8L8 11H3L0 8Z',shade(g,0,0,0,11,colors[2],colors[1],colors[0]),outline,1.1)
+  trim(g,'M1 1H9M2 5L3 8',null,colors[3],1)
+  g.restore()
+ }
+ g.restore()
+ lantern(g,x+dx+3*k,y+dy+9*k,k)
+}
+function storefront(g,spec,art,form,variant){
+ const mount=frontage[spec.image]
+ if(!mount||!form)return
+ g.save()
+ g.lineCap='round';g.lineJoin='round'
+ if(form===1){
+  hangingSign(g,spec.image,mount.board)
+  furnishing(g,art.cabin,mount.barrel)
+  furnishing(g,art.cabin,mount.flowers,true)
+ }else if(form===2)awning(g,spec.image,mount.awning,variant)
+ g.restore()
+}
+
+function bake(spec,art,flip,variant,tint,form){
  const {image,cy,cx,scale,rect:[x,y,w,h]}=spec
  const canvas=(w,h)=>{
   const c=document.createElement('canvas')
@@ -197,6 +376,7 @@ function bake(spec,art,flip,variant,tint){
   foliage(g,art.plains,549,-87,-.89)
   foliage(g,art.plains,352,-146,1.23)
  }
+ storefront(g,spec,art,form,variant)
  if(variant||tint)recolor(g,variant,tint)
  // Picking uses the silhouette at world resolution, before shadows are
  // applied. Ground at the corners of the crop remains clickable.
@@ -209,6 +389,15 @@ function bake(spec,art,flip,variant,tint){
  for(let i=0;i<buf.length;i++)buf[i]=alpha[4*i+3]>80?1:0
 
  g.globalCompositeOperation='destination-over'
+ if(form===1&&frontage[image]){
+  const [px,py,k]=frontage[image].barrel
+  g.save()
+  g.translate(px,py);g.scale(k,.43*k)
+  const shadow=g.createRadialGradient(0,-4,3,0,-4,37)
+  shadow.addColorStop(0,'#1b1328cf');shadow.addColorStop(1,'#1b132800')
+  g.fillStyle=shadow;g.fillRect(-37,-41,74,74)
+  g.restore()
+ }
  g.fillStyle='#28162366'
  const softness=image==='farm'?.2:1
  g.filter='blur('+4*softness+'px)'
@@ -231,15 +420,16 @@ const spriteCache=new WeakMap()
 export function estateSprite(o,angle=0,art){
  if(!Object.hasOwn(estates,o.kind)||o.slice)return null
  const spec=estates[o.kind],image=art?.[spec.image]
- if(!image||(spec.image==='tree'&&!art.plains))return null
+ const form=frontage[spec.image]?o.form||0:0
+ if(!image||(spec.image==='tree'&&!art.plains)||(form===1&&!art.cabin))return null
  let cache=spriteCache.get(image)
  if(!cache){cache=new Map();spriteCache.set(image,cache)}
  const flip=((o.r||0)+angle)&1
- const key=o.kind+'/'+flip+'/'+(o.v||0)+'/'+(o.tint||'')
+ const key=form+'/'+o.kind+'/'+flip+'/'+(o.v||0)+'/'+(o.tint||'')
  if(!cache.has(key)){
   // Changing the colour picker continuously must not retain every canvas.
-  if(cache.size>=10)cache.delete(cache.keys().next().value)
-  cache.set(key,bake(spec,art,flip,o.v,o.tint))
+  if(cache.size>=18)cache.delete(cache.keys().next().value)
+  cache.set(key,bake(spec,art,flip,o.v,o.tint,form))
  }
  return cache.get(key)
 }

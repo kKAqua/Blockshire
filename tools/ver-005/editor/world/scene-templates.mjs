@@ -1,3 +1,4 @@
+import {surround} from './estate-layout.mjs'
 // Templates only produce ordinary editable world objects. The grid has no
 // authority to create a shop, transfer items or change the native plaza.
 import {makeMap,terrain,tiles,land,obj,cells,size,idx,rand,validate} from './world.mjs'
@@ -78,6 +79,9 @@ function farm(m,{put}){
     for(let i=0;i<6;i++)put('fence',at(17)+i,at(2))
     for(let i=0;i<4;i++)put('fence',at(23),at(2)+i,1)
     place('cart',11,29)
+    for(const [i,j] of [[7,10],[12,10],[13,10],[8,15],[9,15],[7,17],[12,21],[18,11],[19,11],[19,13],[20,15],[25,17],[26,17],[26,20],[17,25],[10,27]])
+      place((i+j)%3?'grass':'flowers',i,j)
+    for(const [i,j] of [[7,11],[8,11],[19,7],[26,18],[17,26]])place('bush',i,j)
   }
 }
 function river(m,{c,put}){
@@ -100,27 +104,66 @@ function river(m,{c,put}){
   woodland(m,put,(x,y)=>Math.hypot(x-c,y-c)>4&&Math.abs(y-c)>2)
 }
 
+// Orchard Lane is centred on a garden and well, with an arcade to the
+// north and workshops along the west road. Scale the layout, not the art.
 function village(m,{c,put}){
-  const n=m.n
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-    const d=Math.hypot(x-c,y-c)
-    tiles(m,x,y,d<4.5?'s':Math.abs(x-c)<=1||Math.abs(y-c)<=1?'p':meadow(x,y))
-  }
-  put('inn',c-7,c-6)
-  put('forge',c+3,c-6,1)
-  put('cottage',c-6,c+3,3,1)
-  put('market',c+3,c+3,2,2)
-  put('villager',c+2,c,0,1,'集市向导','欢迎来到村子。旅店和锻坊就在路边。')
-  put('well',c-1,c-4)
-  put('bench',c-3,c+2)
-  for(const x of [c-4,c+4])for(const y of [c-2,c+2])put('lamp',x,y)
-  if(n>=30){
-    put('shop',c-11,c-5,0,1)
-    put('tower',c+8,c-5,1)
-    put('cart',c+7,c+3)
-    for(let i=0;i<5;i++)put('fence',c+3+i,c+6)
-  }
-  woodland(m,put,(x,y)=>Math.hypot(x-c,y-c)>9)
+ const n=m.n
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=(x-y)*32/n,v=(x+y+1-n)*32/n
+  const j=rand(x,y,26)
+  const green=Math.hypot((u-6)*.86,v+1)<5+j
+  const lane=Math.abs(v-1.2*Math.sin(u*.31))<3.6+j||
+    Math.abs(u+Math.sin(v*.34)*2)<3.3+j||
+    Math.abs(v-10+u*.23)<2.9+j&&u<3&&u>-17||
+    Math.hypot(u*.75,v)<7+j
+  tiles(m,x,y,lane&&!green?'p':meadow(x,y))
+ }
+ const at=(k,x,y,r=0,form=0,v=0,name='',text='')=>{
+  const o=put(k,c+Math.round(x*n/32),c+Math.round(y*n/32),r,v,name,text)
+  if(o&&form)o.form=form
+  return o
+ }
+ if(n<24){
+   const inn=put('inn',c-7,c-4,0,0,'青瓦酒馆')
+   if(inn)inn.form=1
+   put('cottage',c+1,c-7,1)
+   put('market',c+3,c+1)
+   put('oak',c-3,c+4)
+   put('lamp',c-2,c+2)
+   put('villager',c+2,c,0,0,'集市向导','沿小路往北，屋檐下挂着木牌的就是酒馆。')
+   return
+ }
+ const inn=at('inn',-13,0,0,1,0,'青瓦酒馆','木牌轻轻晃着，屋里飘出烤苹果的香味。')
+ if(!inn)throw Error('酒馆选址超出了村界')
+ at('cottage',-5,-10,1,2,0,'裁缝铺')
+ at('shop',3,-13,1,1,0,'林间书屋')
+ at('forge',-5,9,0,0,0,'溪岸铁铺')
+ at('stall',-6,-2,0,0,1,'香草摊')
+ at('market',9,-5,1,0,0,'鲜果摊')
+ at('well',1,-4)
+ at('bench',3,-1,1)
+ at('oak',4,-4,0,1)
+ at('villager',-3,0,0,0,0,'集市向导','傍晚，酒馆窗台和林间的路灯会一起亮起来。')
+ for(const [x,y] of [[-7,2],[-2,-6],[6,-2],[7,3],[0,8],[-3,6],[0,-8]]){
+   const lamp=at('lamp',x,y)
+   if(lamp)lamp.glow=2
+ }
+ for(const [x,y] of [[-8,0],[-8,4],[-2,-7],[1,-6],[2,0],[6,-3],[4,-2],[7,-4],[2,10],[8,4],[9,-2],[8,8],[-4,7]])
+   at('flowers',x,y)
+ for(const [x,y] of [[-10,6],[-7,5],[0,-7],[1,-7],[2,-5],[4,-5],[5,-3],[4,0],[13,0],[-2,13],[6,8],[1,11]])
+   at('bush',x,y,0,0,rand(x,y)>.6?1:0)
+ for(const [k,x,y,form] of [
+   ['oak',-15,6,2],['pine',-15,9,0],['oak',-12,10,0],['willow',-10,13,2],
+   ['oak',-9,-5,0],['pine',-11,-7,0],['pine',-12,-8,1],['oak',-4,-15,2],['pine',-1,-14,0],
+   ['willow',7,-14,0],['oak',10,-13,2],['pine',12,-11,0],['oak',13,-7,1],
+   ['oak',14,-5,1],['pine',12,2,0],['maple',11,5,0],['oak',13,6,0],
+   ['willow',6,9,1],['oak',5,12,0],['pine',2,13,1],['oak',0,14,1],['pine',-5,13,1]
+ ])at(k,x,y,0,form)
+ if(n>40){
+  at('tower',-10,-10)
+  at('cottage',10,0,1,1,1)
+  at('cart',-8,7)
+ }
 }
 
 function room(m,{c,put,fill}){
@@ -262,7 +305,7 @@ export function createScene({id,title,n=32,template='blank',tile='g',plan}){
   if(!['blank','farm','river','village','room','plaza'].includes(template))throw Error('未知场景模板')
   if(template==='blank'&&(!Object.hasOwn(terrain,tile)||tile==='w'||tile==='v'))throw Error('请选择可行走的起始地面')
   const m=makeMap(id,title,n,template==='blank'?tile:template==='room'?'v':'g')
-  m.style=template==='room'?'model':'estate'
+  m.style=template==='room'?'model':template==='village'?'town':'meadow'
   const scene=layout(m)
   if(template==='farm')farm(m,scene)
   if(template==='river')river(m,scene)
@@ -270,6 +313,10 @@ export function createScene({id,title,n=32,template='blank',tile='g',plan}){
   if(template==='room')room(m,scene)
   if(template==='plaza')plaza(m,scene,plan)
   scene.put('hero',scene.c,scene.c)
+  if(['farm','village'].includes(template)){
+    surround(m,{brook:template==='farm'})
+    m.environmentBuilt=true
+  }
   validate({format:'blockshire.world.005',maps:[m],start:m.id},true)
   return m
 }

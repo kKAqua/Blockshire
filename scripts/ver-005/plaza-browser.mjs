@@ -33,6 +33,40 @@ async function portalPoint(page){
   }
   assert.fail('The practice portal did not appear')
 }
+async function checkUnpack(world){
+  const style=world.locator('select[data-style]')
+  const action=id=>world.locator('[data-act="'+id+'"]').click()
+  const count=async()=>Number((await world.locator('#count').textContent()).match(/(\d+) 个组件/)[1])
+  const before=await count()
+  await action('select')
+  const stage=world.locator('#stage'),box=await stage.boundingBox()
+  await stage.click({position:{x:box.width*.59,y:box.height*.49}})
+  const tile=world.locator('[data-ground]')
+  assert.equal(await tile.inputValue(),'a')
+  await tile.selectOption('s')
+  assert.equal(await tile.inputValue(),'s')
+  await action('undo')
+  // Unpacking plants trees only on grass or moss, preserving hand-painted
+  // paths and sand. Temporarily fill this sand test scene with grass.
+  await action('tab:地形')
+  await action('tile:g')
+  await action('shape:fill')
+  await world.locator('#stage').click()
+  await style.selectOption('estate')
+  await action('unpack')
+  assert.equal(await style.inputValue(),'meadow')
+  assert(await count()>before)
+  await action('tab:层级')
+  const trees=world.locator('[data-act^="focus:"] [data-art=oak], [data-act^="focus:"] [data-art=pine]')
+  assert(await trees.count()>0,'Unpacking should create editable trees')
+  await action('undo')
+  assert.equal(await style.inputValue(),'estate')
+  assert.equal(await count(),before)
+  assert.equal(await trees.count(),0)
+  await action('undo')
+  assert.equal(await style.inputValue(),'meadow')
+  await action('undo')
+}
 async function checkPortal(page,mobile,click){
   const world=page.frameLocator('#worldFrame'),title='萤火谷',versions='BlockShire:005:world:versions'
   await click('#addScene')
@@ -45,6 +79,7 @@ async function checkPortal(page,mobile,click){
   await world.locator('#stage').waitFor()
   const id=await page.locator('#sceneChoice').inputValue()
   assert.match(id,/^scene-/)
+  if(!mobile)await checkUnpack(world)
   await click('#backPlaza')
   await click('#editGates')
   assert.match(await page.locator('.gateRow').first().textContent(),/萤火谷.*X \d+.*Y \d+/)
@@ -52,7 +87,8 @@ async function checkPortal(page,mobile,click){
   await page.locator('#gateSheet').waitFor({state:'hidden'})
   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].project,versions)
   const map=saved.maps.find(m=>m.id===id)
-  assert(map.plazaGate&&map.n===24&&map.tiles.includes('a'))
+  assert(map.plazaGate&&map.n===24&&map.tiles.every(t=>t==='a'))
+  assert.equal(map.style,'meadow')
   assert(map.objs.some(o=>o.kind==='sign'&&o.target==='@plaza'))
   await page.reload()
   await page.locator('#sceneChoice option[value="'+id+'"]').waitFor({state:'attached'})
@@ -150,11 +186,11 @@ async function checkFarm(mobile){
   const id=await page.locator('#sceneChoice').inputValue()
   const stage=await roof(canvas)
   const style=world.locator('select[data-style]')
-  assert.equal(await style.inputValue(),'estate')
+  assert.equal(await style.inputValue(),'meadow')
   if(!mobile){
     await style.selectOption('model')
     await roof(canvas,p=>p.n<stage.n/8)
-    await style.selectOption('estate')
+    await style.selectOption('meadow')
     await roof(canvas,p=>p.n>=stage.n*.95)
     await tool('tab:地形')
     await tool('tile:s')
@@ -170,7 +206,7 @@ async function checkFarm(mobile){
   const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].project,versions)
   const map=saved.maps.find(m=>m.id===id)
   assert.equal(map.title,title)
-  assert.equal(map.style,'estate')
+  assert.equal(map.style,'meadow')
   assert(map.tiles.includes('p')&&map.tiles.includes('g'))
   for(const kind of ['cottage','oak','well','field','hero'])assert(map.objs.some(o=>o.kind===kind),kind)
   if(!mobile){
@@ -203,6 +239,103 @@ async function checkFarm(mobile){
   assert.deepEqual(issues,[])
   await context.close()
   console.log(mobile?'Mobile':'Desktop','· farm preview, editable objects, saved style, walking and read-only demo passed')
+}
+async function checkVillage(mobile){
+  const {page,context,issues}=await profile(mobile)
+  const world=page.frameLocator('#worldFrame'),stage=world.locator('#stage')
+  const button=id=>world.locator('[data-act="'+id+'"]')
+  const action=async id=>button(id).click()
+  const versions='BlockShire:005:world:versions',title='河湾市集',name='灯火酒馆'
+  const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].project,versions)
+  const rendered=async canvas=>{
+    await canvas.waitFor()
+    // Reject an empty canvas, a flat backdrop or the temporary loading label.
+    await page.waitForFunction(c=>{
+      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+      const palette=new Set()
+      for(let i=0;i<data.length;i+=28){
+        if(data[i+3]===255)palette.add(data[i]*65536+data[i+1]*256+data[i+2])
+        if(palette.size>800)return true
+      }
+      return false
+    },await canvas.elementHandle())
+  }
+  await page.goto(prefix+'?template=village')
+  await page.locator('#addSheet[open]').waitFor()
+  assert(await page.locator('#blueprints [value=village]').isChecked())
+  assert.equal(await page.locator('#newSize').inputValue(),'32')
+  await world.locator('#studio[data-art=ready]').waitFor({state:'attached'})
+  await rendered(page.locator('#scenePreview'))
+  await page.locator('#newName').fill(title)
+  if(mobile)await page.locator('#createScene').tap()
+  else await page.locator('#createScene').click()
+  await stage.waitFor()
+  const id=await page.locator('#sceneChoice').inputValue()
+  assert.equal(await world.locator('select[data-style]').inputValue(),'town')
+  if(!mobile){
+    await action('tab:层级')
+    await world.locator('[data-act^="focus:"]:has([data-art="inn"])').first().click()
+    const forms=new Set()
+    for(const i of [0,1,2]){
+      await action('form:'+i)
+      assert(await button('form:'+i).evaluate(b=>b.classList.contains('on')))
+      forms.add(await world.locator('#prop').evaluate(c=>c.toDataURL()))
+    }
+    assert.equal(forms.size,3,'Each facade should have a different rendered preview')
+    const glow=world.locator('[data-prop=glow]')
+    for(const value of ['0','3'])await glow.selectOption(value)
+    await action('keepLook')
+    await world.locator('#presetName').fill(name)
+    await action('saveLook')
+    await action('tab:组件')
+    assert.match(await button('preset:0').textContent(),/灯火酒馆/)
+    await action('save')
+    const project=await saved(),map=project.maps.find(m=>m.id===id)
+    assert.equal(map.style,'town')
+    assert.equal(map.n,32)
+    const inn=map.objs.find(o=>o.kind==='inn')
+    for(const look of [inn,project.presets[0]]){
+      assert.equal(look.kind,'inn')
+      assert.equal(look.form,2)
+      assert.equal(look.glow,3)
+    }
+    assert.equal(project.presets[0].name,name)
+    assert(!('target' in project.presets[0])&&!('x' in project.presets[0]))
+    await page.goto(prefix)
+    await page.locator('#sceneChoice').selectOption(id)
+    await world.locator('#studio[data-art=ready]').waitFor({state:'attached'})
+    await action('tab:组件')
+    await action('preset:0')
+    assert.equal(await glow.inputValue(),'3')
+    assert(await button('form:2').evaluate(b=>b.classList.contains('on')))
+    // Project the open 5 × 4 lot south of the town square at the live zoom.
+    const {width,height}=await stage.boundingBox()
+    const zoom=parseInt(await world.locator('#scale').textContent(),10)/100
+    await stage.click({position:{x:width/2-48*zoom,y:height/2+80*zoom}})
+    await stage.press('Escape')
+    await action('save')
+    const updated=(await saved()).maps.find(m=>m.id===id)
+    const placed=updated.objs.find(o=>o.name===name)
+    assert(placed&&placed.id!==inn.id&&placed.form===2&&placed.glow===3&&!placed.target&&!placed.text)
+    await action('play')
+    await world.locator('#studio.play #level').waitFor()
+    assert.equal(await world.locator('#level').textContent(),title)
+  }
+  const storage=()=>page.evaluate(()=>({...localStorage}))
+  const before=await storage()
+  await page.goto(prefix+'ver-005/scenes/?demo=village&light=night')
+  await rendered(page.locator('#studio.play[data-player="1"][data-art=ready] #stage'))
+  assert.equal(await page.locator('#level').textContent(),'青瓦街市')
+  const light=page.getByRole('button',{name:'切换试玩时段'})
+  assert.equal(await light.textContent(),'夜晚')
+  if(mobile)await light.tap()
+  else await light.click()
+  assert.equal(await light.textContent(),'白天')
+  assert(await page.locator('[data-act=save]').isHidden())
+  assert.deepEqual(await storage(),before)
+  assert.deepEqual(issues,[])
+  await context.close()
+  console.log(mobile?'Mobile':'Desktop','· village preview and demo passed'+(mobile?'':' including facades, lighting, saved presets and placement'))
 }
 async function check(mobile){
   const {page,context,issues,seen}=await profile(mobile)
@@ -272,5 +405,5 @@ async function check(mobile){
   console.log(mobile?'Mobile':'Desktop','· migration, edit, undo, versions, practice, scene creation and two plaza round trips passed')
 }
 try{
-  for(const mobile of [false,true]){await check(mobile);await checkFarm(mobile)}
+  for(const mobile of [false,true]){await check(mobile);await checkFarm(mobile);await checkVillage(mobile)}
 }finally{await browser.close()}

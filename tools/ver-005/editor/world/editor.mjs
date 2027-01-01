@@ -1,6 +1,7 @@
+import {surround} from './estate-layout.mjs'
 import {loadEstate,packEstate} from './estate-art.mjs'
-import {estate,panels,initial,validate,makeMap,items,terrain,groups,hero,grid,reach,nearby,R,spot,inside,idx,tiles,size,obj,land,cells} from './world.mjs'
-import {paintTerrain} from './terrain-tools.mjs'
+import {forms,trees,lightSources,appearance,copyLook,estate,panels,initial,validate,makeMap,items,terrain,groups,hero,grid,reach,nearby,R,spot,inside,idx,tiles,size,obj,land,cells} from './world.mjs'
+import {paintTerrain,grove} from './terrain-tools.mjs'
 import {createScene} from './scene-templates.mjs'
 import {ground,compose,thumb,model,tile,unproject,rotate} from './renderer.mjs'
 const $=id=>document.getElementById(id),root=$('studio'),cloud=root.dataset.cloud==='1'
@@ -16,6 +17,7 @@ const icon=(k,s=17)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill
 const button=(id,k,label,cl='flat icon',text='')=>'<button data-act="'+id+'" class="'+cl+'" title="'+label+'" aria-label="'+label+'">'+(k?icon(k):'')+text+'</button>'
 const sep='<i class="sep"></i>'
 const b=button
+const updateLabel=cloud?'更新私人试玩':'更新本机试玩'
 const modes=[['select','select','选择与移动 V'],['hand','hand','平移 H'],['brush','brush','绘制地形 B'],['erase','erase','橡皮擦 E']]
 const lamps=[['day','sun','白天'],['dusk','dusk','黄昏'],['night','moon','夜晚']]
 const readOnly=root.dataset.player==='1',embedded=document.getElementById('scene-data')
@@ -25,7 +27,7 @@ if(practice)root.classList.add('practice')
 let project=initial(),current=project.start,sel=1,mode='select',leftTab='组件',category='全部',placing=null,brush='p',radius=1,lines=false,collision=false,hidden=new Set(),playing=false,player,hover,drag,pick=()=>{},last=0,dirty=true,undo=[],redo=[],path=[],interact,space=false,revision=0,changed=false,saving=false,remote=true,seq=0,pointer,rotation=0,viewAngle=0
 const hosted=!cloud&&!live&&window.frameElement?.id==='worldFrame'&&parent!==window
 const shapes={brush:'画笔',line:'直线',rect:'矩形',fill:'填充'}
-let shape='brush'
+let shape='brush',planting=false,selectedTile=null
 function reportHost(kind='sync'){
  if(hosted)window.frameElement.dispatchEvent(new CustomEvent('scene-'+kind))
 }
@@ -41,7 +43,7 @@ root.innerHTML=`<header>
  ${root.dataset.plaza&&!hosted?'<a class="plazaBack" href="../../" title="回到河畔广场">广场</a>':''}<i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile',hosted?'地形 / 组件':'')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出','flat icon',hosted?short('场景管理'):'')}
  <div class="grow"></div><span id="status" class="muted"></span>
  ${b('undo','undo','撤销 Ctrl Z','icon flat extra')}${b('redo','redo','重做 Ctrl Shift Z','icon flat extra')}${b('history','clock','版本记录','icon flat extra')}${b('properties','tune','属性','mobile right flat icon')}
- ${b('save','save','保存草稿 Ctrl S','flat',short('保存'))}${b('play','play','试玩 P','',short('试玩'))}${b('publish','publish','保存并发布','accent',short('保存并发布'))}
+ ${b('save','save','保存草稿 Ctrl S','flat',short('保存草稿'))}${b('play','play','试玩 P','',short('试玩'))}${b('publish','publish',updateLabel,'accent',short(updateLabel))}
  </header>
  <aside id="left"><div id="tabs" class="tabs"></div><div class="search">${icon('search',16)}<input id="query" placeholder="搜索组件…" autocomplete="off"></div><div id="filters" class="chips"></div><div id="assets"></div><div class="foot">${b('new','add','新建场景','fill','新建场景')}</div></aside>
  <main id="view">
@@ -106,7 +108,8 @@ function home(){
  if(estate(m)&&m.id!=='quay'){
   const aspect=cv.width/Math.max(1,cv.height)
   cam.zoom=Math.min(3,Math.max(.25,cv.width/((aspect<.85?24:35)*m.n),Math.min(cv.width/(25*m.n),cv.height/(26*m.n))))
-  if(aspect<.85&&m.objs.some(o=>o.kind==='cottage')){
+  if(m.style==='town')cam.zoom=Math.min(2.5,Math.max(.25,cv.width/((aspect<.85?21:31)*m.n)))
+  else if(aspect<.85&&m.objs.some(o=>o.kind==='cottage')){
    cam.cx-=m.n*.065;cam.cy+=m.n*.065
   }
  }
@@ -114,7 +117,7 @@ function home(){
  cam.r=0;invalidate()
 }
 function invalidate(){cam.bg=null;dirty=true}
-function resetMode(){mode='select';placing=null;hover=null;drag=null;rotation=0;dirty=true}
+function resetMode(){selectedTile=null;planting=false;mode='select';placing=null;hover=null;drag=null;rotation=0;dirty=true}
 function chooseMap(id){
  if(!project.maps.some(m=>m.id===id))return
  current=id;sel=map().objs[0]?.id;hidden.clear();resetMode();home();refresh()
@@ -134,13 +137,14 @@ function sync(){
   if(['rotate','trash','copy'].includes(id))el.disabled=(!focus&&!placing)||(id!=='copy'&&!placing&&focus?.locked)
   if(id==='save'||id==='publish')el.disabled=saving
  }
- const msg=placing?'点击空格放置 '+placing.name+' · R 旋转 · Esc 结束':mode==='brush'?shapes[shape]+' · '+terrain[brush][0]+(['line','brush'].includes(shape)?' · '+radius+' × '+radius:''):mode==='erase'?'点击移除组件或拖动恢复草地':collision?'红色区域无法通行':''
+ const msg=planting?'沿草地拖动画树 · 一次撤销整笔 · Esc 结束':placing?'点击空格放置 '+placing.name+' · R 旋转 · Esc 结束':mode==='brush'?shapes[shape]+' · '+terrain[brush][0]+(['line','brush'].includes(shape)?' · '+radius+' × '+radius:''):mode==='erase'?'点击移除组件或拖动恢复草地':collision?'红色区域无法通行':''
  $('help').textContent=msg;$('help').hidden=!msg
  cv.style.cursor=playing?'pointer':mode==='hand'?'grab':mode==='select'&&!placing?'default':'crosshair'
 }
 function refresh(){sync();library();inspector();invalidate()}
-function chooseAsset(kind){
- placing=obj(kind,0,0,0,0,nextId());sel=null;mode='select';rotation=0;hover=null
+function chooseAsset(kind,preset){
+ selectedTile=null;planting=false;placing=obj(kind,0,0,0,0,nextId());sel=null;mode='select';rotation=0;hover=null
+ if(preset){copyLook(preset,placing);placing.name=preset.name}
  if(kind==='hero')placing.id=hero(map())?.id??nextId()
  $('left').classList.remove('open');refresh()
 }
@@ -150,6 +154,11 @@ function library(){
  $('query').placeholder=leftTab==='层级'?'搜索场景对象…':'搜索'+leftTab+'…'
  set('filters',leftTab==='组件'?['全部',...Object.keys(groups)].map(n=>b('cat:'+n,null,n,n===category?'on':'',n)).join(''):leftTab==='地形'?'<div class="paintTools">'+Object.entries(shapes).map(([k,title])=>b('shape:'+k,null,title,shape===k?'on':'',title)).join('')+'</div>'+(['line','brush'].includes(shape)?[1,3,5].map(n=>b('radius:'+n,null,'笔刷 '+n,radius===n?'on':'',n+' × '+n)).join(''):''):'')
  let html=''
+ if(leftTab==='组件'&&project.presets?.length){
+  const rows=project.presets.map((p,i)=>[p,i]).filter(([p])=>(category==='全部'||group(p.kind)===category)&&(p.name+p.kind).toLowerCase().includes(q))
+  if(rows.length)html+='<h3>我的预设 <small>'+rows.length+'</small></h3><div class="cards">'+rows.map(([p,i])=>
+   '<div class="savedItem"><button class="item" data-act="preset:'+i+'"><canvas width="170" height="134" data-art="'+p.kind+'" data-preset="'+i+'"></canvas><span>'+esc(p.name)+'</span></button>'+b('forget:'+i,'close','移除预设','flat icon forget')+'</div>').join('')+'</div>'
+ }
  if(leftTab==='地形'){
   html='<div class="cards">'+Object.keys(terrain).filter(k=>terrain[k][0].includes(q)).map(k=>'<button class="item '+(mode==='brush'&&brush===k?'on':'')+'" data-act="tile:'+k+'"><canvas data-tile="'+k+'" width="96" height="64"></canvas>'+terrain[k][0]+'</button>').join('')+'</div>'
  }else for(const [name,kinds] of Object.entries(groups)){
@@ -166,28 +175,45 @@ function library(){
   }
  }
  set('assets',html||'<p class="muted">没有找到匹配的组件</p>')
- $('assets').querySelectorAll('[data-art]').forEach(c=>thumb(c,obj(c.dataset.art,0,0),0,estate(m)))
+ const layers=new Map(m.objs.map(o=>[o.id,o]))
+ $('assets').querySelectorAll('[data-art]').forEach(c=>{
+   const id=Number(c.parentElement.dataset.act.split(':')[1])
+   const o=c.dataset.preset===undefined?layers.get(id)||obj(c.dataset.art,0,0):{...obj(c.dataset.art,0,0),...project.presets[id]}
+   thumb(c,o,0,estate(m),m.style==='town')
+ })
  $('assets').querySelectorAll('[data-tile]').forEach(c=>{const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(tile(c.dataset.tile,1),0,8,96,48)})
 }
 function nextId(){return Math.max(0,...map().objs.map(o=>o.id))+1}
 function inspector(){
  const o=placing||selected(),m=map(),title='<div class="sp lefttitle"><h3>属性检查器</h3>'+b('menu','more','场景配置')+'</div>'
  if(!o){
-  set('right',title+'<section><h3>'+icon('layers')+'场景设置</h3><input data-map="title" value="'+esc(m.title)+'" maxlength="36"><p>'+m.n+' × '+m.n+' 格 · '+m.objs.length+' 个组件</p>'+'<label>场景画风<select data-style aria-label="场景画风">'+opt('estate','平原农场',estate(m)?'estate':'model')+opt('model','立体模型',estate(m)?'estate':'model')+'</select></label>'+b('start','flag','出生场景','fill',project.start===m.id?'默认进入此场景':'设为起始场景')+'</section><section class="stack">'+b('validate','publish','场景检查','fill','检查全部场景')+b('history','clock','历史版本','fill','版本记录')+b('export','save','导出','fill','导出工程 JSON')+'</section>');return
+  const t=selectedTile
+  const cell=t&&inside(m,t.x,t.y)?'<section><h3>'+icon('grid')+'地块 · X '+t.x+'　Y '+t.y+'</h3><label>地形<select data-ground aria-label="选中地块的地形">'+Object.entries(terrain).map(([k,[name]])=>opt(k,name,m.tiles[idx(m,t.x,t.y)])).join('')+'</select></label></section>':''
+  set('right',title+cell+'<section><h3>'+icon('layers')+'场景设置</h3><input data-map="title" value="'+esc(m.title)+'" maxlength="36"><p>'+m.n+' × '+m.n+' 格 · '+m.objs.length+' 个组件</p>'+'<label>场景画风<select data-style aria-label="场景画风">'+[['meadow','自由地形'],['town','青瓦街市'],['estate','原画背景'],['model','立体模型']].map(([id,label])=>opt(id,label,m.style||(estate(m)?'estate':'model'))).join('')+'</select></label>'+(estate(m)&&!['town','meadow'].includes(m.style)?'<p>原画外围不可选中。拆分只在空闲草地和苔藓上重建林带与溪流，可撤销。</p>'+b('unpack','layers','拆分为可编辑环境','accent fill','拆分为可编辑环境'):'')+b('start','flag','出生场景','fill',project.start===m.id?'默认进入此场景':'设为起始场景')+'</section><section class="stack">'+b('validate','publish','场景检查','fill','检查全部场景')+b('history','clock','历史版本','fill','版本记录')+b('export','save','导出','fill','导出工程 JSON')+'</section>');return
  }
  const [w,d]=size(o),lock=o.locked?'disabled':''
+ const variants=estate(m)&&!o.slice&&forms(o)
+ const same=m.objs.filter(a=>a.kind===o.kind&&a!==o&&!a.locked&&!a.slice).length
+ const formView=variants?`<section class="look"><h3>${trees.includes(o.kind)?'树形':'建筑门面'}</h3>
+ <div class="formButtons">${variants.map((name,i)=>`<button class="${(o.form||0)===i?'on':''}" data-act="form:${i}" ${lock}><canvas width="128" height="110" data-form="${i}"></canvas>${name}</button>`).join('')}</div>
+ ${trees.includes(o.kind)?b('grove','brush','连续种树',planting?'fill on':'fill',planting?'结束连续种树':'连续种树'):''}
+ </section>`:''
+ const glow=lightSources.includes(o.kind)?`<div class="row"><span>灯光</span><select aria-label="灯光" data-prop="glow" ${lock}>${['关闭','柔和','明亮','强光'].map((n,i)=>opt(i,n,o.glow??1)).join('')}</select></div>`:''
+ const manage=o.kind==='hero'||o.slice?'':`<div class="row looks">${b('keepLook','save','保存外观预设','grow','存为预设')}${same?b('matchLook','layers','同类套用','grow','同类套用'):''}</div>`
  const field=(k,l,min,max)=>'<label>'+l+'<input '+lock+' type="number" data-prop="'+k+'" value="'+o[k]+'" min="'+min+'" max="'+max+'"></label>'
  const check=(k,l)=>'<label class="switch">'+l+'<input type="checkbox" '+(o[k]?'checked':'')+' data-prop="'+k+'" '+(k==='locked'?'':lock)+'></label>'
  set('right',title+`<section><div class="sp"><div class="scene-title">${esc(o.name)}</div><small class="mini">${placing?'待放置':'#'+o.id}</small></div><div style="height:10px"></div><canvas id="prop" class="propview" width="392" height="274"></canvas><div class="preview-meta"><small>${w} × ${d} 格 · ${group(o.kind)}</small>${b('model','cube','模型拆解','flat','模型拆解')}</div></section>
+ ${formView}
  <section><h3>${icon('move')}变换</h3><div class="row">${placing?'':field('x','X 坐标',0,m.n-w)+field('y','Y 坐标',0,m.n-d)}${field('h','高度',0,40)}</div>
  <div class="row"><span>朝向</span><select data-prop="r" ${lock}>${[0,1,2,3].map(n=>opt(n,n*90+'°',o.r)).join('')}</select>${b('rotate','rotate','旋转','icon')}</div>
  <div class="row"><span>配色</span><select data-prop="v" ${lock}>${['原色','配色 II','配色 III'].map((n,i)=>opt(i,n,o.v)).join('')}</select><input type="color" value="${o.tint||'#d19366'}" data-prop="tint" title="叠加色" ${lock}></div>${o.tint?b('clearTint',null,'还原默认颜色','flat','清除叠加色'):''}
- </section><section><h3>${icon('block')}对象设置</h3><input data-prop="name" value="${esc(o.name)}" maxlength="32" ${lock}>${o.kind==='hero'?'':check('solid','阻挡通行')}${placing?'':check('locked','锁定位置')}</section>
+ ${glow}${manage}</section><section><h3>${icon('block')}对象设置</h3><input data-prop="name" value="${esc(o.name)}" maxlength="32" ${lock}>${o.kind==='hero'?'':check('solid','阻挡通行')}${placing?'':check('locked','锁定位置')}</section>
  ${o.kind==='hero'?'':`<section><h3>${icon('flag')}交互</h3>
  <div class="stack"><select aria-label="目标场景" data-prop="target" ${lock}>${opt('','留在本场景',o.target)+(hosted||o.target==='@plaza'?opt('@plaza','返回 · 河畔广场',o.target):'')+project.maps.filter(x=>x.id!==current).map(x=>opt(x.id,'前往 · '+x.title,o.target)).join('')}</select>
  ${!o.target?'<select aria-label="练习交互" data-prop="panel" '+lock+'>'+opt('','原地对话',o.panel||'')+Object.entries(panels).map(([key,name])=>opt(key,'005 练习 · '+name,o.panel)).join('')+'</select>'+(o.panel?'<small>在 005 练习模式打开面板。独立试玩使用下方对话。</small>':'')+'<textarea placeholder="输入靠近后可触发的对话" data-prop="text" maxlength="240" '+lock+'>'+esc(o.text)+'</textarea>':''}</div></section>`}
  <section class="board">${b('copy','copy','复制','grow','复制')}${b('trash','trash','删除','grow','删除')}</section>`)
- thumb($('prop'),o,0,estate(m))
+ thumb($('prop'),o,0,estate(m),m.style==='town')
+ $('right').querySelectorAll('[data-form]').forEach(c=>thumb(c,{...o,form:Number(c.dataset.form)},0,true,m.style==='town'))
 }
 function apply(k,value){
  const o=placing||selected()
@@ -278,10 +304,16 @@ cv.onpointerdown=e=>{
  if(pan||playing){
   drag={type:'pan',...p,cx:cam.cx,cy:cam.cy,walk:playing&&!pan};return
  }
+ if(planting&&placing){
+  const brush=grove(map(),placing)
+  drag={type:'grove',before:snapshot(),last:p,brush}
+  brush.paint(p,p);invalidate();return
+ }
  if(placing){place(ghost(p,placing));return}
  const before=snapshot()
  if(mode==='brush'||mode==='erase'){drag={type:'brush',before,start:p,base:map().tiles.slice(),skipped:0};paint(p);return}
  const o=pick(p.px,p.py)
+ selectedTile=!o&&inside(map(),p.x,p.y)?{x:p.x,y:p.y}:null
  if(!o){sel=null;drag={type:'pan',...p,cx:cam.cx,cy:cam.cy};refresh();return}
  sel=o.id
  if(!o.locked)drag={type:'obj',o,before,...p,dx:p.x-o.x,dy:p.y-o.y}
@@ -301,7 +333,9 @@ cv.onpointermove=e=>{
   cam.cx=Math.min(map().n,Math.max(0,drag.cx-a));cam.cy=Math.min(map().n,Math.max(0,drag.cy-d));dirty=true;return
  }
  if(playing)return
- if(drag?.type==='brush')paint(p)
+ if(drag?.type==='grove'){
+  drag.brush.paint(drag.last,p);drag.last=p;invalidate()
+ }else if(drag?.type==='brush')paint(p)
  if(drag?.type==='obj'){
   if(Math.hypot(p.px-drag.px,p.py-drag.py)>3)hover=ghost(p,drag.o,drag.dx,drag.dy)
  }else if(placing)hover=ghost(p,placing)
@@ -320,11 +354,18 @@ cv.onpointerup=e=>{
   if(hover.ok){Object.assign(d.o,hover.o);edit(d.before)}
   else toast('此处无法摆放，已保留原位')
  }
+ if(d?.type==='grove'){
+  d.brush.paint(d.last,point(e))
+  const count=d.brush.finish()
+  if(count>0){placing.id=nextId();hidden.delete('自然');edit(d.before)}
+  else toast(count<0?'会挡住已有交互，已撤销本笔':'请在未占用的草地或苔藓上种树')
+  invalidate()
+ }
  if(d?.type==='brush')edit(d.before)
  hover=null;dirty=true
 }
 function cancelDrag(){
- if(drag?.type==='brush'){({project,current,sel}=JSON.parse(drag.before));invalidate()}
+ if(drag?.type==='brush'||drag?.type==='grove'){({project,current,sel}=JSON.parse(drag.before));invalidate()}
  drag=null;hover=null;dirty=true
 }
 cv.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
@@ -346,7 +387,7 @@ function play(id=current){
  resetMode();current=id;playing=true;root.classList.add('play');player={...hero(m)};sel=null;path=[];interact=null
  $('level').textContent=m.title
  $('walkinfo').textContent='点击地面移动 · 点击建筑或人物互动 · WASD 行走'
- cam.cx=player.x+.5;cam.cy=player.y+.5;cam.zoom=estate(m)?Math.max(.79,Math.min(2.6,innerWidth/790,innerHeight/440)):Math.min(4,Math.max(2,Math.round(innerWidth/425)))
+ cam.cx=player.x+.5;cam.cy=player.y+.5;cam.zoom=m.style==='town'?Math.max(.95,Math.min(3.1,innerWidth/690,innerHeight/390)):estate(m)?Math.max(.79,Math.min(2.6,innerWidth/790,innerHeight/440)):Math.min(4,Math.max(2,Math.round(innerWidth/425)))
  cam.look=innerWidth<600&&m.objs.some(o=>o.kind==='field')&&m.objs.some(o=>o.kind==='cottage')?-Math.min(3.9,m.n*.12):0
  cam.cx+=cam.look;cam.cy-=cam.look
  invalidate();sync()
@@ -414,7 +455,8 @@ function frame(time){
   }
   cam.bg??=ground(map(),cam.r,!playing&&lines,!playing&&collision)
   const list=map().objs.filter(o=>playing||(!hidden.has(group(o.kind))&&!(drag?.type==='obj'&&hover&&drag.o===o)))
-  pick=compose(g,map(),cam,list,player,sel,hover,time,playing);last=time;dirty=false
+  const marked=selectedTile&&!sel&&!placing&&mode==='select'?{ok:true,o:obj('grass',selectedTile.x,selectedTile.y)}:null
+  pick=compose(g,map(),cam,list,player,sel,hover||marked,time,playing);last=time;dirty=false
  }
  requestAnimationFrame(frame)
 }
@@ -460,8 +502,8 @@ async function save(publish=false){
   status(changed?'仍有新修改':(cloud?'云端已保存':'本机已保存')+' · v'+revision)
   if(publish){
    const url=cloud?location.pathname+'?play=1':'../../ver-005/scenes/'
-   dialog('已发布 v'+revision,'<p>'+esc(copy.maps.find(m=>m.id===copy.start).title)+' · '+copy.maps.length+' 个场景</p><p>'+(cloud?'仅本人可访问。打开试玩页即可载入此版。':'当前浏览器的试玩页已更新，其他设备请导入工程。')+'</p><a target="_blank" rel="noopener" href="'+esc(url)+'">打开已发布的试玩页</a>'+(cloud?'':'<p><a target="_blank" rel="noopener" href="../../ver-005/play/editor.html?world=1">进入 005 练习模式</a></p>')+'<div class="row">'+b('close',null,'继续编辑','fill','继续编辑')+'</div>')
-  }else toast('已保存 v'+revision)
+   dialog('试玩已更新 v'+revision,'<p>'+esc(copy.maps.find(m=>m.id===copy.start).title)+' · '+copy.maps.length+' 个场景</p><p>'+(cloud?'仅本人可访问。打开试玩页即可载入此版。':'当前浏览器的试玩页已更新，其他设备请导入工程。')+'</p><a target="_blank" rel="noopener" href="'+esc(url)+'">打开试玩页</a>'+(cloud?'':'<p><a target="_blank" rel="noopener" href="../../ver-005/play/editor.html?world=1">进入 005 练习模式</a></p>')+'<div class="row">'+b('close',null,'继续编辑','fill','继续编辑')+'</div>')
+  }else toast('草稿已保存到'+(cloud?'私人空间':'本机')+' · v'+revision+' · 试玩未更新')
   return !changed
  }catch(e){toast(e.message);status('未保存',true)}
  finally{saving=false;sync()}
@@ -469,7 +511,7 @@ async function save(publish=false){
 async function history(){
  try{
   const result=await get()
-  dialog('版本记录','<p>恢复后作为可继续修改的草稿。再次发布后试玩页才会更新。</p>'+(result.history.map(v=>'<div class="row"><span>v'+v.revision+'</span><small>'+new Date(v.created).toLocaleString('zh-CN')+(v.published?' · 已发布':'')+'</small>'+b('restore:'+v.revision,null,'恢复','tight','恢复')+'</div>').join('')||'<p>尚未保存版本</p>'))
+  dialog('版本记录','<p>恢复后作为可继续修改的草稿。点击「'+updateLabel+'」后试玩页才会更新。</p>'+(result.history.map(v=>'<div class="row"><span>v'+v.revision+'</span><small>'+new Date(v.created).toLocaleString('zh-CN')+(v.published?' · 试玩快照':'')+'</small>'+b('restore:'+v.revision,null,'恢复','tight','恢复')+'</div>').join('')||'<p>尚未保存版本</p>'))
  }catch(e){toast(e.message)}
 }
 function download(content,type,file){
@@ -483,7 +525,7 @@ function renderMenu(){
  <div class="row">${b('undo','undo','撤销','','撤销')}${b('redo','redo','重做','','重做')}${b('history','clock','历史','','历史')}</div>
  ${b('validate','publish','检查地图','','检查碰撞及交互可达性')}
  ${b('export','save','导出','','导出工程 JSON')}${b('import',null,'导入','','导入工程 JSON')}${b('shot',null,'截图','','导出干净的场景 PNG')}${b('offline','play','导出离线试玩','','导出离线试玩 HTML')}
- <p>${cloud?'云端工作区 · 发布到私人试玩页':'本地工作区 · 发布到本机试玩页'}<br>发布入口只更新场景，游戏合约与玩家存档保持不变。</p></div>`)
+ <p>${cloud?'云端工作区 · 更新私人试玩页':'本地工作区 · 仅在当前浏览器保存'}<br>更新试玩只影响此工作区。正式游戏、合约和玩家存档保持不变。</p></div>`)
 }
 function newMap(clone=false){
  if(project.maps.length>=24)return toast('单个工程最多 24 个场景')
@@ -493,6 +535,12 @@ function newMap(clone=false){
 
 async function act(action){
  const [id,key]=action.split(':'),m=map(),o=placing||selected()
+ if(id==='demoLight'&&playing&&root.classList.contains('demo')){
+  const [name,k,label]=lamps[(lamps.findIndex(a=>a[0]===m.light)+1)%lamps.length]
+  m.light=name;dirty=true
+  $('demoLight').innerHTML=icon(k)+label
+  return
+ }
  if(playing&& !['edit','close','home','camera','in','out'].includes(id))return
  if(modes.some(([name])=>id===name)){
   resetMode();mode=id
@@ -514,9 +562,55 @@ async function act(action){
    else category=key
    $('assets').scrollTop=0;library();sync();return
  }
+ if(id==='unpack'){
+  const next=structuredClone(m)
+  next.style='meadow'
+  const count=next.environmentBuilt?0:surround(next,{brook:!m.tiles.includes('w')})
+  next.environmentBuilt=true
+  validate({...project,maps:project.maps.map(a=>a===m?next:a)})
+  modify(()=>Object.assign(m,next))
+  toast(count?'已重建环境，新增 '+count+' 个独立组件 · 可撤销':'已切换到自由地形，保留现有组件 · 可撤销')
+  return
+ }
+ if(id==='form'&&o&&forms(o))return apply('form',Number(key))
+ if(id==='grove'&&o&&trees.includes(o.kind)){
+  if(planting)resetMode()
+  else{
+   const preset={...appearance(o),name:o.name}
+   chooseAsset(o.kind,preset);planting=true;hidden.delete('自然')
+   $('right').classList.remove('open')
+  }
+  refresh();return
+ }
+ if(id==='keepLook'&&o){
+  if(project.presets?.length>=64)return toast('预设已满 64 个，请先移除不用的预设')
+  dialog('存为预设','<label>预设名称<input id="presetName" maxlength="32" value="'+esc(o.name)+'"></label><p>保留造型、配色和灯光。每次放置可单独修改，位置与交互不会复制。</p>'+b('saveLook','save','保存预设','accent fill','保存预设'))
+  $('presetName').select();return
+ }
+ if(id==='saveLook'&&o){
+  const name=$('presetName').value.trim()
+  if(!name||project.presets?.some(p=>p.name===name))return $('presetName').setCustomValidity('请输入未使用的名称')||$('presetName').reportValidity()
+  modify(()=>{(project.presets??=[]).push({...appearance(o),name})})
+  close();leftTab='组件';category='全部';$('query').value='';refresh();$('assets').scrollTop=0;return
+ }
+ if(id==='preset'){
+  const p=project.presets[Number(key)]
+  return chooseAsset(p.kind,p)
+ }
+ if(id==='forget'){
+  modify(()=>project.presets.splice(Number(key),1));toast('预设已移除，已放置的组件不变 · 可撤销');return
+ }
+ if(id==='matchLook'&&o){
+  const count=m.objs.filter(a=>a.kind===o.kind&&a!==o&&!a.locked&&!a.slice).length
+  return dialog('同类套用','<p>将当前外观套用到本场景另外 '+count+' 个「'+esc(items[o.kind].name)+'」。保留位置、朝向和交互，跳过已锁定和剖切的对象。</p>'+b('confirmLook','layers','套用外观','accent fill','套用外观'))
+ }
+ if(id==='confirmLook'&&o){
+  modify(()=>{for(const a of m.objs)if(!a.slice)copyLook(o,a)})
+  close();return
+ }
  if(id==='item')return chooseAsset(key)
  if(id==='tile'){resetMode();brush=key;mode='brush';sel=null;$('left').classList.remove('open');refresh();return}
- if(id==='focus'){resetMode();sel=Number(key);const a=selected();cam.cx=a.x+size(a)[0]/2;cam.cy=a.y+size(a)[1]/2;refresh();return}
+ if(id==='focus'){resetMode();sel=Number(key);const a=selected();hidden.delete(group(a.kind));cam.cx=a.x+size(a)[0]/2;cam.cy=a.y+size(a)[1]/2;refresh();return}
  if(id==='layer'){hidden.has(key)?hidden.delete(key):hidden.add(key);refresh();return}
  if(id==='shape'){resetMode();shape=key;mode='brush';sel=null;refresh();return}
  if(id==='radius'){radius=Number(key);mode='brush';refresh();return}
@@ -535,7 +629,7 @@ async function act(action){
  if(id==='rename'){const t=$('title').value.trim();if(t)modify(()=>m.title=t);close();return}
  if(id==='delMap'){
   if(project.maps.length===1||project.maps.some(a=>a.objs.some(x=>x.target===current)))return dialog('暂时无法删除','<p>至少保留一张地图。请先移除指向当前场景的入口。</p>')
-  return dialog('删除 '+m.title+'？','<p>删除后可撤销。已发布版本保持不变。</p>'+b('removeMap',null,'删除','accent fill','确认删除'))
+  return dialog('删除 '+m.title+'？','<p>删除后可撤销。当前试玩版本保持不变。</p>'+b('removeMap',null,'删除','accent fill','确认删除'))
  }
  if(id==='removeMap'){
   modify(()=>{project.maps=project.maps.filter(x=>x!==m);if(project.start===m.id)project.start=project.maps[0].id;chooseMap(project.start)})
@@ -547,7 +641,7 @@ async function act(action){
   if(!data.project)throw Error('版本不存在')
   revision=data.history[0]?.revision||0;loadData(data.project,true);close();toast('已将 v'+key+' 载入草稿，可撤销');return
  }
- if(id==='publish')return dialog('保存并发布','<p>将 '+project.maps.length+' 张地图更新到'+(cloud?'私人':'本机')+'试玩页。已保存的历史版本可以恢复。正式游戏保持不变。</p>'+b('confirmPublish','publish','确认发布','accent fill','检查并发布'))
+ if(id==='publish')return dialog(updateLabel,'<p>将 '+project.maps.length+' 张地图更新到'+(cloud?'私人':'本机')+'试玩页。已保存的历史版本可以恢复。其他玩家的画面和正式游戏保持不变。</p>'+b('confirmPublish','publish','确认更新','accent fill','检查并更新试玩'))
  if(id==='confirmPublish'){close();return save(true)}
  if(id==='validate'){close();validate(project,true);toast('全部 '+project.maps.length+' 张地图通过检查');return}
  if(id==='play')return play()
@@ -597,9 +691,16 @@ root.onchange=e=>{
  const el=e.target,k=el.dataset.prop
  if(k){
   let value=el.type==='checkbox'?el.checked:el.value
-  if(['r','x','y','h','v'].includes(k))value=Math.trunc(Math.max(Number(el.min||0),Math.min(Number(el.max||100),Number(value)||0)))
+  if(['r','x','y','h','v','glow'].includes(k))value=Math.trunc(Math.max(Number(el.min||0),Math.min(Number(el.max||100),Number(value)||0)))
   if(k==='name')value=value.trim()||items[(placing||selected()).kind].name
   apply(k,value)
+ }
+ if(el.hasAttribute('data-ground')&&selectedTile){
+  const before=snapshot()
+  const {changed,skipped}=paintTerrain(map(),{from:selectedTile,tile:el.value})
+  if(skipped)toast('请先移走这格上的组件或出生点')
+  if(changed)edit(before)
+  else inspector()
  }
  if(el.hasAttribute('data-style')){modify(()=>map().style=el.value);home();refresh()}
  if(el.dataset.map)modify(()=>map().title=el.value.trim()||map().title)
@@ -652,8 +753,13 @@ resize();home();refresh();requestAnimationFrame(frame)
 async function boot(){
  const stamp=seq
  try{
-  if(readOnly&&!embedded&&!practice&&new URL(location.href).searchParams.get('demo')==='farm'){
-    const m=createScene({id:'farm',title:'平原农场',template:'farm'})
+  const demo=new URL(location.href).searchParams.get('demo')
+  if(readOnly&&!embedded&&!practice&&['farm','village'].includes(demo)){
+    const m=createScene({id:demo,title:demo==='farm'?'平原农场':'青瓦街市',template:demo})
+    const light=new URL(location.href).searchParams.get('light')
+    const [name,k,label]=lamps.find(a=>a[0]===light)||lamps[0]
+    m.light=name;root.classList.add('demo')
+    $('level').insertAdjacentHTML('afterend','<button id="demoLight" data-act="demoLight" class="flat" aria-label="切换试玩时段" title="切换试玩时段">'+icon(k)+label+'</button>')
     await warmArt()
     loadData({format:project.format,start:m.id,maps:[m]});play(m.id);return
   }
@@ -674,8 +780,8 @@ async function boot(){
       $('rescue').onclick=()=>{download(JSON.stringify(local.project),'application/json','BlockShire-recovered.json');close()}
     }
   }
-  if(live){play(project.start);if(!revision)toast('尚无发布版本，当前为示例场景')}
- }catch(e){status('离线 · 可导出工程',true);if(live){play(project.start);toast('读取发布版本失败，当前为示例场景')}}
+  if(live){play(project.start);if(!revision)toast('尚无试玩版本，当前为示例场景')}
+ }catch(e){status('离线 · 可导出工程',true);if(live){play(project.start);toast('读取试玩版本失败，当前为示例场景')}}
 }
 // This adapter is installed only in the same-origin 005 authoring frame.
 function ensureReturn(m){
@@ -730,7 +836,7 @@ if(hosted){
     if(first)project.start=id
     chooseMap(id);sel=null;lines=false
     leftTab='地形';mode='brush';brush=options.tile==='p'?'s':'p';shape='brush';radius=1
-    if(options.template==='farm'){leftTab='组件';mode='select';category='全部'}
+    if(['farm','village'].includes(options.template)){leftTab='组件';mode='select';category='全部'}
     $('query').value='';$('left').classList.remove('open');$('right').classList.remove('open')
    })
    resize();home();refresh()
@@ -759,7 +865,7 @@ boot().then(()=>reportHost('ready'))
 // HTML needs neither a local server nor access to the editor's revision store.
 async function exportPlayer(){
  const scene=JSON.stringify(validate(project,true)).replaceAll('<','\\u003c')
- const paths=['models-buildings.mjs','models-nature.mjs','models-props.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','estate-art.mjs','estate-sprites.mjs','estate-frame.mjs','estate-nature.mjs','estate-ground.mjs','renderer.mjs','editor.mjs','editor.css']
+ const paths=['models-buildings.mjs','models-nature.mjs','models-props.mjs','world.mjs','terrain-tools.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-sprites.mjs','estate-frame.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','renderer.mjs','editor.mjs','editor.css']
  const source=await Promise.all(paths.map(async name=>{
    const resource=new URL(name,import.meta.url)
    resource.search=new URL(import.meta.url).search
