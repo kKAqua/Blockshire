@@ -6,7 +6,7 @@ import tavern from './tavern.mjs'
 for(const setup of [harbor,market,tavern])install(setup)
 const $=id=>document.getElementById(id),set=(id,msg)=>$(id).textContent=msg,on=(id,fn)=>$(id).onclick=fn
 const presets=assemblies(...plans.keys()),map=$('map'),main=document.querySelector('main')
-const selected=()=>selectSet(doc,ix,multi),item=()=>doc.objects[ix],plan=()=>plans.get(doc.id)
+const selected=()=>selectSet(doc,ix,multi),item=()=>doc.objects[ix],plan=()=>v.frame||plans.get(doc.id)
 const home=()=>({dx:0,dy:0,yaw:0,zoom:1,rise:.5}),key=id=>'blockshire-assembly-v1-'+id
 let doc,v=home(),ix=-1,tab=0,mode=0,multi=false,grid=false,snap=false,solo=false,light=0,angle=0
 let scene,history=[],future=[],timer,queued=false,anim=0,drag,pinch
@@ -29,7 +29,25 @@ function saveUndo(old){
  history.push(old);if(history.length>50)history.shift()
  future.length=0;set('result','');store()
 }
+// Reframe the same layout. Each preset stores only an anchor in the native
+// viewport and a destination in the new camera, never a second asset set.
+const shots=new Map([
+ ['inn',['酒馆门前','plaza',320,180,1.06,365,171,94,133]],
+ ['smith',['锻造摊','plaza',320,180,1.06,365,171,245,137]],
+ ['ceremony',['夜祭远景','festival',320,180,.54,270,146,158,24]],
+ ['quay',['渔港近景','harbor',566,424,1.067,185,308,184,230]]
+])
 function loadScene(id){
+ const preset=shots.get(id)
+ if(preset){
+  const [,base,width,height,zoom,x,y,a,b]=preset,p=plans.get(base)
+  loadScene(base)
+  $('maps').value=id
+  v={...home(),frame:{...p,width,height},zoom,dx:a-width/2-(x-p.width/2)*zoom,dy:b-height/2-(y-p.height/2)*zoom}
+  note('共享「'+p.name+'」布局 · 原机位返回全景')
+  request()
+  return
+ }
  if(!plans.has(id))id='cabin'
  doc=compose(id)
  try{let data=localStorage.getItem(key(id));if(data&&restore(data).id===id)doc=restore(data)}catch{note('无法读取草稿，已显示默认模板')}
@@ -254,13 +272,17 @@ on('selectGroup',()=>{multi=!multi;refresh()})
 on('grid',()=>{$('grid').classList.toggle('active',grid=!grid);request()})
 on('snap',()=>{$('snap').classList.toggle('active',snap=!snap)})
 on('lighting',()=>{light=(light+1)%5;refresh()})
-on('fit',()=>{v=home();solo=false;refresh()})
+on('fit',()=>{$('maps').value=doc.id;v=home();solo=false;refresh()})
 on('yawL',()=>yawTo(v.yaw-Math.PI/2));on('yawR',()=>yawTo(v.yaw+Math.PI/2))
 on('zo',()=>zoomBy(.8));on('zi',()=>zoomBy(1.25))
 $('yaw').oninput=()=>yawTo(+$('yaw').value*Math.PI/180)
 $('search').oninput=$('filter').onchange=fill
 for(let id of ['modes','tabs'])[...$(id).children].forEach((b,i)=>b.onclick=()=>id==='tabs'?showTab(i):setMode(i))
 for(const p of plans.values())$('maps').add(new Option(p.name,p.id))
+const angles=document.createElement('optgroup')
+angles.label='同场景 · 其他机位'
+for(const [id,[name]] of shots)angles.append(new Option(name,id))
+$('maps').append(angles)
 $('maps').onchange=()=>loadScene($('maps').value)
 function download(ext,data,mime){
  const link=document.createElement('a');link.download='BlockShire-'+doc.id+(ext==='glb'&&item()&&data.single?'-part':'')+'.'+ext
@@ -300,8 +322,8 @@ on('save',()=>note(store()?'本机草稿已保存':'浏览器限制保存，请�
 on('json',()=>download('json',JSON.stringify(doc,null,2),'application/json'))
 on('png',()=>{const c=document.createElement('canvas');blit(c,render(doc,options()));c.toBlob(b=>download('png',b))})
 on('oneglb',()=>exportModel(true));on('model',()=>exportModel(false))
-on('template',()=>change(()=>{doc=compose(doc.id);ix=-1;solo=false;v=home()},true))
-on('blank',()=>change(()=>{doc.objects=[];ix=-1;solo=false;v=home()},true))
+on('template',()=>change(()=>{doc=compose(doc.id);ix=-1;solo=false;v=home();$('maps').value=doc.id},true))
+on('blank',()=>change(()=>{doc.objects=[];ix=-1;solo=false;v=home();$('maps').value=doc.id},true))
 on('example',()=>{showTab(1);panel('left')})
 on('open',()=>$('upload').click())
 $('upload').onchange=async e=>{
@@ -310,7 +332,7 @@ $('upload').onchange=async e=>{
   if(f.size>2000000)throw Error('文件过大')
   const loaded=restore(await f.text())
   if(loaded.id!==doc.id)loadScene(loaded.id)
-  change(()=>{doc=loaded;ix=-1;solo=false;v=home()},true)
+  change(()=>{doc=loaded;ix=-1;solo=false;v=home();$('maps').value=doc.id},true)
   panel();note('已从布局生成场景')
  }catch(err){note('导入失败，请检查 JSON 文件')}
  finally{e.target.value=''}
@@ -359,7 +381,7 @@ document.addEventListener('keydown',e=>{
  const d={ArrowUp:[-1,-1],ArrowDown:[1,1],ArrowLeft:[-1,1],ArrowRight:[1,-1]}[e.key]
  if(d){e.preventDefault();const k=e.shiftKey?4:1;change(()=>nudge(doc,selected(),d[0]*k,d[1]*k,0))}
 })
-loadScene(params.get('scene'));showTab(0);setMode(0)
+loadScene(params.get('shot')||params.get('scene'));showTab(0);setMode(0)
 if(params.has('video'))watch()
 else if(params.has('build'))setTimeout(assemble,450)
 else if(matchMedia('(max-width: 940px) and (min-height: 680px)').matches)panel('left')
