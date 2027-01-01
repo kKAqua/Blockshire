@@ -6141,6 +6141,361 @@ function patch(c,pts,color){
  for(const point of pts)c.lineTo(...point)
  c.closePath();c.fillStyle=color;c.fill()
 }
+// Native surfaces are in 2:1 world units. The editor and the preview share
+// the same colour ramps, shadow anchors and texel size, including on rotation.
+function marketPigment(source,leaves=false){
+ const w=source.width,h=source.height
+ const sample=makeCanvas(Math.ceil(w/2),Math.ceil(h/2))
+ const g=sample.getContext('2d')
+ g.drawImage(source,0,0,sample.width,sample.height)
+ let frame
+ try{frame=g.getImageData(0,0,sample.width,sample.height)}catch{return source}
+ const p=frame.data,step=leaves?9:6
+ const round=n=>Math.round(n/step)*step
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue
+  const r=p[i],v=p[i+1],b=p[i+2],y=(r+v*2+b)/4
+  if(v>r*.91&&v>b*.92){
+   // Cool, deep leaf shadows and lighter yellow-green edges.
+   p[i]=round(.83*r+.08*y+8)
+   p[i+1]=round(.85*v+.07*y+8)
+   p[i+2]=round(.83*b+.09*y+14)
+  }else if(r>v&&v>b){
+   p[i]=round(.86*r+.08*y+5)
+   p[i+1]=round(.83*v+.1*y+6)
+   p[i+2]=round(.82*b+.1*y+11)
+  }else{
+   p[i]=round(.82*r+.12*y+9)
+   p[i+1]=round(.86*v+.1*y+5)
+   p[i+2]=round(.85*b+.09*y+12)
+  }
+ }
+ g.putImageData(frame,0,0)
+ const target=makeCanvas(w,h),c=target.getContext('2d')
+ c.imageSmoothingEnabled=false
+ c.drawImage(sample,0,0,w,h)
+ return target
+}
+function marketShade(c,o){
+ if(!['tree','oak','shrub','berry','lamp','board','bench','sign','fence'].includes(o.kind))return
+ const {canvas,ox,oy}=featureArt(o)
+ const shadows=marketShade.images??=new WeakMap()
+ if(!shadows.has(canvas)){
+  const im=makeCanvas(canvas.width,canvas.height),g=im.getContext('2d')
+  g.drawImage(canvas,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#281c3c';g.fillRect(0,0,im.width,im.height)
+  shadows.set(canvas,im)
+ }
+ c.save()
+ c.globalAlpha=.23;c.translate(o.x,o.y);c.transform(1,0,-.36,-.22,0,0)
+ c.drawImage(shadows.get(canvas),-ox,-oy)
+ c.restore()
+}
+function lanternPool(c,x,y,scale=1){
+ c.save()
+ c.translate(x,y);c.scale(scale,scale*.49)
+ const light=c.createRadialGradient(0,0,0,0,0,126)
+ light.addColorStop(0,'#ffba5268');light.addColorStop(.56,'#f4874529');light.addColorStop(1,'#ff804600')
+ c.fillStyle=light;c.fillRect(-126,-126,252,252)
+ c.restore()
+}
+
+// These irregular grass borders are anchored to their objects. They are
+// cached in local coordinates so moving or removing the object leaves no
+// baked greenery behind. The terrain and occluder masks stay independent.
+function marketVerge(c,s){
+ const kind=s.kind
+ const scale={pool:1.27,oak:.42,tree:.36,bench:.37,board:.31,shrub:.22,berry:.18}[kind]
+ if(!scale)return
+ const cache=marketVerge.cache??=new Map()
+ if(!cache.has(kind)){
+  const rx=Math.round(158*scale),ry=Math.round(83*scale),w=rx*2+24,h=ry*2+18
+  const patch=makeCanvas(w,h),g=patch.getContext('2d')
+  let seed=93+kind.length*154
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const field=new Float32Array(w*h),phase=kind.length+.38
+  const shade=['#919d49','#9da94e','#a1ae51','#a6af54','#9fa954']
+  const body=g.createImageData(w,h),px=new Uint32Array(body.data.buffer)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const x=(i-w/2)/rx,y=(j-h/2)/ry,k=j*w+i
+   const d=Math.hypot(x,y),a=Math.atan2(y,x)
+   const shore=.928+.039*Math.sin(7*a+phase)+.023*Math.cos(14*a)+.016*Math.sin(i*.44+j*.22)+.013*Math.sin(j*.76)+random()*.029
+   field[k]=shore-d
+   if(d>shore+.014)continue
+   const tone=Math.round(Math.cos(i*.079+j*.12)*2+Math.sin(j*.08)*3+random()*4)
+   px[k]=d>shore?0xb5447292:d>shore-.018?0xff47888f+tone*0x010101:0xff51a99d+tone*0x010101
+  }
+  g.putImageData(body,0,0)
+  for(let j=2;j<h-2;j++)for(let i=2;i<w-2;i++){
+   const t=field[j*w+i]
+   if(t<-.022||random()>.043)continue
+   g.fillStyle=shade[Math.floor(random()*5)]
+   g.fillRect(i,j,1+Math.floor(random()*4),1)
+   if(t<.16&&random()>.64){
+    g.fillStyle='#738445';g.fillRect(i,j,3,1);g.fillRect(i+1,j-2,1,2)
+    g.fillStyle='#ced06a';g.fillRect(i+2,j-1,1,1)
+   }
+  }
+  cache.set(kind,patch)
+ }
+ const patch=cache.get(kind)
+ c.drawImage(patch,s.x-patch.width,s.y-patch.height,patch.width*2,patch.height*2)
+}
+
+// Shared by the native plaza editor and its wallet-free preview. Keep paving
+// IDs as the sole input. One texture pixel is two world pixels.
+function paintMarketLanes(c,stones){
+  let layer=paintMarketLanes.cache
+  if(!layer){
+    const canvas=document.createElement('canvas')
+    canvas.width=1620;canvas.height=760
+    const kernel=[]
+    for(let y=-9;y<=9;y++)for(let x=-16;x<=16;x++){
+      const f=1-x*x/256-y*y/81
+      if(f>0)kernel.push([x,y,Math.round(255*f*f)])
+    }
+    layer=paintMarketLanes.cache={canvas,ctx:canvas.getContext('2d'),kernel,previous:new Set()}
+  }
+  const {canvas,ctx,kernel,previous}=layer
+  const center=id=>{
+    const row=Math.floor(id/100)
+    return [Math.round((id%100*37+row%2*18)/2),Math.round(row*9.5)-100]
+  }
+  let left=canvas.width,right=0,top=canvas.height,bottom=0
+  function dirty(id){
+    const [x,y]=center(id)
+    // One extra ring accounts for the change from a lone slab to a path.
+    left=Math.min(left,x-32);right=Math.max(right,x+33)
+    top=Math.min(top,y-18);bottom=Math.max(bottom,y+19)
+  }
+  for(const id of previous)if(!stones.has(id))dirty(id)
+  for(const id of stones)if(!previous.has(id))dirty(id)
+  if(right>left){
+    layer.previous=new Set(stones)
+    redraw(Math.max(0,left),Math.max(0,top),Math.min(canvas.width,right),Math.min(canvas.height,bottom))
+  }
+  if(!stones.size)return
+  c.save()
+  c.imageSmoothingEnabled=false
+  c.drawImage(canvas,0,200,3240,1520)
+  c.restore()
+
+  function hash(x,y){
+    let a=Math.imul(x+617,1597334677)^Math.imul(y+41,3812015801)
+    a=Math.imul(a^a>>>15,2246822519)
+    return (a^a>>>13)>>>0
+  }
+  function redraw(x0,y0,x1,y1){
+    const w=x1-x0,h=y1-y0
+    const pixels=ctx.createImageData(w,h),data=new Uint32Array(pixels.data.buffer)
+    const coverage=new Uint16Array(data.length)
+    const cells=[]
+    // Integer addition is order independent, including after a saved plan is
+    // reconstructed from a delta or from a sorted list of individual IDs.
+    for(const id of stones){
+      const [x,y]=center(id)
+      if(x<x0-16||x>=x1+16||y<y0-9||y>=y1+9)continue
+      cells.push(id)
+      for(const [dx,dy,value] of kernel){
+        const u=x+dx-x0,v=y+dy-y0
+        if(u>=0&&u<w&&v>=0&&v<h)coverage[u+v*w]+=value
+      }
+    }
+    for(let i=0;i<data.length;i++){
+      if(coverage[i]<36)continue
+      const x=x0+i%w,y=y0+Math.floor(i/w),grain=hash(x,y)
+      const patch=hash(x>>2,y>>1),clump=hash(x>>1,y>>1)
+      const density=coverage[i]+(patch&63)+(clump&31)+(grain&31)-64
+      if(density<56)continue
+      // Packed ABGR. The broken, translucent edge lets the original earth
+      // and grass show through, including beside the fountain and bridge.
+      if(density<96){
+        data[i]=patch%7===0?0x9065959c:0x69426b97
+      }else{
+        const shade=((patch>>>8)&7)+(grain&3)+((hash(x>>4,y>>3)>>>5)&7)-10
+        const base=density<140?0x695886bd:density<195?0x985d8dc0:0xc16495c7
+        data[i]=base+shade*0x010101
+      }
+    }
+    ctx.putImageData(pixels,x0,y0)
+    ctx.save()
+    ctx.beginPath();ctx.rect(x0,y0,w,h);ctx.clip()
+    const dot=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,a,b)}
+    function chip(x,y,width,height,seed){
+      const face=['#d3ae84','#c7a482','#cdab88','#d8b88c'][seed&3]
+      for(let j=0;j<height;j++){
+        const d=Math.abs((j+.5)/height-.5)*2
+        const a=Math.floor(width*.26*d*d)+(seed>>j&1)
+        const b=Math.floor(width*.35*d*d)+(seed>>(j+5)&1)
+        const len=width-a-b
+        if(len<1)continue
+        dot(x+a+1,y+j+2,len,1,'#6d413844')
+        dot(x+a,y+j+1,len,1,'#956344')
+        dot(x+a,y+j,len,1,j?face:'#edc692')
+        if(j>0&&j<height-1)dot(x+a,y+j,1,1,'#efce98')
+      }
+      dot(x+(width>>1),y+(height>>1),2,1,'#a5715157')
+    }
+    for(const id of cells.sort((a,b)=>a-b)){
+      const [x,y]=center(id),side=Math.floor(id/100)%2?1:-1
+      const neighbours=[-1,1,-100,100,-100+side,100+side].filter(d=>stones.has(id+d)).length
+      const seed=hash(id,11),roll=seed%100
+      if(!neighbours){
+        chip(x-7,y-4,15,7,seed)
+      }else if(roll<23||neighbours<3&&roll<49){
+        const width=5+(seed>>>10)%7,height=3+(seed>>>16)%3
+        chip(x-7+(seed>>>7)%5,y-3+(seed>>>13)%3,width,height,seed)
+        if(roll<11)chip(x+4,y+1,4,2,seed>>>1)
+      }else if(roll<60){
+        const dx=x-6+seed%10
+        dot(dx,y,3,2,'#a56b4596');dot(dx,y,2,1,'#eaca8f')
+        dot(dx+4,y+2,2,1,'#e5b282')
+      }
+      if(neighbours<5&&neighbours>0&&seed%3===1){
+        const dx=stones.has(id-1)?1:-1
+        const u=x+dx*10,v=y+seed%5-2
+        dot(u-2,v,5,1,'#805f3b88')
+        dot(u-1,v-1,3,1,'#83843d')
+        dot(u-2,v-2,1,2,'#a4aa43')
+        dot(u+1,v-3,1,2,'#b8bd52')
+      }
+    }
+    ctx.restore()
+  }
+}
+
+// 005 exterior finish. Run once on a freshly projected lot, before caching
+// it in the market. Never paint outside its original alpha or edit depth.
+function finishMarketLot(lot,site){
+ const {canvas,w,h,depth}=lot
+ const ctx=canvas.getContext('2d'),frame=ctx.getImageData(0,0,w,h),rgba=frame.data
+ const id=site.id,pitch=2,scale=site.scale||2.4
+ const plaque=(id==='tailor'||id==='furnisher')&&lot.V?.([-64,40,85])
+ const cols=Math.ceil(w/pitch),rows=Math.ceil(h/pitch)
+ const samples=cols*rows,colors=new Float32Array(samples*3)
+ const layers=new Float32Array(samples).fill(-1000),fire=new Float32Array(samples)
+ const ink=[48,34,53],clamp=n=>Math.max(0,Math.min(1,n))
+ // One sample per painted pixel. Integrate all visible fragments, retaining
+ // gilding and warm glass even where the source mesh has subpixel mullions.
+ for(let y=0,j=0;y<h;y+=pitch)for(let x=0;x<w;x+=pitch,j++){
+  let n=0,r=0,g=0,b=0,z=-1000,light=0
+  for(let v=y;v<y+pitch&&v<h;v++)for(let u=x;u<x+pitch&&u<w;u++){
+   const k=u+v*w,p=4*k
+   if(!rgba[p+3])continue
+   n++
+   r+=rgba[p];g+=rgba[p+1];b+=rgba[p+2]
+   if(rgba[p]>214&&rgba[p+1]>139&&rgba[p]-rgba[p+1]>24&&rgba[p+1]-rgba[p+2]>42)light++
+   if(depth[k]>z)z=depth[k]
+  }
+  if(!n)continue
+  layers[j]=z
+  const spark=light/n
+  fire[j]=spark
+  colors[3*j]=r/n+spark*(1-spark)*72
+  colors[3*j+1]=g/n+spark*(1-spark)*46
+  colors[3*j+2]=b/n+spark*(1-spark)*8
+ }
+ // Keep the red and green shop roofs distinct. The main slate ramps have
+ // cool shadows and shallow highlight steps so the small shingles cohere.
+ const slate=id==='tavern'||id==='shed',forge=id==='forge',fish=id==='fishery'
+ for(let y=0,j=0;y<h;y+=pitch)for(let x=0;x<w;x+=pitch,j++){
+  const z=layers[j]
+  if(z<-900)continue
+  const c=j*3
+  const R=colors[c],G=colors[c+1],B=colors[c+2]
+  const up=layers[j-cols],down=layers[j+cols],left=layers[j-1],right=layers[j+1]
+  const edge=Math.min(up,down,left,right)<-900
+  const alt=((lot.oy??h*.72)-y)/scale*.866+z*.5
+  const cool=slate&&B-R>17&&B-G>7
+  const tile=cool||fish&&B-G>18&&R-G<10||forge&&R-G<20&&B-G>4&&Math.abs(B-R)<10&&G<96
+  const roof=tile&&alt>(id==='shed'?29:46)
+  const wine=id==='tailor'&&alt>94&&R>G*1.6&&B-G>6
+  const sea=id==='furnisher'&&alt>94&&G-R>13&&B-R>8
+  const lit=fire[j]
+  // Screen-space cast shadow from the fascia. The depth difference must
+  // clear the slope of the wall, avoiding dark stripes on flush planks.
+  let shade=0,glow=0
+  for(let d=1;d<=6;d++){
+   const above=layers[j-d*cols-Math.floor(d*.34)]
+   if(above>z+1.1&&above<z+29)shade+=.056*(7-d)/6
+  }
+  for(const offset of [-1,1,-cols,cols]){
+   const q=layers[j+offset]
+   if(q>z+2.4&&q<z+25)shade+=.044
+   glow+=(fire[j+offset]||0)*.16+(fire[j+offset*3]||0)*.075+(fire[j+offset*6]||0)*.035
+  }
+  let r,g,b
+  if(roof){
+   const value=(R+G*2+B)/4
+   const t=Math.round(clamp((value-48)/(cool?110:82))*8)
+   r=47+t*9;g=45+t*12;b=67+t*14
+   if(forge){r+=5;g-=4;b-=8}
+   if(fish){g+=4;b+=2}
+  }else if(wine||sea){
+   const t=Math.round((R+G+B)/36)*12
+   r=wine?t+36:t-19;g=wine?t-25:t+14;b=wine?t-7:t+23
+  }else if(R>G+14&&R>B+6&&R<207&&!lit){
+   // A shared warm timber ramp. Retain richer reds on cloth and produce.
+   const timber=Math.abs(B-G)<32&&R-G>20
+   if(timber){
+    const l=Math.round((R*.34+G*.5+B*.16)/9)*9
+    r=l+(R-G)*.49;g=l-(R-G)*.24+2;b=l-(R-G)*.24+7+(B-G)*.48
+   }else{r=R*.93+5;g=G*.94+5;b=B*.95+7}
+  }else{
+   r=R*.95+4;g=G*.94+5;b=B*.93+8
+  }
+  const recess=Math.min(.38,shade)*(1-.95*lit)
+  const k=(roof?.74:1)*recess
+  r+=(ink[0]-r)*k;g+=(ink[1]-g)*k;b+=(ink[2]-b)*k
+  // A low horizon of reflected light, and a cool contact band below.
+  const foot=alt<7?.1*clamp(1-alt/7):0
+  r+=glow*32+lit*6-foot*32
+  g+=glow*15+lit*4-foot*38
+  b+=glow*4+lit*2-foot*12
+  // Place a single cool ink line on the forward lip of a depth break.
+  // Do not ink the far side as well, or every shingle gets a double rim.
+  const rim=z-Math.min(down,right)
+  const cut=edge?.78:rim>5?.54:rim>2.4?.24:0
+  if(cut){r+=(ink[0]-r)*cut;g+=(ink[1]-g)*cut;b+=(ink[2]-b)*cut}
+  const badge=plaque&&Math.abs(plaque[0]-x)<35&&Math.abs(plaque[1]-y)<39&&Math.abs(plaque[2]-z)<21
+  for(let v=y;v<y+pitch&&v<h;v++)for(let u=x;u<x+pitch&&u<w;u++){
+   const i=v*w+u,p=i*4
+   if(!rgba[p+3]||badge)continue
+   const boundary=depth[i]<-900
+   rgba[p]=boundary?ink[0]:r;rgba[p+1]=boundary?ink[1]:g;rgba[p+2]=boundary?ink[2]:b
+  }
+ }
+ // Inlaid emblems in local wall coordinates. The mesh depth test keeps
+ // them behind ropes, projecting beams and the far side of a turned lot.
+ function stitch(x,y,z,side,rows,step=1.2){
+  if(!lot.V)return
+  const px=Math.max(1,Math.round(step*scale*.48))
+  for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){
+   const mark=rows[j][i]
+   if(mark==='.')continue
+   const du=(i-(rows[j].length-1)/2)*step,dv=(j-(rows.length-1)/2)*step
+   const [u,v,d]=lot.V([x+(side?0:du),y-dv,z+(side?du:0)])
+   const col=mark==='*'?[255,232,155]:mark==='+'?[206,139,62]:[74,44,50]
+   for(let a=Math.round(u)-px;a<=u+px;a++)for(let b=Math.round(v)-px;b<=v+px;b++){
+    if(a<0||b<0||a>=w||b>=h)continue
+    const index=a+w*b,p=4*index
+    if(!rgba[p+3]||Math.abs(depth[index]-d)>2.25)continue
+    rgba[p]=col[0];rgba[p+1]=col[1];rgba[p+2]=col[2]
+   }
+  }
+ }
+ const barley=['...*...','..***..','*..+..*','**.*.**','.**+**.','*..*..*','**.+.**','.*****.','...+...','...+...']
+ const gem=['...*...','..*.*..','.*.+.*.','*.+*+.*','.*.+.*.','..*.*..','...*...']
+ if(id==='tavern'){
+  for(const z of [-18,17,51])stitch(87.5,96,z,true,z===17?barley:gem,1.52)
+  stitch(-70,89,65.5,false,barley,1.3)
+  stitch(109,29,-50,true,['.****..','+****+.','+*.*+.*','+*.*+.*','+*.*++.','+*.*+..','.+++...'],1.45)
+ }
+ if(id==='camp')stitch(-61,67,-12,false,gem,1.26)
+ if(id==='produce')stitch(25,63,-27,false,barley,1.24)
+ ctx.putImageData(frame,0,0)
+ return lot
+}
+
 function shadeLot(c,site){
  const {a,b}=site
  for(let i=6;i>=0;i--){
@@ -6167,8 +6522,10 @@ function pave(){
  const c=surface.getContext('2d')
  c.drawImage(textures.ground,0,0)
  c.translate(-bounds[0],-bounds[1])
+ for(const s of scenery)marketVerge(c,s)
  paintPaving(c)
  for(const s of facades)shadeLot(c,s)
+ for(const s of scenery)marketShade(c,s)
 }
 function mapGrid(c){
  if(!walkLayer){
@@ -6191,13 +6548,14 @@ function mapGrid(c){
  c.drawImage(walkLayer,bounds[0],bounds[1])
 }
 function glowSpot(c,x,y,r,color){
+ r*=.74
  const gradient=c.createRadialGradient(x,y,0,x,y,r)
- gradient.addColorStop(0,color);gradient.addColorStop(1,'rgba(255,142,57,0)')
+ gradient.addColorStop(0,color);gradient.addColorStop(.46,'rgba(255,134,38,.14)');gradient.addColorStop(1,'rgba(255,142,57,0)')
  c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2)
 }
 function lampPass(c){
  c.save()
- c.fillStyle='rgba(16,25,77,.52)';c.fillRect(...bounds)
+ c.fillStyle='rgba(18,18,66,.61)';c.fillRect(...bounds)
  c.globalCompositeOperation='screen'
  for(const s of sites){
    const l=lots.get(s)
@@ -6208,6 +6566,7 @@ function lampPass(c){
    }
    const [x,y]=edit.active?street(s,s.dx,s.dz):door(s);glowSpot(c,x,y-21,98,'#ffbd5f67')
  }
+ for(const s of scenery)if(s.kind==='lamp')lanternPool(c,s.x,s.y)
  for(const s of scenery)if(s.kind==='lamp')glowSpot(c,s.x+(s.face?-30:30),s.y-74,116,'#ffb942b0')
  for(const [x,y] of [[2078,610],[2429,615]])glowSpot(c,x,y,92,'#ffb94294')
  c.restore()
@@ -6264,8 +6623,10 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  const arranging=edit.active&&!printing
  c.drawImage(arranging?textures.ground:surface,...bounds)
  if(arranging){
+   for(const s of scenery)marketVerge(c,s)
    paintPaving(c)
    for(const s of facades)shadeLot(c,s)
+   for(const s of scenery)marketShade(c,s)
    drawLots(c)
  }
  plazaRipples(c,time,night?.9:0)
@@ -6726,7 +7087,7 @@ const plazaPaving=(()=>{
     for(const id of prev)if(!stones.has(id))draw(id)
     for(const id of stones)if(!prev.has(id))draw(id)
   }
-  return {prepare,paint,stroke,pack,parse,apply}
+  return {prepare:()=>{},paint:c=>paintMarketLanes(c,stones),stroke,pack,parse,apply,count:()=>stones.size}
 })()
 function preparePaving(){plazaPaving.prepare()}
 function paintPaving(c){plazaPaving.paint(c)}
@@ -6861,6 +7222,7 @@ function featureArt(s){
     }
   }
   const {width:w,height:h}=canvas
+  if(['tree','oak','shrub','berry','flowers'].includes(s.kind))canvas=marketPigment(canvas,true)
   const result={canvas,ox,oy,w,h,alpha:canvas.getContext('2d').getImageData(0,0,w,h).data}
   artCache.set(key,result)
   return result
@@ -6955,6 +7317,7 @@ async function renderRiverStreet(draft){
     await img.decode()
     textures[key]=img
   }))
+  if(readable)textures.ground=marketPigment(textures.ground)
   pave()
   textures.ground=null
 
@@ -7000,6 +7363,7 @@ async function renderRiverStreet(draft){
     const v=renderSite(s,'outside',cameraTurn(s),{world:true})
     const {canvas,w,h,depth}=v,left=s.x-v.ox,top=s.y-v.oy
     const lot={canvas,w,h,depth,left,top}
+    finishMarketLot(v,s)
     lots.set(s,lot)
     for(const [x,y,z,r,p] of v.lights){
       const [u,t,d]=v.V([x,y,z])
@@ -7122,6 +7486,7 @@ async function renderRiverStreet(draft){
     if(night>0){
       c.globalAlpha=night
       c.globalCompositeOperation='screen'
+      for(const s of scenery)if(s.kind==='lamp')lanternPool(c,s.x,s.y)
       for(const bulb of bulbs)glowSpot(c,...bulb)
     }
     c.translate(fountain.x-1156,fountain.y-680)

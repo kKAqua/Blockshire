@@ -19,3 +19,17 @@
 .hosted header [data-act=assets]{width:auto;color:var(--a);padding-inline:6px}
 .hosted header [data-act=menu]{width:auto;padding-inline:7px}
 @media(max-width:370px){.hosted header [data-act=assets] svg{display:none}}
+
+.look .formButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.formButtons button{display:flex;flex-direction:column;font-size:12px;height:auto;gap:3px;padding:4px;min-width:0}
+.formButtons canvas{width:100%;height:auto;image-rendering:pixelated;pointer-events:none}
+.look button.fill{margin-top:8px}
+.looks button{font-size:12px;padding:5px 3px}
+.savedItem{position:relative;min-width:0}
+.savedItem .item{width:100%}
+.savedItem .item span{overflow:hidden;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+.savedItem .forget{position:absolute;top:2px;right:2px;width:23px;height:23px;background:#111a;color:#eee}
+#right section.look{padding-top:10px;padding-bottom:10px}
+
+#studio.demo #demoLight{padding-inline:8px;white-space:nowrap;gap:5px;color:#ffd58a}
+@media(max-width:550px){#studio.demo.play .player-only.tools{max-width:calc(100% - 16px)}}

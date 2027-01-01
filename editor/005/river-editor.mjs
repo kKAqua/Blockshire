@@ -6204,7 +6204,7 @@ globalThis.makeWishingPool=function(){
   for(const sign of [-1,1])flag(103*sign,-26,53*sign,-55)
   const ink='#362736',trim='#66494b'
   // A projecting lower lip, a course of blocks, coping and a recessed teal lining.
-  for(const [y,w,h,c] of [[2,101,54,ink],[0,101,53,'#64515a'],[-3,101,53,'#aa8772'],[-4,99,52,'#dfbb8e'],[-5,97,51,trim],[-13,97,51,ink],[-16,100,52,ink],[-18,100,52,'#ad8d80'],[-19,99,52,'#ead2ac'],[-20,97,51,'#d6b998']])oval(0,y,w,h,c)
+  for(const [y,w,h,c] of [[2,101,54,ink],[0,101,53,'#64515a'],[-3,101,53,'#aa8772'],[-4,99,52,'#bc977c'],[-5,97,51,trim],[-13,97,51,ink],[-16,100,52,ink],[-18,100,52,'#ad8d80'],[-19,99,52,'#ead2ac'],[-20,97,51,'#c19b82']])oval(0,y,w,h,c)
   const ring=(t,r,dy)=>[round(cos(t)*r),round(sin(t)*r*.52+dy)]
   for(let i=0;i<24;i++){
     const a=tau*i/24,b=a+tau/24
@@ -6213,26 +6213,26 @@ globalThis.makeWishingPool=function(){
       face([p,q,[q[0],q[1]+9],[p[0],p[1]+9]],['#806067','#9c7670','#8e6869'][i%3])
       line(...p,p[0],p[1]+9,'#4e3546')
       line(p[0]-2,p[1]+2,p[0]-2,p[1]+8,'#b28d7d')
-      line(...ring(a,99,-18),...ring(b,99,-18),'#ffe4af',2)
+      line(...ring(a,99,-18),...ring(b,99,-18),'#deba91',2)
       line(...ring(a,99,-17),...ring(a,99,-14),'#6a4b52')
     }
     const p=ring(a,99,-19),q=ring(a,87,-19),r=ring(b,87,-19),s=ring(b,99,-19)
-    face([p,q,r,s],['#eac89d','#e0b994','#e8c6a1','#dab79c'][i%4])
-    line(...p,...q,'#83605a');line(p[0]+1,p[1],q[0]+1,q[1],'#ffdfab')
+    face([p,q,r,s],['#c9a787','#b89986','#d1b19a','#b59a86'][i%4])
+    line(...p,...q,'#83605a');line(p[0]+1,p[1],q[0]+1,q[1],'#ddbc9e')
     for(let k=0;k<4;k++)box(...ring(a+.04+rand()*.18,90+rand()*6,-19),1+rand()*2,1,k<2?'#ffdfaf':'#bc9783')
   }
   oval(0,-19,87,45,ink);oval(0,-18,86,44,'#73606b')
-  oval(0,-16,85,43,'#305065');oval(0,-15,84,41,'#19747e')
-  oval(0,-13,82,39,'#229c9b');oval(-1,-10,78,35,'#3bbdb1')
-  oval(0,-8,68,29,'#56cdc0');oval(4,-10,46,19,'#279a9c')
+  oval(0,-16,85,43,'#305065');oval(0,-15,84,41,'#34586e')
+  oval(0,-13,82,39,'#316d82');oval(-1,-10,78,35,'#4b8fa0')
+  oval(0,-8,68,29,'#65a5aa');oval(4,-10,46,19,'#42778d')
   for(let i=0;i<130;i++){
     const a=rand()*tau,r=sqrt(rand())*78
     box(cos(a)*r,-14+sin(a)*r*.46,1+rand()*5,1,['#298ea3','#73e4bd','#6ecdb0','#388da7'][i%4])
   }
   function pedestal(y,w,h){
     oval(0,y,w,h,ink);oval(0,y-2,w-1,h,'#4b4556')
-    oval(0,y-5,w-1,h,'#a4856e');oval(0,y-6,w-1,h,'#ffcf79')
-    oval(0,y-8,w,h,ink);oval(0,y-10,w,h,'#c09566');oval(0,y-11,w-2,h-1,'#ffde97')
+    oval(0,y-5,w-1,h,'#a4856e');oval(0,y-6,w-1,h,'#d9a463')
+    oval(0,y-8,w,h,ink);oval(0,y-10,w,h,'#c09566');oval(0,y-11,w-2,h-1,'#ecc079')
     oval(0,y-11,w-5,h-3,'#96765f')
   }
   use(top)
@@ -6315,10 +6315,10 @@ globalThis.makeWishingPool=function(){
       const f=floor(t*9)
       c.globalAlpha=night
       if(night){
-        glow(c,1156,500,174,'#aaff72a6');glow(c,1156,654,238,'#53e4fd91')
+        glow(c,1156,500,94,'#aaff7268');glow(c,1156,654,182,'#62cbe168')
       }
       for(const s of [-1,1])for(const [x,y] of [[86,764],[216,676]]){
-        const radius=31+47*night+sin(x*s+f)*4
+        const radius=18+34*night+sin(x*s+f)*3
         c.globalAlpha=1-night
         if(night<1)glow(c,1156+s*x,y,radius,'#ffe47283')
         c.globalAlpha=night
@@ -6554,6 +6554,361 @@ function patch(c,pts,color){
  for(const point of pts)c.lineTo(...point)
  c.closePath();c.fillStyle=color;c.fill()
 }
+// Native surfaces are in 2:1 world units. The editor and the preview share
+// the same colour ramps, shadow anchors and texel size, including on rotation.
+function marketPigment(source,leaves=false){
+ const w=source.width,h=source.height
+ const sample=makeCanvas(Math.ceil(w/2),Math.ceil(h/2))
+ const g=sample.getContext('2d')
+ g.drawImage(source,0,0,sample.width,sample.height)
+ let frame
+ try{frame=g.getImageData(0,0,sample.width,sample.height)}catch{return source}
+ const p=frame.data,step=leaves?9:6
+ const round=n=>Math.round(n/step)*step
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue
+  const r=p[i],v=p[i+1],b=p[i+2],y=(r+v*2+b)/4
+  if(v>r*.91&&v>b*.92){
+   // Cool, deep leaf shadows and lighter yellow-green edges.
+   p[i]=round(.83*r+.08*y+8)
+   p[i+1]=round(.85*v+.07*y+8)
+   p[i+2]=round(.83*b+.09*y+14)
+  }else if(r>v&&v>b){
+   p[i]=round(.86*r+.08*y+5)
+   p[i+1]=round(.83*v+.1*y+6)
+   p[i+2]=round(.82*b+.1*y+11)
+  }else{
+   p[i]=round(.82*r+.12*y+9)
+   p[i+1]=round(.86*v+.1*y+5)
+   p[i+2]=round(.85*b+.09*y+12)
+  }
+ }
+ g.putImageData(frame,0,0)
+ const target=makeCanvas(w,h),c=target.getContext('2d')
+ c.imageSmoothingEnabled=false
+ c.drawImage(sample,0,0,w,h)
+ return target
+}
+function marketShade(c,o){
+ if(!['tree','oak','shrub','berry','lamp','board','bench','sign','fence'].includes(o.kind))return
+ const {canvas,ox,oy}=featureArt(o)
+ const shadows=marketShade.images??=new WeakMap()
+ if(!shadows.has(canvas)){
+  const im=makeCanvas(canvas.width,canvas.height),g=im.getContext('2d')
+  g.drawImage(canvas,0,0);g.globalCompositeOperation='source-in';g.fillStyle='#281c3c';g.fillRect(0,0,im.width,im.height)
+  shadows.set(canvas,im)
+ }
+ c.save()
+ c.globalAlpha=.23;c.translate(o.x,o.y);c.transform(1,0,-.36,-.22,0,0)
+ c.drawImage(shadows.get(canvas),-ox,-oy)
+ c.restore()
+}
+function lanternPool(c,x,y,scale=1){
+ c.save()
+ c.translate(x,y);c.scale(scale,scale*.49)
+ const light=c.createRadialGradient(0,0,0,0,0,126)
+ light.addColorStop(0,'#ffba5268');light.addColorStop(.56,'#f4874529');light.addColorStop(1,'#ff804600')
+ c.fillStyle=light;c.fillRect(-126,-126,252,252)
+ c.restore()
+}
+
+// These irregular grass borders are anchored to their objects. They are
+// cached in local coordinates so moving or removing the object leaves no
+// baked greenery behind. The terrain and occluder masks stay independent.
+function marketVerge(c,s){
+ const kind=s.kind
+ const scale={pool:1.27,oak:.42,tree:.36,bench:.37,board:.31,shrub:.22,berry:.18}[kind]
+ if(!scale)return
+ const cache=marketVerge.cache??=new Map()
+ if(!cache.has(kind)){
+  const rx=Math.round(158*scale),ry=Math.round(83*scale),w=rx*2+24,h=ry*2+18
+  const patch=makeCanvas(w,h),g=patch.getContext('2d')
+  let seed=93+kind.length*154
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const field=new Float32Array(w*h),phase=kind.length+.38
+  const shade=['#919d49','#9da94e','#a1ae51','#a6af54','#9fa954']
+  const body=g.createImageData(w,h),px=new Uint32Array(body.data.buffer)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const x=(i-w/2)/rx,y=(j-h/2)/ry,k=j*w+i
+   const d=Math.hypot(x,y),a=Math.atan2(y,x)
+   const shore=.928+.039*Math.sin(7*a+phase)+.023*Math.cos(14*a)+.016*Math.sin(i*.44+j*.22)+.013*Math.sin(j*.76)+random()*.029
+   field[k]=shore-d
+   if(d>shore+.014)continue
+   const tone=Math.round(Math.cos(i*.079+j*.12)*2+Math.sin(j*.08)*3+random()*4)
+   px[k]=d>shore?0xb5447292:d>shore-.018?0xff47888f+tone*0x010101:0xff51a99d+tone*0x010101
+  }
+  g.putImageData(body,0,0)
+  for(let j=2;j<h-2;j++)for(let i=2;i<w-2;i++){
+   const t=field[j*w+i]
+   if(t<-.022||random()>.043)continue
+   g.fillStyle=shade[Math.floor(random()*5)]
+   g.fillRect(i,j,1+Math.floor(random()*4),1)
+   if(t<.16&&random()>.64){
+    g.fillStyle='#738445';g.fillRect(i,j,3,1);g.fillRect(i+1,j-2,1,2)
+    g.fillStyle='#ced06a';g.fillRect(i+2,j-1,1,1)
+   }
+  }
+  cache.set(kind,patch)
+ }
+ const patch=cache.get(kind)
+ c.drawImage(patch,s.x-patch.width,s.y-patch.height,patch.width*2,patch.height*2)
+}
+
+// Shared by the native plaza editor and its wallet-free preview. Keep paving
+// IDs as the sole input. One texture pixel is two world pixels.
+function paintMarketLanes(c,stones){
+  let layer=paintMarketLanes.cache
+  if(!layer){
+    const canvas=document.createElement('canvas')
+    canvas.width=1620;canvas.height=760
+    const kernel=[]
+    for(let y=-9;y<=9;y++)for(let x=-16;x<=16;x++){
+      const f=1-x*x/256-y*y/81
+      if(f>0)kernel.push([x,y,Math.round(255*f*f)])
+    }
+    layer=paintMarketLanes.cache={canvas,ctx:canvas.getContext('2d'),kernel,previous:new Set()}
+  }
+  const {canvas,ctx,kernel,previous}=layer
+  const center=id=>{
+    const row=Math.floor(id/100)
+    return [Math.round((id%100*37+row%2*18)/2),Math.round(row*9.5)-100]
+  }
+  let left=canvas.width,right=0,top=canvas.height,bottom=0
+  function dirty(id){
+    const [x,y]=center(id)
+    // One extra ring accounts for the change from a lone slab to a path.
+    left=Math.min(left,x-32);right=Math.max(right,x+33)
+    top=Math.min(top,y-18);bottom=Math.max(bottom,y+19)
+  }
+  for(const id of previous)if(!stones.has(id))dirty(id)
+  for(const id of stones)if(!previous.has(id))dirty(id)
+  if(right>left){
+    layer.previous=new Set(stones)
+    redraw(Math.max(0,left),Math.max(0,top),Math.min(canvas.width,right),Math.min(canvas.height,bottom))
+  }
+  if(!stones.size)return
+  c.save()
+  c.imageSmoothingEnabled=false
+  c.drawImage(canvas,0,200,3240,1520)
+  c.restore()
+
+  function hash(x,y){
+    let a=Math.imul(x+617,1597334677)^Math.imul(y+41,3812015801)
+    a=Math.imul(a^a>>>15,2246822519)
+    return (a^a>>>13)>>>0
+  }
+  function redraw(x0,y0,x1,y1){
+    const w=x1-x0,h=y1-y0
+    const pixels=ctx.createImageData(w,h),data=new Uint32Array(pixels.data.buffer)
+    const coverage=new Uint16Array(data.length)
+    const cells=[]
+    // Integer addition is order independent, including after a saved plan is
+    // reconstructed from a delta or from a sorted list of individual IDs.
+    for(const id of stones){
+      const [x,y]=center(id)
+      if(x<x0-16||x>=x1+16||y<y0-9||y>=y1+9)continue
+      cells.push(id)
+      for(const [dx,dy,value] of kernel){
+        const u=x+dx-x0,v=y+dy-y0
+        if(u>=0&&u<w&&v>=0&&v<h)coverage[u+v*w]+=value
+      }
+    }
+    for(let i=0;i<data.length;i++){
+      if(coverage[i]<36)continue
+      const x=x0+i%w,y=y0+Math.floor(i/w),grain=hash(x,y)
+      const patch=hash(x>>2,y>>1),clump=hash(x>>1,y>>1)
+      const density=coverage[i]+(patch&63)+(clump&31)+(grain&31)-64
+      if(density<56)continue
+      // Packed ABGR. The broken, translucent edge lets the original earth
+      // and grass show through, including beside the fountain and bridge.
+      if(density<96){
+        data[i]=patch%7===0?0x9065959c:0x69426b97
+      }else{
+        const shade=((patch>>>8)&7)+(grain&3)+((hash(x>>4,y>>3)>>>5)&7)-10
+        const base=density<140?0x695886bd:density<195?0x985d8dc0:0xc16495c7
+        data[i]=base+shade*0x010101
+      }
+    }
+    ctx.putImageData(pixels,x0,y0)
+    ctx.save()
+    ctx.beginPath();ctx.rect(x0,y0,w,h);ctx.clip()
+    const dot=(x,y,a,b,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,a,b)}
+    function chip(x,y,width,height,seed){
+      const face=['#d3ae84','#c7a482','#cdab88','#d8b88c'][seed&3]
+      for(let j=0;j<height;j++){
+        const d=Math.abs((j+.5)/height-.5)*2
+        const a=Math.floor(width*.26*d*d)+(seed>>j&1)
+        const b=Math.floor(width*.35*d*d)+(seed>>(j+5)&1)
+        const len=width-a-b
+        if(len<1)continue
+        dot(x+a+1,y+j+2,len,1,'#6d413844')
+        dot(x+a,y+j+1,len,1,'#956344')
+        dot(x+a,y+j,len,1,j?face:'#edc692')
+        if(j>0&&j<height-1)dot(x+a,y+j,1,1,'#efce98')
+      }
+      dot(x+(width>>1),y+(height>>1),2,1,'#a5715157')
+    }
+    for(const id of cells.sort((a,b)=>a-b)){
+      const [x,y]=center(id),side=Math.floor(id/100)%2?1:-1
+      const neighbours=[-1,1,-100,100,-100+side,100+side].filter(d=>stones.has(id+d)).length
+      const seed=hash(id,11),roll=seed%100
+      if(!neighbours){
+        chip(x-7,y-4,15,7,seed)
+      }else if(roll<23||neighbours<3&&roll<49){
+        const width=5+(seed>>>10)%7,height=3+(seed>>>16)%3
+        chip(x-7+(seed>>>7)%5,y-3+(seed>>>13)%3,width,height,seed)
+        if(roll<11)chip(x+4,y+1,4,2,seed>>>1)
+      }else if(roll<60){
+        const dx=x-6+seed%10
+        dot(dx,y,3,2,'#a56b4596');dot(dx,y,2,1,'#eaca8f')
+        dot(dx+4,y+2,2,1,'#e5b282')
+      }
+      if(neighbours<5&&neighbours>0&&seed%3===1){
+        const dx=stones.has(id-1)?1:-1
+        const u=x+dx*10,v=y+seed%5-2
+        dot(u-2,v,5,1,'#805f3b88')
+        dot(u-1,v-1,3,1,'#83843d')
+        dot(u-2,v-2,1,2,'#a4aa43')
+        dot(u+1,v-3,1,2,'#b8bd52')
+      }
+    }
+    ctx.restore()
+  }
+}
+
+// 005 exterior finish. Run once on a freshly projected lot, before caching
+// it in the market. Never paint outside its original alpha or edit depth.
+function finishMarketLot(lot,site){
+ const {canvas,w,h,depth}=lot
+ const ctx=canvas.getContext('2d'),frame=ctx.getImageData(0,0,w,h),rgba=frame.data
+ const id=site.id,pitch=2,scale=site.scale||2.4
+ const plaque=(id==='tailor'||id==='furnisher')&&lot.V?.([-64,40,85])
+ const cols=Math.ceil(w/pitch),rows=Math.ceil(h/pitch)
+ const samples=cols*rows,colors=new Float32Array(samples*3)
+ const layers=new Float32Array(samples).fill(-1000),fire=new Float32Array(samples)
+ const ink=[48,34,53],clamp=n=>Math.max(0,Math.min(1,n))
+ // One sample per painted pixel. Integrate all visible fragments, retaining
+ // gilding and warm glass even where the source mesh has subpixel mullions.
+ for(let y=0,j=0;y<h;y+=pitch)for(let x=0;x<w;x+=pitch,j++){
+  let n=0,r=0,g=0,b=0,z=-1000,light=0
+  for(let v=y;v<y+pitch&&v<h;v++)for(let u=x;u<x+pitch&&u<w;u++){
+   const k=u+v*w,p=4*k
+   if(!rgba[p+3])continue
+   n++
+   r+=rgba[p];g+=rgba[p+1];b+=rgba[p+2]
+   if(rgba[p]>214&&rgba[p+1]>139&&rgba[p]-rgba[p+1]>24&&rgba[p+1]-rgba[p+2]>42)light++
+   if(depth[k]>z)z=depth[k]
+  }
+  if(!n)continue
+  layers[j]=z
+  const spark=light/n
+  fire[j]=spark
+  colors[3*j]=r/n+spark*(1-spark)*72
+  colors[3*j+1]=g/n+spark*(1-spark)*46
+  colors[3*j+2]=b/n+spark*(1-spark)*8
+ }
+ // Keep the red and green shop roofs distinct. The main slate ramps have
+ // cool shadows and shallow highlight steps so the small shingles cohere.
+ const slate=id==='tavern'||id==='shed',forge=id==='forge',fish=id==='fishery'
+ for(let y=0,j=0;y<h;y+=pitch)for(let x=0;x<w;x+=pitch,j++){
+  const z=layers[j]
+  if(z<-900)continue
+  const c=j*3
+  const R=colors[c],G=colors[c+1],B=colors[c+2]
+  const up=layers[j-cols],down=layers[j+cols],left=layers[j-1],right=layers[j+1]
+  const edge=Math.min(up,down,left,right)<-900
+  const alt=((lot.oy??h*.72)-y)/scale*.866+z*.5
+  const cool=slate&&B-R>17&&B-G>7
+  const tile=cool||fish&&B-G>18&&R-G<10||forge&&R-G<20&&B-G>4&&Math.abs(B-R)<10&&G<96
+  const roof=tile&&alt>(id==='shed'?29:46)
+  const wine=id==='tailor'&&alt>94&&R>G*1.6&&B-G>6
+  const sea=id==='furnisher'&&alt>94&&G-R>13&&B-R>8
+  const lit=fire[j]
+  // Screen-space cast shadow from the fascia. The depth difference must
+  // clear the slope of the wall, avoiding dark stripes on flush planks.
+  let shade=0,glow=0
+  for(let d=1;d<=6;d++){
+   const above=layers[j-d*cols-Math.floor(d*.34)]
+   if(above>z+1.1&&above<z+29)shade+=.056*(7-d)/6
+  }
+  for(const offset of [-1,1,-cols,cols]){
+   const q=layers[j+offset]
+   if(q>z+2.4&&q<z+25)shade+=.044
+   glow+=(fire[j+offset]||0)*.16+(fire[j+offset*3]||0)*.075+(fire[j+offset*6]||0)*.035
+  }
+  let r,g,b
+  if(roof){
+   const value=(R+G*2+B)/4
+   const t=Math.round(clamp((value-48)/(cool?110:82))*8)
+   r=47+t*9;g=45+t*12;b=67+t*14
+   if(forge){r+=5;g-=4;b-=8}
+   if(fish){g+=4;b+=2}
+  }else if(wine||sea){
+   const t=Math.round((R+G+B)/36)*12
+   r=wine?t+36:t-19;g=wine?t-25:t+14;b=wine?t-7:t+23
+  }else if(R>G+14&&R>B+6&&R<207&&!lit){
+   // A shared warm timber ramp. Retain richer reds on cloth and produce.
+   const timber=Math.abs(B-G)<32&&R-G>20
+   if(timber){
+    const l=Math.round((R*.34+G*.5+B*.16)/9)*9
+    r=l+(R-G)*.49;g=l-(R-G)*.24+2;b=l-(R-G)*.24+7+(B-G)*.48
+   }else{r=R*.93+5;g=G*.94+5;b=B*.95+7}
+  }else{
+   r=R*.95+4;g=G*.94+5;b=B*.93+8
+  }
+  const recess=Math.min(.38,shade)*(1-.95*lit)
+  const k=(roof?.74:1)*recess
+  r+=(ink[0]-r)*k;g+=(ink[1]-g)*k;b+=(ink[2]-b)*k
+  // A low horizon of reflected light, and a cool contact band below.
+  const foot=alt<7?.1*clamp(1-alt/7):0
+  r+=glow*32+lit*6-foot*32
+  g+=glow*15+lit*4-foot*38
+  b+=glow*4+lit*2-foot*12
+  // Place a single cool ink line on the forward lip of a depth break.
+  // Do not ink the far side as well, or every shingle gets a double rim.
+  const rim=z-Math.min(down,right)
+  const cut=edge?.78:rim>5?.54:rim>2.4?.24:0
+  if(cut){r+=(ink[0]-r)*cut;g+=(ink[1]-g)*cut;b+=(ink[2]-b)*cut}
+  const badge=plaque&&Math.abs(plaque[0]-x)<35&&Math.abs(plaque[1]-y)<39&&Math.abs(plaque[2]-z)<21
+  for(let v=y;v<y+pitch&&v<h;v++)for(let u=x;u<x+pitch&&u<w;u++){
+   const i=v*w+u,p=i*4
+   if(!rgba[p+3]||badge)continue
+   const boundary=depth[i]<-900
+   rgba[p]=boundary?ink[0]:r;rgba[p+1]=boundary?ink[1]:g;rgba[p+2]=boundary?ink[2]:b
+  }
+ }
+ // Inlaid emblems in local wall coordinates. The mesh depth test keeps
+ // them behind ropes, projecting beams and the far side of a turned lot.
+ function stitch(x,y,z,side,rows,step=1.2){
+  if(!lot.V)return
+  const px=Math.max(1,Math.round(step*scale*.48))
+  for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){
+   const mark=rows[j][i]
+   if(mark==='.')continue
+   const du=(i-(rows[j].length-1)/2)*step,dv=(j-(rows.length-1)/2)*step
+   const [u,v,d]=lot.V([x+(side?0:du),y-dv,z+(side?du:0)])
+   const col=mark==='*'?[255,232,155]:mark==='+'?[206,139,62]:[74,44,50]
+   for(let a=Math.round(u)-px;a<=u+px;a++)for(let b=Math.round(v)-px;b<=v+px;b++){
+    if(a<0||b<0||a>=w||b>=h)continue
+    const index=a+w*b,p=4*index
+    if(!rgba[p+3]||Math.abs(depth[index]-d)>2.25)continue
+    rgba[p]=col[0];rgba[p+1]=col[1];rgba[p+2]=col[2]
+   }
+  }
+ }
+ const barley=['...*...','..***..','*..+..*','**.*.**','.**+**.','*..*..*','**.+.**','.*****.','...+...','...+...']
+ const gem=['...*...','..*.*..','.*.+.*.','*.+*+.*','.*.+.*.','..*.*..','...*...']
+ if(id==='tavern'){
+  for(const z of [-18,17,51])stitch(87.5,96,z,true,z===17?barley:gem,1.52)
+  stitch(-70,89,65.5,false,barley,1.3)
+  stitch(109,29,-50,true,['.****..','+****+.','+*.*+.*','+*.*+.*','+*.*++.','+*.*+..','.+++...'],1.45)
+ }
+ if(id==='camp')stitch(-61,67,-12,false,gem,1.26)
+ if(id==='produce')stitch(25,63,-27,false,barley,1.24)
+ ctx.putImageData(frame,0,0)
+ return lot
+}
+
 function shadeLot(c,site){
  const {a,b}=site
  for(let i=6;i>=0;i--){
@@ -6580,8 +6935,10 @@ function pave(){
  const c=surface.getContext('2d')
  c.drawImage(textures.ground,0,0)
  c.translate(-bounds[0],-bounds[1])
+ for(const s of scenery)marketVerge(c,s)
  paintPaving(c)
  for(const s of facades)shadeLot(c,s)
+ for(const s of scenery)marketShade(c,s)
 }
 function mapGrid(c){
  if(!walkLayer){
@@ -6604,13 +6961,14 @@ function mapGrid(c){
  c.drawImage(walkLayer,bounds[0],bounds[1])
 }
 function glowSpot(c,x,y,r,color){
+ r*=.74
  const gradient=c.createRadialGradient(x,y,0,x,y,r)
- gradient.addColorStop(0,color);gradient.addColorStop(1,'rgba(255,142,57,0)')
+ gradient.addColorStop(0,color);gradient.addColorStop(.46,'rgba(255,134,38,.14)');gradient.addColorStop(1,'rgba(255,142,57,0)')
  c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2)
 }
 function lampPass(c){
  c.save()
- c.fillStyle='rgba(16,25,77,.52)';c.fillRect(...bounds)
+ c.fillStyle='rgba(18,18,66,.61)';c.fillRect(...bounds)
  c.globalCompositeOperation='screen'
  for(const s of sites){
    const l=lots.get(s)
@@ -6621,6 +6979,7 @@ function lampPass(c){
    }
    const [x,y]=edit.active?street(s,s.dx,s.dz):door(s);glowSpot(c,x,y-21,98,'#ffbd5f67')
  }
+ for(const s of scenery)if(s.kind==='lamp')lanternPool(c,s.x,s.y)
  for(const s of scenery)if(s.kind==='lamp')glowSpot(c,s.x+(s.face?-30:30),s.y-74,116,'#ffb942b0')
  for(const [x,y] of [[2078,610],[2429,615]])glowSpot(c,x,y,92,'#ffb94294')
  c.restore()
@@ -6677,8 +7036,10 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  const arranging=edit.active&&!printing
  c.drawImage(arranging?textures.ground:surface,...bounds)
  if(arranging){
+   for(const s of scenery)marketVerge(c,s)
    paintPaving(c)
    for(const s of facades)shadeLot(c,s)
+   for(const s of scenery)marketShade(c,s)
    drawLots(c)
  }
  plazaRipples(c,time,night?.9:0)
@@ -6714,7 +7075,8 @@ function drawPlaza(c,time,way=[],hover=null,printing=false){
  const smith=!arranging&&sites.find(s=>s.id==='smithyard')
  const clerk=smith&&smithClerkPoint(smith)
  if(clerk&&clerk[1]<=y)paintSmithClerk(c,...clerk,reduced?0:time)
- if(!arranging)player(c,x,y,2,(u,v,h)=>covers.some(s=>onFeature(s,u,v))||hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
+ if(!printing)counterPeople(c,time)
+ if((!arranging||previewCast&&!edit.drag&&!edit.brush&&!edit.stamp)&&!printing)player(c,x,y,2,(u,v,h)=>covers.some(s=>onFeature(s,u,v))||hidden.some(([lot,z,s])=>propAt(lot,u,v)>z+h/(2*s*Math.sqrt(.75))+4))
  if(clerk&&clerk[1]>y)paintSmithClerk(c,...clerk,reduced?0:time)
  c.drawImage(textures.rail,2010,575)
  if(night)lampPass(c)
@@ -7139,7 +7501,7 @@ const plazaPaving=(()=>{
     for(const id of prev)if(!stones.has(id))draw(id)
     for(const id of stones)if(!prev.has(id))draw(id)
   }
-  return {prepare,paint,stroke,pack,parse,apply,count:()=>stones.size}
+  return {prepare:()=>{},paint:c=>paintMarketLanes(c,stones),stroke,pack,parse,apply,count:()=>stones.size}
 })()
 function preparePaving(){plazaPaving.prepare()}
 function paintPaving(c){plazaPaving.paint(c)}
@@ -7274,6 +7636,7 @@ function featureArt(s){
     }
   }
   const {width:w,height:h}=canvas
+  if(['tree','oak','shrub','berry','flowers'].includes(s.kind))canvas=marketPigment(canvas,true)
   const result={canvas,ox,oy,w,h,alpha:canvas.getContext('2d').getImageData(0,0,w,h).data}
   artCache.set(key,result)
   return result
@@ -7564,6 +7927,7 @@ function ensureLot(s){
     v=renderSite(s,'outside',cameraTurn(s),{world:true})
     // Only the raster and its depth map are needed for picking in the plaza.
     delete v.img;delete v.idmap
+    finishMarketLot(v,s)
     lots.set(s,v)
     const thumb=el('catalog').querySelector('[data-id="'+s.id+'"] canvas')
     if(thumb){
@@ -8181,7 +8545,7 @@ function zoom(q,p){
  if(!mapMode())return
  const old=cam.zoom
  if(optState.follow){
-   cam.zoom=clamp(old*q,.68,2.4)
+   cam.zoom=clamp(old*q,.50,2.4)
  }else{
    cam.zoom=clamp(old*q,1,overhead()?11:5)
    if(cam.zoom===1){overview();return}
@@ -8387,6 +8751,7 @@ async function start(){
  await Promise.all(Object.entries(files).map(async([k,file])=>{
    const im=new Image();im.src=file;await im.decode();textures[k]=im
  }))
+ textures.ground=marketPigment(textures.ground)
  preparePaving()
  await loadPublishedPlan()
  ui.published=location.hash==='#published'
@@ -8414,9 +8779,10 @@ async function start(){
  requestAnimationFrame(animate)
 }
 
+import {installSceneAtlas} from './plaza-atlas.mjs?v=09d0adecc172'
 // Entry point bundled in the same module as the Studio geometry. Keep the
 // native 2:1 projection, degree bearings, thresholds and road encoding intact.
-import {installWorkspace} from './plaza-workspace.mjs?v=85e782d54243'
+import {installWorkspace} from './plaza-workspace.mjs?v=9d671a9a8a1c'
 import {createPlazaStorage} from './plaza-storage.mjs?v=fc05d4a7673a'
 const plazaStore=createPlazaStorage({
   getItem:key=>localStorage.getItem(key),
@@ -8587,13 +8953,14 @@ function showModel(s){
   else overview()
 }
 function backToEdit(){
+  document.body.classList.remove('roaming')
   const before=modelState
   startPlan()
   if(before){
     Object.assign(edit,{base:before.base,past:before.past,future:before.future})
     Object.assign(cam,before.camera)
     chooseLot(sites.find(s=>s.id===before.selection)||null)
-    reposition()
+    resize();inspector()
     modelState=null
   }
 }
@@ -8659,9 +9026,82 @@ function closeGame(){
   el('practice').hidden=true
   display.focus()
 }
+// These are scale and sight-line guides, never saved actors or new colliders.
+// Use the same merchant sprites and accessible counter positions as practice.
+let previewCast=true
+const hostSheet=new Image(),castOffsets=new Map()
+function counterPeople(c,t){
+  if(!previewCast||!hostSheet.naturalWidth||edit.drag||edit.brush||edit.stamp||edit.problem)return
+  const rowFor={produce:0,trade:1,camp:2}
+  const signature=sites.map(s=>[s.x,s.y,s.angle]).join('/')+scenery.map(s=>[s.kind,s.x,s.y,s.face]).join('/')
+  if(signature!==counterPeople.signature){
+    castOffsets.clear()
+    for(const s of sites){
+      if(rowFor[s.id]==null)continue
+      const [x,y]=door(s),sign=x<s.x?-1:1
+      const options=[[-sign*50,19],[sign*50,12],[-sign*40,-20],[sign*40,-18],[0,42]]
+      const free=options.map(([a,b])=>[x+a,y+b]).filter(p=>walkable(...p)&&visibleStep([x,y],p))
+      const pos=free.find(p=>!pickObject(...p))||free[0]
+      if(pos)castOffsets.set(s,pos)
+    }
+    counterPeople.signature=signature
+  }
+  for(const [s,[x,y]] of castOffsets){
+    if(edit.active&&edit.selected===s)continue
+    const row=rowFor[s.id],steps=[[0,0,0,0,1,2,3,3,2,1],[0,1],[0,1,2,3]][row]
+    const frame=steps[reduced?0:Math.floor(t*1000/[125,360,120][row])%steps.length]
+    const scale=[68,67,66][row]/64
+    c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale)
+    c.fillStyle='#36233266';c.beginPath();c.ellipse(0,-2,19,5,0,0,Math.PI*2);c.fill()
+    c.drawImage(hostSheet,frame*80,row*72,80,72,-40,-70,80,72)
+    c.restore()
+  }
+}
+function marketCamera(){
+  const w=display.width,h=display.height
+  const fit=Math.min(w/bounds[2],h/bounds[3])
+  const scale=Math.max(w/1660,Math.min(w/940,h/1050))
+  Object.assign(cam,{zoom:clamp(scale/fit,1,9),anchor:[1090,667],panX:0,panY:0})
+  optState.follow=false
+  reposition()
+  el('zoomRead').textContent=Math.round(cam.zoom*100)+'%'
+}
+function followMarket(){
+  overview(true)
+  cam.zoom=display.width<600?.78:.62
+  cam.panY=-Math.min(109,display.height/7)
+  reposition()
+  el('zoomRead').textContent=Math.round(cam.zoom*100)+'%'
+}
+function walkMarket(){
+  if(edit.drag||!edit.active)return
+  showModel(null)
+  if(edit.active)return
+  document.body.classList.add('roaming')
+  resize()
+  followMarket()
+  display.focus({preventScroll:true})
+}
 function mountPanel(){
   workspace=installWorkspace({el,runtime,notify,display,coords,packPlan,walkable,route,plazaEntry,
     canEdit:()=>edit.active&&!edit.drag,finishAngle,selectMode,closeGame,backToEdit,testGame})
+  hostSheet.src=new URL('ver-005/play/world/vendors.png',runtime).href
+  installSceneAtlas({runtime,notify})
+  el('viewCast').onclick=()=>{
+    previewCast=!previewCast;el('viewCast').setAttribute('aria-pressed',String(previewCast))
+  }
+  el('leaveWalk').onclick=backToEdit
+  el('skyWalk').onclick=()=>{optState.night=!optState.night;updateControls()}
+  el('resetWalk').onclick=followMarket
+  el('squareView').onclick=marketCamera
+  el('marketWalk').onclick=walkMarket
+  const view=new URLSearchParams(location.search)
+  if(edit.active){
+    resize()
+    if(view.get('view')!=='wide')marketCamera()
+    if(view.get('light')==='night')optState.night=true
+    if(view.get('view')==='walk')walkMarket()
+  }
   const nativeDraw=drawPlaza
   drawPlaza=function(c,t,way,hover,printing){
     nativeDraw(c,t,way,hover,printing)
@@ -8688,7 +9128,7 @@ function mountPanel(){
   el('stopGame').onclick=closeGame
   el('toggleGrid').onclick=()=>{gridVisible=!gridVisible;el('toggleGrid').setAttribute('aria-pressed',String(gridVisible))}
   el('viewNight').onclick=()=>{optState.night=!optState.night;inspector()}
-  el('fullView').onclick=()=>overview()
+  el('fullView').onclick=()=>{overview();el('zoomRead').textContent='100%'}
   for(const field of [el('coordX'),el('coordY')]){
     field.onchange=()=>{
       const s=edit.selected

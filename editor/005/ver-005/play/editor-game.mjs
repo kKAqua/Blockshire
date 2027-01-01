@@ -1256,14 +1256,14 @@ async function boot(){
   $('play').disabled=true
   try{
     assets=await resources()
-    baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows)):publishedDesign(assets.data.rows)
+    baseDesign=design=editorMode?startingDesign(await readDesign(assets.data.rows,new URLSearchParams(location.search).has('atlas')?{}:globalThis)):publishedDesign(assets.data.rows)
     if(practiceOnly&&!editorMode)baseDesign=design=withGenesisCards(baseDesign)
     if(!practiceOnly)farmMemory=createFarmMemory(assets.m)
     menuArt()
     for(const link of document.querySelectorAll('#splash [data-open]'))link.disabled=false
     const direct=practiceOnly&&(startWorld||interior||startWardrobe||startPlaza||startRegion!==undefined||startSeason>=0||previewLocation.has('farms')||previewLocation.get('character')==='none')
     if(!direct)arrival.home(design,practiceOnly?undefined:lastFarm())
-    if(editorMode)watchDesign(assets.data.rows,next=>{
+    if(editorMode&&!new URLSearchParams(location.search).has('atlas'))watchDesign(assets.data.rows,next=>{
       baseDesign=design=next=startingDesign(next)
       menuArt()
       if(!direct||!connecting){

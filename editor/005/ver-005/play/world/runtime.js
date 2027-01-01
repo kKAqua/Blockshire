@@ -5146,7 +5146,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     const farm=use('estate/geometry.mjs').frameFor(player,clamp(w/h,.3,4.5),false,0,1,null,0)
     const base=h/(2*farm.h)
     // Fill the viewport without stretching the map. The camera follows on either cropped axis.
-    const z=base*zoom
+    const z=base*(w<650?1:.66)*zoom
     view.w=w/z;view.h=h/z;view.z=z;view.followZ=z
     camera(1)
   }

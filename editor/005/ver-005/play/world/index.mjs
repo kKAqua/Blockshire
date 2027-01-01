@@ -313,7 +313,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=573f136ef2b638ed'+(sandboxDoors&&scene.kind==='market'?'&sceneGates=1':''),import.meta.url).href
+    frame.src=new URL('scene.html?v=88c40555d2653dbe'+(sandboxDoors&&scene.kind==='market'?'&sceneGates=1':''),import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return

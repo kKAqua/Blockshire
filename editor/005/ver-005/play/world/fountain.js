@@ -60,7 +60,7 @@ globalThis.makeWishingPool=function(){
   for(const sign of [-1,1])flag(103*sign,-26,53*sign,-55)
   const ink='#362736',trim='#66494b'
   // A projecting lower lip, a course of blocks, coping and a recessed teal lining.
-  for(const [y,w,h,c] of [[2,101,54,ink],[0,101,53,'#64515a'],[-3,101,53,'#aa8772'],[-4,99,52,'#dfbb8e'],[-5,97,51,trim],[-13,97,51,ink],[-16,100,52,ink],[-18,100,52,'#ad8d80'],[-19,99,52,'#ead2ac'],[-20,97,51,'#d6b998']])oval(0,y,w,h,c)
+  for(const [y,w,h,c] of [[2,101,54,ink],[0,101,53,'#64515a'],[-3,101,53,'#aa8772'],[-4,99,52,'#bc977c'],[-5,97,51,trim],[-13,97,51,ink],[-16,100,52,ink],[-18,100,52,'#ad8d80'],[-19,99,52,'#ead2ac'],[-20,97,51,'#c19b82']])oval(0,y,w,h,c)
   const ring=(t,r,dy)=>[round(cos(t)*r),round(sin(t)*r*.52+dy)]
   for(let i=0;i<24;i++){
     const a=tau*i/24,b=a+tau/24
@@ -69,26 +69,26 @@ globalThis.makeWishingPool=function(){
       face([p,q,[q[0],q[1]+9],[p[0],p[1]+9]],['#806067','#9c7670','#8e6869'][i%3])
       line(...p,p[0],p[1]+9,'#4e3546')
       line(p[0]-2,p[1]+2,p[0]-2,p[1]+8,'#b28d7d')
-      line(...ring(a,99,-18),...ring(b,99,-18),'#ffe4af',2)
+      line(...ring(a,99,-18),...ring(b,99,-18),'#deba91',2)
       line(...ring(a,99,-17),...ring(a,99,-14),'#6a4b52')
     }
     const p=ring(a,99,-19),q=ring(a,87,-19),r=ring(b,87,-19),s=ring(b,99,-19)
-    face([p,q,r,s],['#eac89d','#e0b994','#e8c6a1','#dab79c'][i%4])
-    line(...p,...q,'#83605a');line(p[0]+1,p[1],q[0]+1,q[1],'#ffdfab')
+    face([p,q,r,s],['#c9a787','#b89986','#d1b19a','#b59a86'][i%4])
+    line(...p,...q,'#83605a');line(p[0]+1,p[1],q[0]+1,q[1],'#ddbc9e')
     for(let k=0;k<4;k++)box(...ring(a+.04+rand()*.18,90+rand()*6,-19),1+rand()*2,1,k<2?'#ffdfaf':'#bc9783')
   }
   oval(0,-19,87,45,ink);oval(0,-18,86,44,'#73606b')
-  oval(0,-16,85,43,'#305065');oval(0,-15,84,41,'#19747e')
-  oval(0,-13,82,39,'#229c9b');oval(-1,-10,78,35,'#3bbdb1')
-  oval(0,-8,68,29,'#56cdc0');oval(4,-10,46,19,'#279a9c')
+  oval(0,-16,85,43,'#305065');oval(0,-15,84,41,'#34586e')
+  oval(0,-13,82,39,'#316d82');oval(-1,-10,78,35,'#4b8fa0')
+  oval(0,-8,68,29,'#65a5aa');oval(4,-10,46,19,'#42778d')
   for(let i=0;i<130;i++){
     const a=rand()*tau,r=sqrt(rand())*78
     box(cos(a)*r,-14+sin(a)*r*.46,1+rand()*5,1,['#298ea3','#73e4bd','#6ecdb0','#388da7'][i%4])
   }
   function pedestal(y,w,h){
     oval(0,y,w,h,ink);oval(0,y-2,w-1,h,'#4b4556')
-    oval(0,y-5,w-1,h,'#a4856e');oval(0,y-6,w-1,h,'#ffcf79')
-    oval(0,y-8,w,h,ink);oval(0,y-10,w,h,'#c09566');oval(0,y-11,w-2,h-1,'#ffde97')
+    oval(0,y-5,w-1,h,'#a4856e');oval(0,y-6,w-1,h,'#d9a463')
+    oval(0,y-8,w,h,ink);oval(0,y-10,w,h,'#c09566');oval(0,y-11,w-2,h-1,'#ecc079')
     oval(0,y-11,w-5,h-3,'#96765f')
   }
   use(top)
@@ -171,10 +171,10 @@ globalThis.makeWishingPool=function(){
       const f=floor(t*9)
       c.globalAlpha=night
       if(night){
-        glow(c,1156,500,174,'#aaff72a6');glow(c,1156,654,238,'#53e4fd91')
+        glow(c,1156,500,94,'#aaff7268');glow(c,1156,654,182,'#62cbe168')
       }
       for(const s of [-1,1])for(const [x,y] of [[86,764],[216,676]]){
-        const radius=31+47*night+sin(x*s+f)*4
+        const radius=18+34*night+sin(x*s+f)*3
         c.globalAlpha=1-night
         if(night<1)glow(c,1156+s*x,y,radius,'#ffe47283')
         c.globalAlpha=night
