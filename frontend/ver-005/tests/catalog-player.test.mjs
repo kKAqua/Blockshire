@@ -210,8 +210,8 @@ test('the furniture slot survives the house save, room filtering, storage and sa
   assert.equal(roomId(design),'room-1-2')
   assert(hasCloset(words)&&hasBed(words,design))
   assert.match(bundleSummary(words),/Ice chest #1213.*Snow bed #1255/)
-  assert(validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,words,0n]}],undefined,designs))
-  assert(!validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,[255],0n]}],undefined,designs))
+  assert(validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,words,1n]}],undefined,designs))
+  assert(!validPlan(addresses,[{target:'Furniture',method:'arrange',args:[home,[255],1n]}],undefined,designs))
   assert.deepEqual(propertyRows([]).map(r=>r.name),['Riverside cottage','Hillside farm'])
 })
 

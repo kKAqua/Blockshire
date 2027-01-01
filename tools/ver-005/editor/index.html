@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#181c22">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>BlockShire Editor · Ver. 005</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQBAMAAADt3eJSAAAAKlBMVEVMaXEiESeWyiSe0SWXQSjF5juKviDGZTayVS9npRq03Cna71tifx1LTSDC7athAAAAAXRSTlMAQObYZgAAAAlwSFlzAAAD6AAAA+gBtXtSawAAAGZJREFUCJljYIABRkFBAQZGMBYUYBQNVWQQtl5lKBq6WJFByCjJRipS2ZCBUUhJU3KSoQCIYSmWpCgA0iarKCgAMSERZhSUwSiYKAimxUskOkBqGNvLSzwcwTIiLo5gXYKCIHvhAAD7jQ12/xAf1wAAAABJRU5ErkJggg==">
+<link rel="stylesheet" href="./workspace.css?v=street4">
+<script src="../toolbox/catalog.js?v=opbuy1"></script>
+<script src="../toolbox/bridge.js?v=opbuy1" data-tool="editor" data-bar="off"></script>
+</head>
+<body>
+<header class="workspace">
+  <a class="home" href="../toolbox/" target="_blank" rel="noopener" aria-label="在新标签页打开工具箱" title="打开工具箱，保留当前编辑内容">
+    <img alt="" width="24" height="24"><span>工具箱</span>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4m-7 0h7v7"/></svg>
+  </a>
+  <nav role="tablist" aria-label="Ver. 003 制作流程">
+    <button id="tab-design" role="tab" aria-selected="true" aria-controls="design" data-view="design">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6.5 10 2l8 4.5-8 4.4ZM2 10l8 4.4 8-4.4M2 13.5l8 4.5 8-4.5"/></svg>场景制作
+    </button>
+    <button id="tab-encounters" role="tab" aria-selected="false" aria-controls="encounters" data-view="encounters" tabindex="-1">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7 2 2l6 3h4l6-3-1 5v6l-7 5-7-5Zm3 2v2m8-2v2M9 13h2"/></svg>Monster 遭遇
+    </button>
+    <button id="tab-play" role="tab" aria-selected="false" aria-controls="play" data-view="play" tabindex="-1">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l12-7Z"/></svg>Ver. 003 试玩
+    </button>
+    <button id="tab-review" role="tab" aria-selected="false" aria-controls="review" data-view="review" tabindex="-1">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 11v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7M7 9l3 3 8-9"/></svg>定稿核对
+    </button>
+  </nav>
+  <div class="actions">
+    <button id="routes" title="预览秘境路线与修复条件">秘境路线</button>
+    <a id="version-switch" href="?view=play&amp;version=005" target="_blank" rel="noopener" title="在新标签页试玩另一版本，保留当前编辑进度">试玩 005 ↗</a>
+    <span id="hint" role="status">请先保存场景，再试玩和核对</span>
+    <button id="refresh" aria-label="重新读取本机已保存的场景" hidden title="重新读取本机已保存的场景和 NFT 定稿">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 9a7 7 0 1 0-1.2 5M17 4v5h-5"/></svg>
+      <span>重读场景</span>
+    </button>
+  </div>
+</header>
+<main>
+  <section id="design" role="tabpanel" aria-labelledby="tab-design">
+    <div id="scene-tools" hidden>
+      <label for="scene-list">场景</label>
+      <select id="scene-list" aria-label="选择 Ver. 005 场景"></select>
+      <button id="place-plaza" type="button" title="布置广场的建筑、景物和石板路">布置广场</button>
+      <button id="test-plaza" type="button" hidden title="先保存布局，再用游戏角色试玩这份本机布局">试玩本机布局</button>
+      <span id="scene-tag" role="status"></span>
+      <a href="./world/" target="_blank" rel="noopener">立体场景编辑器 ↗</a>
+      <a id="building-records" href="../toolbox/studio/buildings/" target="_blank" rel="noopener">建筑档案 ↗</a>
+      <button id="layer-tools" type="button" title="打开原项目的图层、资产和连接图编辑器">旧版图层</button>
+    </div>
+  </section>
+  <section id="encounters" role="tabpanel" aria-labelledby="tab-encounters" hidden></section>
+  <section id="play" role="tabpanel" aria-labelledby="tab-play" hidden></section>
+  <section id="review" role="tabpanel" aria-labelledby="tab-review" hidden></section>
+  <div id="status" role="status"><img width="40" height="40" alt=""><p>正在载入 BlockShire Editor…</p><button id="retry" hidden>重新载入</button></div>
+  <noscript>请启用 JavaScript。</noscript>
+</main>
+<script type="module" src="./workspace.mjs?v=street4"></script>
+<dialog id="economy-preview" aria-label="SEED 经济试算">
+  <button id="dismiss-economy" aria-label="关闭经济试算" autofocus>关闭 ×</button>
+  <bs-economy mode="editor"></bs-economy>
+</dialog>
+<dialog id="route-options" aria-labelledby="routes-label">
+  <button id="dismiss-routes" aria-label="关闭">×</button>
+  <h2 id="routes-label">秘境路线</h2>
+  <p>从农场出发，沿途修复设施，走到尽头发起 Scout。仅在 Editor 中模拟，修复进度按农场保存在当前浏览器。</p>
+  <p>各地区报价来自 Dashboard 的解锁管理。同步前按默认价格试玩，已修复的路线保留原记录。</p>
+  <div id="trail-list"></div>
+  <small>点农场名称开始试玩。重置只撤销这条路线的修复，便于重新查看受损状态。</small>
+</dialog>
+<div id="veil" aria-hidden="true" hidden></div>
+</body>
+</html>

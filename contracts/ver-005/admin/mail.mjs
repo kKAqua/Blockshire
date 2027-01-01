@@ -79,6 +79,7 @@ export function mailPanel(scope){
     help='按钱包或角色给已激活玩家发信。'+(synced.has(social)?
       '玩家发信间隔为 '+seconds(Number(social.cooldown))+'，管理员不受限制。':'点击同步可查看未读数量和发信间隔。')
   }
+  if(admin(scope))tools+=btn('mailSealed','加密信','mini')+btn('mailFeedback','玩家反馈','mini primary')
   return '<section class="panel">'+head('玩家信箱',tools?'<div class="tools">'+tools+'</div>':tag('未连接','grey'))+
     '<p class="sub pad">'+help+'</p></section>'
 }

@@ -123,5 +123,6 @@ export function sessionRelay({gateway,relayURL,account,provider,abi,identity,can
       catch(error){if(!error.pending||i===5)throw error}
     }
   }
-  return {pending,submit,reconcile}
+  // Recovery may outlive the local queue. Retain only in-memory steps for this grant.
+  return {pending,submit,reconcile,submitted:id=>record?.grantId===id&&steps?steps:[]}
 }

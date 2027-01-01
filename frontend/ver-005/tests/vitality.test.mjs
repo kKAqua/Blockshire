@@ -406,6 +406,7 @@ test('Character status shows losses, offers sleep even at full stamina and keeps
   const old=globalThis.document
   class Element{
     constructor(tag){ this.tag=tag }
+    setAttribute(name,value){this[name]=String(value)}
     children=[]
     classList={toggle(){}}
     style={}

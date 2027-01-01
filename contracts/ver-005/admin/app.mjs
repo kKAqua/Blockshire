@@ -1,17 +1,33 @@
-import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/toolbox/vitality-rules.mjs'
+import {sourceLabel} from '../../../frontend/ver-005/game/production-rules.mjs'
+import {publishUnlocks} from './unlock-preview.mjs'
+import {unlockAbi} from './unlock-catalog.mjs'
+import {verifyUnlock} from './unlock-admin.mjs'
+import {unlockPanel} from './unlock-panel.mjs'
+import {worldRules} from './world.mjs?v=usdc1'
+import {openCatalog} from './catalog-ui.mjs'
+import {draftKey,designPaths,editionKinds,kinds as designKinds,readDrafts,shareConfirmed,shopId,withGoods} from './catalog-codec.mjs'
+import {confirmed,requiredEdition} from './catalog-read.mjs'
+import {mailPanel,mailAction,mailError} from './mail.mjs'
+import {dishRole,dishEffect,beerLabels,beerSummary,formGroups,displayRule,parseVitality,ruleName,vitalitySummary,nutrition,foodIds,mealItems} from '../../../tools/ver-005/toolbox/vitality-rules.mjs'
 import {demandArgs,demandForecast,beerArgs,vitalityArgs,poolPrices,poolDepth,policyArgs,paymentArgs,shares,kitchenArgs,villageAbi,mealNames,mealBreakdown,recipeNames,buffNames,budgetNames,seasonNames,mealArgs,seasonArgs,weightsArgs,coverage} from './fiscal.mjs'
 import { checkFile, readCatalog, connectAccount } from './wallet-check.mjs?v=usdc1'
 import {renameCost,renameValue,drawAbi,drawRows,drawStock,supplyLimit,weightsFor,batchArgs,previewBatch,eligibleSupply} from './draw.mjs'
+import {farmUnlockPanel} from './farm-unlock-panel.mjs'
+import {readFarmUnlocks,grantChoices,verifyFarmUnlock} from './farm-unlocks.mjs'
 import { rosterAbi, farmLimits, farmName, farmSite, mapCatalog,regrowthArgs } from './farm-roster.mjs'
-import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../../../frontend/ver-004/game/atlas.mjs'
+import { world as atlasImage, farmPoint, atlasPlan, atlasHit } from '../../../frontend/ver-005/game/atlas.mjs'
 import { searchable, search, renderRows } from './directory.mjs?v=usdc1'
 import { decorate, keyFor, outstanding, studioPanel, syncPlan, versionOf, workspaceStatus,
-  operatingVersion, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=usdc1'
+  operatingVersion, previewTicket, syncOperating, operatingSnapshot, ninePlotPreview, operatingDiff, checkOperating, publishOperating, restoreOperating } from './workspace.mjs?v=usdc1'
 import { spawnLabels, spawnText, spawnFacts, spawnWarnings, spawnChange, validateSpawnRule } from './spawn.mjs?v=pet5'
 import { packPalette, entries, worldPage, worldEdit, worldFor, initialAnimalCare, elapsedText, longestCycle } from './world.mjs?v=usdc1'
 import {chooseRound, publishRound, watchStudio, applyFinal, sharedDraft} from './round-link.mjs?v=usdc1'
 import { describe, hints, tagText, sections, mechanics, presetRows, provenance, careFacts, disposalFacts } from './presets.mjs?v=usdc1'
 import { Interface, parseUnits, formatUnits, ZeroAddress } from 'ethers'
+import {mountTokens,closeTokens} from './token-metadata.mjs'
+import {repositoryPNG} from './token-sync.mjs'
+const publicSource = null
+let tokenFocus = null
 import { imageChange, imageIds } from './image-uri.mjs'
 import {gameSessionAbi, defaultPolicy, permissions, inspectSession, policyRows,
   policyArgs as sessionPolicyArgs, policyChange, policyReadback} from './game-session-admin.mjs'
@@ -182,7 +198,7 @@ const asset = (r, b = false) =>
   '<div><b>' +
   esc(r.zh) +
   '</b><small>' +
-  esc(r.zh === r.name ? (r.c === 0 ? races[r.variant] : r.category || kindNames[r.c]) : r.name) +
+  esc(r.zh === r.name ? (r.c === 0 ? raceLabel(r.variant) : r.category || kindNames[r.c]) : r.name) +
   (unique(r.c) ? '' : ' · #' + r.id) +
   '</small></div></div>'
 const full = (r) => r.collection + ' · ' + gen(r.g) + (unique(r.c) ? ' · ' : ' · #' + r.id + ' ') + r.zh
@@ -294,12 +310,13 @@ function owner(p) {
 }
 const navlink = ([id,[glyph,name]]) => '<a href="#'+id+'"'+(owner(page)===id?' aria-current="page"':'')+'>'+icon(glyph,17)+name+'</a>'
 function render() {
+  closeTokens()
   const round = live?.manifest
   if(window.BS && s.rows.some(r=>r.g===1&&!r.studioRev))decorate(s.rows,window.BS)
   document.title = pages[page][1] + ' · BlockShire Admin'
   app.innerHTML =
     '<header class="mast"><div class="mast-inner"><a class="brand" href="../toolbox/" title="返回工具箱"><img alt="" src="'+
-    esc(data.logo)+'"><span>BlockShire<small>VER. 004 RC7</small></span></a>'+
+    esc(data.logo)+'"><span>BlockShire<small>VER. 005 DEV</small></span></a>'+
     '<nav class="primary-nav" aria-label="管理导航">'+Object.entries(primary).map(navlink).join('')+'</nav>'+
     '<div class="tools">'+btn('search',icon('search',18)+'<span>搜索参数</span><kbd>/</kbd>','find-control','','aria-label="搜索参数"')+
     (live ? tag(esc(round.tag) + ' · ' + round.chainId) : tag(icon('box', 16) + '沙盒演示', 'amber')) +
@@ -343,6 +360,12 @@ function render() {
   if (page === 'genesis') updateDigest()
   if (page === 'nfts') scrollHub()
   if (page === 'wardrobe') run(paintWardrobe)
+  if (page === 'metadata') {
+    const focus = tokenFocus
+    tokenFocus = null
+    mountTokens($('#token-browser'), {live,state:s,data,releaseTag,save,notify,refresh,focus,openPublic:publicSource,
+      onEdit:(kind,row)=>kind==='base'?uri(row.collection):imageUri(row.source,row.id)}).catch(e=>notify(e.message))
+  }
 }
 function backLink(id) {
   return '<a class="backlink" href="#'+id+'">← '+pages[id][1]+'</a>'
@@ -356,6 +379,7 @@ function operatingBar() {
   if (version) {
     try {
       const prior=checkOperating(bs.read('operating',releaseTag))
+      if(prior.production)status+=' · '+sourceLabel(prior.production)
       const changes=operatingDiff(prior,operatingSnapshot(s)).length
       status+=changes?' · 与当前设置有 '+changes+' 项差异':' · 已一致'
     } catch {status+=' · 请核对快照格式与金额范围'}
@@ -395,13 +419,15 @@ function reviewOperating(restore) {
   const snapshot=operatingSnapshot(s)
   const diff=restore?operatingDiff(snapshot,stored):operatingDiff(stored,snapshot)
   const title=restore?'从工具箱载入沙盒':'同步到工具箱'
+  if(!restore&&stored?.production&&JSON.stringify(stored.production)!==JSON.stringify(snapshot.production))
+    diff.push(['快照来源和版本',sourceLabel(stored.production),sourceLabel(snapshot.production)])
   if(!diff.length)return show(title,notice('当前农牧参数与工具箱快照一致。'))
   const body=notice((restore?'仅更新当前沙盒中的下列参数。库存、今日用量和领养券回购开关保持不变。':
     '将'+(session?'区块 #'+num(s.block):'当前沙盒')+'的农牧参数写入本机工具箱，供同一浏览器的 Editor 和 Studio 读取。')+
     '不会修改部署草稿、素材定稿和链上参数，不会请求钱包签名。')+
     dl([['已有快照',stored?'v'+expected+' · '+new Date(stored.savedAt).toLocaleString():'无'],
-      ['范围','改名费用、开地费用与耐久、锄头、免费播种次数、16 款种子、11 个动物品种、喂食槽价格和动物分类预算']])+
-    '<p class="hint">照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
+      ['范围','改名费用、开地费用与耐久、锄头、免费播种次数、16 款种子的定价、产量、生长、用水、照料与再生规则、当前日和下一日的天气产量及缺水减产、11 个动物品种、喂食槽价格和动物分类预算']])+
+    '<p class="hint">作物照料按最短补水间隔、减产、枯死和标签排列。前三项按生长周期的基点表示。动物照料按饥饿、停产、濒死、饿死和每栏储粮上限排列。收购按健康、饥饿、停产、濒死排列。</p>'+
     table(['参数 · '+diff.length+' 项',restore?'沙盒当前值':'本机快照',restore?'载入后':'同步后'],
       diff.map(row=>tr(row.map(esc))).join(''),'diff')
   editor(title,body,async()=>{
@@ -627,7 +653,7 @@ function overview() {
   return (
     '<section class="hero"><img alt="" src="' +
     esc(data.scene) +
-    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 004 RC7</div><h1>运营总览</h1><p>' +
+    '"><div class="eyebrow">BLOCKSHIRE &nbsp; / &nbsp; Ver. 005</div><h1>运营总览</h1><p>' +
     (live
       ? '世界第 ' + (s.day + 1) + ' 天 · ' + hhmm + (s.clock.night ? ' 夜间' : ' 白天') + ' · 区块 ' + s.block
       : '沙盒使用示例数据，修改只在当前页面生效。') +
@@ -662,12 +688,13 @@ function overview() {
 // The catalog, operation forms and comparisons all point at the same design key.
 // Only keep the key between renders. Never retain a stale row across wallet changes.
 const worldScope = () => ({s, live, editor, show, formOp, btn, title, head, label, field, sel, table, tr, tag, notice, esc, value, dl, icon, effects})
-const hubViews = {nfts:'按款式管理',wardrobe:'Apparel 服饰与 Furniture 家具',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'元数据与导出',presets:'机制预设'}
+const hubViews = {nfts:'按款式管理',wardrobe:'Apparel 服饰与 Furniture 家具',farm:'农牧与道具对照',talents:'天赋对照',store:'商城与回购',metadata:'逐件元数据与导出',presets:'机制预设'}
 const inHub = p => Object.hasOwn(hubViews,p)
 const hub = { selected:'', collection:'', tier:'', query:'' }
 function hubNav() {
   return '<div class="hub-nav">'+(page==='nfts'?'<small>资产视图</small>':backLink(owner(page)))+
-    sel('viewMode',Object.entries(hubViews),page,'aria-label="资产视图"')+'</div>'
+    sel('viewMode',Object.entries(hubViews),page,'aria-label="资产视图"')+
+    (page==='nfts'?'<a class="btn" href="#metadata">按 Token ID 查看</a>':'')+'</div>'
 }
 function scopePicker(name,items,selected,label){
   return '<div class="picker">'+label+' '+sel(name,items,selected,'aria-label="'+label+'"')+'</div>'
@@ -690,7 +717,7 @@ function hubRows() {
     if (hub.collection && r.collection !== hub.collection) return false
     if (hub.tier && String(r.g) !== hub.tier) return false
     const search = ll([full(r),r.name,nameOf(r.collection),kindNames[r.c],r.category,r.c===6 && s.lifespanRevision!=null?'领养券':'',
-      r.c === 0 ? races[r.variant] : '',r.studioName].join(' '))
+      r.c === 0 ? raceLabel(r.variant) : '',r.studioName].join(' '))
     return words.every(word => {
       if (!/^#?\d+$/.test(word)) return search.includes(word) || word===r.key
       const id = word.replace(/^#?0*(?=\d)/,'')
@@ -720,7 +747,7 @@ function hubPage() {
   const view = hubData(hubRows())
   const generations = [...new Set(s.rows.map(r => r.g))].sort((a,b)=>a-b)
   return title('NFT 管理','选择款式，查看当前规则并调整参数。'+(live?'':'沙盒中的修改只在当前页面生效。'),
-    btn('route',icon('user')+'服装与家具店','','wardrobe')+btn('edition',icon('layers')+'世代与容量')+btn('register',icon('plus')+'新增款式','primary')) +
+    btn('route',icon('user')+'服装与家具店','','wardrobe')+btn('edition',icon('layers')+'世代与容量')+btn('catalog','设计目录')+btn('register',icon('plus')+'新增款式','primary')) +
     '<div class="hub">' +
     '<section class="panel hub-picker" aria-label="款式目录"><div class="hub-filters">' +
     '<div class="hub-search">'+icon('search',17)+input('query',hub.query,'type="search" autocomplete="off" placeholder="名称、种族或编号" aria-label="搜索 NFT"')+'</div>' +
@@ -731,6 +758,33 @@ function hubPage() {
     '<div id="hub-detail" class="stack">'+view.detail+'</div></div>'
 }
 const shopOptions=()=>data.wardrobe?.goods?.length?[['Apparel','Apparel · 服饰'],['Furniture','Furniture · 家具']]:[]
+async function sealedMailbox(feedbackInbox=false){
+  const session=live,ticket=nonce
+  if(!session||pending||s.owners?.Genesis!==session.account)throw Error('请先连接本轮管理员钱包')
+  const [{renderSealed},{createWalletSealed},{getAddress}]=await Promise.all([
+    import('./play/sealed-ui.mjs'),import('./play/sealed-wallet.mjs'),import('./ethers.min.js')])
+  if(session!==live||ticket!==nonce||pending)return
+  show(feedbackInbox?'玩家反馈 · 加密收件箱':'加密信','<div id="sealed-admin"></div>')
+  const host=document.getElementById('sealed-admin')
+  const valid=()=>session===live&&ticket===nonce&&host.isConnected&&dialog.open
+  return renderSealed(host,{feedbackInbox,account:session.account,getAddress,social:session.social,
+    sealed:session.sealedFor(createWalletSealed,valid)})
+}
+function adminMail(action,v){
+  const session=live,ticket=nonce
+  const current=()=>!!session&&live===session&&ticket===nonce
+  const execute=async fn=>{
+    if(pending||!current())return
+    pending=true
+    try{await fn()}
+    catch(e){if(current())error(mailError(e))}
+    finally{
+      pending=false
+      if(current())render()
+    }
+  }
+  return execute(()=>mailAction({...worldScope(),F,notify,current,execute},action,v))
+}
 function openBoutique(collection,id){
   const url=new URL(location.href)
   url.searchParams.delete('asset')
@@ -745,10 +799,63 @@ function verifiedShops(){
 function canMintBoutique(){
   return verifiedShops()&&s.account===s.owners.Genesis
 }
+function catalogRows(){
+  if(live)return s.designCatalog??[]
+  try{return readDrafts()}catch{return []}
+}
+function raceChoices(){
+  return [...races.map((name,i)=>[i,name]),...catalogRows().filter(r=>r.kind===13).map(r=>[Number(r.id),r.name])]
+}
+function raceLabel(id){
+  return races[id]??catalogRows().find(r=>r.kind===13&&Number(r.id)===Number(id))?.name??'Race #'+id
+}
+function allCatalogGoods(){
+  return withGoods(data.wardrobe?.goods??[],catalogRows())
+}
+function catalogNext(kind){
+  if([1,2,5].includes(kind))return ' · 请在服装店或家具店设置售价、上限与销售状态。'
+  if([6,7,8,9,11].includes(kind))return ' · 请在 NFT 管理中新增相应世代和款式，随后配置发行。'
+  if([10,12].includes(kind))return ' · 可使用对应模板资产一比一转换。'
+  if(kind===13)return ' · 可在新增角色时选择该种族。'
+  return ' · 可在衣柜选择此款式。'
+}
+function launchCatalog(){
+  const current=stillInspecting()
+  function suggest(kind){
+    const c=managed.find(c=>editionKinds[c]===kind)
+    if(c==null)return
+    const generation=Math.max(2,s.latest[c])
+    const ids=s.rows.filter(r=>r.c===c&&(![0,3].includes(c)||r.g===generation)).map(r=>Number(r.id))
+    return {generation,design:ids.reduce((a,b)=>Math.max(a,b),designKinds[kind].min-1)+1}
+  }
+  function register(record){
+    if(!current()||!live?.contracts.DesignCatalog||!canMintBoutique())throw Error('请刷新本轮合约和钱包')
+    const {kind,id,base,name,pixels}=record
+    const impact='登记永久生效，同一编号不能覆盖。此交易只登记设计，不铸造或开启销售。'+catalogNext(kind)
+    const changes=[
+      ['类型','—',designKinds[kind].label],['目录 ID','—',id],['模板','—',base],
+      ['名称','—',name],['像素数据','—',(pixels.length-2)/2+' 字节']
+    ]
+    if(shopId(record))changes.push(['ERC-1155 商品编号','—',shopId(record)])
+    const paths=designPaths(record)
+    if(paths)changes.push(['素材库封面','—',paths.image],['款式模板','—',paths.metadata])
+    editor('登记设计 · '+name,notice(esc(impact),true)+dl(changes.map(([a,,b])=>[a,esc(b)])),()=>{
+      if(!current())throw Error('会话已变化，请重新核对设计')
+      return formOp('DesignCatalog','register',[kind,id,base,name,pixels],'登记设计 · '+name,changes,{impact,warning:true})
+    })
+  }
+  return openCatalog({root:new URL('./',import.meta.url),data,published:live?s.designCatalog??[]:[],
+    live:!!live,register:canMintBoutique()&&live.contracts.DesignCatalog?register:null,suggest,
+    changed(){if(!live&&current())render()}})
+}
+window.addEventListener('storage',event=>{
+  if(event.key===draftKey&&!live&&!dialog.open&&['nfts','wardrobe'].includes(page))render()
+})
+
 function wardrobePage(){
   const available=verifiedShops()
   const intro=title('服装店与家具店','Apparel 和 Furniture 使用独立的 ERC-1155 合约。每笔购买铸造一件，SEED 全额进入游戏金库。')
-  const goods=data.wardrobe?.goods
+  const goods=allCatalogGoods()
   if(!goods?.length)return intro+notice('当前版本未提供商品目录，请刷新后重试。',true)
   const section=(collection,title)=>{
     const rows=goods.filter(x=>x.collection===collection)
@@ -772,10 +879,10 @@ function wardrobePage(){
     !available?'尚未验证本轮两份合约，请在许愿池绑定后刷新。':
     '累计发行包含配发和赠送。销售上限仅统计付费购买。'+(canMintBoutique()?'可上架、调价、下架或铸造到指定钱包。':'仅 Genesis 管理员可以更改。')
   return intro+'<div class="stack">'+
-    hubSection('发放与转让',dl([
-      ['Apparel · 服饰','衣物与头饰共用一个集合。原配服饰随角色首次发放并绑定。解除绑定的服饰在角色转手后留在原钱包。'],
-      ['Furniture · 家具','每栋创世房屋首次配发对应床和布帘衣柜，默认摆放并绑定。绑定家具随房屋转移，保留房间、位置和朝向。未绑定家具返回原主人的库存。'],
-      ['家具占用','所有款式均可单件绑定或解绑。收纳后才可单独转让。更改布局或绑定关系会使旧房屋挂单失效。']
+    btn('catalog','设计目录 · 新增或导入','primary')+hubSection('发放与转让',dl([
+      ['Apparel · 服饰','衣物与头饰共用一个集合。所有穿戴物均随角色转手。试穿仅在本地预览，保存时一次提交。脱下并保存才能单独转让。随售锁生效期间不能保存造型。'],
+      ['Furniture · 家具','每栋创世房屋首次配发对应床和布帘衣柜，默认摆放。所有已保存摆放的家具都随房屋转移，保留房间、位置和朝向。'],
+      ['家具占用','摆放后保存即自动绑定。要单独转让家具，先收纳并保存布局。移动、旋转或收纳只修改草稿，保存成功后才生效，游戏内原房屋挂单随之失效。随售锁生效期间不能保存布局。']
     ])+notice(status),tag(available?'两份合约已核验':live?'只读目录':'沙盒',available?'':'grey'))+
     section('Apparel','服装店 · 衣物与头饰')+section('Furniture','家具店')+'</div>'
 }
@@ -790,15 +897,16 @@ async function readOffer(id){
 }
 async function paintWardrobe(){
   const current=stillInspecting()
-  const [{paintItem},{FURNITURE}]=await Promise.all([
-    import('./play/wardrobe-art.mjs?v=wardrobe1'),import('./play/furniture.mjs?v=shops1'),window.BS?.ready])
+  const [{paintItem,stock,installDesigns,prepareFurniture}]=await Promise.all([import('./play/wardrobe-art.mjs'),window.BS?.ready])
+  const rows=await prepareFurniture(catalogRows())
+  if(current())installDesigns(rows)
   if(!current())return
   for(const tile of $$('canvas[data-garment]')){
     const id=Number(tile.dataset.garment)
     paintItem(tile,id>100?'headwear':'outfit',id>100?id-100:id)
   }
   for(const img of $$('img[data-prop]')){
-    const item=FURNITURE.find(x=>x.id+1000===Number(img.dataset.prop))
+    const item=stock(Number(img.dataset.prop)-1000)
     if(item)img.src=item.art
   }
   const selected=Number(new URLSearchParams(location.search).get('goods'))
@@ -821,7 +929,7 @@ async function paintWardrobe(){
   }
 }
 async function offerGoods(id){
-  const current=stillInspecting(),item=data.wardrobe?.goods.find(x=>x.id===id),bs=window.BS
+  const current=stillInspecting(),item=allCatalogGoods().find(x=>x.id===id),bs=window.BS
   if(!item||live&&!canMintBoutique())throw Error('请核对款式和管理员钱包。')
   await bs?.ready
   if(!current())return
@@ -844,7 +952,7 @@ async function offerGoods(id){
     })
 }
 function issueGarment(id){
-  const item=data.wardrobe?.goods.find(x=>x.id===id)
+  const item=allCatalogGoods().find(x=>x.id===id)
   if(!canMintBoutique()||!item)throw Error('请核对本轮商品合约、款式与管理员钱包。')
   const title='铸造商品 · #'+id+' '+item.name
   const impact='新铸造的商品直接发给收件钱包，不计入付费销售上限。请仔细核对地址和数量，交易确认后无法撤回。'
@@ -905,7 +1013,7 @@ function hubRules(r) {
     let content = '<div class="tools">'+(talents.join('') || '<small>当前没有额外加成</small>')+'</div>'
     if(s.farmLimits&&c===0)content+=notice('农场装配上限按钱包计算，持有多个角色不会叠加名额。')
     if(s.farmLimits&&c===1)content+=notice('每栋房屋独占一座已装配的农场。房型固定，换大房需获取另一栋房屋。')
-    if(c===1&&r.g===1&&id<3)content+=notice('创世房屋首次配发 Furniture 床 #'+[1001,1017,1033][id]+' 与布帘衣柜 #1002，各一件。两件家具默认绑定，转手时仅随房交割仍绑定的家具。')
+    if(c===1&&r.g===1&&id<3)content+=notice('创世房屋首次配发 Furniture 床 #'+[1001,1017,1033][id]+' 与布帘衣柜 #1002，各一件。两件家具默认摆好。已摆放的家具全部随房交割，收纳后保存才会解除占用。')
     if(c===2&&s.farmLimits){
       const [limit,perType]=s.farmLimits
       actions.push(btn('farmLimits','装配上限','mini'),btn('farmMap','地图配置','mini',id))
@@ -985,7 +1093,7 @@ function hubDetail(r) {
   const p = r.price
   const total = obj => num(Object.values(obj).reduce((n,x)=>n+BigInt(x),0n))
   const subtitle = [r.c===6 && s.lifespanRevision!=null?'动物领养券':kindNames[r.c],gen(r.g),...(unique(r.c)?[]:['#'+r.id]),unique(r.c)?'ERC-721':'ERC-1155']
-  if (r.c === 0) subtitle.push(races[r.variant])
+  if (r.c === 0) subtitle.push(raceLabel(r.variant))
   if (r.c === 2) subtitle.push(masks.climates[r.climate])
   const safety = live && !farmAccess() ? tag('运营参数只读','grey') : ''
   const summary = '<section class="panel hub-summary"><div class="row"><div class="flex">'+thumb(r,true)+
@@ -1011,9 +1119,9 @@ function hubDetail(r) {
     ['售价 · SEED',fmt(p.sale)],['回购 · SEED',p.enabled ? fmt(p.buyback):'关闭'],
     ['单款日限量',num(p.dailyUnits)],['单款日预算 · SEED',fmt(p.dailyBudget)],
   ]),btn('price','定价与回购','mini',r.key)+btn('budget','分类预算','mini',r.c))
-  const metadata = hubSection('元数据', '<small>'+esc(r.collection)+' · 全系列共用目录</small><code>'+
+  const metadata = hubSection('元数据', '<small>'+esc(r.collection)+' · 系列 external_url 前缀</small><code>'+
     esc(s.uris[r.collection] || '合约内置 JSON')+'</code>',
-    btn('metadataOne','核对与导出 JSON','mini',r.key)+btn('imageUri','单件图片','mini',r.key)+btn('uri','系列目录','mini',r.collection))
+    btn('tokenData','逐件元数据','mini',r.key)+btn('metadataOne','查看款式模板','mini',r.key)+(r.collection==='GenesisCharacters'?'':btn('imageUri','单件图片','mini',r.key))+btn('uri','系列外链','mini',r.collection))
   const history = hubSection('操作记录','<small>查看该款式、相关生产规则和系列目录的变更。</small>',
     btn('assetLog','查看记录','mini',r.key))
   return summary+hubRules(r)+(r.g===1 ? worldFor(worldScope(),r) : '')+buyAnimals+pricing+issuance+metadata+history
@@ -1134,7 +1242,7 @@ function rowsHTML() {
       (!filter || r.collection === filter) &&
       (!tier || String(r.g) === tier) &&
       (page !== 'talents' || r.c < 4) &&
-      ll(full(r) + r.name + (r.c === 0 ? races[r.variant] : '')).includes(ll(query.trim())),
+      ll(full(r) + r.name + (r.c === 0 ? raceLabel(r.variant) : '')).includes(ll(query.trim())),
   )
   const titles = {
     talents: ['款式', '世代', '种族或类别', '当前天赋', '来源', '操作'],
@@ -1159,7 +1267,7 @@ function rowsHTML() {
           return tr([
             item,
             g,
-            r.c === 0 ? races[r.variant] : category,
+            r.c === 0 ? raceLabel(r.variant) : category,
             active.join('<br>') || '无加成',
             sourceTag(r),
             button('talent', '调整') + ' ' + button('info', '详情'),
@@ -1284,7 +1392,7 @@ function info(r) {
         ...(unique(r.c) ? [] : [['类型 ID', r.id]]),
         ['世代', gen(r.g)],
         ['类别', kindNames[r.c]],
-        ...(r.c === 0 ? [['种族', races[r.variant]]] : []),
+        ...(r.c === 0 ? [['种族', raceLabel(r.variant)]] : []),
         ...(r.c === 2 ? [['气候', masks.climates[r.climate]]] : []),
         ['累计铸造', r.issued],
         ['当前存量', r.supply],
@@ -1328,7 +1436,7 @@ function info(r) {
 function formOp(target, method, args, title, diff, more = {}) {
   return { target, method, args, title, diff, block: s.block, ...more }
 }
-let op, approved, back
+let op, approved, back, operatingTicket
 async function review(next, restore) {
   const active = live,
     ticket = nonce
@@ -1337,7 +1445,7 @@ async function review(next, restore) {
   try {
     // Public practice catalogs can predate new RoundPolicy setters. Validate the same
     // widths in sandbox previews, without adding a method to a wallet's ABI.
-    const abi = new Interface(isBoutique(next.target)?data[next.target.toLowerCase()].abi:next.target==='GameSessions'?gameSessionAbi:next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
+    const abi = new Interface(next.target==='DesignCatalog'?data.designCatalog.abi:isBoutique(next.target)?data[next.target.toLowerCase()].abi:next.target==='UnlockCatalog'?unlockAbi:next.target==='GameSessions'?gameSessionAbi:next.target==='VillageEconomy'?villageAbi:next.target==='FarmRoster'?rosterAbi:next.target==='PaidDraw'?drawAbi:next.target==='WishingPool'?wishingAbi:data.abi[next.target])
     const preview = !live && next.target==='OfficialStore' && next.method==='setAnimalTerms' && !abi.hasFunction(next.method)
       ? new Interface(['function setAnimalTerms(uint8,uint16[4],uint16,uint32,uint64)'])
       : !live && next.target === 'RoundPolicy' && ['setWishLimits','setMaxLifespan'].includes(next.method) &&
@@ -1348,6 +1456,7 @@ async function review(next, restore) {
     if (active !== live || ticket !== nonce || !dialog.open) return
     dialog.querySelector('.err').textContent = ''
     op = next
+    operatingTicket=previewTicket(window.BS,s)
     approved = tx
     back = restore
     const rows = op.diff.map(([k, a, b]) => tr([esc(k), esc(a), esc(b)])).join('')
@@ -1378,6 +1487,7 @@ async function review(next, restore) {
         esc(op.target + '.' + op.method) +
         '</p><hr>' +
         table(['变更项', '当前', '提交后'], rows, 'diff') +
+        (operatingTicket&&updatesOperating(op)?notice('确认后将把农牧参数同步至本机 Editor 和 Studio 预览。其他页面有更新时保留原快照。'): '') +
         (op.impact ? notice(esc(op.impact), op.warning || op.method === 'burnProduce') : '') +
         more +
         '<details><summary>完整参数</summary><pre>' +
@@ -1393,6 +1503,11 @@ async function review(next, restore) {
   } finally {
     pending = false
   }
+}
+function updatesOperating(action){
+  return ['setRegrowth','setCropRule','setCropCare','setAnimalTerms','setAnimalCare','setFeederPrice','setBreedRule','setMaxLifespan',
+    'setProductionRates','setRenameFee','setStarterCounts','setExpansion','setDurability'].includes(action.method)||
+    (['setBudgetChecked','setPriceChecked'].includes(action.method)&&[6,13].includes(Number(action.args[0])))
 }
 async function confirm() {
   if (!op || pending) return
@@ -1411,6 +1526,7 @@ async function confirm() {
       if (session !== live) return
       const next = await session.reload()
       if (session !== live) return
+      if(action.target==='DesignCatalog')confirmed(action.args,next.designCatalog)
       if(isBoutique(action.target)&&action.method==='configure'){
         const [id,price,cap,active]=action.args
         const v=asOffer(await session.contracts[action.target].listings(id,{blockTag:next.block}))
@@ -1456,6 +1572,14 @@ async function confirm() {
           throw Error('首抽权重已变化，请核对交易收据')
         if(action.method==='closeBatch'&&next.batch?.id===id&&next.batch.open)
           throw Error('批次仍在开放，请核对交易收据')
+      }
+      if(action.target==='UnlockCatalog'){
+        action.unlockResult=await verifyUnlock(session.contracts,next,hash,action)
+        if(session!==live)return
+      }
+      if(action.method==='grantUnlock'){
+        action.grantResult=await verifyFarmUnlock(session.contracts,next,hash,action.args)
+        if(session!==live)return
       }
       if(action.method==='setLimits'&&String(next.farmLimits)!==String(action.args))
         throw Error('读回的装配上限与提交内容不符，请核对交易记录')
@@ -1507,14 +1631,28 @@ async function confirm() {
     op = null
     dialog.close()
     render()
-    let synced=''
+    let synced=action.target==='DesignCatalog'?catalogNext(action.args[0]):''
+    if(session&&action.target==='DesignCatalog'){
+      const [kind,id,base,name,pixels]=action.args
+      try{await shareConfirmed({kind,id,base,name,pixels})}catch{synced+=' · 本机预览未覆盖，请核对草稿。'}
+    }
     if(isBoutique(action.target)&&action.method==='configure'){
       synced=' · 商品已同步到本浏览器的 Editor 与 NFT Studio'
       if(session)try{
         await window.BS.saveBoutique(String(action.args[0]),action.confirmedOffer,action.offerRevision)
       }catch{synced=' · 本机预览未同步，请核对工具箱中的较新版本'}
     }
-    if(action.method==='setRenameFee')synced=' · 在「同步到工具箱」确认后可在 Editor 公告牌预览'
+    if(action.target==='UnlockCatalog'){
+      synced=' · '+action.unlockResult
+      if(action.method!=='grant'){
+        try{
+          await publishUnlocks(session.contracts.UnlockCatalog,{blockTag:s.block},()=>session===live)
+          synced+=' · 已同步至本机 Editor 和 NFT Studio'
+        }catch{synced+=' · 链上已确认，请在解锁管理中重新同步工具箱'}
+        if(session!==live)return
+      }
+    }
+    if(action.method==='grantUnlock')synced=' · '+action.grantResult
     if(action.target==='PaidDraw'&&action.method!=='setRenameFee'&&s.batch&&window.BS?.writable&&window.BS.saveDraw){
       try{
         await window.BS.saveDraw(previewBatch(s),action.drawRevision)
@@ -1538,9 +1676,14 @@ async function confirm() {
         synced=' · 已同步本浏览器预览'
       }catch{synced=' · 预览未同步，请使用参数页同步按钮'}
     }
-    const operating=['setRegrowth','setAnimalTerms','setAnimalCare','setFeederPrice','setBreedRule','setMaxLifespan'].includes(action.method) ||
-      (['setBudgetChecked','setPriceChecked'].includes(action.method)&&Number(action.args[0])===6)
-    if(operating&&window.BS?.saveOperating&&window.BS?.writable)synced=' · 可点击「同步到工具箱」分享农牧设置'
+    if(updatesOperating(action)&&window.BS?.saveOperating&&window.BS?.writable){
+      try{
+        const updated=await syncOperating(window.BS,s,operatingTicket)
+        if(session!==live)return
+        if(updated)refreshQueued=true
+        synced+=updated?' · 已同步至本机 Editor 和 Studio':' · 请核对「同步到工具箱」中的差异'
+      }catch{synced+=' · 预览未覆盖，请通过「同步到工具箱」核对'}
+    }
     notify((hash ? '已确认 · ' + hash : '已更新沙盒')+synced)
   } catch (e) {
     if (session !== live) {
@@ -1559,6 +1702,7 @@ async function confirm() {
   } finally {
     pending = false
     buttons.forEach((b) => (b.disabled = false))
+    flushWorkspace()
   }
 }
 let submit
@@ -1614,6 +1758,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
       ids.reduce((m, v) => (m > v ? m : v), [1, 2].includes(c) ? 2n : c === 9 ? 7006n : c === 3 ? 0n : -1n) +
         1n,
     )
+    html += notice('先在设计目录登记相应编号和模板，再在此配置加成。后续发行沿用本系列铸造设置。')
     html += grid(
       field('id', c === 0 ? '款式 ID' : '预计分配 ID', suggested, c === 0 ? '' : 'disabled') +
         (c === 0
@@ -1621,7 +1766,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
               '种族',
               sel(
                 'variant',
-                races.map((v, i) => [i, v]),
+                raceChoices(),
                 0,
               ),
             )
@@ -1671,7 +1816,8 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
         bonusFields.forEach((k, i) => {
           if (F('effect' + i)) b[k] = Number(decimal(value('effect' + i), 16))
         })
-        const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0 })
+        const definition=requiredEdition(catalogRows(),c,g,id,variant)
+        const row = design(c, g, id, b, c === 2 ? 0 : variant, { climate: c === 2 ? variant : 0, name:definition.name, zh:definition.name, raceLabel:c===0?raceLabel(variant):undefined })
         const [target, method, args] =
           c === 0
             ? ['AttributeRegistry', 'registerCharacter', [g, id, variant, b]]
@@ -1691,7 +1837,7 @@ function edition(register = false, c = managed.find((x) => collections(x) === (p
             [
               '种族 / 气候 / 物种',
               '—',
-              c === 0 ? races[variant] : c === 2 ? masks.climates[variant] : variant || '—',
+              c === 0 ? raceLabel(variant) : c === 2 ? masks.climates[variant] : variant || '—',
             ],
           ],
           { row, farmRevision:window.BS?.version?.('farms') },
@@ -1748,7 +1894,7 @@ function talent(r = null, race = 0, i = 0) {
           '种族 · 包含未来世代',
           sel(
             'race',
-            races.map((x, n) => [n, x]),
+            raceChoices(),
             race,
           ),
         )
@@ -1805,7 +1951,7 @@ function talent(r = null, race = 0, i = 0) {
       'TalentBook',
       all ? 'editRaceChecked' : 'editDesignChecked',
       args,
-      (all ? races[race] : full(r)) + ' · ' + effects[i],
+      (all ? raceLabel(race) : full(r)) + ' · ' + effects[i],
       [['设置', origin, mode === 'clear' ? '恢复继承' : pct(bps)], ...diff],
       {
         key: r?.key,
@@ -2337,6 +2483,7 @@ function npcPage() {
       btn('npc', icon('plus') + '新增 NPC', 'primary'),
     ) +
     '<div class="stack">' +
+    mailPanel(worldScope()) +
     (s.paused[5] ? notice('本轮已暂停新任务。', true) : '') +
     '<section class="panel">' +
     head('服务目录', tag(s.npcs.filter((n) => n.enabled).length + ' / ' + s.npcs.length + ' 已启用')) +
@@ -2582,7 +2729,7 @@ async function editVitality(){
     const diffs=next.flatMap((n,i)=>n===values[i]?[]:[[ruleName(i),displayRule(values[i],i),displayRule(n,i)]])
     if(!diffs.length)throw Error('人物状态参数未变化。')
     return formOp('VillageEconomy','setVitalityRules',vitalityArgs(next,revision),title,diffs,
-      {impact:'适用于本轮所有钱包。当前体力恢复与饱腹自然消耗按原速率结算至下次行动。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
+      {impact:'适用于本轮所有钱包。作息周期、清醒消耗、睡眠恢复和饱腹自然消耗从调参交易所在区块的时间起按新规则计算。此前按旧规则结算，离线玩家无需操作。调整餐点即时恢复量会使该餐点的旧报价失效。'+vitalitySummary(next)})
   })
 }
 function vitalityStats(){
@@ -2827,7 +2974,7 @@ function treasury() {
     '<section class="panel">' +
     (canViewVitality()?head('人物状态 · Vitality',btn('vitality',live?'查看与调整':'编辑试算','mini')+
       (live?'':btn('menuPreview','付费菜单','mini')))+
-      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整体力、饱腹自然消耗、睡眠、劳动与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
+      '<p class="sub pad">'+(live?vitalitySummary(s.fiscal.village.vitality.values):'调整进食与休息周期、清醒与睡眠消耗、劳动与进食。保存后同步到本机 Editor 和 NFT Studio。')+'</p>':'')+
     vitalityStats()+
     (s.equippedCharacters&&s.world.starterCounts?head('人物与起步播种',btn('worldEdit','调整次数','mini','starterCounts'))+
       table(['首装人物数','累计免费播种次数','平原 / 海岸 / 高地 · 次'],
@@ -2988,7 +3135,7 @@ function historyRows(list) {
               ' ' +
               (x.field
                 ? esc(
-                    (x.key || races[x.race]) +
+                    (x.key || raceLabel(x.race)) +
                       ' / ' +
                       x.field +
                       ' ' +
@@ -3011,7 +3158,7 @@ function historyPage() {
       (historyTab === 'cash'
         ? x.cash
         : historyTab === 'farm'
-          ? ['FarmRoster','FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || x.event==='VitalityChanged' || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
+          ? x.event==='UnlockGranted' || ['UnlockCatalog','FarmRoster','FarmBalance','TalentLogic','Habitat','RoundPolicy','Marketplace'].includes(x.contract) || x.event==='VitalityChanged' || ['QuestScaleChanged','QuestTermsChanged','QuoteChanged','AnimalTermsChanged','AnimalRepurchased'].includes(x.event) || x.method==='setAnimalTerms' || x.method==='setPrice' || x.method?.startsWith('setQuest')
         : historyTab === 'talent'
           ? x.event === 'TalentChanged' || x.event.includes('天赋') || x.contract === 'TalentBook'
           : !x.cash),
@@ -3028,15 +3175,16 @@ function historyPage() {
   )
 }
 function metaPage() {
+  const templates = live ? '款式模板与集合设置' : '沙盒款式模板 · 不影响线上资产'
   return (
-    title(
-      '元数据',
-      '独立管理六个系列的 BaseURI。外部 JSON 仅用于展示。',
-      btn('batch', '批量导出', 'primary'),
-    ) +
+    title('NFT 元数据','按集合和完整 Token ID 核对合约返回值、JSON 与图片。ERC-1155 按类型列出。',
+      '<a class="btn" target="_blank" rel="noopener" href="https://github.com/kKAqua/Blockshire/blob/ver-005/docs/MECHANICS.zh-CN.md#v005-nft-sync">白皮书 ↗</a>') +
+    '<div id="token-browser"></div><details class="tm-legacy"><summary>'+templates+'</summary>' +
+    notice('以下导出为 nft/合集/metadata/ 下的款式模板。链上个体原文请在上方按完整 Token ID 下载。') +
+    btn('batch','导出款式模板','mini') +
     '<div class="stack"><section class="panel">' +
     table(
-      ['系列', '当前展示目录', '操作'],
+      ['系列', 'external_url 前缀', '操作'],
       groups
         .map((g, i) =>
           tr([
@@ -3048,7 +3196,7 @@ function metaPage() {
                   : s.uris[g]
                 : '合约内置 JSON',
             ),
-            btn('uri', '设置目录', 'mini', g),
+            btn('uri', '设置外链', 'mini', g),
           ]),
         )
         .join(''),
@@ -3057,26 +3205,26 @@ function metaPage() {
     rowFilters() +
     '<div id="rows">' +
     rowsHTML() +
-    '</div></section></div>'
+    '</div></section></div></details>'
   )
 }
 function imageUri(r,selected) {
+  if (r.collection==='GenesisCharacters') throw Error('角色图片由链上穿戴生成')
   const ids = imageIds(r)
   if (!ids.length) return show('单件图片',asset(r,true)+notice('这款 ERC-721 尚无存续的 Token。铸造后可按实际 Token ID 指定图片。'))
   const id = selected ?? ids[0]
   if (!ids.includes(id)) throw Error('请选择当前款式的 Token ID')
   const prior = s.imageUris[r.collection+'/'+id] || ''
   const allowed = !live || s.owners.Genesis === s.account
-  const impact = s.uris[r.collection]
-    ? '当前系列优先使用外部 BaseURI。仅在恢复合约内置 JSON 后才会显示此图片。'
-    : '仅影响这个编号的合约内置 JSON。清空地址可恢复默认图，Studio 原稿和游戏参数保持不变。'
+  const impact = '仅更新所选编号的链上图片。清空可恢复默认图。'
   const html=asset(r,true)+'<hr>'+notice(impact,!!s.uris[r.collection])+
     label('实际 Token ID',sel('tokenId',ids,id,ids.length===1?'disabled':''))+
-    field('imageUrl','图片地址 · HTTPS / IPFS',prior,allowed?'placeholder="ipfs://…"':'readonly')+
+    field('imageUrl','BlockShire GitHub Pages 下的 PNG',prior,allowed?'placeholder="https://kkaqua.github.io/Blockshire/nft/Houses/images/0.png"':'readonly')+
     '<p class="hint">Genesis 管理员 · 最长 512 字节</p>'
   if (!allowed) show('单件图片 · 只读',html)
   else editor('单件图片 · '+r.zh,html,()=>{
     const next=imageChange(r,id,prior,value('imageUrl'))
+    if(next.uri && !repositoryPNG(next.uri)) throw Error('请选择 BlockShire GitHub Pages 下的 PNG')
     return formOp('Genesis','setImageURI',[addresses()[r.collection],id,next.uri],
       '单件图片 · '+r.collection+' #'+id,next.diff,{key:r.key,collection:r.collection,impact})
   })
@@ -3086,7 +3234,7 @@ function uri(collection) {
   const prev = s.uris[collection] || ''
   editor(
     '设置 BaseURI · ' + collection,
-    notice('目录须以 https:// 或 ipfs:// 开头，以 / 结尾。清空后恢复合约内置展示。') +
+    notice('目录须以 https:// 或 ipfs:// 开头，以 / 结尾。仅设置 external_url，清空可移除外链。JSON 始终由合约生成。') +
       field('url', '展示目录', prev, 'placeholder="ipfs://…/"'),
     () => {
       const url = value('url')
@@ -3098,7 +3246,7 @@ function uri(collection) {
         [addresses()[collection], url],
         '设置 ' + collection + ' BaseURI',
         [['展示目录', prev || '合约内置', url || '合约内置']],
-        { collection, impact: '该系列的全部世代都将改用这个目录。' },
+        { collection, impact: '仅更新该集合的 external_url。JSON 仍由合约生成。' },
       )
     },
   )
@@ -3117,8 +3265,7 @@ async function metadataOne(r, imported) {
   const valid = stillInspecting()
   const { doc, diff } = await display(r, imported)
   if (!valid()) return
-  const token = r.c === 0 && r.g > 1 ? r.tokens?.[0] : r.id
-  const path = token ? pathOf(r, token) : ''
+  const path = pathOf(r)
   show(
     '元数据核对 · ' + r.zh,
     asset(r, true) +
@@ -3127,16 +3274,14 @@ async function metadataOne(r, imported) {
         (imported ? '所选文件' : '素材库快照') +
           ' 与 ' +
           mode() +
-          ' 生效值对比。可选择从当前 BaseURI 下载的 JSON 进行核对。',
+          ' 生效值对比。可选择从合集目录下载的模板 JSON 进行核对。',
       ) +
       label('选择 JSON 文件', input('json', '', 'type="file" accept=".json"')) +
       '<hr>' +
       (diff.length
         ? table(['字段', '文件', '生效'], diff.map((a) => tr(a.map(esc))).join(''), 'diff')
         : tag('所核对字段一致')) +
-      (r.c === 0 && r.g > 1 && token ? label('Token ID', sel('metaToken', r.tokens, token)) : '') +
-      '<p class="hint">' +
-      esc(path || '尚未铸造，暂无 Token ID') +
+      '<p class="hint">' + esc(path) +
       '</p><details><summary>更新后的 JSON</summary><pre>' +
       esc(readable(doc)) +
       '</pre></details>',
@@ -3150,7 +3295,7 @@ async function metadataOne(r, imported) {
     })
   submit = () =>
     save(
-      pathOf(r, F('metaToken') ? value('metaToken') : token)
+      path
         .split('/')
         .pop(),
       doc,
@@ -3160,7 +3305,7 @@ function batch() {
   editor(
     '批量导出元数据',
     notice(
-      '按系列生成包含相对路径与 JSON 的文件包。未铸造的后代角色尚无 Token ID，将自动跳过。新款需要补充美术资料。',
+      '按合集和款式编号导出模板，保留完整的素材库相对路径。不同个体的链上 JSON 单独导出。',
     ) + label('导出范围', sel('exportGroup', [['', '全部系列'], ...groups])),
     async () => {
       const scope = value('exportGroup'),
@@ -3170,7 +3315,9 @@ function batch() {
       for (const r of before.rows.filter((x) => !scope || scope === x.collection)) {
         const { doc } = await display(r)
         if (s !== before || revision !== [s.rev, s.itemRevision, s.balanceRevision, s.petRevision].join()) throw Error('数据已更改，请重试')
-        for (const id of r.c === 0 && r.g > 1 ? r.tokens || [] : [r.id]) files[pathOf(r, id)] = doc
+        const path=pathOf(r)
+        if(Object.hasOwn(files,path))throw Error('模板路径重复 '+path)
+        files[path]=doc
       }
       save('blockshire-' + (scope || 'all') + '.json', { revision, block: s.block, files })
       dialog.close()
@@ -3226,7 +3373,7 @@ function farmMap(){
   const body=types.map(({id,name,region,x,y})=>{
     const registered=s.rows.find(r=>r.c===2&&Number(r.id)===id)
     const ids=[id,...types.map(t=>t.id).filter(n=>n!==id)].slice(0,64)
-    const url='../editor/?view=play&version=004&map=1&farms='+ids.slice(0,limit).join(',')+'&owned='+ids.join(',')
+    const url='../editor/?view=play&version=005&map=1&farms='+ids.slice(0,limit).join(',')+'&owned='+ids.join(',')
     return tr(['#'+id+' · '+esc(name),registered?'已登记':'仅预览',masks.climates[region+1],
       x+' × '+y,(id>2&&canSave?btn('mapPin','定位','mini',id)+' ':'')+
       (id>2&&registered&&farmAccess()?btn('nameFarm','命名','mini',registered.key)+' ':'')+
@@ -3464,7 +3611,7 @@ function petRulesPage() {
   }).join('')
   return '<div class="tools">'+btn('worldEdit','基础遭遇率 '+pct(s.world.encounterRate[0]),'mini','encounterRate')+
     btn('worldEdit','结果冷却 '+elapsedText(s.world.scoutCooldown[0],s.speed),'mini','scoutCooldown')+
-    btn('worldEdit','秘境路线修复费 '+num(s.world.repairPrice[0])+' SEED','mini','repairPrice')+'</div>'+
+    (live?.contracts?.UnlockCatalog?btn('unlockManager','秘境路线 · 解锁管理','mini'):btn('worldEdit','秘境路线修复费 '+num(s.world.repairPrice[0])+' SEED','mini','repairPrice'))+'</div>'+
     notice('当前 '+s.speed+' 倍速。'+scoutNotice)+
     '<section class="panel">'+table(['宠物','最低条件','开放时段 · 游戏时间','来访及单次投喂','参数'],rows)+
     '</section><br>'+notice(scoutImpact+petImpact)
@@ -3514,9 +3661,9 @@ function farmPage() {
     ])
   }).join('')
   return header + '<section class="panel">' +
-    '<div class="pad">' + head(crop ? '浇水间隔' : '普通喂食最低水位') +
+    '<div class="pad">' + head(crop ? '最短补水间隔' : '普通喂食最低水位') +
     '<p class="sub">' + (crop
-      ? '每壶装 ' + s.plan.can.uses + ' 份水。浇一格基础消耗 '+s.world['actionWear-7002'][0]+' 点耐久。雨天与雷雨天持续自动浇水。'
+      ? '每壶装 ' + s.plan.can.uses + ' 份水。浇一格基础消耗 '+s.world['actionWear-7002'][0]+' 点耐久。雨天与雷雨天自动浇水，不消耗水壶耐久。首次手动浇水后，从最近一次补水开始计时。水分足够维持到成熟时无需再浇。'
       : '最低水位按满栏 3 只覆盖整个生产周期计算，向上取到 0.1%。实际耗水按存活动物数计算，雨天与雷雨天自动补满。') +
     '</p></div>' +
     table([crop ? '种子' : '动物', '参数', '价格 · SEED', '产量', crop ? '单次用水' : '每日耗水', '平原', '海岸', '高地'], rows) +
@@ -3548,7 +3695,7 @@ function editFarm(r) {
   const body = notice(farmImpact(crop)+(lifespan==null?'':' 各适生地基础周期须短于极限寿命 '+lifespan.toLocaleString('en-US')+' 刻。')) +
     '<div class="grid tri" id="farm-form">' + fields + '</div>' +
     '<p class="hint">地区系数 10 代表原时长，0 禁用该地区。须保留至少一个适用地区，周期至少为 900 刻。' +
-    (crop ? '当地生长周期不超过 324,000 刻（360 游戏日）。按周期的 '+pct(s.world['cropCare-'+i][0])+' 提醒浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。各适生地周期须短于开始饥饿的时间（'+num(s.world['animalCare-'+i][0])+' 刻）。') +
+    (crop ? '当地生长周期不超过 324,000 刻（360 游戏日）。最早可在上次补水后经过本茬周期的 '+pct(s.world['cropCare-'+i][0])+' 再次浇水。' : '每只每刻至少耗水 8，满栏单轮用水不超过 80%。各适生地周期须短于开始饥饿的时间（'+num(s.world['animalCare-'+i][0])+' 刻）。') +
     '</p><div id="farm-estimate" aria-live="polite"></div>'
   const heading = '农牧参数 · ' + r.zh + ' #' + r.id
   if (!farmAccess()) show(heading, body)
@@ -3798,7 +3945,7 @@ function connect() {
       wallets.set(w, '浏览器钱包 ' + (wallets.size + 1))
   const choices = Array.from(wallets)
   const msg = notice(
-    '选择与此运营台版本匹配的 Ver. 004 RC7 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换沙盒数据，保留部署草稿。',
+    '选择与此运营台版本匹配的 Ver. 005 轮次，或导入可信的部署清单。请独立核对轮次与合约地址。无需输入私钥或助记词。连接会替换沙盒数据，保留部署草稿。',
     true,
   )
   if (!choices.length) {
@@ -3938,7 +4085,8 @@ document.addEventListener('click', (e) => {
   const v = el.dataset.v,
     r = find(v)
   run(async () => {
-    switch (el.dataset.act) {
+    const routes=live?.contracts?.UnlockCatalog&&el.dataset.act==='worldEdit'&&v.split('|')[0]==='repairPrice'
+    switch (routes?'unlockManager':el.dataset.act) {
       case 'route':
         return goto(v)
       case 'search':
@@ -4015,18 +4163,6 @@ document.addEventListener('click', (e) => {
             notify('已同步许愿池试算限额')
           },'同步试算')
       }
-      case 'sendFee': {
-        const store='blockshire:editor:crossings:1:fee', before=localStorage.getItem(store)
-        const fee=s.world.repairPrice[0]
-        return editor('同步到 Editor · 路线修复费',
-          notice('仅替换当前浏览器的 Editor 试算报价。已修复路线会保留，公开游戏和合约不受影响。')+
-          dl([['Editor 当前报价',(before||100)+' SEED'],['同步后',fee+' SEED']]),()=>{
-            if(localStorage.getItem(store)!==before)throw Error('Editor 报价已变化，请重新核对')
-            localStorage.setItem(store,String(fee))
-            dialog.close()
-            notify('已同步路线修复试算报价')
-          },'同步试算')
-      }
       case 'sendTrial':
         return sendTrial(+v)
       case 'renameFee':
@@ -4043,6 +4179,16 @@ document.addEventListener('click', (e) => {
         return syncDraw()
       case 'regrowth':
         return editRegrowth(r)
+      case 'unlockManager': {
+        const session=live,state=s,ticket=nonce
+        return unlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress:addr,worldRules,world:s.world,paused:s.paused,
+          canGrant:!!session&&farmAccess(),current:()=>live===session&&state===s&&ticket===nonce})
+      }
+      case 'farmUnlock': {
+        const session=live,state=s,ticket=nonce
+        return farmUnlockPanel({live,show,dialog,btn,esc,formOp,review,getAddress:addr,readFarmUnlocks,grantChoices,kind:Number(v)||0,
+          canGrant:!!session&&farmAccess()&&!state.paused[Number(v)===4?6:4],current:()=>live===session&&state===s&&ticket===nonce})
+      }
       case 'farmLimits':
         return editFarmLimits()
       case 'nameFarm':
@@ -4125,6 +4271,8 @@ document.addEventListener('click', (e) => {
         return issue(r)
       case 'edition':
         return edition(false, dialog.open && F('category') ? +value('category') : undefined)
+      case 'catalog':
+        return launchCatalog()
       case 'register':
         return edition(true)
       case 'race':
@@ -4147,6 +4295,18 @@ document.addEventListener('click', (e) => {
         return removeNpc(+v)
       case 'questBudget':
         return editQuestBudget(v==='preset')
+      case 'mailFeedback':return sealedMailbox(true)
+      case 'mailSealed':return sealedMailbox()
+      case 'mailConnect':
+      case 'mailDisconnect':
+      case 'mailRefresh':
+      case 'mailInbox':
+      case 'mailSent':
+      case 'mailReadAll':
+      case 'mailReply':
+      case 'mailCompose':
+      case 'mailInterval':
+        return adminMail(el.dataset.act,v)
       case 'checkWallet':
         return checkWallet()
       case 'pause':
@@ -4198,6 +4358,9 @@ document.addEventListener('click', (e) => {
         goto('history')
         historyTab = 'cash'
         return render()
+      case 'tokenData':
+        tokenFocus = {collection:r.collection,design:String(r.id)}
+        return goto('metadata')
       case 'imageUri':
         return imageUri(r)
       case 'uri':
@@ -4217,7 +4380,7 @@ document.addEventListener('click', (e) => {
       case 'saveWorkspacePlan': {
         const hash=digest(), stale=outstanding(window.BS,s.rows)
         const revisions=s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/')
-        return editor('保存 Ver. 004 RC7 部署草稿', notice('用当前初始配置更新本浏览器的部署草稿和工具箱属性。不会保存临时沙盒操作，也不会发起交易。')+
+        return editor('保存 Ver. 005 部署草稿', notice('用当前初始配置更新本浏览器的部署草稿和工具箱属性。不会保存临时沙盒操作，也不会发起交易。')+
           (stale.length?notice('本次将确认 '+stale.length+' 款新定稿的引用版本。'+stale.map(r=>esc(r.zh)+' v'+r.studioRev).join('、'),true):'')+
           '<p class="mono">'+esc(hash)+'</p>',async()=>{
             if(revisions!==s.rows.filter(r=>r.g===1).map(r=>r.studioRev).join('/'))throw Error('Studio 定稿已更新，请重新核对。')
@@ -4237,7 +4400,7 @@ document.addEventListener('click', (e) => {
         const stored=window.BS?.read?.('admin',releaseTag)
         if(stored&&(stored.schema!==1||digest(stored.plan)!==stored.digest))throw Error('版本草稿校验失败')
         const saved = stored?.plan ?? await sharedDraft(digest)
-        return resetPlan(saved,'Ver. 004 RC7 工具箱草稿（摘要 '+digest(saved)+'）',versionOf(window.BS))
+        return resetPlan(saved,'Ver. 005 工具箱草稿（摘要 '+digest(saved)+'）',versionOf(window.BS))
       }
       case 'importPlan':
         return importPlan()
@@ -4407,7 +4570,7 @@ function drawSettings(preferred){
   ]):notice('付费批次暂未开放。')
   const controls=(b?.open&&drawAccess()?btn('closeBatch','关闭本批','danger'):'')+
     (b&&window.BS?.saveDraw?btn('syncDraw','同步预览','mini'):'')+
-    '<a href="../editor/?view=play&version=004&plaza=1" target="_blank" rel="noopener">Editor · 许愿池 ↗</a>'
+    '<a href="../editor/?view=play&version=005&plaza=1" target="_blank" rel="noopener">Editor · 许愿池 ↗</a>'
   const cards=(preferred===2?[2,1]:[1,2]).map(c=>{
     const stock=drawStock(s,c),left=s.starterLeft[c]
     const locked=b?.open||b?.pending||s.assigned!==13||s.drawPending?.[c]||!eligibleSupply(s,c,[1,1,1])

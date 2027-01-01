@@ -1,0 +1,79 @@
+/* The corner notches follow the 128 × 181 grid of the inlaid frame. */
+.face.k0{--deep:#200f24;--field:#66304b;--gem:#fc7377;--accent:#ffabb2}
+.face.k1{--deep:#12162f;--field:#373b73;--gem:#7acbff;--accent:#b4d5ff}
+.face.k2{--deep:#081f21;--field:#175549;--gem:#5aeca2;--accent:#99efbe}
+.face.front{
+  padding:0;border:0;border-radius:0;isolation:isolate;color:#ffe7ac;
+  background:#150c15;box-shadow:none;
+  clip-path:polygon(6.25% 0,93.75% 0,93.75% 1.1%,96.875% 1.1%,96.875% 2.21%,98.44% 2.21%,98.44% 4.42%,100% 4.42%,
+    100% 95.58%,98.44% 95.58%,98.44% 97.79%,96.875% 97.79%,96.875% 98.9%,93.75% 98.9%,93.75% 100%,6.25% 100%,
+    6.25% 98.9%,3.125% 98.9%,3.125% 97.79%,1.56% 97.79%,1.56% 95.58%,0 95.58%,
+    0 4.42%,1.56% 4.42%,1.56% 2.21%,3.125% 2.21%,3.125% 1.1%,6.25% 1.1%)
+}
+.face .print{
+  position:absolute;inset:3.5cqw;overflow:hidden;
+  background:radial-gradient(ellipse 74% 30% at 50% 81%,var(--field),var(--deep)),
+    var(--deep)
+}
+.face .frame,.face .badge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.face .vista{position:absolute;inset:0 0 34%;overflow:hidden;background:#293c4e}
+.face .art{position:absolute;width:100%;height:100%;left:0;object-fit:contain;object-position:center}
+.face .vista:after{content:'';position:absolute;inset:0;
+  background:linear-gradient(var(--deep),transparent 23%,transparent 79%,var(--deep)),
+    radial-gradient(ellipse at 50% 46%,transparent 53%,#0a041645)}
+/* The native portrait colour continues behind the square art, with the
+   character below the mint and its lower edge tucked under the seal. */
+.face.front.k0 .vista{background:var(--portrait-bg,#293c4e)}
+.face.front.k0 .art{top:16%;height:77%;object-fit:contain;object-position:center;
+  mask:linear-gradient(#000 88%,transparent)}
+.face.front.k1 .art{top:0;height:100%;object-fit:contain}
+.face.front.k1 .vista:after{background:linear-gradient(#0b0c26ef,transparent 29%,transparent 79%,var(--deep))}
+.face.front.k2 .vista{background:var(--field)}
+.face.front.k2 .atmosphere{width:114%;height:114%;inset:-7%;position:absolute;object-fit:cover;filter:blur(4cqw);opacity:.84}
+.face.front.k2 .art{top:18%;height:72%;object-fit:contain;image-rendering:auto;mask:linear-gradient(transparent,#000 6%,#000 94%,transparent)}
+.face .mint,.face .edition,.face .card-name,.face .divider,.face .id{
+  position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;
+  text-shadow:0 .55cqw #170c19,.34cqw 0 #170c19,-.34cqw 0 #170c19,0 -.34cqw #170c19
+}
+.face .mint{top:3.9%;font:600 6.5cqw/1 var(--type);letter-spacing:-.16cqw;color:#fff3c7;gap:2.7cqw}
+.face .mint:before,.face .mint:after{content:'';width:9%;height:.54cqw;background:#f7c874;box-shadow:0 .58cqw #703329}
+.face.front .spark{--n:3.3cqw;color:#ffd36d}
+.face.front .divider{top:64%;transform:translateY(-50%);gap:1.6cqw}
+.face.front .divider i{width:36%;height:1.8cqw;position:relative;
+  background:linear-gradient(#ffe893 33%,#b7622c 33% 66%,#422020 66%)}
+.face.front .divider i:last-child{transform:scaleX(-1)}
+.face.front .divider i:before,.face.front .divider i:after{
+  content:'';position:absolute;right:.8cqw;top:-.9cqw;width:3.6cqw;height:3.6cqw;
+  background:linear-gradient(#fff5a9 31%,#f7ad44 31% 67%,#98472c 67%);
+  clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%)
+}
+.face.front .divider i:after{right:6.5cqw;scale:.7}
+.face .coin{position:relative;display:grid;place-items:center;width:19.6cqw;aspect-ratio:1;flex:none}
+.face .seal{width:59%;height:59%;position:relative}
+.face.front .edition{top:73.4%;color:var(--accent);font:600 3.8cqw/1.15 var(--type);letter-spacing:.63cqw;padding-left:.63cqw}
+.face.front .card-name{top:77.2%;height:10.8%;font:600 7.85cqw/1 var(--type);letter-spacing:-.16cqw;white-space:nowrap;color:#fff4cd}
+.face.front.k0 .card-name{font-size:10.75cqw}
+.face.front .id{left:9%;right:9%;height:7.9%;bottom:3.7%;justify-content:space-between;
+  font:500 3.85cqw/1 var(--type);letter-spacing:.15cqw;font-variant-numeric:tabular-nums}
+.face.front .id:before{position:absolute;content:'';height:.42cqw;top:0;left:0;right:0;background:#f3be706b}
+.face.front .id i{position:absolute;left:50%;--n:3.5cqw;transform:translateX(-50%)}
+.face.front .foil{opacity:.09;pointer-events:none;
+  background:linear-gradient(114deg,transparent 28%,#80ffd820 33%,#fff7be95 38%,#ffffffbf 39%,#c0c6f642 44%,transparent 51%);
+  background-size:260% 100%;background-position:var(--glint-x,54%) 50%}
+.bigcard .face.front .foil,.slot:hover .face.front .foil{opacity:.23}
+
+/* Reuse the print in the main collection, outside the draw shadow root. */
+.face.front{position:absolute;inset:0;display:block;overflow:hidden;backface-visibility:hidden}
+.face.front .spark{display:inline-block;flex:none;width:var(--n);height:var(--n);background:currentColor;
+  clip-path:polygon(42% 0,58% 0,58% 25%,75% 25%,75% 42%,100% 42%,100% 58%,75% 58%,75% 75%,58% 75%,58% 100%,42% 100%,42% 75%,25% 75%,25% 58%,0 58%,0 42%,25% 42%,25% 25%,42% 25%)}
+.face.front .foil{position:absolute;inset:0;mix-blend-mode:screen}
+.face.front.k3{--deep:#112237;--field:#2f5262;--gem:#72e8bc;--accent:#a6eed3}
+.face.front.k3 .vista{background:radial-gradient(ellipse at 50% 55%,#68939b,#2c485a 72%)}
+.face.front.k3 .art{top:21%;height:63%;image-rendering:pixelated;filter:drop-shadow(0 1.8cqw #10223d66)}
+.face.front.k3 .card-name{font-size:6cqw}
+.face.front .card-name{max-width:96%;margin:auto;overflow:hidden;text-overflow:ellipsis}
+#body .book-front .face .art{width:100%;height:100%;image-rendering:pixelated}
+#body .book-front .face.front.k0 .art{height:77%}
+#body .book-front .face.front.k2 .art{height:72%;image-rendering:auto}
+#body .book-front .face.front.k2 .atmosphere{width:114%;height:114%;max-width:none;object-fit:cover}
+#body .book-front .face.front.k3 .art{height:63%}

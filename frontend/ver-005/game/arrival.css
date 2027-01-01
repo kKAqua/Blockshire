@@ -1,0 +1,109 @@
+/* Activation */
+
+body[data-arrival] #admission{
+  padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  align-items:safe center;scrollbar-width:thin
+}
+body[data-arrival] .genesis-offer{
+  --light:#fcfaff;--dim:#dce9fc;--honey:#ffdc91;
+  width:min(944px,100%);background:linear-gradient(154deg,#243f6cbe,#0f2347ba 60%,#111b39c9);
+  -webkit-backdrop-filter:blur(11px) saturate(1.12);backdrop-filter:blur(11px) saturate(1.12);
+  border:1px solid #c9e1ff6e;border-bottom-color:#ffda8bd4;border-radius:18px;outline:0;
+  box-shadow:inset 0 1px 1px #fff3,inset 0 -2px 8px #ffbd5017,0 1px 0 #f6b35340,0 17px 56px #030f285e
+}
+body[data-arrival] .genesis-offer:before,body[data-arrival] .genesis-offer:after{content:none}
+body[data-arrival] .offer-showcase{
+  padding:clamp(20px,3.5dvh,35px) 20px;border-radius:inherit;box-shadow:none;
+  background:radial-gradient(ellipse at 50% 45%,#94c2ff29,transparent 72%)
+}
+body[data-arrival] .offer-showcase h2{font-size:clamp(24px,3.05vw,32px);text-shadow:0 2px 8px #0a15397d}
+body[data-arrival] .offer-shelf{margin:clamp(18px,3.2dvh,32px) 0 18px;max-width:400px}
+body[data-arrival] .offer-foil{width:min(70%,12dvh,97px);margin-bottom:13px}
+body[data-arrival] .offer-pack{font-size:clamp(15px,1.66vw,18px)}
+body[data-arrival] .offer-pack:not(.empty) .stock{color:var(--dim);font-size:13px}
+body[data-arrival] .offer-reward{
+  border-top:1px solid #d6e7ff38;font-size:13px;gap:6px;width:96%;text-wrap:pretty
+}
+body[data-arrival] .offer-reward strong{font-size:clamp(18px,2vw,21px);text-shadow:none;margin-bottom:2px}
+body[data-arrival] .offer-panel{
+  box-shadow:none;background:#07142d33;border-radius:0 17px 17px 0;
+  border-left:1px solid #d6e7ff30;gap:clamp(13px,2.5dvh,20px)
+}
+body[data-arrival] .offer-label{flex-wrap:wrap}
+body[data-arrival] .offer-label span,body[data-arrival] .offer-price span,body[data-arrival] .offer-alternative{color:var(--dim)}
+body[data-arrival] .offer-price{
+  border:1px solid #ffdc914d;background:#eebf6a14;box-shadow:none;border-radius:9px
+}
+body[data-arrival] .offer-steps li:before{
+  background:#bed4ff12;border-color:#bdd9ff42;border-radius:5px
+}
+body[data-arrival] .offer-primary{
+  border:1px solid #fff1b6;border-radius:24px;background:linear-gradient(#ffe7ad,#ffca6b);
+  font-size:clamp(16px,1.75vw,19px);color:#261e29;box-shadow:inset 0 1px #fff7,0 2px 13px #ffb64729
+}
+body[data-arrival] .offer-alternative{box-shadow:none;background:none}
+@media(max-width:780px){
+  body[data-arrival] #admission{padding-inline:max(12px,4vw)}
+  body[data-arrival] .offer-showcase{padding:19px 12px 16px}
+  body[data-arrival] .offer-showcase h2{font-size:clamp(19px,5.75vw,26px)}
+  body[data-arrival] .offer-shelf{margin:14px 0 11px}
+  body[data-arrival] .offer-pack{font-size:clamp(12px,3.65vw,17px)}
+  body[data-arrival] .offer-foil{width:min(65%,7.4dvh,72px);margin-bottom:9px}
+  body[data-arrival] .offer-reward{padding-top:11px;gap:4px}
+  body[data-arrival] .offer-panel{
+    border-left:0;border-top:1px solid #d6e7ff30;border-radius:0 0 17px 17px;gap:11px
+  }
+  body[data-arrival] .offer-controls{gap:4px}
+}
+
+/* This route layers the welcome over a single running farm. There are no
+   transforms, offsets, substitutes for the world canvas or camera settings. */
+#splash{position:fixed;inset:0;z-index:5;background:transparent}
+#splash .scene{background:none}
+#splash .skyline{
+  inset:0;pointer-events:none;
+  mask-image:radial-gradient(ellipse 55% 73% at 69% -6%,#000 36%,#000e 51%,#0007 65%,transparent 78%),
+    linear-gradient(#000 1%,#000c 9%,#0003 21%,transparent 32%);
+}
+#splash .scene:after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#07132e91,transparent 28%),
+    radial-gradient(ellipse 50% 41% at 7% 92%,#061532e0,#091b38ad 44%,transparent 96%),
+    radial-gradient(ellipse 43% 41% at 94% 91%,#071739eb,#0718379c 57%,transparent 98%);
+  transition:opacity .4s
+}
+#splash.grove-mode .scene:after,body[data-arrival]:not([data-arrival=welcome],[data-arrival=loading]) #splash .scene:after{opacity:0}
+#splash #intro h1,#splash .action p{text-shadow:0 2px 5px #05153188}
+#splash .skyline:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 21%,#bbd6e246 41%,transparent 51%)}
+#splash[data-theme=night] .skyline:after{opacity:.18}
+#splash[data-theme=night]:not([hidden])~#game #world{filter:brightness(.62) saturate(.84) hue-rotate(14deg)}
+#game #world{transition:filter .9s}
+#splash .stage{transition:opacity .28s}
+body[data-arrival]:not([data-arrival=welcome],[data-arrival=loading]) #splash .stage{opacity:0;visibility:hidden;pointer-events:none}
+body[data-arrival]:not([data-arrival=playing]) #game>:not(#world){visibility:hidden;pointer-events:none}
+body[data-arrival]:not([data-arrival=playing]) #world,body[data-arrival]:not([data-arrival=playing]) #game{pointer-events:none}
+body[data-arrival]:not([data-arrival=playing]) #game{background:#304c7a}
+body[data-arrival=loading] #splash{background:#35578f}
+body[data-arrival=loading] #splash .skyline{mask-image:none}
+body[data-arrival=loading] #splash .scene:after{opacity:0}
+body[data-arrival=welcome] #splash .skyline{animation:sky-set .52s ease-out}
+body[data-arrival] :is(#draw,#admission){position:fixed;inset:0;z-index:12;background:transparent}
+body[data-arrival] #admission{overflow-y:auto}
+body[data-arrival=activation] .genesis-offer,body[data-arrival=draw] #draw{animation:lift-in .34s ease-out both}
+body[data-arrival=leaving] #draw{opacity:0}
+body[data-arrival=leaving] #splash{opacity:0;transition:opacity .58s ease}
+body[data-arrival=leaving] #world{filter:none!important}
+body[data-arrival=playing] #game>:not(#world){animation:hud-in .32s ease-out}
+#toast{z-index:50}
+@keyframes lift-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes hud-in{from{opacity:0}to{opacity:1}}
+@keyframes sky-set{from{opacity:.84}to{opacity:1}}
+@media(max-aspect-ratio:1/1){
+  #splash .skyline{mask-image:linear-gradient(#000 7%,#000e 21%,#0006 33%,transparent 46%),
+    radial-gradient(ellipse 72% 54% at 85% 0%,#000 49%,transparent 95%)}
+  #splash .scene:after{background:linear-gradient(0deg,#081631ec 2%,#091935b8 25%,transparent 57%),
+    radial-gradient(ellipse 80% 39% at 7% 67%,#0a15379c,transparent)}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-arrival] :is(#splash,#draw,#admission,.genesis-offer,#game>*,.skyline){transition:none;animation:none}
+}

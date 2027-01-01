@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {FarmScope} from "./FarmScope.sol";
 import {ReentrancyGuard} from "./ActionGuard.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
@@ -45,7 +47,7 @@ interface IQuestInventory {
 /// @dev The service masks govern commerce. Task offers are available at every enabled NPC.
 contract NpcBoard is ReentrancyGuard, FarmScope {
     function _focus(uint256 key) internal override {
-        Homestead(address(home)).focusFarm(msg.sender, key);
+        Homestead(address(home)).focusFarm(sessionPlayer(), key);
     }
     address public immutable game;
     INpcHome private immutable home;
@@ -185,7 +187,7 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     }
 
     modifier playing() {
-        if (!home.canPlay(msg.sender)) revert Inactive();
+        if (!home.canPlay(sessionPlayer())) revert Inactive();
         _;
     }
 
@@ -335,7 +337,7 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     }
 
     function _reserve(Task memory t) private {
-        (,, uint256 globalAvailable, uint256 walletAvailable) = _availability(msg.sender, t.day);
+        (,, uint256 globalAvailable, uint256 walletAvailable) = _availability(sessionPlayer(), t.day);
         if (t.reward > globalAvailable || t.reward > walletAvailable) revert BudgetExceeded();
         Reservation storage bucket = reserved[t.day % TASK_DAYS];
         if (bucket.gameDay != t.day) {
@@ -413,22 +415,23 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     }
 
     function _accept(uint256 npcId, uint256 expectedDay) private returns (Task memory t) {
+        address actor005 = sessionPlayer();
         if (IRoundAccess(game).npcBoard() != address(this)) revert Unauthorized();
         IRoundAccess(game).checkOpen(5);
         t = dailyTask(npcId);
         if (t.day != expectedDay) revert StaleDay();
         if (t.reward == 0) revert InvalidQuestTerms();
-        if (accepted[msg.sender][npcId][t.day]) revert AlreadyAccepted();
-        Task[MAX_ACTIVE] storage slots = tasks[msg.sender];
+        if (accepted[actor005][npcId][t.day]) revert AlreadyAccepted();
+        Task[MAX_ACTIVE] storage slots = tasks[actor005];
         for (uint256 i; i < MAX_ACTIVE; ++i) {
             if (slots[i].expiresDay > t.day) continue;
             _reserve(t);
             if (address(policy) != address(0) && t.kind == Kind.Inventory) {
-                productionStart[msg.sender][i] = policy.mark(msg.sender, t.item);
+                productionStart[actor005][i] = policy.mark(actor005, t.item);
             }
-            accepted[msg.sender][npcId][t.day] = true;
+            accepted[actor005][npcId][t.day] = true;
             slots[i] = t;
-            emit Accepted(msg.sender, npcId, t.day, t.expiresDay, t.kind, t.asset, t.item, t.units, t.reward);
+            emit Accepted(actor005, npcId, t.day, t.expiresDay, t.kind, t.asset, t.item, t.units, t.reward);
             return t;
         }
         revert TooManyTasks();
@@ -468,16 +471,17 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
     /// @notice Register today's natural watering for active tasks. Rain itself is automatic.
     /// No charge, tool wear, manual growth credit or crop mutation is performed here.
     function recordRain() external playing {
+        address actor005 = sessionPlayer();
         Homestead farm = Homestead(address(home));
-        (,,, uint256 farmId,, bool equipped) = farm.equipped(msg.sender);
+        (,,, uint256 farmId,, bool equipped) = farm.equipped(actor005);
         if (!equipped) revert RainUnavailable();
         (WorldClock.Calendar memory calendar, WorldClock.Weather weather,) = farm.currentWorld(farmId);
         if (weather != WorldClock.Weather.Rain && weather != WorldClock.Weather.Thunderstorm) revert RainUnavailable();
         uint8 plots = farm.PLOTS();
         for (uint8 i; i < plots; ++i) {
-            (Homestead.Bed memory bed, bool mature) = farm.inspect(msg.sender, i);
+            (Homestead.Bed memory bed, bool mature) = farm.inspect(actor005, i);
             if (bed.clock.duration == 0 || bed.dead || mature) continue;
-            if (!_recordWater(msg.sender, calendar.dayIndex)) revert NoActiveTask();
+            if (!_recordWater(actor005, calendar.dayIndex)) revert NoActiveTask();
             return;
         }
         revert RainUnavailable();
@@ -506,8 +510,9 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
 
     /// @notice Settle the snapshot even during an acceptance pause or after NPC removal.
     function deliver(uint256 npcId, uint256 acceptedDay) external nonReentrant playing {
+        address actor005 = sessionPlayer();
         uint256 today = currentDay();
-        Task[MAX_ACTIVE] storage slots = tasks[msg.sender];
+        Task[MAX_ACTIVE] storage slots = tasks[actor005];
         for (uint256 i; i < MAX_ACTIVE; ++i) {
             Task storage slot = slots[i];
             if (slot.npcId != npcId || slot.day != acceptedDay || slot.expiresDay <= today) continue;
@@ -520,18 +525,18 @@ contract NpcBoard is ReentrancyGuard, FarmScope {
             uint256 utcDay = block.timestamp / 1 days;
             if (address(policy) != address(0)) {
                 if (t.kind == Kind.Inventory) {
-                    policy.redeem(msg.sender, t.item, t.units, productionStart[msg.sender][i]);
-                    delete productionStart[msg.sender][i];
+                    policy.redeem(actor005, t.item, t.units, productionStart[actor005][i]);
+                    delete productionStart[actor005][i];
                 } else {
-                    if (nextWaterPayment[msg.sender] > utcDay) revert BudgetExceeded();
-                    nextWaterPayment[msg.sender] = utcDay + 1;
+                    if (nextWaterPayment[actor005] > utcDay) revert BudgetExceeded();
+                    nextWaterPayment[actor005] = utcDay + 1;
                 }
             }
             _charge(total, utcDay, t.reward);
-            _charge(personal[msg.sender], utcDay, t.reward);
-            if (t.kind == Kind.Inventory) IQuestInventory(t.asset).burnForQuest(msg.sender, t.item, t.units);
-            seed.rewardQuest(msg.sender, t.reward);
-            emit Delivered(msg.sender, npcId, acceptedDay, utcDay, t.reward);
+            _charge(personal[actor005], utcDay, t.reward);
+            if (t.kind == Kind.Inventory) IQuestInventory(t.asset).burnForQuest(actor005, t.item, t.units);
+            seed.rewardQuest(actor005, t.reward);
+            emit Delivered(actor005, npcId, acceptedDay, utcDay, t.reward);
             return;
         }
         revert NoActiveTask();

@@ -18,10 +18,10 @@ function blocked(s){
   assert.throws(()=>act(s,'water'))
   assert.equal(JSON.stringify(s),before)
 }
-function button(s){
+function button(s,selected=true){
   const p=s.plots[0],noop=()=>{}
   let result
-  drawPracticeWater({s,p,spec:planting(s,p.crop),i:0,care:careTime(p),host:{},node:noop,
+  drawPracticeWater({s,p,selected,spec:planting(s,p.crop),i:0,care:careTime(p),host:{},node:noop,
     line:noop,time:t=>t+' ticks',doIt:(_,label,action,i,j,disabled)=>{
       assert.equal(action,'water')
       result={label,disabled}
@@ -185,5 +185,17 @@ test('snapshot validation rejects incomplete rows, wrong ordering, invalid BPS a
     const rows=table()
     rows[15]=row
     assert.equal(cropCareSnapshot(rows),null)
+  }
+})
+
+
+test('practice exposes no watering control with empty hands, including after rain',()=>{
+  const s=plant()
+  for(const raining of [false,true,false]){
+    if(!!s.rain!==raining)act(s,'rain')
+    const before=JSON.stringify(s)
+    assert.equal(button(s,false),undefined)
+    assert.equal(button(s,true).disabled,raining)
+    assert.equal(JSON.stringify(s),before)
   }
 })

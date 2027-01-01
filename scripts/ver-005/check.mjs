@@ -8,7 +8,7 @@ import {stage} from './stage.mjs'
 import {vitalityDefaults} from '../../frontend/ver-005/game/vitality.mjs'
 import {defaultVitality} from '../../tools/ver-005/toolbox/vitality-rules.mjs'
 
-execFileSync(process.execPath,['--test','scripts/nft-library.test.mjs'],{stdio:'inherit'})
+execFileSync(process.execPath,['--test','scripts/nft-library.test.mjs','tools/ver-005/editor/world/world.test.mjs'],{stdio:'inherit'})
 const root=stage()
 const contracts=join(root,'contracts/ver-005')
 const run=(cmd,args,cwd=root)=>execFileSync(cmd,args,{cwd,stdio:'inherit'})
@@ -62,7 +62,8 @@ try{
     'contracts/ver-005/admin/token-sync.test.mjs','contracts/ver-005/admin/service/resolver.test.mjs',
     'contracts/ver-005/admin/service/server.test.mjs','contracts/ver-005/admin/service/portrait.test.mjs',
     'contracts/ver-005/admin/service/pet-portrait.test.mjs',
-    'frontend/ver-005/tests/confirmed-refresh.test.mjs',
+    'frontend/ver-005/tests/practice-scene.test.mjs','frontend/ver-005/tests/collection-equipment.test.mjs','frontend/ver-005/tests/hotbar.test.mjs','frontend/ver-005/tests/soil.test.mjs',
+    'frontend/ver-005/tests/confirmed-refresh.test.mjs','frontend/ver-005/tests/game-sdk.test.mjs','frontend/ver-005/tests/wallet-recovery.test.mjs',
     'tools/toolbox/catalog.test.mjs','frontend/ver-005/tests/catalog-player.test.mjs',
     'frontend/ver-005/tests/catalog-goods.test.mjs',
     'frontend/ver-005/tests/sale-lock.test.mjs',
@@ -73,6 +74,7 @@ try{
     'frontend/ver-005/tests/practice-release.test.mjs','frontend/ver-005/tests/plaza-profile.test.mjs',
     'frontend/ver-005/tests/plaza-network.test.mjs',
     'contracts/ver-005/admin/water-sync.test.mjs','frontend/ver-005/tests/field.test.mjs',
+    'frontend/ver-005/tests/market-weather.test.mjs','frontend/ver-005/tests/river-street.test.mjs','tools/toolbox/assets/operating.test.mjs',
     'frontend/ver-005/tests/practice.test.mjs','frontend/ver-005/tests/practice-water.test.mjs',
     'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
     'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
@@ -130,6 +132,7 @@ try{
       assert.equal(core.split("const "+pin+" = '")[1].split("'")[0],live,name+' deployment hash')
     }
   `],contracts)
+  run(process.execPath,['--test','admin/hub.test.mjs'],contracts)
   await buildPracticeSite(root)
 }finally{
   rmSync(root,{recursive:true,force:true})

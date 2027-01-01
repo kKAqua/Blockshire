@@ -3,7 +3,7 @@ import {crc32,deflate} from 'node:zlib'
 import {cell,pixels} from '../../../../tools/toolbox/pet-motion.mjs'
 import {size,petBackground,bounds,layer} from '../../../../tools/toolbox/studio/house-model.mjs'
 import {parsePixels,texture} from '../../../../frontend/ver-005/game/catalog-definitions.mjs'
-import {sparkle} from '../../../../frontend/ver-004/game/pet-profile.mjs'
+import {sparkle} from '../../../../frontend/ver-005/game/pet-profile.mjs'
 
 const compress = promisify(deflate)
 const pixelValue = hex => parseInt(hex.slice(1),16)

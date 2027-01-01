@@ -26,7 +26,7 @@ export const repositoryPNG = url => typeof url==='string' && url.length<=512 &&
   /^https:\/\/kkaqua\.github\.io\/Blockshire\/(?:[\w-]+\/)*[\w-]+\.png$/.test(url)
 export function canEdit(session,row) {
   if (session.inlineOnly && row.collection==='GenesisCharacters') return false
-  return !!session.prepareBatch && (session.inlineOnly || session.tag==='ver-004-rc7') &&
+  return !!session.prepareBatch && (session.inlineOnly || session.tag==='ver-005-dev') &&
     ['GenesisCharacters','Houses','Farms','Wildlife','Farm','Items'].includes(row.collection)
 }
 export function canManageDirectory(session,row) {
@@ -137,7 +137,7 @@ export async function executePlan(plan,{session,provider,signal,token,service,on
   publish=publishFiles,verify=verifyFiles,checkDynamic,review,priorCommit}) {
   const {files,changes}=plan
   signal.throwIfAborted()
-  check(session.chainId===84532 && (session.inlineOnly||session.tag==='ver-004-rc7'),'请核对管理轮次')
+  check(session.chainId===84532 && (session.inlineOnly||session.tag==='ver-005-dev'),'请核对管理轮次')
   check(files.length||changes.length,'没有变更')
   if(session.inlineOnly) check(!files.length && !plan.verify?.length && changes.every(
     c=>c.kind==='image' && canEdit(session,c.row) && (!c.next || repositoryPNG(c.next))

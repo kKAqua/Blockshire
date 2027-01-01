@@ -1,0 +1,625 @@
+import {panels,initial,validate,makeMap,items,terrain,groups,hero,grid,reach,nearby,R,spot,inside,idx,tiles,size,obj,land,cells} from './world.mjs'
+import {ground,compose,thumb,model,tile,unproject,rotate} from './renderer.mjs'
+const $=id=>document.getElementById(id),root=$('studio'),cloud=root.dataset.cloud==='1'
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const icons={
+ hand:'M8 13V5a1.5 1.5 0 013 0v6-8a1.5 1.5 0 013 0v8-6a1.5 1.5 0 013 0v7-4a1.5 1.5 0 013 0v8a6 6 0 01-6 6h-2c-3 0-4-2-8-8Q2 10 5 11l3 2Z',
+ select:'M5 3l15 10-7 1-4 6Z',brush:'M11 13L20 3q3-1 1 3l-8 10M9 13c-6 0-2 6-7 7 6 2 12 0 10-5z',erase:'M3 14L14 3l7 7-11 11H9ZM8 9l7 7m-5 5h11',grid:'M3 3H21V21H3ZM3 9H21M3 15H21M9 3V21M15 3V21',lock:'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3',layers:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',cube:'M12 2L3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
+ search:'M17 10a7 7 0 11-14 0 7 7 0 0114 0ZM15 15l6 6',undo:'M4 5v6h6M4 11C7 3 21 4 21 14q0 5-7 6',redo:'M20 5v6h-6M20 11C17 3 3 4 3 14q0 5 7 6',add:'M12 5v14M5 12h14',sub:'M5 12h14',reset:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5M9 12h6m-3-3v6',play:'M6 3l14 9-14 9Z',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8',publish:'M4 12a8 8 0 018-8 8 8 0 018 8 8 8 0 01-8 8 8 8 0 01-8-8ZM8 12l3 3 5-6',rotate:'M21 10V4m0 6h-6m6 0a9 9 0 10-2 8',clock:'M3 12a9 9 0 1018 0 9 9 0 10-18 0M12 7v6l4 2',sun:'M7 12a5 5 0 1010 0 5 5 0 10-10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',moon:'M20 15a9 9 0 01-11-11A9 9 0 1020 15Z',dusk:'M2 16h20M5 20h14M6 16a6 6 0 0112 0M12 3v4M3 7l3 3m12 0 3-3',trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4 0v-7',copy:'M8 8h12v13H8zM4 16H3V3h12v1',
+ menu:'M3 6h18M3 12h18M3 18h18',tune:'M3 6h5m4 0h9M3 12h10m4 0h4M3 18h5m4 0h9M8 4h4v4H8zm5 6h4v4h-4zm-5 6h4v4H8z',eye:'M2 12Q12-3 22 12 12 27 2 12ZM9 12a3 3 0 106 0 3 3 0 10-6 0',off:'M3 3l18 18M4 9l-2 3q4 8 14 6M8 6q8-4 14 6l-2 3',
+ block:'M12 2l9 5v10l-9 5-9-5V7zM8 8l8 8m0-8-8 8',flag:'M5 22V3q5-3 8 0t7 0v11q-4 3-7 0t-8 0',close:'M5 5l14 14M19 5L5 19',move:'M12 2v20M2 12h20m-3-3 3 3-3 3M9 5l3-3 3 3M5 9l-3 3 3 3m4 4 3 3 3-3',more:'M5 12h.2m6.8 0h.2m6.8 0h.2'
+}
+const icon=(k,s=17)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='more'?4:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
+const button=(id,k,label,cl='flat icon',text='')=>'<button data-act="'+id+'" class="'+cl+'" title="'+label+'" aria-label="'+label+'">'+(k?icon(k):'')+text+'</button>'
+const sep='<i class="sep"></i>'
+const b=button
+const modes=[['select','select','选择与移动 V'],['hand','hand','平移 H'],['brush','brush','绘制地形 B'],['erase','erase','橡皮擦 E']]
+const lamps=[['day','sun','白天'],['dusk','dusk','黄昏'],['night','moon','夜晚']]
+const readOnly=root.dataset.player==='1',embedded=document.getElementById('scene-data')
+const projectKey='BlockShire:005:world:',live=readOnly||new URL(location.href).searchParams.has('play')
+const practice=readOnly&&!embedded&&parent!==window&&new URL(location.href).searchParams.get('practice')==='1'
+if(practice)root.classList.add('practice')
+let project=initial(),current=project.start,sel=1,mode='select',leftTab='组件',category='全部',placing=null,brush='p',radius=1,lines=false,collision=false,hidden=new Set(),playing=false,player,hover,drag,pick=()=>{},last=0,dirty=true,undo=[],redo=[],path=[],interact,space=false,revision=0,changed=false,saving=false,remote=true,seq=0,pointer,rotation=0,viewAngle=0
+const cam={r:0,cx:19.3,cy:19.3,zoom:2}
+const map=()=>project.maps.find(m=>m.id===current)||project.maps[0]
+const selected=()=>map().objs.find(o=>o.id===sel)
+const group=k=>Object.keys(groups).find(g=>groups[g].includes(k))
+const opt=(v,s,match)=>'<option value="'+esc(v)+'" '+(v===match?'selected':'')+'>'+esc(s)+'</option>'
+const short=(s)=>'<span class="biglabel">'+s+'</span>'
+root.innerHTML=`<header>
+ <div class="logo"><svg viewBox="0 0 24 24" width="27" height="27"><path fill="#88eaba" d="M2 4h7v2h3v6H8V9H4V7H2zM13 8V5h3V3h7v6h-3v2h-5v4h-2v5h-3v-8h3z"/><path fill="#46ad83" d="M2 7h3v2h4v3H7v-1H4V9H2zm16 1h5v2h-3v2h-5v3h-2v5h-2v-3h1v-6h4V9h2z"/></svg><strong>BlockShire</strong><span class="badge">005</span></div>
+ <i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出')}
+ <div class="grow"></div><span id="status" class="muted"></span>
+ ${b('undo','undo','撤销 Ctrl Z','icon flat extra')}${b('redo','redo','重做 Ctrl Shift Z','icon flat extra')}${b('history','clock','版本记录','icon flat extra')}${b('properties','tune','属性','mobile right flat icon')}
+ ${b('save','save','保存草稿 Ctrl S','flat',short('保存'))}${b('play','play','试玩 P','',short('试玩'))}${b('publish','publish','保存并发布','accent',short('保存并发布'))}
+ </header>
+ <aside id="left"><div id="tabs" class="tabs"></div><div class="search">${icon('search',16)}<input id="query" placeholder="搜索组件…" autocomplete="off"></div><div id="filters" class="chips"></div><div id="assets"></div><div class="foot">${b('new','add','新建场景','fill','新建场景')}</div></aside>
+ <main id="view">
+ <canvas id="stage" tabindex="0" aria-label="场景画布"></canvas>
+ <div class="float tools edit-only">${modes.map(([id,k,n])=>b(id,k,n)).join('')}${sep}${b('grid','grid','网格 G')}${b('collision','block','碰撞 C')}${sep}${b('rotate','rotate','旋转选中组件 R')}${b('copy','copy','复制组件 Ctrl D')}${b('trash','trash','删除组件 Delete')}</div>
+ <div id="help" class="maphint edit-only" hidden></div>
+ <div class="float light edit-only">${lamps.map(([id,k,n])=>b(id,k,n)).join('')}</div>
+ <div class="float zoom">${b('camera','rotate','旋转相机 Q')}${sep}${b('out','sub','缩小')}<span id="scale" class="mini"></span>${b('in','add','放大')}${sep}${b('home','reset','居中 F')}</div>
+ <div class="float player-only tools"><b id="level"></b>${b('edit','close','返回编辑','flat','返回编辑')}</div>
+ <div id="walkinfo" class="float player-only playhint"></div>
+ <div id="toast" role="status" class="float"></div>
+ </main>
+ <aside id="right"></aside>
+ <footer><span id="pos">X 19　Y 19</span><span id="count"></span><span class="grow"></span><span class="small-hide">空格拖动平移　·　滚轮缩放　·　R 旋转　·　Esc 取消</span><span id="mode"></span></footer>
+ <dialog id="dialog"></dialog><input id="import" hidden type="file" accept="application/json,.json">
+`
+const cv=$('stage'),g=cv.getContext('2d',{alpha:false})
+const set=(id,html)=>$(id).innerHTML=html
+const status=(msg,warn=false)=>{$('status').textContent=msg;$('status').className=warn?'warning':'muted'}
+let toastTimer
+function toast(s){
+ $('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>$('toast').style.display='none',3200)
+}
+function dialog(title,html){
+ const d=$('dialog')
+ d.innerHTML='<div class="sp"><h2>'+esc(title)+'</h2>'+b('close','close','关闭')+'</div>'+html
+ if(!d.open)d.showModal()
+}
+const close=()=>$('dialog').close()
+function snapshot(){return JSON.stringify({project,current,sel})}
+function mark(){changed=true;seq++;status('草稿未保存',true);try{localStorage.setItem(projectKey+'pending',JSON.stringify({revision,project}))}catch{status('存储不足，请导出',true)}}
+function edit(before,redraw=true){
+ if(before===snapshot())return
+ undo.push(before);if(undo.length>60)undo.shift()
+ redo=[];mark();if(redraw)refresh();else sync()
+}
+function modify(fn){const old=snapshot();fn();edit(old)}
+function reverse(a,b){
+ if(!a.length)return
+ b.push(snapshot());const old=current;({project,current,sel}=JSON.parse(a.pop()));mark()
+ resetMode();if(current!==old)home();refresh()
+}
+function home(){
+ const m=map()
+ cam.cx=cam.cy=m.id==='quay'?19:m.n/2
+ cam.zoom=Math.min(3,Math.max(.85,Math.round(Math.min(cv.width/456,cv.height/304)*4)/4))
+ if(m.id==='hall')cam.zoom=Math.max(cam.zoom,1.5)
+ cam.r=0;invalidate()
+}
+function invalidate(){cam.bg=null;dirty=true}
+function resetMode(){mode='select';placing=null;hover=null;drag=null;rotation=0;dirty=true}
+function chooseMap(id){
+ if(!project.maps.some(m=>m.id===id))return
+ current=id;sel=map().objs[0]?.id;hidden.clear();resetMode();home();refresh()
+}
+function sync(){
+ set('maps',project.maps.map(m=>opt(m.id,m.title,current)).join(''))
+ const m=map(),focus=selected()
+ set('count',m.n+' × '+m.n+' 格　·　'+m.objs.length+' 个组件')
+ set('mode',playing?'试玩模式':placing?'摆放 · '+esc(placing.name):({select:'选择模式',brush:'画笔 '+radius+' × '+radius,hand:'平移模式',erase:'橡皮擦'})[mode])
+ set('scale',Math.round(cam.zoom*100)+'%')
+ for(const el of root.querySelectorAll('button[data-act]')){
+  const id=el.dataset.act
+  if(['select','hand','brush','erase','grid','collision','day','dusk','night'].includes(id))
+   el.classList.toggle('on',(!placing&&mode===id)||m.light===id||(id==='grid'&&lines)||(id==='collision'&&collision))
+  if(id==='undo'||id==='redo')el.disabled=!(id==='undo'?undo:redo).length
+  if(['rotate','trash','copy'].includes(id))el.disabled=(!focus&&!placing)||(id!=='copy'&&!placing&&focus?.locked)
+  if(id==='save'||id==='publish')el.disabled=saving
+ }
+ const msg=placing?'点击空格放置 '+placing.name+' · R 旋转 · Esc 结束':mode==='brush'?'拖动绘制 '+terrain[brush][0]+' · '+radius+' × '+radius:mode==='erase'?'点击移除组件或拖动恢复草地':collision?'红色区域无法通行':''
+ $('help').textContent=msg;$('help').hidden=!msg
+ cv.style.cursor=playing?'pointer':mode==='hand'?'grab':mode==='select'&&!placing?'default':'crosshair'
+}
+function refresh(){sync();library();inspector();invalidate()}
+function chooseAsset(kind){
+ placing=obj(kind,0,0,0,0,nextId());sel=null;mode='select';rotation=0;hover=null
+ if(kind==='hero')placing.id=hero(map())?.id??nextId()
+ $('left').classList.remove('open');refresh()
+}
+function library(){
+ set('tabs',['组件','地形','层级'].map((name,i)=>b('tab:'+name,['cube','grid','layers'][i],name,leftTab===name?'on':'',name)).join(''))
+ const q=$('query').value.toLowerCase(),m=map()
+ $('query').placeholder=leftTab==='层级'?'搜索场景对象…':'搜索'+leftTab+'…'
+ set('filters',leftTab==='组件'?['全部',...Object.keys(groups)].map(n=>b('cat:'+n,null,n,n===category?'on':'',n)).join(''):leftTab==='地形'?[1,3,5].map(n=>b('radius:'+n,null,'笔刷 '+n,radius===n?'on':'',n+' × '+n)).join(''):'')
+ let html=''
+ if(leftTab==='地形'){
+  html='<div class="cards">'+Object.keys(terrain).filter(k=>terrain[k][0].includes(q)).map(k=>'<button class="item '+(mode==='brush'&&brush===k?'on':'')+'" data-act="tile:'+k+'"><canvas data-tile="'+k+'" width="96" height="64"></canvas>'+terrain[k][0]+'</button>').join('')+'</div>'
+ }else for(const [name,kinds] of Object.entries(groups)){
+  if(leftTab==='组件'){
+   if(category!=='全部'&&category!==name)continue
+   const ks=kinds.filter(k=>(items[k].name+k).includes(q))
+   if(!ks.length)continue
+   html+='<h3>'+name+' <small>'+ks.length+'</small></h3><div class="cards">'+ks.map(k=>'<button draggable="true" data-act="item:'+k+'" class="item '+((placing||selected())?.kind===k?'on':'')+'"><canvas width="170" height="134" data-art="'+k+'"></canvas>'+items[k].name+'</button>').join('')+'</div>'
+  }else{
+   const objs=m.objs.filter(o=>kinds.includes(o.kind)&&(o.name+o.kind+o.id).toLowerCase().includes(q))
+   if(!objs.length)continue
+   html+='<div class="layerhead">'+name+' · '+objs.length+'<div class="grow"></div>'+b('layer:'+name,hidden.has(name)?'off':'eye','显示或隐藏')+'</div>'
+   if(!hidden.has(name))html+=objs.map(o=>'<button data-act="focus:'+o.id+'" class="flat line '+(o.id===sel?'on':'')+'"><canvas width="60" height="52" data-art="'+o.kind+'"></canvas><span class="scene-title">'+esc(o.name)+'</span><i class="grow"></i>'+(o.locked?icon('lock',13):'<small>'+o.id+'</small>')+'</button>').join('')
+  }
+ }
+ set('assets',html||'<p class="muted">没有找到匹配的组件</p>')
+ $('assets').querySelectorAll('[data-art]').forEach(c=>thumb(c,obj(c.dataset.art,0,0)))
+ $('assets').querySelectorAll('[data-tile]').forEach(c=>{const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(tile(c.dataset.tile,1),0,8,96,48)})
+}
+function nextId(){return Math.max(0,...map().objs.map(o=>o.id))+1}
+function inspector(){
+ const o=placing||selected(),m=map(),title='<div class="sp lefttitle"><h3>属性检查器</h3>'+b('menu','more','场景配置')+'</div>'
+ if(!o){
+  set('right',title+'<section><h3>'+icon('layers')+'场景设置</h3><input data-map="title" value="'+esc(m.title)+'" maxlength="36"><p>'+m.n+' × '+m.n+' 格 · '+m.objs.length+' 个组件</p>'+b('start','flag','出生场景','fill',project.start===m.id?'默认进入此场景':'设为起始场景')+'</section><section class="stack">'+b('validate','publish','场景检查','fill','检查全部场景')+b('history','clock','历史版本','fill','版本记录')+b('export','save','导出','fill','导出工程 JSON')+'</section>');return
+ }
+ const [w,d]=size(o),lock=o.locked?'disabled':''
+ const field=(k,l,min,max)=>'<label>'+l+'<input '+lock+' type="number" data-prop="'+k+'" value="'+o[k]+'" min="'+min+'" max="'+max+'"></label>'
+ const check=(k,l)=>'<label class="switch">'+l+'<input type="checkbox" '+(o[k]?'checked':'')+' data-prop="'+k+'" '+(k==='locked'?'':lock)+'></label>'
+ set('right',title+`<section><div class="sp"><div class="scene-title">${esc(o.name)}</div><small class="mini">${placing?'待放置':'#'+o.id}</small></div><div style="height:10px"></div><canvas id="prop" class="propview" width="392" height="274"></canvas><div class="preview-meta"><small>${w} × ${d} 格 · ${group(o.kind)}</small>${b('model','cube','模型拆解','flat','模型拆解')}</div></section>
+ <section><h3>${icon('move')}变换</h3><div class="row">${placing?'':field('x','X 坐标',0,m.n-w)+field('y','Y 坐标',0,m.n-d)}${field('h','高度',0,40)}</div>
+ <div class="row"><span>朝向</span><select data-prop="r" ${lock}>${[0,1,2,3].map(n=>opt(n,n*90+'°',o.r)).join('')}</select>${b('rotate','rotate','旋转','icon')}</div>
+ <div class="row"><span>配色</span><select data-prop="v" ${lock}>${['原色','配色 II','配色 III'].map((n,i)=>opt(i,n,o.v)).join('')}</select><input type="color" value="${o.tint||'#d19366'}" data-prop="tint" title="叠加色" ${lock}></div>${o.tint?b('clearTint',null,'还原默认颜色','flat','清除叠加色'):''}
+ </section><section><h3>${icon('block')}对象设置</h3><input data-prop="name" value="${esc(o.name)}" maxlength="32" ${lock}>${o.kind==='hero'?'':check('solid','阻挡通行')}${placing?'':check('locked','锁定位置')}</section>
+ ${o.kind==='hero'?'':`<section><h3>${icon('flag')}交互</h3>
+ <div class="stack"><select aria-label="目标场景" data-prop="target" ${lock}>${opt('','留在本场景',o.target)+project.maps.filter(x=>x.id!==current).map(x=>opt(x.id,'前往 · '+x.title,o.target)).join('')}</select>
+ ${!o.target?'<select aria-label="练习交互" data-prop="panel" '+lock+'>'+opt('','原地对话',o.panel||'')+Object.entries(panels).map(([key,name])=>opt(key,'005 练习 · '+name,o.panel)).join('')+'</select>'+(o.panel?'<small>在 005 练习模式打开面板。独立试玩使用下方对话。</small>':'')+'<textarea placeholder="输入靠近后可触发的对话" data-prop="text" maxlength="240" '+lock+'>'+esc(o.text)+'</textarea>':''}</div></section>`}
+ <section class="board">${b('copy','copy','复制','grow','复制')}${b('trash','trash','删除','grow','删除')}</section>`)
+ thumb($('prop'),o)
+}
+function apply(k,value){
+ const o=placing||selected()
+ if(!o||(o.locked&&k!=='locked'))return
+ const before=snapshot(),prev={...o}
+ if(value==null)delete o[k];else o[k]=value
+ if(!placing&&['r','x','y','solid'].includes(k)&&!spot(map(),o)){
+  Object.assign(o,prev);toast('占地冲突或超出地图');inspector();return
+ }
+ if(placing)refresh();else edit(before)
+}
+function inspectModel(){
+ const o=placing||selected();if(!o)return
+ const s=model({...o,slice:null});viewAngle=0
+ dialog(o.name+' · 模型拆解',`<canvas id="cut" class="propview" style="height:280px" width="560" height="400"></canvas><div class="row">${b('turnLeft','undo','左转','', '左转')}<span id="deg">0°</span>${b('turnRight','redo','右转','','右转')}</div><p>${items[o.kind].w*16} × ${items[o.kind].d*16} × ${s.top} 体素　·　${s.boxes} 个几何体</p><label>显示高度　<strong id="height"></strong><input id="cutoff" type="range" min="1" max="${s.top}" value="${o.slice||s.top}"></label><div class="row">${b('uncut',null,'完整模型','','完整模型')}${b('applyCut',null,'应用剖面','accent','应用剖面')}</div>`)
+ $('cutoff').oninput=updateModel;updateModel()
+}
+function updateModel(){
+ const slice=Number($('cutoff').value),o=placing||selected()
+ $('height').textContent=slice+' / '+$('cutoff').max
+ $('deg').textContent=R(o.r+viewAngle)*90+'°'
+ thumb($('cut'),{...o,slice},viewAngle)
+}
+
+function moveCamera(f,px=cv.width/2,py=cv.height/2){
+ const [dx,dy]=unproject(px-cv.width/2,py-cv.height/2,cam.r),old=cam.zoom
+ cam.zoom=Math.max(.5,Math.min(5,Math.round((old+f)*4)/4))
+ cam.cx+=dx*(1/old-1/cam.zoom);cam.cy+=dy*(1/old-1/cam.zoom)
+ dirty=true;sync()
+}
+function xy(clientX,clientY){
+ const box=cv.getBoundingClientRect(),px=clientX-box.left,py=clientY-box.top
+ const [a,d]=unproject((px-cv.width/2)/cam.zoom,(py-cv.height/2)/cam.zoom,cam.r)
+ return {x:Math.floor(a+cam.cx),y:Math.floor(d+cam.cy),px,py}
+}
+const point=e=>xy(e.clientX,e.clientY)
+function ghost(p,o,offX,offY){
+ const [w,d]=size(o)
+ const copy={...o,x:p.x-(offX??Math.floor(w/2)),y:p.y-(offY??Math.floor(d/2))}
+ return {o:copy,ok:spot(map(),copy),draw:true}
+}
+function place(h){
+ if(h.o.kind==='hero'&&hero(map())?.locked)return toast('出生点已锁定')
+ if(map().objs.length>=1200&&h.o.kind!=='hero')return toast('每张地图最多 1200 个组件')
+ if(!h.ok)return toast('这块位置有重叠、水域或越界')
+ const before=snapshot(),o=h.o
+ if(o.kind==='hero'&&hero(map()))Object.assign(hero(map()),o)
+ else map().objs.push(o)
+ sel=o.id;hidden.delete(group(o.kind))
+ if(o.kind==='hero')resetMode()
+ else {placing={...o,id:nextId(),locked:false};hover=null}
+ edit(before)
+}
+function paint(p){
+ const m=map()
+ if(!inside(m,p.x,p.y))return
+ if(mode==='erase'){
+  const o=pick(p.px,p.py)||m.objs.find(a=>cells(a).some(([x,y])=>x===p.x&&y===p.y))
+  if(o){
+    if(!o.locked&&o.kind!=='hero'){m.objs=m.objs.filter(a=>a.id!==o.id);if(sel===o.id)sel=null}
+    else toast('不能移除锁定对象或出生点')
+    invalidate();return
+  }
+ }
+ const d=mode==='erase'?0:radius>>1
+ for(let x=p.x-d;x<=p.x+d;x++)for(let y=p.y-d;y<=p.y+d;y++){
+   if(mode!=='erase'&&'wv'.includes(brush)&&m.objs.some(o=>cells(o).some(([a,b])=>x===a&&y===b)))continue
+   tiles(m,x,y,mode==='erase'?'g':brush)
+ }
+ invalidate()
+}
+const pointers=new Map()
+cv.onpointerdown=e=>{
+ if(e.button>1)return
+ cv.focus();cv.setPointerCapture(e.pointerId)
+ const p=point(e);pointers.set(e.pointerId,p)
+ if(pointers.size===2){
+  cancelDrag();const [a,d]=[...pointers.values()]
+  drag={type:'pinch',dist:Math.hypot(a.px-d.px,a.py-d.py),zoom:cam.zoom};return
+ }
+ if(pointers.size>2)return
+ const pan=e.button===1||space||(!playing&&mode==='hand')
+ if(pan||playing){
+  drag={type:'pan',...p,cx:cam.cx,cy:cam.cy,walk:playing&&!pan};return
+ }
+ if(placing){place(ghost(p,placing));return}
+ const before=snapshot()
+ if(mode==='brush'||mode==='erase'){drag={type:'brush',before};paint(p);return}
+ const o=pick(p.px,p.py)
+ if(!o){sel=null;drag={type:'pan',...p,cx:cam.cx,cy:cam.cy};refresh();return}
+ sel=o.id
+ if(!o.locked)drag={type:'obj',o,before,...p,dx:p.x-o.x,dy:p.y-o.y}
+ hover=null;dirty=true;inspector();library();sync()
+}
+cv.onpointermove=e=>{
+ const p=point(e)
+ $('pos').textContent='X '+p.x+'　Y '+p.y
+ if(pointers.has(e.pointerId))pointers.set(e.pointerId,p)
+ if(drag?.type==='pinch'){
+  const [a,d]=[...pointers.values()]
+  if(a&&d)moveCamera(drag.zoom*Math.hypot(a.px-d.px,a.py-d.py)/Math.max(1,drag.dist)-cam.zoom,(a.px+d.px)/2,(a.py+d.py)/2)
+  return
+ }
+ if(drag?.type==='pan'){
+  const [a,d]=unproject((p.px-drag.px)/cam.zoom,(p.py-drag.py)/cam.zoom,cam.r)
+  cam.cx=Math.min(map().n,Math.max(0,drag.cx-a));cam.cy=Math.min(map().n,Math.max(0,drag.cy-d));dirty=true;return
+ }
+ if(playing)return
+ if(drag?.type==='brush')paint(p)
+ if(drag?.type==='obj'){
+  if(Math.hypot(p.px-drag.px,p.py-drag.py)>3)hover=ghost(p,drag.o,drag.dx,drag.dy)
+ }else if(placing)hover=ghost(p,placing)
+ else if(inside(map(),p.x,p.y)&&mode==='brush')hover={o:obj('grass',p.x,p.y),ok:true}
+ else hover=null
+ dirty=true
+}
+cv.onpointerup=e=>{
+ pointers.delete(e.pointerId)
+ const d=drag;drag=null
+ if(d?.type==='pan'&&d.walk&&Math.hypot(point(e).px-d.px,point(e).py-d.py)<7)walk(d)
+ if(d?.type==='obj'&&hover){
+  if(hover.ok){Object.assign(d.o,hover.o);edit(d.before)}
+  else toast('此处无法摆放，已保留原位')
+ }
+ if(d?.type==='brush')edit(d.before)
+ hover=null;dirty=true
+}
+function cancelDrag(){
+ if(drag?.type==='brush')edit(drag.before)
+ drag=null;hover=null;dirty=true
+}
+cv.onpointercancel=e=>{pointers.delete(e.pointerId);cancelDrag()}
+cv.onpointerleave=()=>{if(!drag){hover=null;dirty=true}}
+cv.oncontextmenu=e=>{e.preventDefault();resetMode();refresh()}
+cv.onwheel=e=>{e.preventDefault();const p=point(e);moveCamera(e.deltaY>0?-.25:.25,p.px,p.py)}
+$('assets').ondragstart=e=>{
+ const el=e.target.closest('[data-act^="item:"]')
+ if(!el)return e.preventDefault()
+ e.dataTransfer.setData('text/plain',el.dataset.act);pointer=el.dataset.act.split(':')[1];e.dataTransfer.effectAllowed='copy'
+}
+cv.ondragover=e=>{if(pointer&&!playing){e.preventDefault();hover=ghost(point(e),obj(pointer,0,0,0,0,nextId()));dirty=true}}
+cv.ondrop=e=>{e.preventDefault();if(!pointer||playing)return;chooseAsset(pointer);place(ghost(point(e),placing));resetMode();refresh()}
+root.ondragend=()=>{pointer=null;hover=null;dirty=true}
+function play(id=current){
+ const m=project.maps.find(m=>m.id===id)
+ if(!m||!hero(m))return toast('请先放置旅人出生点')
+ try{validate(project,true)}catch(e){toast(e.message);return}
+ resetMode();current=id;playing=true;root.classList.add('play');player={...hero(m)};sel=null;path=[];interact=null
+ $('level').textContent=m.title
+ $('walkinfo').textContent='点击地面移动 · 点击建筑或人物互动 · WASD 行走'
+ cam.cx=player.x+.5;cam.cy=player.y+.5;cam.zoom=Math.min(4,Math.max(2,Math.round(innerWidth/425)))
+ invalidate();sync()
+}
+function finishInteraction(){
+ if(!interact)return
+ const o=interact;interact=null
+ if(o.target){play(o.target);return}
+ if(practice&&Object.hasOwn(panels,o.panel)){
+   parent.postMessage({type:'blockshire:005:inspect',action:o.panel},location.origin)
+   return
+ }
+ if(o.text)dialog(o.name,'<p>'+esc(o.text)+'</p>'+b('close',null,'继续','accent fill','继续'))
+ else toast(o.name)
+}
+function navigate(x,y,o){
+ const m=map(),p={x:Math.round(player.x),y:Math.round(player.y)},graph=reach(m,p)
+ const route=o?nearby(m,graph,o):graph.path(x,y)
+ if(!route){toast('此处无法通行');return}
+ path=route;interact=o;player.goal=path.at(-1)
+ if(!path.length)finishInteraction()
+ dirty=true
+}
+function walk(p){
+ const target=pick(p.px,p.py)
+ if(target&&target.kind!=='hero'&&(target.solid||target.text||target.target||target.panel))navigate(p.x,p.y,target)
+ else navigate(p.x,p.y)
+}
+let lastFrame=0
+function frame(time){
+ const m=map(),dt=Math.min(.05,(time-lastFrame)*.001);lastFrame=time
+ if(playing&&player&&!$('dialog').open){
+  player.moving=!!path.length
+  if(path.length){
+   const p=path[0],dx=p.x-player.x,dy=p.y-player.y,l=Math.hypot(dx,dy)
+   player.r=Math.abs(dx)>Math.abs(dy)?(dx>0?3:1):(dy>0?0:2)
+   if(l<=dt*5.2){Object.assign(player,path.shift());if(!path.length){player.goal=null;player.moving=false;finishInteraction()}}
+   else{player.x+=dx/l*dt*5.2;player.y+=dy/l*dt*5.2}
+   dirty=true
+  }
+  const x=player.x+.5-cam.cx,y=player.y+.5-cam.cy
+  if((Math.abs(x)+Math.abs(y))>.01&&!drag){cam.cx+=x*.14;cam.cy+=y*.14;dirty=true}
+ }
+ if(dirty||time-last>140){
+  cam.bg??=ground(map(),cam.r,!playing&&lines,!playing&&collision)
+  const list=map().objs.filter(o=>playing||(!hidden.has(group(o.kind))&&!(drag?.type==='obj'&&hover&&drag.o===o)))
+  pick=compose(g,map(),cam,list,player,sel,hover,time,playing);last=time;dirty=false
+ }
+ requestAnimationFrame(frame)
+}
+function loadData(data,keep=false){
+ const value=validate(data)
+ const old=snapshot();project=value;current=project.start;sel=map().objs[0]?.id;resetMode();hidden.clear();home()
+ if(keep)edit(old)
+ refresh()
+}
+function localDB(){return JSON.parse(localStorage.getItem(projectKey+'versions')||'[]')}
+async function get(query=''){
+ if(!cloud){
+  const h=localDB(),params=new URLSearchParams(query),row=params.has('live')?h.find(a=>a.published):params.has('revision')?h.find(a=>a.revision===Number(params.get('revision'))):h[0]
+  return {...row,history:h.map(({project,...entry})=>entry)}
+ }
+ const res=await fetch('/api/scenes'+query,{cache:'no-store'})
+ if(!res.ok)throw Error('无法读取云端记录')
+ return res.json()
+}
+async function save(publish=false){
+ if(saving)return
+ const stamp=seq,copy=structuredClone(project)
+ try{
+  validate(copy,publish)
+  saving=true;sync();status('正在保存…')
+  let newRevision
+  if(!cloud){
+    const past=localDB()
+    if((past[0]?.revision||0)!==revision)throw Error('其他窗口已有新版本，请先导出修改')
+    newRevision=revision+1
+    const record={project:copy,revision:newRevision,published:publish,created:Date.now()}
+    const next=[record,...past].slice(0,20),lastLive=past.find(x=>x.published)
+    if(!publish&&lastLive&&!next.includes(lastLive))next.push(lastLive)
+    localStorage.setItem(projectKey+'versions',JSON.stringify(next))
+  }else{
+    const res=await fetch('/api/scenes',{method:'POST',headers:{'content-type':'application/json','X-BlockShire':'005'},body:JSON.stringify({revision,project:copy,publish})})
+    if(!res.ok)throw Error(res.status===409?'另一设备已更新。请先导出，再重新载入。':res.status===413?'工程过大，请拆分场景':'云端保存失败，请导出本机备份')
+    newRevision=(await res.json()).revision
+  }
+  revision=newRevision
+  if(seq===stamp){changed=false;try{localStorage.removeItem(projectKey+'pending')}catch{}}
+  else mark()
+  status(changed?'仍有新修改':(cloud?'云端已保存':'本机已保存')+' · v'+revision)
+  if(publish){
+   const url=cloud?location.pathname+'?play=1':'../../ver-005/scenes/'
+   dialog('已发布 v'+revision,'<p>'+esc(copy.maps.find(m=>m.id===copy.start).title)+' · '+copy.maps.length+' 个场景</p><p>'+(cloud?'仅本人可访问。打开试玩页即可载入此版。':'当前浏览器的试玩页已更新，其他设备请导入工程。')+'</p><a target="_blank" rel="noopener" href="'+esc(url)+'">打开已发布的试玩页</a>'+(cloud?'':'<p><a target="_blank" rel="noopener" href="../../ver-005/play/editor.html?world=1">进入 005 练习模式</a></p>')+'<div class="row">'+b('close',null,'继续编辑','fill','继续编辑')+'</div>')
+  }else toast('已保存 v'+revision)
+ }catch(e){toast(e.message);status('未保存',true)}
+ finally{saving=false;sync()}
+}
+async function history(){
+ try{
+  const result=await get()
+  dialog('版本记录','<p>恢复后作为可继续修改的草稿。再次发布后试玩页才会更新。</p>'+(result.history.map(v=>'<div class="row"><span>v'+v.revision+'</span><small>'+new Date(v.created).toLocaleString('zh-CN')+(v.published?' · 已发布':'')+'</small>'+b('restore:'+v.revision,null,'恢复','tight','恢复')+'</div>').join('')||'<p>尚未保存版本</p>'))
+ }catch(e){toast(e.message)}
+}
+function download(content,type,file){
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([content],{type}));link.download=file;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+function renderMenu(){
+ const m=map()
+ dialog('场景管理',`<div class="stack"><label>场景名称<input id="title" maxlength="36" value="${esc(m.title)}"></label>
+ <div class="row">${b('rename',null,'重命名','','重命名')}${b('start','flag','起始场景','',m.id===project.start?'已是起始场景':'设为起始场景')}</div>
+ <div class="row">${b('new','add','新建','','新建场景')}${b('clone','copy','复制','','复制场景')}${b('delMap','trash','删除','icon')}</div>
+ <div class="row">${b('undo','undo','撤销','','撤销')}${b('redo','redo','重做','','重做')}${b('history','clock','历史','','历史')}</div>
+ ${b('validate','publish','检查地图','','检查碰撞及交互可达性')}
+ ${b('export','save','导出','','导出工程 JSON')}${b('import',null,'导入','','导入工程 JSON')}${b('shot',null,'截图','','导出干净的场景 PNG')}${b('offline','play','导出离线试玩','','导出离线试玩 HTML')}
+ <p>${cloud?'云端工作区 · 发布到私人试玩页':'本地工作区 · 发布到本机试玩页'}<br>发布入口只更新场景，游戏合约与玩家存档保持不变。</p></div>`)
+}
+function newMap(clone=false){
+ if(project.maps.length>=24)return toast('单个工程最多 24 个场景')
+ dialog(clone?'复制场景':'新建场景','<label>名称<input id="mapname" maxlength="36" value="'+(clone?esc(map().title.slice(0,32)+' 副本'):'未命名场景')+'"></label>'+(clone?'':'<label>地图宽度<select id="length">'+[16,24,32,40,48,64].map(n=>opt(n,n+' × '+n,32)).join('')+'</select></label><label>初始地面<select id="floor">'+Object.entries(terrain).filter(([t])=>!['v','w'].includes(t)).map(([t,[label]])=>opt(t,label,'g')).join('')+'</select></label>')+b(clone?'duplicate':'create',null,'创建','accent fill','创建场景'))
+}
+
+
+async function act(action){
+ const [id,key]=action.split(':'),m=map(),o=placing||selected()
+ if(playing&& !['edit','close','home','camera','in','out'].includes(id))return
+ if(modes.some(([name])=>id===name)){
+  resetMode();mode=id
+  if(id==='brush'){sel=null;leftTab='地形'}
+  refresh();return
+ }
+ if(lamps.some(([name])=>id===name)){modify(()=>map().light=id);return}
+ if(id==='close'){close();return}
+ if(id==='turnLeft'||id==='turnRight'){viewAngle+=id==='turnRight'?1:-1;updateModel();return}
+ if(id==='uncut'){$('cutoff').value=$('cutoff').max;updateModel();return}
+ if(id==='applyCut'){const el=$('cutoff');apply('slice',el.value===el.max?null:Number(el.value));close();return}
+ if(id==='menu')return renderMenu()
+ if(id==='model')return inspectModel()
+ if(id==='new'||id==='clone')return newMap(id==='clone')
+ if(id==='history')return history()
+ if(id==='tab'||id==='cat'){
+   if(id==='tab'){leftTab=key;$('query').value='';resetMode();if(key==='地形')mode='brush'}
+   else category=key
+   $('assets').scrollTop=0;library();sync();return
+ }
+ if(id==='item')return chooseAsset(key)
+ if(id==='tile'){resetMode();brush=key;mode='brush';sel=null;$('left').classList.remove('open');refresh();return}
+ if(id==='focus'){resetMode();sel=Number(key);const a=selected();cam.cx=a.x+size(a)[0]/2;cam.cy=a.y+size(a)[1]/2;refresh();return}
+ if(id==='layer'){hidden.has(key)?hidden.delete(key):hidden.add(key);refresh();return}
+ if(id==='radius'){radius=Number(key);mode='brush';refresh();return}
+ if(id==='assets'||id==='properties'){
+  const A=id==='assets'?'left':'right'
+  $(A==='left'?'right':'left').classList.remove('open');$(A).classList.toggle('open');return
+ }
+ if(id==='create'||id==='duplicate'){
+  const name=$('mapname').value.trim()||'新场景',uid='scene-'+Date.now().toString(36)
+  const next=id==='create'?makeMap(uid,name,Number($('length').value),$('floor').value):{...structuredClone(m),title:name,id:uid}
+  if(!hero(next))next.objs.push(obj('hero',next.n/2,next.n/2,0,0,1))
+  modify(()=>{project.maps.push(next);chooseMap(uid)});close();return
+ }
+ if(id==='rename'){const t=$('title').value.trim();if(t)modify(()=>m.title=t);close();return}
+ if(id==='delMap'){
+  if(project.maps.length===1||project.maps.some(a=>a.objs.some(x=>x.target===current)))return dialog('暂时无法删除','<p>至少保留一张地图。请先移除指向当前场景的入口。</p>')
+  return dialog('删除 '+m.title+'？','<p>删除后可撤销。已发布版本保持不变。</p>'+b('removeMap',null,'删除','accent fill','确认删除'))
+ }
+ if(id==='removeMap'){
+  modify(()=>{project.maps=project.maps.filter(x=>x!==m);if(project.start===m.id)project.start=project.maps[0].id;chooseMap(project.start)})
+  close();return
+ }
+ if(id==='start'){modify(()=>project.start=current);close();toast('起始场景 · '+m.title);return}
+ if(id==='restore'){
+  const data=await get('?revision='+Number(key))
+  if(!data.project)throw Error('版本不存在')
+  revision=data.history[0]?.revision||0;loadData(data.project,true);close();toast('已将 v'+key+' 载入草稿，可撤销');return
+ }
+ if(id==='publish')return dialog('保存并发布','<p>将 '+project.maps.length+' 张地图更新到'+(cloud?'私人':'本机')+'试玩页。已保存的历史版本可以恢复。正式游戏保持不变。</p>'+b('confirmPublish','publish','确认发布','accent fill','检查并发布'))
+ if(id==='confirmPublish'){close();return save(true)}
+ if(id==='validate'){close();validate(project,true);toast('全部 '+project.maps.length+' 张地图通过检查');return}
+ if(id==='play')return play()
+ if(id==='edit'){
+   if(readOnly)return
+   playing=false;player=null;root.classList.remove('play');if(live){location.replace(location.pathname);return}
+   chooseMap(current);return
+ }
+ if(id==='save')return save()
+ if(id==='offline'){await exportPlayer();close();return}
+ if(id==='export'){download(JSON.stringify(project),'application/json','BlockShire-005.json');close();return}
+ if(id==='import'){$('import').click();return}
+ if(id==='shot'){
+  const image=document.createElement('canvas');image.width=m.n*32+64;image.height=m.n*16+200
+  compose(image.getContext('2d'),m,{...cam,cx:m.n/2,cy:m.n/2,zoom:1,bg:ground(m,cam.r,false,false)},m.objs,null,null,null,0,false)
+  image.toBlob(blob=>download(blob,'image/png',m.id+'.png'));close();return
+ }
+ if(id==='undo'||id==='redo'){close();return id==='undo'?reverse(undo,redo):reverse(redo,undo)}
+ if(id==='home'){home();sync();return}
+ if(id==='camera'){cam.r=R(cam.r+1);invalidate();return}
+ if(id==='in'||id==='out'){moveCamera(id==='in'?.25:-.25);return}
+ if(id==='grid'||id==='collision'){if(id==='grid')lines=!lines;else collision=!collision;invalidate();sync();return}
+ if(!o)return
+ if(id==='trash'){
+  if(placing){resetMode();refresh();return}
+  if(o.locked||o.kind==='hero')return toast('无法移除，请检查锁定与出生点')
+  modify(()=>{m.objs=m.objs.filter(a=>a!==o);sel=null});return
+ }
+ if(id==='clearTint')return apply('tint',null)
+ if(id==='copy'){
+  if(o.kind==='hero')return toast('每个场景只有一个出生点')
+  placing={...o,id:nextId(),locked:false};mode='select';sel=null;hover=null;refresh();return
+ }
+ if(id==='rotate')apply('r',R(o.r+1))
+}
+root.addEventListener('click',e=>{
+ const el=e.target.closest('[data-act]')
+ if(el&&!el.disabled)act(el.dataset.act).catch(e=>toast(e.message))
+ else if(e.target===cv)$('right').classList.remove('open')
+})
+$('query').oninput=library
+$('maps').onchange=e=>chooseMap(e.target.value)
+root.onchange=e=>{
+ const el=e.target,k=el.dataset.prop
+ if(k){
+  let value=el.type==='checkbox'?el.checked:el.value
+  if(['r','x','y','h','v'].includes(k))value=Math.trunc(Math.max(Number(el.min||0),Math.min(Number(el.max||100),Number(value)||0)))
+  if(k==='name')value=value.trim()||items[(placing||selected()).kind].name
+  apply(k,value)
+ }
+ if(el.dataset.map)modify(()=>map().title=el.value.trim()||map().title)
+}
+$('import').onchange=async e=>{
+ try{
+  const f=e.target.files[0];if(!f)return
+  if(f.size>1100000)throw Error('文件超过 1.1 MB')
+  loadData(validate(JSON.parse(await f.text())),true);close();toast('已导入工程，撤销可恢复原地图')
+ }catch(error){close();toast('未导入 · '+error.message)}
+ e.target.value=''
+}
+window.addEventListener('keydown',e=>{
+ if($('dialog').open||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return
+ const key=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey
+ if(playing){
+  if(key==='escape'||key==='p'){act('edit');return}
+  const move={w:[-1,-1],a:[-1,1],s:[1,1],d:[1,-1],arrowup:[-1,0],arrowleft:[0,1],arrowdown:[1,0],arrowright:[0,-1]}[key]
+  if(move){
+   e.preventDefault()
+   if(path.length)return
+   let [dx,dy]=rotate(...move,-cam.r)
+   const x=Math.round(player.x),y=Math.round(player.y)
+   const pass=grid(map()),ok=(a,b)=>inside(map(),a,b)&&pass[idx(map(),a,b)]
+   if(ok(x+dx,y+dy)&&(!dx||!dy||ok(x+dx,y)&&ok(x,y+dy))){
+     interact=null;player.goal={x:x+dx,y:y+dy};path=[player.goal];dirty=true
+   }
+  }
+  if(key==='e'){
+   const graph=reach(map(),{x:Math.round(player.x),y:Math.round(player.y)})
+   const candidates=map().objs.filter(o=>o.text||o.target||o.panel).map(o=>[o,nearby(map(),graph,o)]).filter(([,p])=>p&&p.length<3).sort((a,b)=>a[1].length-b[1].length)
+   if(candidates.length)navigate(0,0,candidates[0][0]);else toast('请靠近一个可交互对象')
+  }
+  return
+ }
+ if(key===' '){space=true;e.preventDefault();return}
+ if(key==='escape'){resetMode();sel=null;refresh();return}
+ const id=mod?({s:'save',z:e.shiftKey?'redo':'undo',y:'redo',d:'copy'})[key]:({v:'select',b:'brush',g:'grid',e:'erase',r:'rotate',c:'collision',h:'hand',q:'camera',p:'play',f:'home',delete:'trash',backspace:'trash'})[key]
+ if(id){e.preventDefault();act(id).catch(e=>toast(e.message))}
+})
+window.addEventListener('keyup',e=>{if(e.code==='Space')space=false})
+window.addEventListener('blur',()=>{space=false;cancelDrag();pointers.clear()})
+window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue=''}})
+function resize(){
+ const v=$('view')
+ cv.width=v.clientWidth;cv.height=v.clientHeight;dirty=true
+}
+new ResizeObserver(resize).observe($('view'))
+resize();home();refresh();requestAnimationFrame(frame)
+async function boot(){
+ const stamp=seq
+ try{
+  if(embedded){
+    loadData(validate(JSON.parse(embedded.textContent),true));play(project.start);return
+  }
+  const data=await get(live?'?live=1':'')
+  if(stamp!==seq)return
+  revision=data.revision||0
+  const local=!live&&JSON.parse(localStorage.getItem(projectKey+'pending')||'null')
+  if(!live&&local&&local.revision===revision){
+    loadData(local.project);changed=true;status('已恢复未保存草稿',true)
+  }else{
+    if(data.project)loadData(data.project)
+    status(revision?(cloud?'云端':'本机')+' · v'+revision:'示例工程')
+    if(local&&!live&&local.revision!==revision){
+      dialog('发现较早的本机草稿','<p>云端已有较新版本。保留当前版本或先导出本机草稿。</p><div class="row">'+b('close',null,'保留当前','','保留当前')+'<button id="rescue">导出旧草稿</button></div>')
+      $('rescue').onclick=()=>{download(JSON.stringify(local.project),'application/json','BlockShire-recovered.json');close()}
+    }
+  }
+  if(live){play(project.start);if(!revision)toast('尚无发布版本，当前为示例场景')}
+ }catch(e){status('离线 · 可导出工程',true);if(live){play(project.start);toast('读取发布版本失败，当前为示例场景')}}
+}
+boot()
+
+// Package only public client source and a validated scene. Loading the exported
+// HTML needs neither a local server nor access to the editor's revision store.
+async function exportPlayer(){
+ const scene=JSON.stringify(validate(project,true)).replaceAll('<','\\u003c')
+ const paths=['models-buildings.mjs','models-nature.mjs','models-props.mjs','world.mjs','renderer.mjs','editor.mjs','editor.css']
+ const source=await Promise.all(paths.map(async name=>{
+   const res=await fetch(new URL(name,import.meta.url))
+   if(!res.ok)throw Error('无法读取试玩资源 · '+name)
+   return res.text()
+ }))
+ const css=source.pop(),modules=JSON.stringify(source).replaceAll('<','\\u003c')
+ const code=`const names=${JSON.stringify(paths.slice(0,-1))},modules=${modules},urls=new Map()
+ for(const [i,source] of modules.entries()){
+   let text=source
+   for(const [name,url] of urls)text=text.replaceAll("from './"+name+"'","from '"+url+"'")
+   urls.set(names[i],URL.createObjectURL(new Blob([text],{type:'text/javascript'})))
+ }
+ await import(urls.get('editor.mjs'))`
+ const html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BlockShire · 005</title><style>'+css+'</style><div id="studio" data-player="1"></div><script id="scene-data" type="application/json">'+scene+'</script><script type="module">'+code+'</script></html>'
+ download(html,'text/html','BlockShire-005-play.html')
+}

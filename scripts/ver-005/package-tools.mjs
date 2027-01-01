@@ -1,4 +1,3 @@
-import {patchEditorUnlocks} from './patch-unlock-preview.mjs'
 import {stageLibrary} from '../nft-library.mjs'
 // Build an isolated practice site from the candidate. No wallet kit, round
 // manifest, Pages checkout, signing credentials or deployment is involved.
@@ -28,22 +27,11 @@ export function candidateLinks(source){
 }
 function supplement(root){
   // Resolve build-time data in this checkout without copying prior deployments.
-  for(const name of ['asset-paths','asset-paths-v3','river-street','toolbox-interiors']){
+  for(const name of ['asset-paths','asset-paths-v3','toolbox-interiors']){
     let text=read(join(repo,'scripts',name+'.mjs')).replaceAll('frontend/ver-004/','frontend/ver-005/')
     if(name==='toolbox-interiors')text=candidateLinks(text).replaceAll("'ver-004/play'","'ver-005/play'")
     write(join(root,'scripts',name+'.mjs'),text)
   }
-  cpSync(join(repo,'contracts/ver-004/config/genesis.example.json'),
-    join(root,'contracts/ver-005/config/genesis.example.json'))
-  // Stage the exact assets the Dashboard reads, including all Genesis metadata.
-  const admin=join(root,'contracts/ver-005/admin')
-  const path=join(admin,'build.mjs')
-  const target="const art = process.env.BLOCKSHIRE_ART || 'repo'"
-  const source=read(path)
-  assert.equal(source.split(target).length,2,'Review the Dashboard asset resolver')
-  write(path,source.replace(target,"const art='repo',checkout="+JSON.stringify(repo))
-    .replaceAll("join('../..', assetPath(","join(checkout, assetPath(")
-    .replaceAll("join('../..',assetPath(","join(checkout,assetPath("))
   cpSync(join(repo,'tools/editor'),join(root,'tools/editor'),{recursive:true,
     filter:file=>!/(?:^|\/)(?:node_modules|\.git|\.env|deployments)$/.test(file)})
 }
@@ -62,17 +50,28 @@ function copyTool(root,site,name){
 }
 export function verifyTools(site){
   const admin=join(site,'ver-005'),play=join(admin,'play')
+  assert(read(join(admin,'scenes/index.html')).includes('../../editor/world/editor.mjs'))
+  for(const name of ['editor.mjs','editor.css','renderer.mjs','world.mjs','models-buildings.mjs','models-props.mjs','models-nature.mjs'])
+    assert.equal(read(join(site,'editor/world',name)), read(join(repo,'tools/ver-005/editor/world',name)))
   assert(!existsSync(join(admin,'manifest.json')),'Unexpected round manifest')
   for(const folder of [admin,join(site,'toolbox')]){
     for(const name of ['catalog-codec.mjs','catalog-ui.mjs','catalog.css'])
       assert(existsSync(join(folder,name)),'Missing catalog file '+name)
   }
-  for(const name of ['catalog-definitions','catalog-furniture','catalog-goods','catalog-layers','catalog-reader','wardrobe-art'])
+  for(const name of ['game-sdk','production-rules','soil','hotbar','market-weather','collection-equipment','catalog-definitions','catalog-furniture','catalog-goods','catalog-layers','catalog-reader','wardrobe-art'])
     assert(existsSync(join(play,name+'.mjs')),'Missing game module '+name)
   // The player build pins every import to the same release as editor-training.
   // Check that exact pin as well as the shared source, including the import path.
   const pin=read(join(play,'editor-training.mjs')).match(/from '\.\/training\.mjs(\?v=[0-9a-f]{16})'/)?.[1]
   assert(pin,'Missing player build revision')
+  assert(read(join(play,'session.mjs')).includes("./game-sdk.mjs"+pin),"Missing pinned game SDK")
+  assert.equal(read(join(site,'toolbox/production-rules.mjs')),read(join(play,'production-rules.mjs')),
+    'Dashboard, Editor and Studio must use the same production rules')
+  for(const file of ['workspace.mjs','world.mjs'])
+    assert(read(join(admin,file)).includes('./play/production-rules.mjs'),'Missing Dashboard rules in '+file)
+  for(const file of ['world/river-street.js','world/ground.webp','world/rail.png','world/farm-paint.mjs',
+      'world/foliage.mjs','world/tree-atlas.mjs','woodlands-17fc43f72.webp'])
+    assert(existsSync(join(play,file)),'Missing world asset '+file)
   for(const file of ['unlock-catalog.mjs','unlock-preview.mjs']){
     const source=read(join(admin,file))
     assert.equal(read(join(site,'toolbox',file)),source,'Unexpected toolbox module '+file)
@@ -100,6 +99,8 @@ export function verifyTools(site){
     assert(abi.some(fn=>fn.type==='function'&&fn.name===name&&fn.inputs.map(p=>p.type).join(',')===types),
       'Missing '+name+'('+types+')')
   }
+  requireMethod(data.abi.FarmBalance,'productionRates','uint8,uint256')
+  requireMethod(data.abi.FarmBalance,'cropRule','uint8')
   requireMethod(data.abi.Farm,'exchangeDesign','uint256,uint256,bool')
   for(const key of ['apparel','furniture'])requireMethod(data[key].abi,'catalog','')
   assert.match(data.designCatalog.codeHash,/^0x[0-9a-f]{64}$/)
@@ -112,13 +113,14 @@ export function verifyTools(site){
 // the temporary practice site inside the isolated candidate tree.
 export async function buildPracticeSite(root){
   const contracts=join(root,'contracts/ver-005'),site=join(root,'preview')
-  const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
+  const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:'',BLOCKSHIRE_ART:'repo',BLOCKSHIRE_ASSET_ROOT:repo}
   supplement(root)
-  patchEditorUnlocks(root)
+  cpSync(join(repo,'tools/ver-005/editor'),join(root,'tools/editor'),{recursive:true})
   stageLibrary(site)
   const admin=join(site,'ver-005')
   execFileSync(process.execPath,['admin/build.mjs',admin],{cwd:contracts,env,stdio:'inherit'})
   for(const name of ['toolbox','editor'])copyTool(root,site,name)
+  cpSync(join(repo,'frontend/ver-005/scenes'),join(admin,'scenes'),{recursive:true})
   // Keep the compiled module graph together as a standalone practice site.
   const app=join(admin,'app.mjs')
   write(app,candidateLinks(read(app)))
@@ -136,7 +138,7 @@ export async function packageTools(destination){
   const {stage}=await import('./stage.mjs')
   const root=stage(),contracts=join(root,'contracts/ver-005')
   try{
-    const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:''}
+    const env={...process.env,BLOCKSHIRE_TOOLBOX:'0',BLOCKSHIRE_ASSET_LIST:'',BLOCKSHIRE_ART:'repo',BLOCKSHIRE_ASSET_ROOT:repo}
     const run=(command,args)=>execFileSync(command,args,{cwd:contracts,env,stdio:'inherit'})
     run('npm',['ci','--ignore-scripts'])
     run(process.execPath,['scripts/vrf-deps.mjs'])

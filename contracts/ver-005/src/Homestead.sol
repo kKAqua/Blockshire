@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {FarmSupport} from "./FarmSupport.sol";
 import {Cropland} from "./Cropland.sol";
 import {FarmRoster} from "./FarmRoster.sol";
@@ -287,8 +289,11 @@ contract Homestead is WorldClock {
             && (_controller() == address(0) || (gear.hasCharacter && gear.hasHouse && gear.hasFarm));
     }
     modifier playing() {
-        if (!canPlay(msg.sender)) revert Inactive();
+        _checkPlayer();
         _;
+    }
+    function _checkPlayer() private view {
+        if (!canPlay(sessionPlayer())) revert Inactive();
     }
 
     /// @dev The linked Workshop authenticates the caller and selects the recipe.
@@ -341,10 +346,11 @@ contract Homestead is WorldClock {
     }
 
     function _buy(uint256 item, uint256 units, uint256 cost) private playing nonReentrant {
+        address actor005 = sessionPlayer();
         _checkOpen(4);
-        currency.safeTransferFrom(msg.sender, shop(), cost);
-        farmGoods.issue(msg.sender, item, units, Inventory.Route.SeedShop);
-        emit Purchased(msg.sender, item, units, cost);
+        currency.safeTransferFrom(actor005, shop(), cost);
+        farmGoods.issue(actor005, item, units, Inventory.Route.SeedShop);
+        emit Purchased(actor005, item, units, cost);
     }
 
     function duration(uint8 crop, Climate climate) public view returns (uint64 ticks) {
@@ -352,12 +358,13 @@ contract Homestead is WorldClock {
     }
 
     function plant(uint8 plot, uint8 crop) external playing nonReentrant {
-        if (plot >= (_controller() == address(0) ? PLOTS : _read(address(care), ICare.unlockedPlots.selector, uint160(msg.sender), 0, 36))) {
+        address actor005 = sessionPlayer();
+        if (plot >= (_controller() == address(0) ? PLOTS : _read(address(care), ICare.unlockedPlots.selector, uint160(actor005), 0, 36))) {
             revert InvalidPlot();
         }
-        (uint64 target, bool covered) = cropland.sow(msg.sender, plot, crop, _climate(msg.sender));
-        if (!covered) farmGoods.consume(msg.sender, 3000 + uint256(crop), 1);
-        emit Planted(msg.sender, plot, crop, target);
+        (uint64 target, bool covered) = cropland.sow(actor005, plot, crop, _climate(actor005));
+        if (!covered) farmGoods.consume(actor005, 3000 + uint256(crop), 1);
+        emit Planted(actor005, plot, crop, target);
     }
 
     function raceOf(address player) public view returns (uint256) {
@@ -446,21 +453,23 @@ contract Homestead is WorldClock {
     }
 
     function _tend(uint8 plot, bool fertilizer) private {
-        (uint256 credit, uint8 cost) = cropland.tend(msg.sender, plot, fertilizer);
-        if (fertilizer) items.consume(msg.sender, FERTILIZER, 1);
+        address actor005 = sessionPlayer();
+        (uint256 credit, uint8 cost) = cropland.tend(actor005, plot, fertilizer);
+        if (fertilizer) items.consume(actor005, FERTILIZER, 1);
         else {
-            if (_controller() != address(0)) care.spendWater(msg.sender, cost);
+            if (_controller() != address(0)) care.spendWater(actor005, cost);
             address board = IRoundAccess(address(admission)).npcBoard();
-            if (board != address(0)) IBoard(board).recordWater(msg.sender);
+            if (board != address(0)) IBoard(board).recordWater(actor005);
         }
-        emit Tended(msg.sender, plot, fertilizer, credit);
+        emit Tended(actor005, plot, fertilizer, credit);
     }
 
     function harvest(uint8 plot) external playing nonReentrant {
-        (uint8 crop, Weather weather, uint256 units, bool dead) = cropland.reap(msg.sender, plot);
-        emit CropResolved(msg.sender, plot, crop, weather, units, dead);
-        if (!dead) emit Harvested(msg.sender, plot, crop, units);
-        farmGoods.issue(msg.sender, 4000 + uint256(crop), units, Inventory.Route.Harvest);
+        address actor005 = sessionPlayer();
+        (uint8 crop, Weather weather, uint256 units, bool dead) = cropland.reap(actor005, plot);
+        emit CropResolved(actor005, plot, crop, weather, units, dead);
+        if (!dead) emit Harvested(actor005, plot, crop, units);
+        farmGoods.issue(actor005, 4000 + uint256(crop), units, Inventory.Route.Harvest);
     }
 
     /// @notice Reserve consists solely of SEED explicitly transferred to this module.

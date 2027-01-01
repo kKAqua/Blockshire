@@ -4,7 +4,7 @@ import {ServerResponse} from 'node:http'
 import {Interface, ZeroAddress} from 'ethers'
 import {createResolver} from './resolver.mjs'
 import {renderPortrait} from './portrait.mjs'
-import {initialLook} from '../../../../frontend/ver-004/game/wardrobe-art.mjs'
+import {initialLook} from '../../../../frontend/ver-005/game/wardrobe-art.mjs'
 
 const address = i => '0x' + String(i).padStart(40,'0')
 const genesis = address(1), home = address(2), policy = address(3)
