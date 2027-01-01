@@ -13,7 +13,7 @@ const repo=resolve(process.argv[2]||'.')
 const origin='https://blockshire.test'
 const editor='/editor/world/',scenes='/ver-005/scenes/'
 const files=new Map([[scenes,'frontend/ver-005/scenes/index.html'],[editor,'tools/ver-005/editor/world/index.html']])
-for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
+for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
   files.set(editor+name,'tools/ver-005/editor/world/'+name)
 for(const name of ['plains','cabin-plains','hall-plains','tree-plains','2000']){
   const file='/editor/art/estate/'+name+'.webp'
@@ -154,7 +154,7 @@ async function check(viewport,mobile){
 
     await action('publish','header')
     await action('confirmPublish','#dialog')
-    await page.locator('#dialog[open] h2').filter({hasText:'已发布 v1'}).waitFor()
+    await page.locator('#dialog[open] h2').filter({hasText:'试玩已更新 v1'}).waitFor()
     const link=await page.locator('#dialog a').first().evaluate(a=>a.href)
     assert.equal(link,origin+scenes)
     await tap(page.getByRole('button',{name:'继续编辑',exact:true}))

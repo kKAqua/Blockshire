@@ -1,8 +1,9 @@
+import {streetSprite} from './estate-street.mjs'
 import {art} from './estate-art.mjs'
 import {drawEstate} from './estate-frame.mjs'
 import {estateSprite} from './estate-sprites.mjs'
 import {estateNature} from './estate-nature.mjs'
-import {estateGround} from './estate-ground.mjs'
+import {estateGround,lawn} from './estate-ground.mjs'
 import {items,terrain,rand,size,R,idx,grid,estate} from './world.mjs'
 const cache=new Map()
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -57,15 +58,55 @@ export function model(o,angle=0,frame=0){
  if(cache.size>480)cache.clear()
  cache.set(key,res);return res
 }
-function visual(o,r,frame,outdoor){
+// The street shares a pixel pitch and a subdued palette. Leave the farm's
+// source pixels intact and use the original silhouette for picking.
+const villageArt=new WeakMap(),shadows=new WeakMap()
+function streetPalette(s){
+ if(villageArt.has(s))return villageArt.get(s)
+ const dest=canvas(s.width,s.height),g=dest.getContext('2d')
+ g.imageSmoothingQuality='high'
+ g.drawImage(s.dest,0,0,s.width,s.height)
+ const im=g.getImageData(0,0,s.width,s.height),p=im.data
+ for(let i=0;i<p.length;i+=4){
+  if(!p[i+3])continue
+  const l=p[i]*.25+p[i+1]*.55+p[i+2]*.2
+  const shade=(c,base)=>Math.min(255,Math.round((c*.79+l*.11+base)/7)*7)
+  p[i]=shade(p[i],11);p[i+1]=shade(p[i+1],7);p[i+2]=shade(p[i+2],15)
+ }
+ g.putImageData(im,0,0)
+ const result={...s,dest}
+ villageArt.set(s,result)
+ return result
+}
+function castShadow(g,s,x,y,px,py,z,light){
+ if(!shadows.has(s)){
+  const mask=canvas(s.width,s.height),p=mask.getContext('2d')
+  p.drawImage(s.dest,0,0,s.width,s.height)
+  p.globalCompositeOperation='source-in'
+  p.fillStyle='#281e39';p.fillRect(0,0,s.width,s.height)
+  shadows.set(s,mask)
+ }
+ g.save()
+ g.globalAlpha=light==='night'?.14:light==='dusk'?.27:.2
+ g.translate(x,y)
+ g.transform(z,0,(light==='dusk'?-.63:-.36)*z,-.24*z,0,0)
+ g.drawImage(shadows.get(s),(px-x)/z,(py-y)/z)
+ g.restore()
+}
+const windows={
+ cottage:[[-55,-24],[3,-4],[65,-19]],inn:[[-69,-42],[30,-54],[63,-9]],
+ shop:[[-46,-12],[-15,-61],[15,-49],[42,-13]],forge:[[38,-26]],
+ lamp:[[9,-30]],tower:[[0,-111],[0,-36]]
+}
+function visual(o,r,frame,outdoor,town=false){
  if(outdoor&&art.plains&&!o.slice){
-  const s=estateSprite(o,r,art)||estateNature(o,r,frame,art)
-  if(s)return s
+  const s=estateSprite(o,r,art)||estateNature(o,r,frame,art)||streetSprite(o,r,art)
+  if(s)return town&&o.kind!=='hero'&&o.kind!=='villager'?streetPalette(s):s
  }
  return model(o,r,frame)
 }
-export function thumb(c,o,angle=0,outdoor=false){
- const s=visual(o,angle,0,outdoor),g=c.getContext('2d')
+export function thumb(c,o,angle=0,outdoor=false,town=false){
+ const s=visual(o,angle,0,outdoor,town),g=c.getContext('2d')
  g.clearRect(0,0,c.width,c.height)
  g.imageSmoothingEnabled=false
  const pad=s.dest.width===s.width&&!s.sprite?10:0,w=s.width-2*pad,h=s.height-2*pad,f=Math.min((c.width-4)/w,(c.height-5)/h,4)
@@ -144,8 +185,9 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  }
  g.imageSmoothingEnabled=false
  const [x,y]=pos(n/2,n/2),bg=cam.bg,scale=z/(bg.resolution||1)
- const outdoor=estate(m)&&art.plains
- if(outdoor){
+ const outdoor=estate(m)&&art.plains,town=m.style==='town'
+ if(outdoor&&['meadow','town'].includes(m.style))lawn(g,m,x,y,z)
+ else if(outdoor){
   const exit=[n*n-1,n*(n-1),0,n-1][R(r)]
   drawEstate(g,art.plains,n,x,y,z,m.tiles[exit]==='p')
  }
@@ -156,13 +198,16 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
   const l=loc(o),{X,Y,a,b}=l
   if(X < -pad||X>ww+pad||Y< -pad||Y>hh+pad)continue
   const walk=player===o&&o.moving
-  const s=visual(o,r,walk?1+Math.floor(time/140)%2:0,outdoor)
+  const s=visual(o,r,walk?1+Math.floor(time/140)%2:0,outdoor,town)
   const px=Math.round(l.tx-s.ax*z),py=Math.round(l.ty-(s.ay+o.h)*z)
   entries.push({o,...l,s,px,py,depth:Y+(a+b-2)*2*z})
-  if(outdoor&&o.kind==='cottage'&&s.sprite){
+  const glow=o.glow??1
+  if(outdoor&&s.sprite&&windows[o.kind]){
    const mirror=(r+o.r)%2?-1:1
-   for(const [dx,dy] of [[-55,-24],[3,-4],[65,-19]])lights.push([X+dx*z*mirror,Y-(o.h-dy)*z,'lamp'])
-  }else if(['lamp','campfire','inn','forge','fountain','cottage','tower'].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind])
+   for(const [dx,dy] of windows[o.kind])lights.push([X+dx*z*mirror,Y-(o.h-dy)*z,'lamp',glow])
+   if(m.light!=='day')lights.push([X,Y+(8-o.h)*z,'pool',glow])
+  }else if(['lamp','campfire','inn','forge','fountain','cottage','tower','shop'].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind,glow])
+  if(outdoor&&s.sprite&&s.top>36&&o.kind!=='field'&&(town||m.style==='meadow'))castShadow(g,s,X,Y,px,py,z,m.light)
   if(outdoor&&s.sprite&&o.h===0&&!['hero','villager'].includes(o.kind))continue
   g.fillStyle=outdoor?'#28332959':'#23183648';g.beginPath();g.ellipse(X+z,Y+z,Math.max(5,(a+b)*5)*z,Math.max(2,(a+b)*2)*z,0,0,Math.PI*2);g.fill()
  }
@@ -197,14 +242,15 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
   g.shadowBlur=0;g.globalAlpha=1
  }
  if(m.light!=='day'){
-  g.fillStyle=m.light==='dusk'?'#63354f52':'#1514418a';g.fillRect(0,0,ww,hh)
+  g.fillStyle=m.light==='dusk'?'#8c35474b':'#1414439c';g.fillRect(0,0,ww,hh)
  }
  g.globalCompositeOperation='screen'
- for(const [X,Y,kind] of lights){
+ for(const [X,Y,kind,glow] of lights){
+   if(!glow)continue
    const warm=kind!=='fountain',b=warm?'255,134,41':'49,190,255'
-   const rad=z*(kind==='lamp'?27:37)*(1+Math.sin(time*.004+X)*.04)
+   const pool=kind==='pool',rad=z*(pool?58:kind==='lamp'?24:37)*(.65+.35*glow)*(1+Math.sin(time*.004+X)*.04)
    const f=g.createRadialGradient(X,Y,0,X,Y,rad)
-   f.addColorStop(0,'rgba('+b+','+(m.light==='day'?.21:.65)+')');f.addColorStop(.53,'rgba('+b+','+(m.light==='day'?.06:.24)+')');f.addColorStop(1,'rgba('+b+',0)')
+   f.addColorStop(0,'rgba('+b+','+(pool?.21:m.light==='day'?.16:.77)+')');f.addColorStop(.53,'rgba('+b+','+(pool?.09:m.light==='day'?.04:.2)+')');f.addColorStop(1,'rgba('+b+',0)')
    g.fillStyle=f;g.fillRect(X-rad,Y-rad,rad*2,rad*2)
  }
  g.globalCompositeOperation='source-over'
@@ -215,7 +261,7 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  }
  if(hover&&!playing){
   const {o,ok,draw}=hover;mark(o,ok?'#a5ffdf':'#ff647f',ok?'#5af5c64d':'#ed395968')
-  if(draw){const {tx,ty}=loc(o),s=visual(o,r,0,outdoor);g.globalAlpha=.72;g.drawImage(s.dest,tx-s.ax*z,ty-(s.ay+o.h)*z,s.width*z,s.height*z);g.globalAlpha=1}
+  if(draw){const {tx,ty}=loc(o),s=visual(o,r,0,outdoor,town);g.globalAlpha=.72;g.drawImage(s.dest,tx-s.ax*z,ty-(s.ay+o.h)*z,s.width*z,s.height*z);g.globalAlpha=1}
  }
  if(playing&&player.goal){const p=player.goal;mark({...p,kind:'hero',r:0},'#fbce6c','#ffbd5c46')}
  return (x,y)=>{

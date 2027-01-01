@@ -11,22 +11,192 @@ const atlas={
 }
 // Half-width, height above ground and clearance below ground, in world units.
 const bounds={
- oak:[44,82,16],pine:[34,89,14],willow:[47,75,17],maple:[42,73,15],
+ oak:[65,109,21],pine:[48,123,19],willow:[62,101,21],maple:[63,104,21],
  bush:[19,18,6],rock:[13,12,4],flowers:[14,9,6],grass:[13,18,5],
  mushroom:[12,12,5],stump:[21,11,10],log:[25,19,15],
  hero:[14,31,4],villager:[14,31,4],lamp:[17,43,6],
  sign:[21,32,6],bench:[24,29,13],fence:[16,18,10]
 }
+// Each ramp is ordered from the violet occlusion between branches to the
+// sunlit tips. The same leaf values shade the painted and generated boughs.
 const palettes={
- maple:[['301932','802139','bc3635','e56129','ffab3d','ffea7a'],
-        ['442131','934025','cf631a','ef951e','ffcb36','fff697'],
-        ['432044','932e59','cb4776','ec7197','ffa8b6','ffe8da']],
- pine:[['0f192c','123849','125457','197460','469957','9bc86a'],
-       ['121a31','173454','235874','39868c','6cbdaf','c0e0c3'],
-       ['142033','24504e','3d7061','719d6a','b2c971','f5e991']],
- willow:[['0e2333','154a46','197557','47934c','9abe4c','deeb65'],
-         ['101f3a','12494f','16756e','289e7a','61cd8f','cfee86'],
-         ['281f36','554632','73712b','a19430','d3be3e','fff073']]
+ oak:['24233b 143545 15534e 196d53 268354 459b54 7ab747 bbd44c edea8b',
+      '25223d 17314c 16495d 16655e 20856a 37a779 63bf86 96d889 d7ed96',
+      '30233c 243440 325342 536c37 738f37 9aa82d c6bf32 e7d450 ffe68c'],
+ maple:['302239 4e2235 74283d 9d3038 c44132 dc5c32 f48238 ffb849 ffe294',
+        '352536 5c3130 84402e a95929 c47721 dc9218 eeaf24 ffd04a ffe997',
+        '37213f 5e2b50 84315e ad4170 d35c81 ee7997 f995ae ffbabf ffe6d4'],
+ pine:['1a2038 162b40 193f4a 1a504c 236956 2e8061 4f996a 78b96b b5d988',
+       '1f203a 1a324d 1f465d 245a70 317183 488d9a 69aeb7 9bcfca d0e6db',
+       '25253a 253d48 365449 45684b 607f4e 839e50 a7ba5d cdda76 f6efb0'],
+ willow:['22203a 1a3c45 1b5750 206e51 3e8950 65a953 90be4c bfd958 ebef86',
+         '191e39 183444 144e52 176263 208772 3da57d 67c784 91db90 d4ef9d',
+         '2f2337 483337 5d4f38 7d7134 a19330 bea837 d6c444 e7d975 fff09d']
+}
+// Brightness markers for the palette pass. The green channel separates
+// needles and catkins from wood, moss, mushrooms and the ground shadow.
+const leaf=['#0a1614','#0a331c','#105123','#126d24','#328329','#52a02e','#7bb937','#accf46','#dee65f']
+const wood=['#271e33','#3e2735','#5c3540','#7b453e','#97583e','#be8152','#e7ae6d']
+function variation(seed){
+ let state=Math.imul(seed+17,2654435761)>>>0
+ return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+}
+function treeShape(c,k,stamp,art,form,seed){
+ const random=variation(seed),pick=n=>Math.floor(random()*n),side=pick(2)?1:-1
+ const sapling=form===1,old=form===2,conifer=k==='pine'
+ const lean=side*(2+pick(5)),wide=.93+random()*.12
+ const mark=(x,y,w,h,color)=>{
+  c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)
+ }
+ // Draw boughs from their far ends to the fork with a dark bark edge,
+ // longitudinal grooves, and a narrow highlight on the upper plane.
+ function limb(x,y,x1,y1,size,bend){
+  const steps=Math.ceil(Math.hypot(x1-x,y1-y))
+  for(let pass=0;pass<3;pass++)for(let i=steps;i>=0;i--){
+   const t=i/steps,d=Math.max(1,Math.round(size*(1-t*.84)))
+   const u=x+(x1-x)*t+Math.sin(t*3.14)*bend,v=y+(y1-y)*t
+   if(!pass)mark(u-d,v-d,2*d+1,2*d+1,wood[0])
+   if(pass===1)mark(u-d+1,v-d+1,2*d-1,2*d-1,wood[2])
+   if(pass===2)mark(u-d*.4,v-d*.6,d,Math.max(1,d-1),wood[i%6?4:3])
+  }
+ }
+ function fern(x,y,amount){
+  for(let j=0;j<amount;j++){
+   const dx=pick(12)-6,dy=2+pick(6)
+   for(let i=0;i<dy;i++){
+    const px=x+dx*(i/dy)**1.5
+    mark(px-1,y-i,3,2,'#1c3e37')
+    mark(px,y-i,2,1,['#427c3d','#7c9f42','#b8ce56'][Math.floor(i*3/dy)])
+   }
+  }
+ }
+ // Native roots and fork. Remove the canopy before shaping the branches.
+ const thick=(old?1.3:sapling?.73:1)*(conifer?.64:k==='maple'?.8:1)
+ const trunk=(conifer?92:104)
+ for(const dir of [-1,1]){
+  limb(dir*3,-9,dir*(12+pick(10))*thick,1+pick(4),old?5:3,dir*2)
+  if(old)limb(dir*5,-16,dir*25,-3,4,dir*4)
+ }
+ function bark(){
+  c.save()
+  c.beginPath();c.rect(-46,-35,92,55);c.clip()
+  stamp('oak',trunk,0,0,thick)
+  c.restore()
+  if(!old)return
+  mark(-4,-19,6,8,wood[4]);mark(-4,-20,5,8,wood[0])
+  mark(-3,-21,3,2,wood[1]);mark(-4,-13,5,1,wood[5])
+ }
+ // Cut a leafy shoulder from the original canopy, excluding the trunk.
+ function crown(x,y,w,h,mirror=false){
+  c.save();c.translate(x,y);c.scale(mirror?-w/245:w/245,h/165)
+  c.translate(-122,-165)
+  c.clip(new Path2D('M0 0H245V166H139L130 157 123 162 113 158 94 159 76 149 62 146 58 157H0Z'))
+  c.drawImage(art.scenery,3,3,245,165,0,0,245,165)
+  c.restore()
+ }
+ // Each pine bough is made from many overlapping, drooping sprays. Twigs
+ // grow away from a sloping spine. The far boughs are drawn first.
+ function pine(){
+  limb(0,-21,lean,-118,5,1)
+  bark()
+  for(let tier=0;tier<9;tier++){
+   const q=tier/9,origin=lean*q,base=-37-tier*8.8
+   const radius=(41-33*q)*wide,phase=random()*2.4
+   const arms=Array.from({length:9},(_,j)=>phase+j*Math.PI*2/9).sort((a,b)=>Math.sin(a)-Math.sin(b))
+   for(const a of arms){
+    const length=radius*(.77+random()*.29),dx=Math.cos(a)*length
+    const front=Math.sin(a),fall=length*(.26+front*.22)+4+pick(4)
+    const count=Math.ceil(length*.97),shade=front<-.3?1:dx<0?2:3
+    for(let j=0;j<=count;j++){
+     const t=j/count,spread=Math.sin(t*2.83)*(.92-.42*q)
+     const x=origin+dx*t,y=base+fall*(t*t*.42+t*.58)
+     const h=2+Math.floor(spread*8)+pick(4),s=(dx<0?-1:1)
+     const light=Math.min(7,shade+2+Math.floor(t*2+q)+pick(2))
+     for(let i=0;i<=h;i++){
+      const px=x+s*(i*.52+t),py=y+i
+      if(i===h)mark(px-1,py,3,2,leaf[0])
+      mark(px,py,2,1,leaf[i>h*.72?shade:light-2])
+     }
+     mark(x,y-1,2,2,leaf[light])
+     if(j%3===1){
+      mark(x+s,y-2,2,2,leaf[light])
+      mark(x+s*2,y-3,1,2,leaf[Math.min(8,light+1)])
+     }
+    }
+   }
+  }
+  for(let i=0;i<13;i++){
+   const x=lean+i%2*(i*.31)-i*.2
+   mark(x-1,-121+i,3,4,leaf[1])
+   mark(x,-121+i,2,3,leaf[6-i%3])
+  }
+ }
+ function willow(){
+  // Curved sprays hanging from separate rear and front branches. Leave the
+  // fork open between the curtains so the bark remains visible.
+  function curtain(dir,front){
+   for(let j=0;j<17;j++){
+    const root=(front?12:7)+random()*33
+    const len=11+pick(front?30:35)-Math.abs(root-29)*.33
+    const curve=random()*5,phase=random()*5
+    const tone=front?3+pick(3):1+pick(2)
+    for(let i=0;i<len;i++){
+     const x=lean+dir*(root+Math.sin(i*.14+phase)*1.25+curve*Math.sin(i/len*3))
+     const y=-56+i+Math.abs(root-26)*.25
+     const light=tone+(i<len*.46?1:0)
+     mark(x-1,y,3,2,leaf[1])
+     mark(x,y,1,1,leaf[light])
+     if(i%3!==0&&i<len-2){
+      const dx=i%2?1:-1
+      mark(x+dx,y,1,2,leaf[light+1]);mark(x+2*dx,y+1,1,2,leaf[light])
+     }
+    }
+   }
+  }
+  for(const dir of [-1,1]){
+   curtain(dir,false)
+   limb(0,-23,dir*33+lean,-53,6,-dir*6)
+  }
+  limb(0,-23,lean,-62,6,2)
+  bark()
+  crown(lean,-39,91*wide,51,side===1)
+  for(const dir of [-1,1])curtain(dir,true)
+  crown(lean,-48,97*wide,50,side!==1)
+  stamp('shrub',24,lean-side*21,-51,1.12)
+  stamp('shrub',19,lean+side*21,-45,1.2)
+ }
+ if(conifer)pine()
+ else if(k==='willow')willow()
+ else if(k==='maple'){
+  for(const dir of [-1,1])limb(0,-22,dir*32+lean,-56,5,dir*4)
+  limb(1,-29,lean,-78,6,-lean)
+  bark()
+  crown(lean,-58,69*wide,44,side<0)
+  crown(lean-26,-41+pick(6),57,35,side>0)
+  crown(lean+23,-38-pick(7),61,41,side<0)
+  crown(lean-5,-52,60,32,true)
+  stamp('shrub',19,lean+side*13,-40,1.24)
+  for(let i=0;i<13;i++){
+   const x=pick(53)-26,y=pick(10)-2
+   mark(x,y,3,1,leaf[4+pick(4)]);mark(x+1,y-1,1,1,leaf[6])
+  }
+ }else{
+  for(const dir of [-1,1])limb(0,-27,dir*29+lean,-56,old?8:6,-dir*2)
+  limb(0,-22,lean,-62,7,2)
+  bark()
+  crown(lean,-42,(sapling?82:109)*wide,65,side<0)
+  if(!sapling){
+   crown(lean-side*29,-36-pick(9),58,41,side>0)
+   stamp('shrub',22,lean+side*30,-42-pick(8),1.15)
+  }
+  if(old)stamp('shrub',21,lean+side*39,-32,1.05)
+  stamp('shrub',21,lean+side*7,-61-pick(6),1.24)
+ }
+ for(const dir of [-1,1]){
+  const x=dir*(11+pick(6))*thick
+  fern(x,3,4+pick(3))
+  if(!sapling&&pick(4))stamp('flowers',4+pick(2),x+dir*4,3)
+ }
 }
 const cache=new WeakMap()
 const scale=2
@@ -34,14 +204,17 @@ const rgb=hex=>[0,2,4].map(n=>parseInt(hex.slice(n,n+2),16))
 function paintPixels(ctx,width,height,o,v){
  const im=ctx.getImageData(0,0,width*scale,height*scale),pixels=im.data
  const buf=new Uint8Array(width*height)
- const palette=palettes[o.kind]?.[v]?.map(rgb),tint=o.tint&&rgb(o.tint.slice(1))
+ const palette=palettes[o.kind]?.[v]?.split(' ').map(rgb),tint=o.tint&&rgb(o.tint.slice(1))
  for(let y=0;y<height*scale;y++)for(let x=0;x<width*scale;x++){
   const i=(y*width*scale+x)*4,alpha=pixels[i+3]
   if(!alpha)continue
+  // Discard the atlas's soft rectangular shadow. Contact shade is painted
+  // below after the silhouette has been registered for picking.
+  if(palette&&alpha<135){pixels[i+3]=0;continue}
   let r=pixels[i],g=pixels[i+1],b=pixels[i+2]
   // Apply seasonal ramps only to foliage. Keep the trunk, roots and shadow.
-  if(palette&&y<(height-29)*scale&&g>r*.9&&g>b*.82&&g-r+b>10&&alpha>110){
-   const a=Math.min(4.99,Math.max(0,(r*.25+g*.65+b*.1-17)/41))
+  if(palette&&g>r*.91&&g>b*.82&&g-r+b>10&&alpha>110){
+   const a=Math.min(7.99,Math.max(0,(r*.25+g*.65+b*.1-12)/25))
    const n=Math.floor(a),t=a-n
    for(let c=0;c<3;c++)pixels[i+c]=palette[n][c]*(1-t)+palette[n+1][c]*t
   }
@@ -54,8 +227,9 @@ function paintPixels(ctx,width,height,o,v){
  if(palette||tint)ctx.putImageData(im,0,0)
  return buf
 }
-function render(o,r,v,frame,art,source){
- const k=o.kind,[half,top,base]=bounds[k]
+function render(o,r,v,frame,art,source,seed,form){
+ const k=o.kind,growth=palettes[k]?[1,.65,1.3][form]*(.94+(seed%5)*.023):1
+ const [half,top,base]=bounds[k].map(n=>Math.ceil(n*growth))
  const width=2*half+20,height=top+base+20
  const x=width/2,y=top+10,tree=['oak','pine','willow','maple'].includes(k)
  const dest=document.createElement('canvas')
@@ -73,37 +247,19 @@ function render(o,r,v,frame,art,source){
   c.fillStyle='#10233745'
   c.beginPath();c.ellipse(0,0,w,h,0,0,Math.PI*2);c.fill()
  }
- function trunk(){
-  // Keep the painted roots, cutting off the broad-leaf canopy.
-  c.save();c.beginPath();c.rect(-32,-22,64,36);c.clip()
-  stamp('oak',59)
-  c.restore()
- }
  if(actor){
   const step=frame?(frame%2?2:6):0
   c.drawImage(source,step*32,r*42,32,42,-14,-35,28,37)
- }else if(k==='oak'||k==='maple'){
-  stamp('oak',top,0,0,k==='maple'?1.07:v===1?.94:1)
-  if(v===2)stamp('shrub',16,-18,-40)
- }else if(k==='pine'){
-  trunk()
-  // Four receding tiers using the same sunlit leaves as the estate bushes.
-  for(const [w,h,dy]of [[63,35,-16],[51,32,-32],[38,29,-47],[23,28,-61]]){
-   c.save();if(dy===-32||dy===-61)c.scale(-1,1)
-   stamp('shrub',h,0,dy,w/h*68/121)
-   c.restore()
-  }
- }else if(k==='willow'){
-  for(const [dx,dy,w]of [[-32,-26,.17],[-27,-15,.16],[-22,-25,.24],[-16,-20,.17],
-                          [13,-27,.17],[19,-18,.18],[25,-23,.21],[30,-30,.17],[34,-24,.18]]){
-   stamp('shrub',dy>-23?28:23,dx,dy,w)
-  }
-  stamp('tree',72)
-  stamp('shrub',22,18,-45)
-  stamp('shrub',15,-24,-35)
+ }else if(tree){
+  c.scale(growth,growth)
+  treeShape(c,k,stamp,art,form,seed)
  }else if(k==='bush'){
+  const variant=variation(seed)
+  c.scale(.84+variant()*.33,.78+variant()*.45)
+  if(seed%2)c.scale(-1,1)
   shade(12,3)
   stamp(v===1?'berry':'shrub',v===2?14:18)
+  if(seed%3===0)stamp('flowers',4,6,0)
  }else if(k==='rock')stamp('rock',12)
  else if(k==='mushroom'){
   shade(8,2)
@@ -148,6 +304,12 @@ function render(o,r,v,frame,art,source){
   c.restore()
  }
  const buf=paintPixels(c,width,height,o,v)
+ if(tree){
+  c.globalCompositeOperation='destination-over'
+  shade(form===2?24:19,5)
+  c.translate(2,0)
+  shade(form===2?30:24,8)
+ }
  const long=k==='bench'||k==='log'
  return {dest,width,height,buf,ax:x-(long?(r%2?-8:8):0),ay:y-(tree?16:long?12:8),top,sprite:true,boxes:1}
 }
@@ -160,9 +322,11 @@ export function estateNature(o,angle=0,frame=0,art){
  let sprites=cache.get(source)
  if(!sprites){sprites=new Map();cache.set(source,sprites)}
  const r=((o.r||0)+angle)&3,v=(o.v||0)%3
- const key=[o.kind,r,v,frame,o.tint,o.target==='@plaza'].join('/')
+ const seed=palettes[o.kind]||o.kind==='bush'?Math.abs(o.id||0)%12:0
+ const form=o.form===1||o.form===2?o.form:0
+ const key=[o.kind,r,v,frame,form,seed,o.tint,o.target==='@plaza'].join('/')
  if(sprites.has(key))return sprites.get(key)
- const model=render(o,r,v,frame,art,source)
+ const model=render(o,r,v,frame,art,source,seed,form)
  if(sprites.size>200)sprites.clear()
  sprites.set(key,model)
  return model

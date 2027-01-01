@@ -99,7 +99,7 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
     farm:'原版林缘与溪岸。小屋、树木和水井可以移动，泥路可以重画。',
     blank:'从出生点开始，先画地形，再放置建筑、树木、角色和交互点。',
     river:'保留一座可通行的木桥，河道、树木与小路都可以重画。',
-    village:'从带街道、房屋和村民的村落开始，逐个修改组件和对话。',
+    village:'青瓦街市 · 点击屋顶换门面，选树木调树形，沿街拖动种树。',
     room:'从铺好地板的房间开始，可拆墙、布置家具、设置通往其他场景的门。',
     plaza:'将广场布局近似投影到 64 × 64 网格。原广场保持不变，副本使用网格模型，不继承商店交易。'
   }
@@ -285,9 +285,10 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
   frame.addEventListener('scene-ready',()=>{
     api=frame.contentWindow.worldWorkspace
     sync()
-    if(new URL(location.href).searchParams.get('template')==='farm')create('farm')
+    const preset=new URL(location.href).searchParams.get('template')
+    if(['farm','village'].includes(preset))create(preset)
   })
   for(const b of [choice,el('editGates'),el('addScene'),el('editTerrain')])b.disabled=true
-  frame.src=new URL('editor/world/?studio=005&v=plains1',runtime).href
+  frame.src=new URL('editor/world/?studio=005&v=orchard1',runtime).href
   return {prepareGame,stopGame(){running=null;visiting=false},paintGates}
 }

@@ -67,7 +67,7 @@ function materials(plains){
   const broad=field(32,3),medium=field(8,7),fine=field(4,9)
   const road=texture(plains,708,908,38,26),river=texture(plains,1437,361,40,99)
   const ripples=texture(plains,1414,544,68,43)
-  const dirt=new Uint32Array(512*512),sand=new Uint32Array(dirt.length)
+  const lane=new Uint32Array(512*512),dirt=new Uint32Array(512*512),sand=new Uint32Array(dirt.length)
   const water=new Uint32Array(dirt.length),moss=new Uint32Array(dirt.length)
   const edge=new Float32Array(dirt.length)
   for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++,i++){
@@ -80,6 +80,8 @@ function materials(plains){
     const clay=road(u,v)
     const red=(clay&255)+tone,green=((clay>>8)&255)+tone,blue=((clay>>16)&255)+tone
     dirt[i]=0xff000000|red|(green<<8)|(blue<<16)
+    const earth=Math.round(tone*.58+f*4)
+    lane[i]=0xff000000|(161+earth)|((121+earth)<<8)|((87+earth)<<16)
     sand[i]=0xff000000|Math.min(255,red+8)|((green+38)<<8)|((blue+42)<<16)
     const a=river(u,v),b=ripples(x-Math.round(h*19),v),mix=.48+h*.93
     water[i]=0xff000000|((a&255)*mix+(b&255)*(1-mix))|
@@ -94,13 +96,14 @@ function materials(plains){
   const stones=[4,8,10,12,15].map(h=>sprite(stone,h*2,h))
   const rocks=[12,15,18].map(h=>sprite(boulder,h*2,h))
   const tufts=[grassTuft(plains,728,339,176,73),grassTuft(plains,629,409,131,54),grassTuft(plains,920,437,200,75)]
-  return {plains,dirt,sand,water,moss,edge,medium,fine,stones,rocks,tufts,reeds:sprite(reeds,18,29)}
+  return {plains,lane,dirt,sand,water,moss,edge,medium,fine,stones,rocks,tufts,reeds:sprite(reeds,18,29)}
 }
 
 // Interpolate membership between cell centres. Adjacent cells of the same
 // material form a single shape, including at inside and outside corners.
 function paint(g,grid,n,left,top,width,height){
-  const {dirt,sand,water,moss,edge,medium,fine}=art
+  const {sand,water,moss,edge,medium,fine}=art
+  const town=last.style==='town',dirt=town?art.lane:art.dirt
   const image=g.createImageData(width,height),out=new Uint32Array(image.data.buffer)
   const stride=n+2,cx=g.canvas.width/2
   for(let y=top;y<top+height;y++){
@@ -148,7 +151,7 @@ function paint(g,grid,n,left,top,width,height){
         if(beach>path){
           out[i]=edgeOfPath<0?0xb14e849d:edgeOfPath<.067?0xff649cc4:sand[j]
         }else{
-          out[i]=edgeOfPath<-.035?0x824f753d:edgeOfPath<.015?0xbf4c7580:edgeOfPath<.145+patch*.32+grain*.31?
+          out[i]=town?(edgeOfPath<-.01?0x93477277:edgeOfPath<.065+grain*.33?0xff5a8097:dirt[j]):edgeOfPath<-.035?0x824f753d:edgeOfPath<.015?0xbf4c7580:edgeOfPath<.145+patch*.32+grain*.31?
             (patch>0?0xff4c78bf:0xff5886cf):dirt[j]
         }
       }else{
@@ -164,6 +167,26 @@ function paint(g,grid,n,left,top,width,height){
 function details(g,t,x,y,seed,bank){
   const roll=rand(seed,15),flip=rand(seed,33)<.5?-1:1
   const px=x+Math.floor(rand(seed,19)*13)-6,py=y+Math.floor(rand(seed,20)*7)-3
+  if(['meadow','town'].includes(last.style)){
+    // Only the grain of the ground and ripples are part of a tile. All
+    // identifiable plants, reeds and rocks are independent instances.
+    if(t==='w'&&roll>.55){
+      g.fillStyle='#98e8d8ac';g.fillRect(px,py,9,1);g.fillRect(px+5,py+2,6,2)
+    }else if(last.style==='town'&&t==='p'&&roll>.67){
+      // Small irregular patches of worn clay belong to the path texture.
+      for(let j=0;j<2+Math.floor(rand(seed,42)*4);j++){
+        const dx=px+Math.floor(rand(seed,j,63)*29)-14,dy=py+Math.floor(rand(seed,j,34)*15)-7
+        const a=3+Math.floor(rand(seed,j,28)*6)
+        g.fillStyle=j%2?'#d5bd8559':'#c3ad885e'
+        g.fillRect(dx-2,dy,a+4,3);g.fillRect(dx,dy-2,a,7)
+        g.fillStyle='#77465438';g.fillRect(dx,dy+5,a,1)
+      }
+    }else if((t==='p'||t==='a')&&roll>.64){
+      g.fillStyle='#5d384b36';g.fillRect(px,py,5,2);g.fillRect(px+flip*7,py+3,2,1)
+      g.fillStyle='#ffe5a54d';g.fillRect(px,py-1,4,2)
+    }
+    return
+  }
   if(t==='w'){
     if(roll<(bank ? .085 : .012)){
       const rock=art.rocks[Math.floor(rand(seed,7)*3)]
@@ -194,10 +217,10 @@ function details(g,t,x,y,seed,bank){
 export function estateGround(map,r,plains,tile){
   r=R(r)
   const n=map.n,stride=n+2
-  if(last?.n!==n||last.r!==r||last.map!==map||last.plains!==plains){
+  if(last?.n!==n||last.style!==map.style||last.r!==r||last.map!==map||last.plains!==plains){
     const raw=canvas((32*n+40)*scale,(16*n+40)*scale)
     raw.resolution=scale
-    last={n,r,map,plains,raw,grid:new Uint8Array(stride*stride),tiles:Array(n*n).fill('g'),cells:[]}
+    last={n,r,map,style:map.style,plains,raw,grid:new Uint8Array(stride*stride),tiles:Array(n*n).fill('g'),cells:[]}
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
       const u=[x,n-1-y,n-1-x,y][r],v=[y,x,n-1-y,n-1-x][r]
       last.cells.push({x:raw.width/2+(u-v)*16*scale,y:margin+(u+v+1)*8*scale,
@@ -234,4 +257,30 @@ export function estateGround(map,r,plains,tile){
   }
   g.restore()
   return raw
+}
+
+// Unpainted land has a continuous grass texture. It contains no baked
+// vegetation or buildings. Outside the working grid the colour fades out.
+let turf
+export function lawn(g,m,x,y,z){
+ const n=m.n,town=m.style==='town'
+ if(!turf||turf.n!==n||turf.town!==town){
+  const w=n*46,h=n*24,fieldCanvas=canvas(w,h)
+  const ctx=fieldCanvas.getContext('2d'),im=ctx.createImageData(w,h)
+  const data=new Uint32Array(im.data.buffer),wide=field(64,11),small=field(16,41),fine=field(4,8)
+  const margin=16*n
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const p=(i&511)+((2*j&511)<<9),d=wide[p],k=small[p],blades=fine[p]
+   const delta=d*22+k*11+blades*7+(rand(i,j,4)-.5)*4
+   const rim=(Math.abs(i-w/2)+Math.abs(j-h/2)*2)/margin
+   const shade=Math.max(0,Math.min(1,(rim-.86+d*.07)/.52))
+   const tone=(v,t)=>Math.floor(v+delta+(t-v-delta)*shade)
+   data[j*w+i]=0xff000000|tone(town?147:145,22)|tone(town?166:163,45)<<8|tone(town?91:86,46)<<16
+  }
+  ctx.putImageData(im,0,0)
+  turf={n,town,fieldCanvas}
+ }
+ const {width:w,height:h}=turf.fieldCanvas
+ g.fillStyle='#162d2e';g.fillRect(0,0,g.canvas.width,g.canvas.height)
+ g.drawImage(turf.fieldCanvas,x-z*w/2,y-z*h/2,w*z,h*z)
 }
