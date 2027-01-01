@@ -148,7 +148,7 @@ main{position:relative}
 #newName,#addForm select{display:block;width:100%;height:38px;margin-top:6px}
 #newName{font-size:15px;cursor:text}
 #addForm select:disabled{opacity:.6;cursor:default}
-#blueprints{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;border:0;padding:0;margin:16px 0;min-width:0}
+#blueprints{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;border:0;padding:0;margin:16px 0;min-width:0}
 #blueprints legend{padding:0;margin-bottom:7px}
 #blueprints label{position:relative;cursor:pointer;display:block}
 #blueprints input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
@@ -193,11 +193,8 @@ dialog button.primary{display:block;width:100%;min-height:40px;margin-top:16px}
  #sceneBar button,#sceneChoice{font-size:12px;min-height:35px;padding-inline:7px}
  #addSheet,#gateSheet{padding:12px 14px 16px}
  #blueprints{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
- #blueprints label:last-child{grid-column:1/-1}
  #blueprints span{grid-template-columns:36px auto;justify-items:start;align-items:center;column-gap:8px;row-gap:0;padding:7px}
  #blueprints span::before{grid-row:span 2;height:34px;margin:0}
- #blueprints label:last-child span{grid-template-columns:36px auto 1fr}
- #blueprints label:last-child span::before{grid-row:1}
  #newName,#addForm select{font-size:16px}
  .gateRow button{padding-inline:7px;font-size:12px}
  #placeGate{gap:8px;padding:6px 7px 6px 10px;font-size:12px}
@@ -211,3 +208,11 @@ dialog button.primary{display:block;width:100%;min-height:40px;margin-top:16px}
  #blueprints span{column-gap:6px;padding:6px;grid-template-columns:30px auto}
 }
 @media(max-height:540px){#sceneBar{padding-block:4px}#sceneBar button,#sceneChoice{min-height:31px}}
+
+#scenePreview{display:block;width:100%;height:clamp(100px,24dvh,210px);border-radius:7px;margin-bottom:14px;object-fit:cover;background:#192728}
+#blueprints [value=farm]+span::before{background:var(--farm-art) 22% 27%/210% auto no-repeat}
+@media(max-width:580px){#scenePreview{height:clamp(88px,18dvh,148px);margin-bottom:10px}}
+
+#scenePreview[hidden]{display:none}
+body[data-runtime="./"]{--farm-art:url(./editor/art/estate/cabin-plains.webp)}
+body[data-runtime="../../"]{--farm-art:url(../art/estate/cabin-plains.webp)}

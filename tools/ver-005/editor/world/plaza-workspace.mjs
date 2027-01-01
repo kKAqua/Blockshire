@@ -96,6 +96,7 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
   }
   const base=()=>el('addForm').elements.base.value
   const tips={
+    farm:'原版林缘与溪岸。小屋、树木和水井可以移动，泥路可以重画。',
     blank:'从出生点开始，先画地形，再放置建筑、树木、角色和交互点。',
     river:'保留一座可通行的木桥，河道、树木与小路都可以重画。',
     village:'从带街道、房屋和村民的村落开始，逐个修改组件和对话。',
@@ -113,6 +114,11 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
     size.disabled=type==='plaza'
     el('baseTile').hidden=type!=='blank'
     el('templateInfo').textContent=tips[type]
+    const canvas=el('scenePreview')
+    canvas.hidden=false
+    try{
+      api.preview(canvas,{n:Number(size.value),template:type,tile:el('newTile').value,plan:type==='plaza'?packPlan():undefined})
+    }catch{canvas.hidden=true}
     el('createError').textContent=''
   }
   function create(type){
@@ -129,8 +135,8 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
     sheet.showModal()
     el('newName').select()
   }
-  el('blueprints').onchange=changeTemplate
-  el('addScene').onclick=()=>create('blank')
+  el('blueprints').onchange=el('newSize').onchange=el('newTile').onchange=changeTemplate
+  el('addScene').onclick=()=>create('farm')
   el('editTerrain').onclick=()=>create('plaza')
   el('addForm').onsubmit=e=>{
     e.preventDefault()
@@ -274,13 +280,14 @@ export function installWorkspace({el,runtime,notify,display,coords,packPlan,walk
   })
   frame.addEventListener('scene-edit',()=>{if(visiting)closeGame()})
   frame.addEventListener('scene-return',returnPlaza)
-  frame.addEventListener('scene-new',()=>create('blank'))
+  frame.addEventListener('scene-new',()=>create('farm'))
   frame.addEventListener('scene-sync',sync)
   frame.addEventListener('scene-ready',()=>{
     api=frame.contentWindow.worldWorkspace
     sync()
+    if(new URL(location.href).searchParams.get('template')==='farm')create('farm')
   })
   for(const b of [choice,el('editGates'),el('addScene'),el('editTerrain')])b.disabled=true
-  frame.src=new URL('editor/world/?studio=005',runtime).href
+  frame.src=new URL('editor/world/?studio=005&v=plains1',runtime).href
   return {prepareGame,stopGame(){running=null;visiting=false},paintGates}
 }

@@ -71,6 +71,7 @@ export function exportPlaza(site,out){
     if(f.startsWith('plaza')||f.endsWith('.test.mjs'))continue
     cpSync(join(world,f),join(out,'editor/world',f))
   }
+  cpSync(join(root,'frontend/ver-005/scenes/index.html'),join(out,'ver-005/scenes/index.html'))
   const samples=join(out,'editor/world')
   writeFileSync(join(samples,'index.html'),change(read(samples,'index.html'),'<div id="studio">','<div id="studio" data-plaza="../../">'))
 }

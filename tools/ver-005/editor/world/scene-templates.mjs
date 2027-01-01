@@ -42,6 +42,44 @@ function woodland(m,put,woods){
   }
 }
 
+// The lane, cottage, well and vegetation remain separate, editable entities.
+// Coordinates follow the screen composition of the plains farm on a 32² grid.
+function farm(m,{put}){
+  const n=m.n,at=x=>Math.round(x*(n-1)/31)
+  const hx=Math.max(0,at(4)-2),hy=at(18)-1
+  put('cottage',hx,hy,0,0,'蓝瓦小屋','窗台的花开了，屋檐下还挂着一盏灯。')
+  const bends=[[9,19],[10,23],[12,23],[18,21],[21,22],[22,26],[26,27],[31,31]]
+  const turns=[[hx+4,hy+1],...bends.map(p=>p.map(at))]
+  let [x,y]=turns[0]
+  for(const [a,b] of turns){
+    const steps=Math.max(1,Math.abs(a-x),Math.abs(b-y))
+    for(let k=0;k<=steps;k++){
+      const u=Math.round(x+(a-x)*k/steps),v=Math.round(y+(b-y)*k/steps)
+      tiles(m,u,v,'p');tiles(m,u,v+1,'p')
+      if(n>=24)tiles(m,u+1,v,'p')
+      if(n>=40){tiles(m,u-1,v,'p');tiles(m,u,v-1,'p')}
+    }
+    x=a;y=b
+  }
+  function place(kind,x,y,r=0){
+    return put(kind,at(x),at(y),r)
+  }
+  place('well',16,5)
+  place('lamp',9,17)
+  if(n>=24)place('field',21,12)
+  place('bench',23,9,1)
+  place('villager',19,10)
+  for(const [i,j] of [[3,23],[8,22],[3,10],[15,7],[16,8],[23,8],[25,12],[12,25],[28,20],[30,6]])
+    place('flowers',i,j)
+  for(const [i,j] of [[4,23],[11,27],[9,26],[15,5],[24,8],[25,8],[29,20],[2,5]])place('bush',i,j)
+  for(const [i,j] of [[6,2],[12,1],[1,25],[5,29],[27,3],[27,1],[30,25],[16,30]])place('oak',i,j)
+  for(const [i,j] of [[8,25],[13,29],[25,4],[29,21]])place('rock',i,j)
+  if(n>=24){
+    for(let i=0;i<6;i++)put('fence',at(17)+i,at(2))
+    for(let i=0;i<4;i++)put('fence',at(23),at(2)+i,1)
+    place('cart',11,29)
+  }
+}
 function river(m,{c,put}){
   const n=m.n
   const width=n>=32?2:1
@@ -221,10 +259,12 @@ function plaza(m,{c,put},plan){
 export function createScene({id,title,n=32,template='blank',tile='g',plan}){
   if(template==='plaza')n=64
   if(!Number.isInteger(n)||n<16||n>64)throw Error('场景边长应为 16 至 64 格')
-  if(!['blank','river','village','room','plaza'].includes(template))throw Error('未知场景模板')
+  if(!['blank','farm','river','village','room','plaza'].includes(template))throw Error('未知场景模板')
   if(template==='blank'&&(!Object.hasOwn(terrain,tile)||tile==='w'||tile==='v'))throw Error('请选择可行走的起始地面')
   const m=makeMap(id,title,n,template==='blank'?tile:template==='room'?'v':'g')
+  m.style=template==='room'?'model':'estate'
   const scene=layout(m)
+  if(template==='farm')farm(m,scene)
   if(template==='river')river(m,scene)
   if(template==='village')village(m,scene)
   if(template==='room')room(m,scene)

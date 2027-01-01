@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2027-01-01 · Ver. 005 平原农场与场景画风
+
+- 005 广场的「＋ 新建场景」默认选中[平原农场](https://kkaqua.github.io/Blockshire/editor/005/?template=farm)。创建前可预览模板，另有[独立试玩示例](https://kkaqua.github.io/Blockshire/editor/005/ver-005/scenes/?demo=farm)，不覆盖本机工程。
+- 蓝瓦小屋、水井和树木可以独立移动，道路可以重绘。按 G 显示或隐藏网格，在「场景设置」切换画风。农场原画建筑以镜像表现朝向，剖面采用立体模型。外围森林、溪岸和码头是固定背景。离线试玩 HTML 会打包工程所需的农场素材。
+- 本次只更新 ver-005 编辑器和无钱包试玩源码，Pages 页面在 `editor/005/` 单独部署。未发布正式游戏，004、合约和玩家资产不变。[操作指南](docs/ver-005/SCENES.zh-CN.md) · [中文机制](docs/MECHANICS.zh-CN.md#v005-frontend) · [English](docs/MECHANICS.en.md#v005-frontend)
+
 ## 2027-01-01 · Ver. 005 新建场景与广场往返
 
 - [005 编辑器](https://kkaqua.github.io/Blockshire/editor/005/) 顶部新增「＋ 新建场景」，可从空白地图、森林河谷、村镇、室内或广场副本开始。支持画笔、直线、矩形和填充，组件、碰撞、出生点和对话可单独调整。本机工程最多 24 张图，含 3 张示例。

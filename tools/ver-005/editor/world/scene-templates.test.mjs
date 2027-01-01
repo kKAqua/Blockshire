@@ -26,7 +26,7 @@ test('blank maps start as editable, independent ground with a single spawn',()=>
 })
 
 test('every size reserves space for a return sign and a route to all authored interactions',()=>{
-  for(const template of ['blank','river','village','room','plaza']){
+  for(const template of ['blank','farm','river','village','room','plaza']){
     for(let n=16;n<=64;n++){
       const m=create(template,{n,plan}),p=hero(m),c=Math.floor(m.n/2)
       assert.deepEqual([p.x,p.y],[c,c])
@@ -112,4 +112,20 @@ test('reject invalid template parameters and absent or malformed plaza input',()
     {buildings:plan.buildings.map((v,i)=>i?v:{...v,id:'toString'})},
     {scenery:[...plan.scenery,{kind:'script',x:0,y:0,face:0}]}])
     assert.throws(()=>create('plaza',{plan:{...plan,...changes}}),/广场/)
+})
+
+test('plains templates store movable buildings and editable roads, preserve styles in JSON',()=>{
+  for(const n of [16,24,32,40,48,64]){
+    const m=create('farm',{n})
+    const cabin=m.objs.find(o=>o.kind==='cottage')
+    assert(cabin&&!cabin.locked&&nearby(m,reach(m,hero(m)),cabin))
+    assert(m.objs.some(o=>o.kind==='well'))
+    assert(m.tiles.includes('p')&&m.tiles.includes('g'))
+    assert.equal(m.style,'estate')
+    m.tiles.fill('g')
+    m.objs.splice(m.objs.indexOf(cabin),1)
+    check(JSON.parse(JSON.stringify(m)))
+    assert.equal(create('room',{n}).style,'model')
+    assert.throws(()=>check({...m,style:'unknown'}))
+  }
 })
