@@ -13,8 +13,14 @@ const repo=resolve(process.argv[2]||'.')
 const origin='https://blockshire.test'
 const editor='/editor/world/',scenes='/ver-005/scenes/'
 const files=new Map([[scenes,'frontend/ver-005/scenes/index.html'],[editor,'tools/ver-005/editor/world/index.html']])
-for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
+for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
   files.set(editor+name,'tools/ver-005/editor/world/'+name)
+for(const name of ['plains','cabin-plains','hall-plains','tree-plains','2000']){
+  const file='/editor/art/estate/'+name+'.webp'
+  files.set(file,'tools'+file)
+}
+for(const name of ['scenery.webp','walker.png'])files.set('/editor/005/'+name,'tools/toolbox/studio/buildings/'+name)
+files.set('/editor/art/qa-002/characters/elowen/1-sheet.png','tools/editor/art/qa-002/characters/elowen/1-sheet.png')
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||
   ['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>existsSync(p))})
 const temp=mkdtempSync(join(tmpdir(),'blockshire-world-005-'))
@@ -37,6 +43,7 @@ async function check(viewport,mobile){
       errors.push('Unexpected request '+url.href)
       return route.abort()
     }
+    if(/\.(png|webp)$/.test(file))return route.fulfill({path:join(repo,file)})
     const contentType=file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html'
     return route.fulfill({path:join(repo,file),contentType:contentType+'; charset=utf-8'})
   })

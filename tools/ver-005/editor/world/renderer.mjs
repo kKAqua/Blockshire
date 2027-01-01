@@ -1,4 +1,9 @@
-import {items,terrain,rand,size,R,idx,grid} from './world.mjs'
+import {art} from './estate-art.mjs'
+import {drawEstate} from './estate-frame.mjs'
+import {estateSprite} from './estate-sprites.mjs'
+import {estateNature} from './estate-nature.mjs'
+import {estateGround} from './estate-ground.mjs'
+import {items,terrain,rand,size,R,idx,grid,estate} from './world.mjs'
 const cache=new Map()
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 const color=s=>parseInt(s.slice(1),16)
@@ -52,12 +57,19 @@ export function model(o,angle=0,frame=0){
  if(cache.size>480)cache.clear()
  cache.set(key,res);return res
 }
-export function thumb(c,o,angle=0){
- const s=model(o,angle),g=c.getContext('2d')
+function visual(o,r,frame,outdoor){
+ if(outdoor&&art.plains&&!o.slice){
+  const s=estateSprite(o,r,art)||estateNature(o,r,frame,art)
+  if(s)return s
+ }
+ return model(o,r,frame)
+}
+export function thumb(c,o,angle=0,outdoor=false){
+ const s=visual(o,angle,0,outdoor),g=c.getContext('2d')
  g.clearRect(0,0,c.width,c.height)
  g.imageSmoothingEnabled=false
- const w=s.width-20,h=s.height-20,f=Math.min((c.width-4)/w,(c.height-5)/h,4)
- g.drawImage(s.dest,10,10,w,h,Math.round((c.width-w*f)/2),Math.round((c.height-h*f)/2),Math.round(w*f),Math.round(h*f))
+ const pad=s.dest.width===s.width&&!s.sprite?10:0,w=s.width-2*pad,h=s.height-2*pad,f=Math.min((c.width-4)/w,(c.height-5)/h,4)
+ g.drawImage(s.dest,pad,pad,s.dest.width-pad*2,s.dest.height-pad*2,Math.round((c.width-w*f)/2),Math.round((c.height-h*f)/2),Math.round(w*f),Math.round(h*f))
  return s
 }
 export function rotate(x,y,r){
@@ -106,12 +118,16 @@ export function tile(type,n){
  tileCache.set(key,c);return c
 }
 export function ground(map,r,lines,collision){
- const n=map.n,raw=canvas(n*32+40,n*16+40),g=raw.getContext('2d'),cx=raw.width/2,cy=raw.height/2
+ const base=estate(map)&&art.plains?estateGround(map,r,art.plains,tile):null
+ if(base&&!lines&&!collision)return base
+ const scale=base?.resolution||1,n=map.n,raw=canvas((n*32+40)*scale,(n*16+40)*scale)
+ const g=raw.getContext('2d'),cx=n*16+20,cy=n*8+20
+ if(base){raw.resolution=scale;g.drawImage(base,0,0);g.scale(scale,scale)}
  const pass=collision&&grid(map)
  for(let x=0;x<n;x++)for(let y=0;y<n;y++){
   const t=map.tiles[idx(map,x,y)], [u,v]=project(x+.5-n/2,y+.5-n/2,r),i=cx+u,j=cy+v
-  if(t==='v'&&!lines)continue
-  g.drawImage(tile(t,Math.floor(rand(x,y,19)*16)),i-16,j-8)
+  if(!base&&t==='v'&&!lines)continue
+  if(!base)g.drawImage(tile(t,Math.floor(rand(x,y,19)*16)),i-16,j-8)
   if(pass&&!pass[idx(map,x,y)]){diamond(g,i,j-8);g.fillStyle='#ff506163';g.fill()}
   if(lines){diamond(g,i,j-8);g.strokeStyle='#efffff35';g.lineWidth=.65;g.stroke()}
  }
@@ -121,25 +137,34 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  const {r,cx,cy,zoom:z}=cam,n=m.n,ww=g.canvas.width,hh=g.canvas.height
  const pos=(x,y)=>{const [u,v]=project(x-cx,y-cy,r);return [Math.round(ww/2+u*z),Math.round(hh/2+v*z)]}
  const entries=[],lights=[]
- const pad=175*z
+ const pad=310*z
  const loc=(o)=>{
    const [w,d]=size(o),[X,Y]=pos(o.x+w/2,o.y+d/2),a=r%2?d:w,b=r%2?w:d
-   return {X,Y,a,b,tx:X-(a-b)*16*z,ty:Y-(a+b)*8*z}
+   return {X,Y,a,b,tx:X-(a-b)*8*z,ty:Y-(a+b)*4*z}
  }
  g.imageSmoothingEnabled=false
- g.fillStyle='#191924';g.fillRect(0,0,ww,hh)
- const [x,y]=pos(n/2,n/2),bg=cam.bg
- g.drawImage(bg,x-bg.width*z/2,y-bg.height*z/2,bg.width*z,bg.height*z)
+ const [x,y]=pos(n/2,n/2),bg=cam.bg,scale=z/(bg.resolution||1)
+ const outdoor=estate(m)&&art.plains
+ if(outdoor){
+  const exit=[n*n-1,n*(n-1),0,n-1][R(r)]
+  drawEstate(g,art.plains,n,x,y,z,m.tiles[exit]==='p')
+ }
+ else{g.fillStyle='#191924';g.fillRect(0,0,ww,hh)}
+ g.drawImage(bg,x-bg.width*scale/2,y-bg.height*scale/2,bg.width*scale,bg.height*scale)
  for(let o of list){
   if(o.kind==='hero'&&player)o=player
   const l=loc(o),{X,Y,a,b}=l
   if(X < -pad||X>ww+pad||Y< -pad||Y>hh+pad)continue
   const walk=player===o&&o.moving
-  const s=model(o,r,walk?1+Math.floor(time/140)%2:0)
+  const s=visual(o,r,walk?1+Math.floor(time/140)%2:0,outdoor)
   const px=Math.round(l.tx-s.ax*z),py=Math.round(l.ty-(s.ay+o.h)*z)
   entries.push({o,...l,s,px,py,depth:Y+(a+b-2)*2*z})
-  if(['lamp','campfire','inn','forge','fountain','cottage','tower'].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind])
-  g.fillStyle='#23183648';g.beginPath();g.ellipse(X+z*3,Y+z*2,Math.max(5,(a+b)*6)*z,Math.max(2,(a+b)*2.7)*z,0,0,Math.PI*2);g.fill()
+  if(outdoor&&o.kind==='cottage'&&s.sprite){
+   const mirror=(r+o.r)%2?-1:1
+   for(const [dx,dy] of [[-55,-24],[3,-4],[65,-19]])lights.push([X+dx*z*mirror,Y-(o.h-dy)*z,'lamp'])
+  }else if(['lamp','campfire','inn','forge','fountain','cottage','tower'].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind])
+  if(outdoor&&s.sprite&&o.h===0&&!['hero','villager'].includes(o.kind))continue
+  g.fillStyle=outdoor?'#28332959':'#23183648';g.beginPath();g.ellipse(X+z,Y+z,Math.max(5,(a+b)*5)*z,Math.max(2,(a+b)*2)*z,0,0,Math.PI*2);g.fill()
  }
  entries.sort((a,b)=>a.depth-b.depth||a.o.h-b.o.h)
  function mark(o,stroke,fill){
@@ -149,11 +174,26 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  if(focus&&!playing)mark(focus.o,'#67ffd3','#56f3c03b')
  const hp=player?loc(player):null
  for(const {o,s,px,py,X,Y} of entries){
-  if(playing&&player!==o&&Y>hp.Y&&Math.abs(X-hp.X)<s.width*z*.4&&py<hp.Y&&s.top>28)g.globalAlpha=.43
+  if(playing&&player!==o&&Y>hp.Y&&s.top>28){
+   const u=Math.floor((hp.X-px)/z),v=Math.floor((hp.Y-py)/z)-15
+   if(u>=0&&v>=0&&u<s.width&&v<s.height&&s.buf[u+s.width*v])g.globalAlpha=.43
+  }
   if(selected===o.id&&!playing){
    g.shadowColor='#82ffda';g.shadowBlur=5
   }
   g.drawImage(s.dest,px,py,s.width*z,s.height*z)
+  if(playing&&o.kind==='cottage'&&s.sprite){
+   // Wisps drift away from the chimney. Use small discrete pixel clusters.
+   const side=(o.r+r)%2?-1:1,opacity=g.globalAlpha
+   g.fillStyle='#fcf4e1'
+   for(let i=0;i<5;i++){
+    const t=(time/2950+i/5)%1,sz=z*(3+Math.floor(t*3))
+    const dx=X+(-3*side+Math.sin(t*8)*3+t*11)*z,dy=Y-(o.h+149+t*33)*z
+    g.globalAlpha=opacity*(1-t)*.48
+    g.fillRect(Math.round(dx),Math.round(dy),sz,sz)
+    g.fillRect(Math.round(dx-2*z),Math.round(dy+z),2*z,sz-2*z)
+   }
+  }
   g.shadowBlur=0;g.globalAlpha=1
  }
  if(m.light!=='day'){
@@ -175,7 +215,7 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  }
  if(hover&&!playing){
   const {o,ok,draw}=hover;mark(o,ok?'#a5ffdf':'#ff647f',ok?'#5af5c64d':'#ed395968')
-  if(draw){const {tx,ty}=loc(o),s=model(o,r);g.globalAlpha=.72;g.drawImage(s.dest,tx-s.ax*z,ty-(s.ay+o.h)*z,s.width*z,s.height*z);g.globalAlpha=1}
+  if(draw){const {tx,ty}=loc(o),s=visual(o,r,0,outdoor);g.globalAlpha=.72;g.drawImage(s.dest,tx-s.ax*z,ty-(s.ay+o.h)*z,s.width*z,s.height*z);g.globalAlpha=1}
  }
  if(playing&&player.goal){const p=player.goal;mark({...p,kind:'hero',r:0},'#fbce6c','#ffbd5c46')}
  return (x,y)=>{

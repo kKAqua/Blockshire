@@ -36,6 +36,7 @@ async function portalPoint(page){
 async function checkPortal(page,mobile,click){
   const world=page.frameLocator('#worldFrame'),title='萤火谷',versions='BlockShire:005:world:versions'
   await click('#addScene')
+  await click('#blueprints [value=blank]')
   await page.locator('#newName').fill(title)
   await page.locator('#newSize').selectOption('24')
   await page.locator('#newTile').selectOption('a')
@@ -89,7 +90,7 @@ async function checkPortal(page,mobile,click){
   await returnFromScene(false)
   await click('#stopGame')
 }
-async function check(mobile){
+async function profile(mobile){
   const issues=[],seen=new Set()
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile})
   await context.route('**/*',async route=>{
@@ -105,6 +106,106 @@ async function check(mobile){
   const page=await context.newPage()
   page.setDefaultTimeout(24000)
   page.on('pageerror',e=>issues.push(e.stack))
+  return {page,context,issues,seen}
+}
+// The cabin's blue tiles have a narrow band of slate colours. Measure the
+// actual painted roof so this also exercises zoom, aspect ratio and picking.
+async function roof(canvas,condition=point=>point.n>100){
+  let point
+  for(let retry=0;retry<30;retry++){
+    point=await canvas.evaluate(c=>{
+      const {width,height}=c,p=c.getContext('2d').getImageData(0,0,width,height).data
+      let x=0,y=0,n=0
+      for(let i=0;i<p.length;i+=4){
+        const r=p[i],g=p[i+1],b=p[i+2]
+        if(r>=98&&r<=128&&g-r>=28&&g-r<=33&&b-g>=32&&b-g<=40){
+          x+=i/4%width;y+=Math.floor(i/4/width);n++
+        }
+      }
+      return {x:x/Math.max(n,1),y:y/Math.max(n,1),n}
+    })
+    if(condition(point))return point
+    await canvas.page().waitForTimeout(100)
+  }
+  assert.fail('Farm canvas did not update: '+JSON.stringify(point))
+}
+async function checkFarm(mobile){
+  const {page,context,issues,seen}=await profile(mobile)
+  const world=page.frameLocator('#worldFrame'),preview=page.locator('#scenePreview')
+  const canvas=world.locator('#stage'),title='林下田庄',versions='BlockShire:005:world:versions'
+  const press=locator=>mobile?locator.tap():locator.click()
+  const tool=id=>press(world.locator('[data-act="'+id+'"]'))
+  await page.goto(prefix+'?template=farm')
+  await page.locator('#addSheet[open]').waitFor()
+  assert(await page.locator('#blueprints [value=farm]').isChecked())
+  await world.locator('#studio[data-art=ready]').waitFor({state:'attached'})
+  const original=await roof(preview)
+  await press(page.locator('#blueprints [value=blank]'))
+  await roof(preview,p=>p.n<original.n/8)
+  await press(page.locator('#blueprints [value=farm]'))
+  await roof(preview,p=>p.n>=original.n*.95)
+  await page.locator('#newName').fill(title)
+  await press(page.locator('#createScene'))
+  await canvas.waitFor()
+  const id=await page.locator('#sceneChoice').inputValue()
+  const stage=await roof(canvas)
+  const style=world.locator('select[data-style]')
+  assert.equal(await style.inputValue(),'estate')
+  if(!mobile){
+    await style.selectOption('model')
+    await roof(canvas,p=>p.n<stage.n/8)
+    await style.selectOption('estate')
+    await roof(canvas,p=>p.n>=stage.n*.95)
+    await tool('tab:地形')
+    await tool('tile:s')
+    const {width,height}=await canvas.boundingBox()
+    await canvas.click({position:{x:width*.53,y:height*.44}})
+    await tool('tab:层级')
+    await world.locator('[data-act^="focus:"]:has([data-art="field"])').click()
+    await world.locator('[data-prop=name]').fill('春麦田')
+    await world.locator('[data-prop=name]').press('Tab')
+  }
+  await tool('save')
+  await page.waitForFunction(k=>localStorage.getItem(k),versions)
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].project,versions)
+  const map=saved.maps.find(m=>m.id===id)
+  assert.equal(map.title,title)
+  assert.equal(map.style,'estate')
+  assert(map.tiles.includes('p')&&map.tiles.includes('g'))
+  for(const kind of ['cottage','oak','well','field','hero'])assert(map.objs.some(o=>o.kind===kind),kind)
+  if(!mobile){
+    assert(map.tiles.includes('s'))
+    assert.equal(map.objs.find(o=>o.kind==='field').name,'春麦田')
+  }
+  // Open the built-in read-only demo with an unrelated saved scene already
+  // present. It must neither consume that scene nor write back to storage.
+  const storage=()=>page.evaluate(()=>({...localStorage}))
+  const before=await storage()
+  await page.goto(prefix+'ver-005/scenes/?demo=farm')
+  const demo=page.locator('#studio.play[data-player="1"][data-art=ready] #stage')
+  await demo.waitFor()
+  assert.equal(await page.locator('#level').textContent(),'平原农场')
+  assert(await page.locator('[data-act=save]').isHidden())
+  assert(await page.locator('[data-act=edit]').isHidden())
+  for(const file of ['plains.webp','cabin-plains.webp','walker.png','scenery.webp']){
+    assert([...seen].some(s=>s.endsWith('/'+file)),file)
+  }
+  const start=await roof(demo)
+  await page.keyboard.press('a')
+  const {x,y}=await roof(demo,p=>p.n>100&&p.x>start.x+8)
+  if(mobile)await demo.tap({position:{x,y}})
+  else await demo.click({position:{x,y}})
+  const dialog=page.locator('#dialog[open]')
+  await dialog.waitFor()
+  assert.match(await dialog.textContent(),/蓝瓦小屋.*窗台/s)
+  await press(dialog.locator('[data-act=close]').last())
+  assert.deepEqual(await storage(),before)
+  assert.deepEqual(issues,[])
+  await context.close()
+  console.log(mobile?'Mobile':'Desktop','· farm preview, editable objects, saved style, walking and read-only demo passed')
+}
+async function check(mobile){
+  const {page,context,issues,seen}=await profile(mobile)
   await page.addInitScript(({old,previous})=>{
     if(window===parent&&!localStorage.getItem(old))localStorage.setItem(old,JSON.stringify(previous))
   },{old,previous})
@@ -170,4 +271,6 @@ async function check(mobile){
   await context.close()
   console.log(mobile?'Mobile':'Desktop','· migration, edit, undo, versions, practice, scene creation and two plaza round trips passed')
 }
-try{await check(false);await check(true)}finally{await browser.close()}
+try{
+  for(const mobile of [false,true]){await check(mobile);await checkFarm(mobile)}
+}finally{await browser.close()}

@@ -147,12 +147,14 @@
   <div class="paneTitle">新建场景<button type="button" data-close aria-label="关闭">×</button></div>
   <label>场景名称<input type="text" id="newName" maxlength="36" required autocomplete="off" placeholder="例如，萤火谷"></label>
   <fieldset id="blueprints"><legend>从哪里开始</legend>
-   <label><input type="radio" name="base" value="blank" checked><span><b>空白地图</b><small>自由绘制</small></span></label>
+   <label><input type="radio" name="base" value="farm" checked><span><b>平原农场</b><small>蓝瓦小屋</small></span></label>
+   <label><input type="radio" name="base" value="blank"><span><b>空白地图</b><small>自由绘制</small></span></label>
    <label><input type="radio" name="base" value="river"><span><b>森林河谷</b><small>河流与木桥</small></span></label>
    <label><input type="radio" name="base" value="village"><span><b>村镇</b><small>街道与村民</small></span></label>
    <label><input type="radio" name="base" value="room"><span><b>室内</b><small>墙体与家具</small></span></label>
    <label><input type="radio" name="base" value="plaza"><span><b>广场副本</b><small>重绘地形</small></span></label>
   </fieldset>
+  <canvas id="scenePreview" width="996" height="420" aria-label="场景模板实时预览"></canvas>
   <div class="dimensions">
    <label>地图大小<select id="newSize"><option>16</option><option>24</option><option selected>32</option><option>40</option><option>48</option><option>64</option></select></label>
    <label id="baseTile">初始地面<select id="newTile"><option value="g">草地</option><option value="s">石砖</option><option value="p">泥路</option><option value="m">苔藓</option><option value="a">细沙</option><option value="b">木板</option><option value="f">岩石</option><option value="r">地毯</option></select></label>

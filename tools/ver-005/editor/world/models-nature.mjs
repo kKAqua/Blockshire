@@ -256,7 +256,21 @@ function natureBrush(b,seed=1) {
 function natureModel(name,w,d,fn){
   return {name,w,d,make(b,variant=0,seed=1){fn(natureBrush(b,seed),Math.abs(variant|0)%3)}}
 }
+// A decorative field is authoring data, independent of player farm plots.
+function field(b,v=0){
+  b(0,0,0,80,80,2,'#703d35')
+  const color=['#fac258','#e78131','#bb4144'][v]
+  for(let j=0;j<8;j++){
+    b(0,j*10+1,2,80,8,2,'#aa623c')
+    for(let i=0;i<8;i++){
+      const x=i*10+2,y=j*10+2,h=2+(i+2*j)%5
+      b(x,y,4,6,6,3,'#4b7836');b(x+2,y+2,6,2,2,h,'#82a244')
+      b(x+1,y+1,5+h,4,4,3,color)
+    }
+  }
+}
 export const nature = {
+  field:{name:'丰收菜畦',w:5,d:5,make:field},
   oak:natureModel('翠冠橡树',2,2,(s,v)=>s.crown(leaf[v])),
   pine:natureModel('雾杉',2,2,(s,v)=>s.pine(needles[v])),
   maple:natureModel('金焰枫',2,2,(s,v)=>s.crown(flame[v],false,true)),
