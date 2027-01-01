@@ -8368,7 +8368,7 @@ el('json').onclick=()=>{
 let last=0
 function animate(now){
  if(!ui.ready)return
- if(!el('practice').hidden){requestAnimationFrame(animate);return}
+ if(!el('practice').hidden||!el('worldFrame').hidden){requestAnimationFrame(animate);return}
  const dt=Math.min((now-last)/1000,.06),time=reduced?0:now/1000
  requestAnimationFrame(animate)
  if(now-last<(hero.moving||keys.size||ui.way.length?14:40))return
@@ -8416,6 +8416,7 @@ async function start(){
 
 // Entry point bundled in the same module as the Studio geometry. Keep the
 // native 2:1 projection, degree bearings, thresholds and road encoding intact.
+import {installWorkspace} from './plaza-workspace.mjs?v=1b15c68a1b17'
 import {createPlazaStorage} from './plaza-storage.mjs?v=fc05d4a7673a'
 const plazaStore=createPlazaStorage({
   getItem:key=>localStorage.getItem(key),
@@ -8428,6 +8429,7 @@ const bindings={
   produce:'果蔬摊 · 种子商人',trade:'交易摊 · 市场',camp:'旅商营地 · 宠物',shed:'河岸仓棚 · 景观',
   board:'公告栏 · 查看公告',pool:'许愿池 · 许愿与捐赠',sign:'路标 · 返回农场',bin:'回收箱 · 丢弃物品'
 }
+let workspace
 let storedPlan=null,gridVisible=false,savingPlan=false,invalidSave=false,modelState=null
 const runtime=new URL(document.body.dataset.runtime,location.href)
 el('gridEditor').href=new URL('editor/world/',runtime)
@@ -8646,16 +8648,25 @@ async function testGame(){
   }
   const url=new URL('ver-005/play/editor.html?plaza=1',runtime)
   if(storedPlan)url.searchParams.set('previewLayout','1')
+  if(workspace&&!workspace.prepareGame(url))return
   el('game').src=url.href
   el('practice').hidden=false
   el('game').focus()
 }
 function closeGame(){
+  workspace?.stopGame()
   el('game').src='about:blank'
   el('practice').hidden=true
   display.focus()
 }
 function mountPanel(){
+  workspace=installWorkspace({el,runtime,notify,display,coords,packPlan,walkable,route,plazaEntry,
+    canEdit:()=>edit.active&&!edit.drag,finishAngle,selectMode,closeGame,backToEdit,testGame})
+  const nativeDraw=drawPlaza
+  drawPlaza=function(c,t,way,hover,printing){
+    nativeDraw(c,t,way,hover,printing)
+    if(edit.active&&!printing)workspace.paintGates(c)
+  }
   el('arrange').onclick=backToEdit
   el('historyList').title='查看和恢复本机保存的版本'
   el('historyList').onclick=revisions
@@ -8703,7 +8714,7 @@ function mountPanel(){
   }
   // In text fields and dialogs keep native editing shortcuts.
   addEventListener('keydown',e=>{
-    if(!el('practice').hidden||document.querySelector('dialog[open]')||e.target.matches?.('input:not([type=range]),textarea'))e.stopImmediatePropagation()
+    if(!el('practice').hidden||!el('worldFrame').hidden||!el('placeGate').hidden||document.querySelector('dialog[open]')||e.target.matches?.('input:not([type=range]),textarea'))e.stopImmediatePropagation()
     else if(edit.active&&e.key==='Escape'&&!edit.stamp&&!edit.brush&&!edit.selected){
       document.body.classList.remove('open','propsOpen')
       e.stopImmediatePropagation()

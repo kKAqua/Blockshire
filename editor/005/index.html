@@ -8,9 +8,19 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; connect-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <title>河畔广场 · BlockShire Editor 005</title>
-<link rel="icon" href="brand.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="plaza.css?v=1c71414d0091">
+<link rel="icon" href="brand.png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="plaza.css?v=c5882a87459c">
 </head>
 <body data-runtime="./">
+<section id="sceneBar" aria-label="世界场景">
+ <strong class="studioTitle">世界场景</strong>
+ <select disabled id="sceneChoice" aria-label="切换场景"><option value="">河畔广场</option></select>
+ <button disabled id="addScene">＋ 新建场景</button>
+ <button disabled id="editTerrain" title="将当前广场转为可重绘地形的网格副本">编辑地形</button>
+ <button disabled id="editGates">广场入口</button>
+ <button id="backPlaza" hidden>回广场</button>
+ <span class="spacer"></span>
+ <span id="sceneHint">河畔广场 · 原版布局</span>
+</section>
 <header>
  <a id="home" href="../" target="_blank" rel="noopener" title="打开原 Editor"><img src="brand.png" width="27" height="27" alt=""><strong>BlockShire</strong><span>005</span></a>
  <i></i><h1>河畔广场</h1>
@@ -131,5 +141,35 @@
  <div id="history"></div>
  <div class="row"><button id="json">导出档案</button><div class="spacer"></div><button id="remember" class="hot">保存记录</button></div>
 </dialog>
-<script type="module" src="./river-editor.mjs?v=f209ea8a364c"></script>
+<iframe id="worldFrame" title="全场景设计" hidden></iframe>
+<dialog id="addSheet">
+ <form id="addForm">
+  <div class="paneTitle">新建场景<button type="button" data-close aria-label="关闭">×</button></div>
+  <label>场景名称<input type="text" id="newName" maxlength="36" required autocomplete="off" placeholder="例如，萤火谷"></label>
+  <fieldset id="blueprints"><legend>从哪里开始</legend>
+   <label><input type="radio" name="base" value="blank" checked><span><b>空白地图</b><small>自由绘制</small></span></label>
+   <label><input type="radio" name="base" value="river"><span><b>森林河谷</b><small>河流与木桥</small></span></label>
+   <label><input type="radio" name="base" value="village"><span><b>村镇</b><small>街道与村民</small></span></label>
+   <label><input type="radio" name="base" value="room"><span><b>室内</b><small>墙体与家具</small></span></label>
+   <label><input type="radio" name="base" value="plaza"><span><b>广场副本</b><small>重绘地形</small></span></label>
+  </fieldset>
+  <div class="dimensions">
+   <label>地图大小<select id="newSize"><option>16</option><option>24</option><option selected>32</option><option>40</option><option>48</option><option>64</option></select></label>
+   <label id="baseTile">初始地面<select id="newTile"><option value="g">草地</option><option value="s">石砖</option><option value="p">泥路</option><option value="m">苔藓</option><option value="a">细沙</option><option value="b">木板</option><option value="f">岩石</option><option value="r">地毯</option></select></label>
+  </div>
+  <p id="templateInfo"></p>
+  <label class="connect"><input type="checkbox" id="connectPlaza" checked>自动添加广场入口和返程路标</label>
+  <p id="createError" class="problem" role="alert"></p>
+  <button type="submit" class="primary" id="createScene">创建并开始设计</button>
+ </form>
+</dialog>
+<dialog id="gateSheet">
+ <div class="paneTitle">广场入口<button data-close aria-label="关闭">×</button></div>
+ <p>在广场上选择可走的位置。进入「试玩」后，点传送门即可前往对应场景。在新场景点返程路标，或靠近后按 E 返回。</p>
+ <div id="gateList"></div>
+ <p id="gateError" class="problem" role="alert"></p>
+ <button id="gateSave" class="primary">保存场景与入口</button>
+</dialog>
+<div id="placeGate" hidden><span></span><button id="abortGate">取消放置</button></div>
+<script type="module" src="./river-editor.mjs?v=f35c05a7a974"></script>
 </body></html>

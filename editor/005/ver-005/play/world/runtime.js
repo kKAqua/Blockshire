@@ -4986,6 +4986,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     return false
   }
   open=id=>{
+    if(sceneDoors.gates.has(id))return sceneDoors.enter(id)
     const site=river?.objects[id]
     if(rooms&&site?.id&&!site.small&&enterRoom(site.id))return
     if(id==='tailor'||id==='furnisher')return square.inspect(id)
@@ -5020,8 +5021,97 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     return true
   }
   const directRoom=/^(inside|upper)-(tavern|forge|tailor|furnisher|fishery)$/.exec(new URLSearchParams(BS.query).get('arrival'))
-  const caption=id=>id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
-  const target=(x,y)=>square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))
+  // Editor practice gates 005
+  function checkedGates(rows){
+  if(!Array.isArray(rows)||rows.length<1||rows.length>24)return null
+  const ids=new Set(),out=[]
+  for(const r of rows){
+    if(!r||typeof r.id!=='string'||!/^[-a-z0-9]{1,36}$/.test(r.id)||ids.has(r.id)||
+       typeof r.title!=='string'||r.title.length>36||/[\x00-\x1f\x7f]/.test(r.title)||
+       !Number.isInteger(r.x)||r.x<0||r.x>3470||!Number.isInteger(r.y)||r.y<0||r.y>1707)return null
+    ids.add(r.id)
+    out.push({id:r.id,title:r.title,x:r.x,y:r.y})
+  }
+  return out
+}
+  function practicePortals(){
+  const gates=new Map()
+  function liveStreet(){return gates.size>0&&river&&!rooms?.active&&!panel.open&&!editing()&&!ui.hidden}
+  const distance=g=>hypot(player.x-g.x,player.y-g.y)
+  const near=g=>distance(g)<=44&&river.clear(player.x,player.y,g.x,g.y)
+  function pick(x,y){
+    if(!liveStreet())return
+    for(const [key,g] of gates){
+      if(abs(x-g.x)<max(24,18/view.z)&&y>=g.y-74-22/view.z&&y<=g.y+10)return key
+    }
+  }
+  function closest(){
+    if(!liveStreet())return
+    let best,limit=Infinity
+    for(const [key,g] of gates)if(distance(g)<limit&&near(g)){best=key;limit=distance(g)}
+    return best
+  }
+  function enter(key){
+    const g=gates.get(key)
+    if(!liveStreet()||!g||!near(g))return
+    stopGuide();unhover()
+    parent.postMessage({channel:'blockshire:world:3',type:'gate-enter',id:g.id},location.origin)
+  }
+  function approach(key){
+    const g=gates.get(key)
+    if(!liveStreet()||!g)return
+    stopGuide()
+    if(distance(g)<=2)return enter(key)
+    start(g.x,g.y,key)
+    if(pending!==key)return
+    if(hypot(aim[0]-g.x,aim[1]-g.y)>1.2){
+      stop()
+      notice('入口被阻挡，请在编辑器中调整位置')
+    }
+  }
+  function draw(){
+    if(!liveStreet())return
+    for(const g of gates.values()){
+      if(g.x<view.x-100||g.x>view.x+view.w+100||g.y<view.y||g.y>view.y+view.h+110)continue
+      c.save()
+      c.translate(g.x,g.y)
+      c.fillStyle='#0f3947b0';c.fillRect(-23,-4,46,9)
+      const glow=reduced?0:Math.round(2*Math.sin(t*3))
+      c.fillStyle='#16ffe22e';c.fillRect(-22-glow,-61,44+2*glow,61)
+      for(const side of [-1,1]){
+        const x=side*18
+        c.fillStyle='#12293c';c.fillRect(x-6,-54,12,56);c.fillRect(x-8,-10,16,12)
+        c.fillStyle='#028c93';c.fillRect(x-4,-52,8,49)
+        c.fillStyle='#76ffde';c.fillRect(x-2,-50,4,43);c.fillRect(x-6,-8,12,4)
+        c.fillStyle='#12293c';c.fillRect(side*11-9,-63,18,12)
+        c.fillStyle='#76ffde';c.fillRect(side*11-7,-60,14,6)
+      }
+      c.fillStyle='#12293c';c.fillRect(-9,-69,18,16)
+      c.fillStyle='#befff2';c.fillRect(-5,-65,10,9);c.fillRect(-14,-3,28,4)
+      c.fillStyle='#45dfcf';c.fillRect(-2,-44+glow,4,15);c.fillRect(-5,-37+glow,10,4)
+      c.translate(0,-74);c.scale(1/view.z,1/view.z)
+      c.font='bold 13px system-ui,sans-serif';c.textAlign='center'
+      const title=g.title||g.id,w=Math.min(184,c.measureText(title).width+16)
+      c.fillStyle='#082637e8';c.fillRect(-w/2,-21,w,22)
+      c.fillStyle='#affff0';c.fillText(title,0,-5,w-8)
+      c.restore()
+    }
+  }
+  if(river&&parent!==window&&new URLSearchParams(location.search).get('sceneGates')==='1'){
+    addEventListener('message',e=>{
+      if(e.source!==parent||e.origin!==location.origin||e.data?.channel!=='blockshire:world:3'||e.data.type!=='gate-list')return
+      const valid=checkedGates(e.data.gates)
+      if(!valid)return
+      if(gates.has(pending))stop()
+      gates.clear()
+      for(const g of valid)if(river.can(g.x,g.y))gates.set('gate:'+g.id,g)
+    })
+  }
+  return {gates,pick,closest,enter,approach,draw}
+}
+  const sceneDoors=practicePortals()
+  const caption=id=>sceneDoors.gates.has(id)?'进入 '+sceneDoors.gates.get(id).title:id==='tailor'?'Clothing Shop':id==='furnisher'?'Furniture Shop':id==='discard'?'Trash Bin':id==='wish'?'Wishing Pool':id.startsWith('player:')?'View character':id==='inn'||id==='forge'?'Enter '+tip(id):tip(id)
+  const target=(x,y)=>sceneDoors.pick(x,y)||square.pick(x,y,player,heroScale)||(river?undefined:hit(x,y,hosts))
   const restore=(x,y,w,h)=>{if(bg===original)c.drawImage(bg,x-west,y-north,w,h,x,y,w,h)}
   function update(){
     if(!studio)return
@@ -5103,9 +5193,11 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
   }
   function go(id){
     if(id==='wish'||id==='discard'||id.startsWith('player:')){stop();square.inspect(id);return}
+    if(sceneDoors.gates.has(id))return sceneDoors.approach(id)
     start(...spots[id].slice(0,2),id)
   }
   function nearest(){
+    const gate=sceneDoors.closest();if(gate)return gate
     if(square.nearBin(player))return "discard"
     if(square.nextTo(player))return "wish"
     if(square.closest)return square.closest(player)
@@ -5119,7 +5211,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     if(player.y>1390&&player.x>=1000&&player.x<=1208)id='home'
     return id
   }
-  const facingAt=id=>river&&id==='home'?river.farmFacing(player):spots[id][2]
+  const facingAt=id=>sceneDoors.gates.has(id)?player.face:river&&id==='home'?river.farmFacing(player):spots[id][2]
   function interact(){
     const id=nearest()
     if(!id)return open('map')
@@ -5274,6 +5366,7 @@ async function createWalk({scene,state,actors,pets,tip,open,note,ui,panel,L}){
     else paintSky(c,sky,-864,-640,5024,2720,'#11184880')
     square.afterLight(c,view,t,sky.lamps)
     drawMarketWeather(c,view,reduced?0:t,live.weather,particles)
+    sceneDoors.draw()
     if(!ui.hidden){
       const active=pending||hover||near
       if(river){

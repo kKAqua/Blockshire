@@ -164,6 +164,32 @@ export function mountWorld(container,initial,interact,onStageError) {
   }
   const focus=()=>{if(!closed&&loaded&&!editing&&!container.closest?.('[inert]'))frame?.contentWindow?.focus()}
   const send=payload=>frame?.contentWindow?.postMessage({channel,...payload},'*')
+  // Editor practice gates 005
+  function checkedGates(rows){
+  if(!Array.isArray(rows)||rows.length<1||rows.length>24)return null
+  const ids=new Set(),out=[]
+  for(const r of rows){
+    if(!r||typeof r.id!=='string'||!/^[-a-z0-9]{1,36}$/.test(r.id)||ids.has(r.id)||
+       typeof r.title!=='string'||r.title.length>36||/[\x00-\x1f\x7f]/.test(r.title)||
+       !Number.isInteger(r.x)||r.x<0||r.x>3470||!Number.isInteger(r.y)||r.y<0||r.y>1707)return null
+    ids.add(r.id)
+    out.push({id:r.id,title:r.title,x:r.x,y:r.y})
+  }
+  return out
+}
+  const sandboxDoors=typeof window!=='undefined'&&parent!==window&&location.pathname.endsWith('/editor.html')&&
+    new URLSearchParams(location.search).get('plaza')==='1'&&new URLSearchParams(location.search).get('sceneGates')==='1'
+  let portalList=[]
+  function portalMessage(e){
+    if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='blockshire:005:gates'||
+       closed||!loaded||scene.kind!=='market'||data.visiting)return
+    const rows=checkedGates(e.data.gates)
+    if(rows){
+      portalList=rows
+      send({type:'gate-list',gates:rows})
+    }
+  }
+  if(sandboxDoors)addEventListener('message',portalMessage)
   // Only the shell sees the packed layout or NFT inventory. Keep the same
   // projection and layer builder for boot, temporary edits, save and cancel.
   const layoutKey=words=>JSON.stringify([data.restAvailable,words])
@@ -287,7 +313,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     frame.setAttribute('sandbox','allow-scripts')
     frame.setAttribute('referrerpolicy','no-referrer')
     frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;display:block;touch-action:none;background:#172c32'
-    frame.src=new URL('scene.html?v=be203d1506f6b248',import.meta.url).href
+    frame.src=new URL('scene.html?v=573f136ef2b638ed'+(sandboxDoors&&scene.kind==='market'?'&sceneGates=1':''),import.meta.url).href
     const target=frame
     frame.addEventListener('load',()=>{
       if(frame!==target||closed)return
@@ -337,6 +363,10 @@ export function mountWorld(container,initial,interact,onStageError) {
       clearTimeout(timer)
       const continuation=trip
       loaded=true;seen.add(scene.id)
+      if(sandboxDoors&&scene.kind==='market'&&!data.visiting){
+        portalList=[]
+        parent.postMessage({type:'blockshire:005:gates-ready'},location.origin)
+      }
       if(onStageError){onStageError=null;frame.style.opacity='1'}
       if(pendingLook){send(pendingLook);pendingLook=null}
       reportScene()
@@ -361,6 +391,13 @@ export function mountWorld(container,initial,interact,onStageError) {
     }
     if(!loaded||container.closest?.('[inert]'))return
     if(m.request!=null&&m.request!==trip?.request)return
+    if(m.type==='gate-enter'){
+      if(sandboxDoors&&scene.kind==='market'&&!venue&&!editing&&!data.visiting&&!trip&&
+         portalList.some(g=>g.id===m.id)&&!document.querySelector('dialog[open]')){
+        parent.postMessage({type:'blockshire:005:enter',id:m.id},location.origin)
+      }
+      return
+    }
     if(m.type==='walk-ended'){
       if(m.request===trip?.request)trip=null
       return
@@ -471,6 +508,7 @@ export function mountWorld(container,initial,interact,onStageError) {
     bulletin(false)
     closed=true;clearTimeout(timer);data.plaza?.destroy()
     removeEventListener('message',receive)
+    if(sandboxDoors)removeEventListener('message',portalMessage)
     frame?.remove()
     retry?.remove()
     if(!keepSiblings)container.replaceChildren()
