@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#141b20">
+<title>BlockShire · 005 场景搭建</title>
+<link rel="stylesheet" href="./workshop.css">
+</head>
+<body>
+<header><a class="brand" href="../" title="返回 005 世界编辑器"><svg viewBox="0 0 26 26" width="27" height="27"><path d="M1 5h8v3h4v7H8v-3H4V9H1zm13 2V4h3V2h8v7h-4v3h-5v4h-2v8h-4v-8h2V9h2z" fill="#90ebbf"/><path d="M1 8h4v3h4v3H6v-1H3v-2H1zM18 9h4V7h3v2h-4v3h-5v5h-2v7h-3v-3h2v-8h2v-3h3z" fill="#41b78b"/></svg><strong>BlockShire</strong><small>005</small></a>
+<h1>场景搭建</h1><select id="maps" aria-label="切换场景"></select>
+<button id="undo" title="撤销 Ctrl Z" aria-label="撤销">↶</button><button id="redo" aria-label="重做" title="重做 Ctrl Y">↷</button><span id="state"></span>
+<button id="assemble" class="accent">从零搭建</button><button id="manage" title="工程与导出">工程 <span>⌄</span></button></header>
+<main>
+<aside id="left"><div id="tabs" class="tabs"><button>部件</button><button>组合</button><button>场景树</button></div>
+<div class="fields"><input type="search" id="search" placeholder="搜索部件" aria-label="搜索"><select id="filter" aria-label="按分类筛选"></select></div>
+<div id="library"></div></aside>
+<section id="space">
+<div class="tools"><div class="tabs" id="modes"><button title="选取和移动部件">布置</button><button>平移</button><button>转视角</button></div><button id="selectGroup">单件</button><button id="snap">吸附</button><button id="lighting">原光</button><button id="grid">网格</button></div>
+<div id="stage"><canvas id="map" aria-label="可编辑场景"></canvas><div id="hint" hidden></div><span id="floating"></span></div>
+<div id="controls"><button id="yawL" title="向左旋转相机">↺</button><input id="yaw" aria-label="相机角度" type="range" min="-180" max="180" step="1" value="0"><button id="yawR" title="向右旋转相机">↻</button><button id="fit">原机位</button><button id="zo">−</button><output id="pct">100%</output><button id="zi">＋</button></div>
+<div id="mobile"><button id="pick">＋ 部件库</button><button id="props">部件属性</button><button id="tree">场景树</button></div>
+</section>
+<aside id="right"><div class="pair"><strong id="name">场景总览</strong><button id="clearSelect" aria-label="取消选择">×</button></div>
+<canvas id="preview" aria-label="独立模型"></canvas>
+<div class="pair" id="turntable"><button id="back">‹</button><small id="size"></small><button id="next">›</button></div>
+<div id="intro"><h2>从部件开始</h2><p>点场景选取部件，拖动即可摆放。切到「组合」可移动整组。部件库支持跨场景取用。</p><p>选择「转视角」后拖动检查侧面与背面。用「从零搭建」清空画布，按当前布局逐批重建并核对像素。</p><p>草稿仅存于当前浏览器。用「工程」导出布局或完整模型。</p></div>
+<div id="edit" hidden><div id="partinfo"></div><div class="pair"><strong>位置</strong><small>世界坐标</small></div>
+<div id="xyz" class="trio"></div><div class="pair"><strong>尺寸</strong><small>各轴倍率</small></div><div id="scale" class="trio"></div>
+<div class="pair"><label>材质 <input type="color" id="paint" value="#bf735e"></label><button id="native">原色</button><button id="rotate">旋转 90°</button></div>
+<div class="actions"><button id="duplicate">复制</button><button id="visible">隐藏</button><button id="lock">锁定</button><button id="apart">拆出</button><button id="focus">单独看</button><button id="delete">移除</button></div>
+<div class="groupedit"><input id="groupName" list="groups" maxlength="80" placeholder="组合名" aria-label="加入或创建组合"><datalist id="groups"></datalist><button id="join">编组</button></div><button id="oneglb" class="wide">导出选中模型 · GLB</button>
+</div></aside></main>
+<footer><span id="metrics"></span><span id="tip">拖动放置　·　滚轮缩放　·　R 旋转部件　·　Esc 取消</span><span id="result"></span></footer>
+<dialog id="filepanel"><form method="dialog"><div class="pair"><h2>场景工程</h2><button aria-label="关闭">×</button></div></form>
+<div class="actions"><button id="save">保存草稿</button><button id="open">导入布局</button><button id="json">导出 JSON</button><button id="png">导出 PNG</button><button id="model">导出整景 GLB</button><button id="template">恢复模板</button><button id="blank">清空画布</button><button id="example">导入整组</button><button id="watch">播放演示</button><button id="stash">收藏选中组合</button></div>
+<p>清空、导入和恢复均可撤销。切换场景时分别保存本机草稿，导出前会排除选中描边和网格。</p><a href="../">返回世界编辑器 ↗</a></dialog>
+<dialog id="movie"><form method="dialog"><div class="pair"><h2>七景搭建 · 47 秒</h2><button aria-label="关闭演示">×</button></div></form>
+<video playsinline muted controls preload="none" id="film"></video>
+<p id="videoHelp">每个场景都从空场搭起，再切到部件视角。演示记录的是这一轮的初版模型。</p>
+<div class="pair"><button class="accent" id="live">实时搭建</button><a href="./tour.mp4" target="_blank" rel="noopener">直接打开视频 ↗</a></div></dialog>
+<input id="upload" type="file" accept=".json,application/json" hidden>
+<script type="module" src="./workshop.mjs"></script>
+</body></html>
