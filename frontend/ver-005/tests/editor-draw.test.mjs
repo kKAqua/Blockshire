@@ -63,6 +63,7 @@ test('Editor issues the selected trio once, hides auto-equipped cards, restores 
   click('batch')
   await new Promise(r=>setImmediate(r))
   assert.equal(cache.size,1)
+  assert.ok(cache.has('blockshire:editor:005:genesis:practice:v1'))
   assert.doesNotMatch($('main').innerHTML,/Character Test|House Test|Farm Test/)
   assert.doesNotMatch($('.actions').innerHTML,/Enter Game|Equip/)
   click('visit')

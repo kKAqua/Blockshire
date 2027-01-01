@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 
-const root=['../game/','../ver-004/play/'].map(path=>new URL(path,import.meta.url))
+const root=['../game/','../ver-005/play/'].map(path=>new URL(path,import.meta.url))
   .find(path=>existsSync(new URL('wardrobe-art.mjs',path)))
 const {outfits,headwear,hairStyles,hairColors,eyeColors,raceNames,
   initialLook,paintLook,paintItem,applyLook}=await import(new URL('wardrobe-art.mjs',root))

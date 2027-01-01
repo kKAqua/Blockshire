@@ -1,3 +1,4 @@
+import {companionKey} from './companion-key.mjs'
 import {readRoute,repairPlan} from './unlock-player.mjs'
 import {getDesign as styleOf} from './catalog-definitions.mjs'
 import {panelTabs} from './panel-tabs.mjs'
@@ -27,7 +28,6 @@ const title = (rows,id) => display(rows,'Farm',id)?.name || 'Item #' + id
 const holding=(ctx,id)=>ctx.heldItem?.()===id
 const selectHint=name=>'Select '+name+' in the hotbar.'
 const requireItem=(ctx,id,name)=>check(holding(ctx,id),selectHint(name))
-const companionKey = (a,account,key) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase() + (key===undefined?'':':'+key)
 function assignedFarm(state,key){
   const id=state.farmRoster.owned?.find(row=>row.tokens?.includes(key))?.id
   const name=state.farmRoster.types.find(t=>t.id===id)?.name||'Farm'

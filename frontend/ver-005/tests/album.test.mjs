@@ -53,7 +53,7 @@ test('reads all same-origin attributes, preserves Studio edits, zero values and 
   const expected=[['Background Color','#A88ABA'],['Eyes','Cute']]
   let calls=0,failed=0
   const onError=()=>failed++
-  const doc={baseURI:'https://example.org/ver-004/play/'}
+  const doc={baseURI:'https://example.org/ver-005/play/'}
   Object.assign(globalThis,{document:doc,location:new URL(doc.baseURI),fetch:async(url,opts)=>{
     assert.equal(url.href,'https://example.org/art/luna.json')
     assert.equal(opts.mode,'same-origin')

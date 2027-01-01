@@ -62,7 +62,7 @@ async function sceneTest(id,hero=7,width=900,height=540){
     }}
   document.body.hidden=false
   let now=0
-  const env={Image,parent,document,location:{origin,href:origin+'/Blockshire/ver-004/play/world/scene.html'},console,
+  const env={Image,parent,document,location:{origin,href:origin+'/Blockshire/ver-005/play/world/scene.html'},console,
     requestAnimationFrame:fn=>frame.push(fn),cancelAnimationFrame:noop,performance:{now:()=>now},
     innerWidth:width,innerHeight:height,devicePixelRatio:1,matchMedia:()=>({matches:false}),
     URL,URLSearchParams,AbortController,queueMicrotask,setTimeout:noop,clearTimeout:noop,...emitter()}

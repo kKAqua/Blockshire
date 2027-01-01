@@ -1,3 +1,4 @@
+import {companionKey} from './companion-key.mjs'
 import {readRoute} from './unlock-player.mjs'
 // RC7 uses the same pinned-block checks as readRanch, split by changed subsystem.
 // The shared ranch module is also used by older releases and the editor.
@@ -17,7 +18,6 @@ const valid = (n, end) => Number.isInteger(n) && n >= 0 && n < end
 const perCent = bps => Number(bps) / 100 + '%'
 const same = (a,b) => String(a).toLowerCase() === String(b).toLowerCase()
 const display = (rows,group,id) => rows.find(r => r.collection === group && Number(r.id) === id)
-const companionKey = (a,account,key) => 'blockshire:ver-004-rc4:companion:' + a.Wildlife.toLowerCase() + ':' + account.toLowerCase() + (key===undefined?'':':'+key)
 
 // Only the visual preference belongs to this browser. All bonuses and ownership
 // come from Habitat, including holdings transferred since the last visit.

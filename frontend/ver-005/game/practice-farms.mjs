@@ -220,7 +220,7 @@ export function practiceFarms(s,{region=0,house=0,hero=0,rows=[],bridge,defaults
   function previewRename(){
     if(character==null)return
     let fee
-    try{fee=bridge?.read?.('operating','ver-004-rc4')?.renameFee}catch{}
+    try{fee=bridge?.read?.('operating','ver-005-dev')?.renameFee}catch{}
     return {id:BigInt(character),name:characterName(character),fee:BigInt(valid(fee,0,10000)?fee:100)*seedUnit,
       balance:seedWei(s.seed)}
   }

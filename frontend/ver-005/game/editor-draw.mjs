@@ -4,7 +4,7 @@ import {renderDraw} from './draw/index.mjs?v=editor7'
 import {pools} from './draw/pools.mjs?v=003rc5'
 
 const keys=['hero','house','region']
-const memoryKey='blockshire:editor:004:genesis:practice:v1'
+const memoryKey='blockshire:editor:005:genesis:practice:v1'
 const selected=design=>pools.map(({kind,count})=>{
   const id=design.selection?.[keys[kind]]
   return Number.isInteger(id)&&id>=0&&id<count?id:0

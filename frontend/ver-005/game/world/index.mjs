@@ -22,7 +22,7 @@ export function previewPlaza(){
   try{
     if(typeof location==='undefined'||!location.pathname?.endsWith('/editor.html'))return
     if(new URLSearchParams(location.search).get('previewLayout')!=='1')return
-    const raw=localStorage.getItem('blockshire.studio.plaza.004.1')
+    const raw=localStorage.getItem('blockshire.studio.plaza.005.1')
     if(!raw||raw.length>120000)return {}
     const doc=JSON.parse(raw)
     if(doc?.version===2&&doc.buildings?.length===10&&doc.scenery?.length<=180&&Array.isArray(doc.paving))

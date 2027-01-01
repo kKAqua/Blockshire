@@ -13,6 +13,8 @@
 
 **Gameplay interface.** In 005 practice, a component can request a character, bag, collection, tasks, weather, vitals or journal panel. Only preset operations from the active same-origin scene frame are accepted. Content cannot specify contract calls or transaction parameters. The wallet session checks the account, farm request and block height, coalesces matching reads and rejects stale snapshots and concurrent submissions. Recovery checks chain records without automatic resubmission. Repeat admin draws preserve equipment. Change it manually in Collection. The nine-slot hotbar determines the active item or tool.
 
+**Version isolation.** Practice renaming uses the current round’s fee. Pet follow preferences, Editor draw progress and plaza drafts have separate 005 storage keys. The client leaves 004 preferences and drafts in place without automatically importing them. Contracts still determine pet ownership and bonuses.
+
 **Rules.** Dashboard, Editor and NFT Studio share local test settings for 16 crops and drought loss. Existing plantings retain their original base water, yield and cycle. Drought retention uses the maturity day. Practice estimates do not settle on-chain randomness or rounding. Rain leaves water and damage details visible. The market shares plains weather, while coast and snow follow their respective rules. Awake time, sleep and unlock rules still apply. This update covers candidate source and a private preview. No new contract has been deployed.
 
 <a id="nft-library"></a>

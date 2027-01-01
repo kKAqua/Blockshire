@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 
-const plans = ['../game/', '../ver-004/play/'].map(prefix=>new URL(prefix+'room-plans.mjs',import.meta.url)).find(existsSync)
+const plans = ['../game/', '../ver-005/play/'].map(prefix=>new URL(prefix+'room-plans.mjs',import.meta.url)).find(existsSync)
 const engine = ['../engine/', '../../ver-002/engine/'].map(prefix=>new URL(prefix+'src/estate/',import.meta.url)).find(existsSync)
 const {ROOM_PLANS, PORTALS} = await import(plans.href)
 const {objects,basics,footprint} = await import(new URL('furniture.mjs',plans))

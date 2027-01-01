@@ -89,11 +89,11 @@ test('services, keyboard and deep links follow the actual site transforms across
 
 test('only explicit editor previews can read local placement, without copying unrelated data',async t=>{
   const {previewPlaza}=await import('../game/world/index.mjs')
-  const location={pathname:'/Blockshire/ver-004/play/',search:'?previewLayout=1'}
+  const location={pathname:'/Blockshire/ver-005/play/',search:'?previewLayout=1'}
   let raw=JSON.stringify({...plan,unrelated:123}),reads=0
   for(const [key,value] of Object.entries({location,localStorage:{getItem(k){
     reads++
-    assert.equal(k,'blockshire.studio.plaza.004.1')
+    assert.equal(k,'blockshire.studio.plaza.005.1')
     return raw
   }}})){
     const original=Object.getOwnPropertyDescriptor(globalThis,key)

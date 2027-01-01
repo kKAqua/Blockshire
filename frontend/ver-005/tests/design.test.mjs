@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-const root=['../game/', '../ver-004/play/'].map(dir=>new URL(dir,import.meta.url)).find(dir=>existsSync(new URL('design.mjs',dir)))
+const root=['../game/', '../ver-005/play/'].map(dir=>new URL(dir,import.meta.url)).find(dir=>existsSync(new URL('design.mjs',dir)))
 const {cleanProject,readDesign,watchDesign,publishedDesign,composeDesign}=await import(new URL('design.mjs',root))
 const {default:published}=await import(new URL('design/published.mjs',root))
 const {applyChanges,designChanges}=await import(new URL('design/changes.mjs',root))
 const packaged=new URL('../data.json',root)
 const rows=existsSync(packaged)?JSON.parse(readFileSync(packaged,'utf8')).rows:
-  JSON.parse(readFileSync(new URL('../../../contracts/ver-004/admin/catalog.json',root),'utf8'))
+  JSON.parse(readFileSync(new URL('../../../contracts/ver-005/admin/catalog.json',root),'utf8'))
     .map(([collection,id,category,name,zh,image,metadata])=>({collection,id:String(id),category,name,zh,image,metadata}))
 const catalog=published.catalog.map(({key,id,collection})=>({key,id,collection}))
 const project=()=>structuredClone(published.project)

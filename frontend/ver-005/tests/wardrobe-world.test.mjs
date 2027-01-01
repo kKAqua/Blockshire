@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-const root=['../game/','../ver-004/play/'].map(path=>new URL(path,import.meta.url))
+const root=['../game/','../ver-005/play/'].map(path=>new URL(path,import.meta.url))
   .find(path=>existsSync(new URL('world/look.mjs',path)))
 const {mountWorld}=await import(new URL('world/index.mjs',root))
 const {publishedDesign}=await import(new URL('design.mjs',root))

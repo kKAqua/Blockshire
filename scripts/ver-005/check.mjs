@@ -1,6 +1,6 @@
 import {buildPracticeSite} from './package-tools.mjs'
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,readFileSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
+import {copyFileSync,readFileSync,readdirSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {buildPortrait} from './build-portrait.mjs'
@@ -46,38 +46,35 @@ try{
   for(const p of ['tools/toolbox/bridge.js','tools/toolbox/economy-ui.mjs','contracts/ver-005/admin/app.mjs',
       'contracts/ver-005/admin/chain.mjs','contracts/ver-005/admin/directory.mjs','contracts/ver-005/scripts/deploy-core.mjs',
       'frontend/ver-005/game/session.mjs','frontend/ver-005/game/training.mjs'])run(process.execPath,['--check',p])
-  run(process.execPath,['--test','contracts/ver-005/admin/fiscal.test.mjs',
-    'contracts/ver-005/admin/game-session-admin.test.mjs','frontend/ver-005/tests/game-session.test.mjs','frontend/ver-005/tests/game-session-feedback.test.mjs',
+  // Exercise every client regression against this isolated build. A test that
+  // silently loads another round's implementation must fail in CI.
+  const tests='frontend/ver-005/tests'
+  const client=readdirSync(join(root,tests)).filter(n=>n.endsWith('.test.mjs')).sort().map(n=>join(tests,n))
+  assert(client.length>0)
+  run(process.execPath,['--test','--test-concurrency=3',...client,
+    'contracts/ver-005/admin/fiscal.test.mjs',
+    'contracts/ver-005/admin/game-session-admin.test.mjs',
     'contracts/ver-005/scripts/session-relay.test.mjs',
-    'frontend/ver-005/tests/token-display.test.mjs','frontend/ver-005/tests/album.test.mjs',
-    'frontend/ver-005/tests/draw.test.mjs','frontend/ver-005/tests/plaza-wish.test.mjs',
-    'frontend/ver-005/tests/property-ids.test.mjs','frontend/ver-005/tests/farm-wallet.test.mjs',
-    'frontend/ver-005/tests/first-equip.test.mjs','frontend/ver-005/tests/practice-farms.test.mjs',
-    'contracts/ver-005/admin/unlock-catalog.test.mjs','contracts/ver-005/admin/unlock-admin.test.mjs',
-    'frontend/ver-005/tests/unlock-player.test.mjs','frontend/ver-005/tests/unlock-practice.test.mjs',
-    'contracts/ver-005/admin/farm-unlocks.test.mjs','contracts/ver-005/admin/farm-unlock-panel.test.mjs',
-    'contracts/ver-005/admin/property-ids.test.mjs','contracts/ver-005/admin/onboarding.test.mjs',
-    'contracts/ver-005/admin/quest-budget.test.mjs','frontend/ver-005/tests/quest-rewards.test.mjs',
-    'contracts/ver-005/admin/token-metadata.test.mjs','contracts/ver-005/admin/token-session.test.mjs',
-    'contracts/ver-005/admin/token-sync.test.mjs','contracts/ver-005/admin/service/resolver.test.mjs',
-    'contracts/ver-005/admin/service/server.test.mjs','contracts/ver-005/admin/service/portrait.test.mjs',
+    'contracts/ver-005/admin/unlock-catalog.test.mjs',
+    'contracts/ver-005/admin/unlock-admin.test.mjs',
+    'contracts/ver-005/admin/farm-unlocks.test.mjs',
+    'contracts/ver-005/admin/farm-unlock-panel.test.mjs',
+    'contracts/ver-005/admin/property-ids.test.mjs',
+    'contracts/ver-005/admin/onboarding.test.mjs',
+    'contracts/ver-005/admin/quest-budget.test.mjs',
+    'contracts/ver-005/admin/token-metadata.test.mjs',
+    'contracts/ver-005/admin/token-session.test.mjs',
+    'contracts/ver-005/admin/token-sync.test.mjs',
+    'contracts/ver-005/admin/service/resolver.test.mjs',
+    'contracts/ver-005/admin/service/server.test.mjs',
+    'contracts/ver-005/admin/service/portrait.test.mjs',
     'contracts/ver-005/admin/service/pet-portrait.test.mjs',
-    'frontend/ver-005/tests/practice-scene.test.mjs','frontend/ver-005/tests/collection-equipment.test.mjs','frontend/ver-005/tests/hotbar.test.mjs','frontend/ver-005/tests/soil.test.mjs',
-    'frontend/ver-005/tests/confirmed-refresh.test.mjs','frontend/ver-005/tests/game-sdk.test.mjs','frontend/ver-005/tests/wallet-recovery.test.mjs',
-    'tools/toolbox/catalog.test.mjs','frontend/ver-005/tests/catalog-player.test.mjs',
-    'frontend/ver-005/tests/catalog-goods.test.mjs',
-    'frontend/ver-005/tests/sale-lock.test.mjs',
-    'frontend/ver-005/tests/placements.test.mjs','frontend/ver-005/tests/worn.test.mjs',
-    'contracts/ver-005/social/tests/social.test.mjs','contracts/ver-005/admin/mail.test.mjs','frontend/ver-005/tests/friends.test.mjs',
-    'frontend/ver-005/tests/sealed-crypto.test.mjs','frontend/ver-005/tests/sealed-wallet.test.mjs','frontend/ver-005/tests/sealed-ui.test.mjs',
-    'frontend/ver-005/tests/mailbox.test.mjs','frontend/ver-005/tests/release.test.mjs',
-    'frontend/ver-005/tests/practice-release.test.mjs','frontend/ver-005/tests/plaza-profile.test.mjs',
-    'frontend/ver-005/tests/plaza-network.test.mjs',
-    'contracts/ver-005/admin/water-sync.test.mjs','frontend/ver-005/tests/field.test.mjs',
-    'frontend/ver-005/tests/market-weather.test.mjs','frontend/ver-005/tests/river-street.test.mjs','tools/toolbox/assets/operating.test.mjs',
-    'frontend/ver-005/tests/practice.test.mjs','frontend/ver-005/tests/practice-water.test.mjs',
-    'frontend/ver-005/game/stamina.test.mjs','frontend/ver-005/tests/vitality.test.mjs',
-    'frontend/ver-005/tests/beer.test.mjs','frontend/ver-005/tests/tavern.test.mjs'])
+    'tools/toolbox/catalog.test.mjs',
+    'contracts/ver-005/social/tests/social.test.mjs',
+    'contracts/ver-005/admin/mail.test.mjs',
+    'contracts/ver-005/admin/water-sync.test.mjs',
+    'tools/toolbox/assets/operating.test.mjs',
+    'frontend/ver-005/game/stamina.test.mjs'])
   run(process.execPath,['scripts/vrf-deps.mjs'],contracts)
   const suites=['UnlockCatalog','GameSessions','SealedPost','AwakeDrain','WalletClock','economy/WaterStamina','assets/ConditionalTalents','assets/StudioMetadata','assets/OpenZeppelin',
     'assets/ExtendedWear','assets/DesignEditions','assets/TokenIdentity','assets/PropertyIds','assets/InteractionMetadata','assets/SaleZone',

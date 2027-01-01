@@ -1,11 +1,11 @@
 import {albumTraits,albumCard} from '../game/album.mjs'
-import * as talents from '../../../contracts/ver-004/scripts/talents.mjs'
+import * as talents from '../../../contracts/ver-005/scripts/talents.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFarmRules,readGearRules,readRecipes,toolGauge} from '../game/balance.mjs'
 import {readFileSync} from 'node:fs'
-import {cropWater} from '../../../contracts/ver-004/scripts/economy-data.mjs'
-const genesis=JSON.parse(readFileSync(new URL('../../../contracts/ver-004/config/genesis.dashboard.json',import.meta.url)))
+import {cropWater} from '../../../contracts/ver-005/scripts/economy-data.mjs'
+const genesis=JSON.parse(readFileSync(new URL('../../../contracts/ver-005/config/genesis.dashboard.json',import.meta.url)))
 function farm(){
   const at={blockTag:9},m={revision:0n,water:cropWater.slice(),rate:genesis.thirst.slice(),calls:0,pending:0,error:null}
   const query=fn=>async(...args)=>{

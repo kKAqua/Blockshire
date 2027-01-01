@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {existsSync} from 'node:fs'
 
-const root=['../game/', '../ver-004/play/'].map(dir=>new URL(dir,import.meta.url)).find(dir=>existsSync(new URL('design.mjs',dir)))
+const root=['../game/', '../ver-005/play/'].map(dir=>new URL(dir,import.meta.url)).find(dir=>existsSync(new URL('design.mjs',dir)))
 if(!root)throw Error('Cannot locate game design files')
 const {cleanProject}=await import(new URL('design.mjs',root))
 const {applyChanges}=await import(new URL('design/changes.mjs',root))

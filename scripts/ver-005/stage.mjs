@@ -19,6 +19,12 @@ export function stage(){
     for(const folder of ['tests','supabase/functions'])copy('social/ver-005/'+folder,contracts+'/social/'+folder)
     copy(game)
     copy('frontend/ver-005/tests')
+    // Test the actual shared design baseline and this candidate's route table.
+    copy('frontend/brand/BlockShire-sprout.svg')
+    copy('frontend/ver-002/engine/src','frontend/ver-005/engine/src')
+    copy('tools/editor/app.html')
+    copy('tools/editor/release.json')
+    copy('tools/ver-005/editor/scenes.mjs')
     copy('tools/toolbox')
     copy('tools/ver-005/toolbox','tools/toolbox')
     copy('tools/ver-005/toolbox')

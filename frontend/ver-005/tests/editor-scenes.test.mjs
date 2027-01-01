@@ -3,22 +3,22 @@ import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 import snapshot from '../game/design/published.mjs'
-import {scenes,currentVersion,designStart,designTarget} from '../../../tools/editor/scenes.mjs'
+import {scenes,currentVersion,designStart,designTarget} from '../../../tools/ver-005/editor/scenes.mjs'
 
 const href=path=>new URL(path,'https://example.test/Blockshire/editor/')
 const source=path=>readFileSync(new URL(path,import.meta.url),'utf8')
-const game='../ver-004/play/editor.html?v=rev'
+const game='../ver-005/play/editor.html?v=rev'
 
-test('the default workspace offers every published scene in the live 004 renderer, with old project links preserved',()=>{
+test('the default workspace offers every published scene in the 005 practice renderer, with old project links preserved',()=>{
   assert(currentVersion(href('')))
   assert(!currentVersion(href('?version=003')))
-  assert(currentVersion(href('?version=004')))
+  assert(currentVersion(href('?version=005')))
   assert.equal(designStart(href('')),'layout')
   for(const entry of snapshot.project.scenes){
     const url=href('?scene='+entry.id)
     assert.equal(designStart(url),entry.id)
     const target=href(designTarget(entry.id,url,game))
-    assert.equal(target.pathname,'/Blockshire/ver-004/play/editor.html')
+    assert.equal(target.pathname,'/Blockshire/ver-005/play/editor.html')
     assert(!target.searchParams.has('previewLayout'))
   }
   for(const path of ['?scene=training-project','?project=my-id','?layers=1&scene=room-0-0','?asset=Apparel/1/1']){
@@ -31,7 +31,7 @@ test('the default workspace offers every published scene in the live 004 rendere
 
 test('a shared layout follows the same origin to Editor without putting it into game preview query strings',()=>{
   const hash='#layout/v2!forge.1.2.0!0.0.0.0!'
-  const url=href('?version=004&scene=layout'+hash)
+  const url=href('?version=005&scene=layout'+hash)
   const target=href(designTarget('layout',url,game))
   assert.equal(target.hash,hash)
   assert.equal(target.pathname,'/Blockshire/toolbox/studio/buildings/')

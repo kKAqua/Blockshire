@@ -518,7 +518,7 @@ test('free naming is once per token and unused rights survive unequip or transfe
 test('noticeboard renames cost the current fee, keep the first name used and leave the buyback reserve untouched',()=>{
   const s=funded()
   const rule={}
-  const bridge={read:(topic,version)=>topic==='operating'&&version==='ver-004-rc4'?rule:null}
+  const bridge={read:(topic,version)=>topic==='operating'&&version==='ver-005-dev'?rule:null}
   const f=practiceFarms(s,{bridge})
   const unit=10n**18n
   const reserve=s.market.npc

@@ -1,4 +1,4 @@
-import {mountPracticeGate,repairQuote} from '../../ver-004/play/practice-trail.mjs?v=multifarm1'
+import {mountPracticeGate,repairQuote} from '../../ver-005/play/practice-trail.mjs?v=multifarm1'
 import {draft,trialFor,scoutPlan,subscribeRules,equipLimit} from '../../toolbox/pet-rules.mjs?v=camp1'
 const key='blockshire:editor:ver-005:crossings:'
 export const names=['Firefly Forest','Tidal Cavern','Aurora Ruins']

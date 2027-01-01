@@ -461,7 +461,7 @@ function systemPage(){
       '<a href="#'+id+'"><span class="setting-icon">'+icon(pages[id][0])+'</span><div><b>'+name+'</b><small>'+note+'</small></div><span>→</span></a>').join('')+
     '</section><div class="external tools">'+
     [['./deploy/','部署准备'],['./player.html','玩家入口'],['../toolbox/','工具箱'],['../toolbox/admin/legacy.html','旧版资料'],
-     ['https://github.com/kKAqua/Blockshire/blob/master/docs/ver-004/README.md','游戏白皮书']].map(([url,label])=>
+     ['https://github.com/kKAqua/Blockshire/blob/ver-005/docs/MECHANICS.zh-CN.md#v005-frontend','游戏白皮书']].map(([url,label])=>
       '<a href="'+url+'" target="_blank" rel="noopener">'+label+' ↗</a>').join('')+'</div>'
 }
 function openSearch(){

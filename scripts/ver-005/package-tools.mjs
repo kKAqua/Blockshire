@@ -18,7 +18,8 @@ function write(file,text){
 // Keep the Ver. 004 brewery artwork under its original path. Only navigation,
 // editor shells and browser storage scopes switch to the candidate.
 export function candidateLinks(source){
-  return source.replaceAll('ver-004-rc7','ver-005-dev').replaceAll('ver-004-rc4','ver-005-dev')
+  return source.replaceAll('blockshire.studio.plaza.004.1','blockshire.studio.plaza.005.1')
+    .replaceAll('ver-004-rc7','ver-005-dev').replaceAll('ver-004-rc4','ver-005-dev')
     .replaceAll('../ver-004/ops/art/','../ver-005/art/')
     .replaceAll('../ver-004/','../ver-005/').replaceAll('version=004','version=005')
     .replaceAll("'version','004'","'version','005'").replaceAll("candidate ? '003' : '004'","candidate ? '003' : '005'")
@@ -50,6 +51,8 @@ function copyTool(root,site,name){
 }
 export function verifyTools(site){
   const admin=join(site,'ver-005'),play=join(admin,'play')
+  assert(read(join(site,'toolbox/studio/buildings/arrange.js')).includes('blockshire.studio.plaza.005.1'))
+  assert(read(join(play,'world/index.mjs')).includes('blockshire.studio.plaza.005.1'))
   assert(read(join(admin,'scenes/index.html')).includes('../../editor/world/editor.mjs'))
   for(const name of ['editor.mjs','editor.css','renderer.mjs','world.mjs','models-buildings.mjs','models-props.mjs','models-nature.mjs'])
     assert.equal(read(join(site,'editor/world',name)), read(join(repo,'tools/ver-005/editor/world',name)))
