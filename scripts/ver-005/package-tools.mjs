@@ -69,9 +69,15 @@ export function verifyTools(site){
   }
   for(const name of ['catalog-definitions','catalog-furniture','catalog-goods','catalog-layers','catalog-reader','wardrobe-art'])
     assert(existsSync(join(play,name+'.mjs')),'Missing game module '+name)
-  for(const folder of [admin,play,join(site,'toolbox')]){
-    for(const file of ['unlock-catalog.mjs','unlock-preview.mjs'])
-      assert.equal(read(join(folder,file)),read(join(admin,file)),'Unexpected unlock module '+file)
+  // The player build pins every import to the same release as editor-training.
+  // Check that exact pin as well as the shared source, including the import path.
+  const pin=read(join(play,'editor-training.mjs')).match(/from '\.\/training\.mjs(\?v=[0-9a-f]{16})'/)?.[1]
+  assert(pin,'Missing player build revision')
+  for(const file of ['unlock-catalog.mjs','unlock-preview.mjs']){
+    const source=read(join(admin,file))
+    assert.equal(read(join(site,'toolbox',file)),source,'Unexpected toolbox module '+file)
+    const bundled=source.replace("from './unlock-catalog.mjs'","from './unlock-catalog.mjs"+pin+"'")
+    assert.equal(read(join(play,file)),bundled,'Unexpected player module '+file)
   }
   for(const file of ['unlock-admin.mjs','unlock-panel.mjs'])assert(existsSync(join(admin,file)))
   assert(existsSync(join(site,'toolbox/unlock-directory.mjs')))
