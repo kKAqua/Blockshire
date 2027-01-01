@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {vitalityDefaults as rules,validVitality,newVitals,refreshVitals,condition,effort,discountedWear,projected,rest,wakeUp,eatFromBag,readVitals,roomId,sleepRate,replenish} from '../game/vitality.mjs'
-import {satietyNote,awayPreview,staminaNote,statusPanel} from '../game/vitality-ui.mjs'
+import {satietyNote,awayPreview,staminaNote,statusPanel,routineNote} from '../game/vitality-ui.mjs'
 import {tradeProduce,act,advance,watchPracticeRules,equipCharacter,createPractice} from '../game/practice.mjs'
 import {practiceFarms} from '../game/practice-farms.mjs'
 import {mealQuote,purchaseMeal} from '../game/monetary.mjs'
@@ -17,7 +17,8 @@ function player(stamina,satiety=10000,at=100){
 test('Caps, house rates, status boundaries, activity and serving rules match the allowed ranges',()=>{
   assert.ok(validVitality(rules))
   for(const [i,n] of [[0,9],[1,1001],[2,0],[3,86401],[4,999],[5,50001],[6,-1],[7,101],
-    [8,90],[9,31],[10,0],[11,5001],[12,10001],[13,9999],[13,15001],[14,12499],[14,50001],[20,10001],[21,20001],[39,1001],[40,10001],[40,-1],[41,101],[41,-1]]){
+    [8,90],[9,31],[10,0],[11,5001],[12,10001],[13,9999],[13,15001],[14,12499],[14,50001],[20,10001],[21,20001],[39,1001],[40,10001],[40,-1],[41,101],[41,-1],
+    [42,0],[42,86401],[43,0],[43,366],[44,0],[44,366],[45,-1],[45,10001],[46,-1],[46,101],[47,0],[47,86401]]){
     const r=[...rules];r[i]=n
     assert.equal(validVitality(r),false,'slot '+i)
   }
@@ -89,7 +90,9 @@ test('Food burns only positive useful units. No extra treasury transfers, grants
     s.vitals=player(0,0)
     rest(s.vitals,0,100)
     const market=structuredClone(s.market)
+    s.vitals.mealAwake=s.vitals.restAwake=5400
     eatFromBag(s,id,1,100)
+    assert.deepEqual([s.vitals.mealAwake,s.vitals.restAwake],[0,5400])
     assert.deepEqual([s[key],s.vitals.stamina,s.vitals.satiety,s.vitals.sleeping],[0,100*energy,100*food,false])
     assert.deepEqual(s.market,market)
     balanced(s)
@@ -103,6 +106,23 @@ test('Food burns only positive useful units. No extra treasury transfers, grants
   }
 })
 
+test('A meal due at full bars permits just one useful serving. Stamina-only food cannot clear the reminder.',()=>{
+  const s=funded(true)
+  s.carrot=3
+  s.vitals=player(10000)
+  s.vitals.mealAwake=s.vitals.restAwake=5400
+  assert.throws(()=>eatFromBag(s,4001,2,100),/need/)
+  assert.equal(s.carrot,3)
+  eatFromBag(s,4001,1,100)
+  assert.deepEqual([s.carrot,s.vitals.mealAwake,s.vitals.restAwake],[2,0,5400])
+  assert.throws(()=>eatFromBag(s,4001,1,100),/need/)
+  s.vitals.rules=rules.with(22,0).with(23,5)
+  s.vitals.mealAwake=5400
+  assert.throws(()=>eatFromBag(s,4001,1,100),/need/)
+  s.vitals.stamina=5000
+  eatFromBag(s,4001,1,100)
+  assert.deepEqual([s.carrot,s.vitals.mealAwake,s.vitals.stamina],[1,5400,5500])
+})
 test('Time skip, failed work and farm selection preserve sleep. Only the bound house and active character interrupt it.',()=>{
   const s=funded(true)
   const f=practiceFarms(s,{query:new URLSearchParams('farms=0,1,2')})
@@ -139,9 +159,11 @@ test('Dashboard restoration changes invalidate pending meals. A new meal wakes, 
   assert.equal(s.vitals.rules[30],42)
   assert.throws(()=>purchaseMeal(s,shown,100),/changed/)
   s.vitals=player(0,0)
+  s.vitals.mealAwake=s.vitals.restAwake=5400
   refreshVitals(s.vitals,plan.vitality,100)
   rest(s.vitals,1,100)
   purchaseMeal(s,mealQuote(s.market,0,100),100)
+  assert.deepEqual([s.vitals.mealAwake,s.vitals.restAwake],[0,5400])
   assert.deepEqual([s.vitals.satiety,s.vitals.stamina,s.vitals.sleeping,s.market.mealsSold],[4200,300,false,1])
   balanced(s)
   detach()
@@ -165,11 +187,15 @@ test('Overlay is limited to the equipped bedroom. Original authored links and vi
 test('Wallet reads at one height, checks the stamina version, and rejects a mixed or invalid status snapshot',async()=>{
   const at={blockTag:17},latest=rules.with(40,42).with(41,12).with(3,60)
   const v={staminaVersion:arg=>{assert.equal(arg,at);return 5n},vitalityRules:arg=>{assert.equal(arg,at);return [latest.map(BigInt),2n]},
+    routineClock:(account,arg)=>{assert.equal(arg,at);assert.equal(account,'me');return [5400n,0n,120n]},
     satietyClock:(account,arg)=>{assert.equal(arg,at);assert.equal(account,'me');return [true,42n,12n,12500n,60n]},
     vitals:(account,arg)=>{assert.equal(arg,at);return [500n,1000n,true,200n,0n,2n]}}
   const live=await readVitals({Village:v},'me',at)
   assert.equal(live.house,0)
-  assert.deepEqual([live.clock.perHour,live.clock.floor,live.currentRate,live.period],[42,12,12500,60])
+  assert.deepEqual([live.clock.perHour,live.clock.floor,live.currentRate,live.period],[2.1,60,12500,60])
+  assert.deepEqual([live.mealAwake,live.restAwake,live.sleepSeconds],[5400,0,120])
+  for(const values of [[0n,1n,60n],[0n,0n],[-1n,0n,0n],[2n**60n,0n,0n]])
+    await assert.rejects(readVitals({Village:{...v,routineClock:()=>values}},'me',at))
   const active=v.satietyClock
   for(const stale of [[true,50n,12n,12500n,60n],[true,42n,20n,12500n,60n],
     [true,42n,12n,12500n,12n],[true,42n,12n,11000n,60n]]){
@@ -221,8 +247,9 @@ test('First equip starts the wallet clock. Views, skipped ticks and failed actio
   assert.equal(s.vitals.at,at)
   const v=effort(idle,'plant',10**9)
   assert.equal(v.satiety,9910)
-  assert.equal(projected(v,v.at+8*3600).satiety,9910-8*rules[40])
-  assert.equal(projected(v,v.at+24*3600).satiety,9910-24*rules[40])
+  assert.equal(projected(v,v.at+3600).satiety,9910-rules[40])
+  assert.equal(projected(v,v.at+8*3600).satiety,100*rules[41])
+  assert.equal(projected(v,v.at+24*3600).satiety,100*rules[41])
   assert.equal(projected(v,v.at+10**9).satiety,100*rules[41])
   const diner=newVitals(rules,0)
   replenish(diner,4,1,999)
@@ -245,13 +272,13 @@ test('Passive loss stops at the configured floor. Work can cross it and time can
 
 test('Small intervals add up at full satiety. Eating to capacity and hitting the floor clear only the satiety remainder.',()=>{
   let v=player(100,10000)
-  v.rules=rules.with(40,50).with(41,20).with(21,0)
+  v.rules=rules.with(40,50).with(41,20).with(21,0).with(45,10000)
   for(let sec=101;sec<=171;sec++)v=effort(v,'water',sec)
-  assert.deepEqual([v.satiety,v.foodCarry],[10000,3550])
+  assert.deepEqual([v.satiety,v.foodCarry],[10000,35500000])
   rest(v,0,171)
   assert.equal(projected(v,172).satiety,9999)
   wakeUp(v,200)
-  assert.equal(v.foodCarry,1400)
+  assert.equal(v.foodCarry,14000000)
   replenish(v,0,1,200)
   assert.equal(v.foodCarry,0)
   assert.equal(projected(v,271).satiety,10000)
@@ -268,10 +295,10 @@ test('Awake drain crosses fed, hungry and empty bands at most once, matching a p
   ]){
     const v=player(10000,initial)
     v.rules=rules.with(40,loss).with(41,floor).with(2,360)
-    v.foodCarry=carry
+    v.foodCarry=carry*10000
     let food=initial,owed=carry,total=0
     for(let t=0;t<seconds;t++){
-      total+=!food?15000:food<3000?12500:10000
+      total+=!food?15000:food<3000||t>=5400?12500:10000
       if(food<=floor*100)continue
       owed+=loss
       food=Math.max(floor*100,food-Math.floor(owed/3600))
@@ -280,13 +307,13 @@ test('Awake drain crosses fed, hungry and empty bands at most once, matching a p
     const out=projected(v,v.at+seconds)
     const energy=10000n*1000000000n-BigInt(total)*1000000000n/BigInt(100*v.rules[2])
     assert.deepEqual([out.satiety,out.foodCarry,out.stamina,out.carry],
-      [food,owed,Number(energy/1000000000n),Number(energy%1000000000n)])
+      [food,owed*10000,Number(energy/1000000000n),Number(energy%1000000000n)])
   }
 })
 
 test('Sleeping and waking preserve the food clock, including time after stamina is full',()=>{
   const v=player(0,3010)
-  v.rules=rules.with(40,50).with(41,20)
+  v.rules=rules.with(40,50).with(41,20).with(45,10000).with(46,20)
   rest(v,1,100,1)
   assert.equal(projected(v,3700).satiety,2960)
   assert.equal(projected(v,3700).stamina,10000)
@@ -299,7 +326,8 @@ test('Sleeping and waking preserve the food clock, including time after stamina 
 
 test('Idle wallets switch awake drain, satiety loss, floor and hunger threshold at each revision',()=>{
   const v=player(10000,2500,0)
-  const next=rules.with(40,200).with(41,0).with(10,15).with(2,180)
+  v.rules=rules.with(40,50)
+  const next=rules.with(40,200).with(41,0).with(10,15).with(2,180).with(43,10)
   refreshVitals(v,next,3600)
   assert.deepEqual([v.stamina,v.satiety,v.revision],[5000,2450,2])
   assert.match(satietyNote(v),/2 per real hour/)
@@ -318,10 +346,11 @@ test('A revision carries partial debits, clamps limits and never starts a new wa
   const away=projected(idle,7200)
   assert.deepEqual([away.fresh,away.stamina,away.satiety],[true,10000,8000])
   const v=player(10000,7500,0)
+  v.rules=rules.with(40,50)
   refreshVitals(v,next,70)
-  assert.equal(v.foodCarry,3500)
+  assert.equal(v.foodCarry,35000000)
   assert.equal(projected(v,71).satiety,7499)
-  refreshVitals(v,next.with(1,50),72)
+  refreshVitals(v,next.with(1,50).with(46,40),72)
   assert.deepEqual([v.satiety,v.foodCarry],[5000,0])
   refreshVitals(v,next.with(40,200),72)
   assert.equal(projected(v,90).satiety,4999)
@@ -333,7 +362,7 @@ test('Editor uses the Dashboard save time even when the change notification arri
   let event
   const detach=watchPracticeRules(s,{read:topic=>topic==='economy'?plan:null,on:fn=>{event=fn}},()=>{})
   await Promise.resolve()
-  plan.vitality[40]=2000
+  plan.vitality[40]=50
   event({topic:'economy',at:1800_250})
   assert.equal(s.vitals.at,1800)
   assert.equal(projected(s.vitals,3600).satiety,8975)
@@ -341,13 +370,14 @@ test('Editor uses the Dashboard save time even when the change notification arri
 })
 
 test('Editor discards old recovery drafts. Old chain ABIs cannot supply new terms.',async()=>{
+  assert.equal(validVitality(rules.slice(0,42)),false)
   const old=rules.slice(0,40).with(22,5).with(30,82).with(1,15).with(10,5)
   assert.equal(validVitality(old),false)
   const v=newVitals(old)
   assert.deepEqual(v.rules,rules)
   assert.equal(old.length,40)
   await assert.rejects(readVitals({Village:{vitalityRules:()=>[old,1n]}},'me',{}),/Ver. 005/)
-  const live={staminaVersion:()=>5n,vitalityRules:()=>[rules.map(BigInt),1n],vitals:()=>[10000n,10000n,false,0n,0n,1n],
+  const live={staminaVersion:()=>5n,routineClock:()=>[0n,0n,0n],vitalityRules:()=>[rules.map(BigInt),1n],vitals:()=>[10000n,10000n,false,0n,0n,1n],
     satietyClock:()=>[true,10001n,20n,10000n,360n]}
   await assert.rejects(readVitals({Village:live},'me',{}))
   live.satietyClock=()=>[true,10n,20n,10000n,0n]
@@ -356,6 +386,20 @@ test('Editor discards old recovery drafts. Old chain ABIs cannot supply new term
   first.rules=rules.with(40,50).with(41,20)
   assert.match(awayPreview(first),/8h → 96 · 24h → 88 · 7d → 20/)
   assert.equal(awayPreview({...first,satiety:1500}),'')
+})
+
+test('Editor shows meal and sleep deadlines and uses the active sleep loss in its offline preview',()=>{
+  const v=player(10000,10000,0)
+  assert.match(routineNote(v),/Meal in 1h 30m · Sleep in 1h 30m/)
+  assert.match(routineNote(projected(v,5400)),/Meal due · Sleep due/)
+  rest(v,0,5400)
+  assert.match(routineNote(projected(v,5459)),/Meal due .*paused .*Rest counts in 1s/)
+  assert.match(routineNote(projected(v,5460)),/Rest counted/)
+  assert.match(satietyNote(v),/1 per real hour while asleep, down to 60/)
+  assert.match(awayPreview(v),/8h → 62 · 24h → 60 · 7d → 60/)
+  wakeUp(v,5460)
+  assert.match(routineNote(v),/Meal due · Sleep in 1h 30m/)
+  assert.match(staminaNote(v,0,true),/−50 stamina/)
 })
 
 test('Character status shows losses, offers sleep even at full stamina and keeps wake available at full rest',async()=>{
@@ -382,7 +426,7 @@ test('Character status shows losses, offers sleep even at full stamina and keeps
     const update=statusPanel(host,{v,house:0,sceneId:roomId(0),rows:[],stock:()=>0})
     const revised={...v,rules:rules.with(2,180),revision:v.revision+1}
     assert.equal(update(revised),true)
-    assert.match(host.querySelector('.study-note').textContent,/−20 stamina/)
+    assert.ok(host.querySelectorAll('.study-note').some(el=>/−20 stamina/.test(el.textContent)))
     assert.ok(host.querySelectorAll('p').every(el=>!/next action/.test(el.textContent)))
     const render=bed=>{
       const host=new Element('main')

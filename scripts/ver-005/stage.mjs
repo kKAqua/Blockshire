@@ -2,6 +2,7 @@ import {patchUnlockAdmin} from './patch-unlock-admin.mjs'
 import {patchUnlockTools} from './patch-unlock-tools.mjs'
 import {patchUnlockPlayer} from './patch-unlock-player.mjs'
 import {patchPracticeUnlocks} from './patch-unlock-preview.mjs'
+import {patchRoutine} from './patch-routine.mjs'
 import {patchSessionFeedback} from './patch-session-feedback.mjs'
 import {patchGameSession} from './patch-game-session.mjs'
 import {patchSessionContracts} from './patch-session-contracts.mjs'
@@ -167,6 +168,7 @@ export function stage(){
   patchUnlockPlayer(root)
   patchUnlockTools(root)
   patchPracticeUnlocks(root)
+  patchRoutine(root)
   return root
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)console.log(stage())

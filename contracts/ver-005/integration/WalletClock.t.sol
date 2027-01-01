@@ -54,25 +54,30 @@ contract WalletClockTest {
         require(notices == 1, "same character signaled twice");
         vm.warp(start+1800);
         (uint256 energy, uint256 food,,,,) = village.vitals(address(this));
-        require(energy==8000 && food==9975, "one day awake");
+        require(energy==8000 && food==9000, "one day awake");
         (energy, food,,,,) = village.vitals(address(0xbeef));
         require(energy==10000 && food==10000, "different wallet");
         village.work(address(this),0,0);
         (energy, food,,,,) = village.vitals(address(this));
-        require(energy==7850 && food==9885, "charge planting once");
+        require(energy==7850 && food==8910, "charge planting once");
 
         // A real owner edit, without a roster callback or action by this wallet.
-        (uint32[42] memory r,uint64 rev)=village.vitalityRules();
+        (uint32[48] memory r,uint64 rev)=village.vitalityRules();
         vm.warp(start+3600);
         r[2]=180;
-        r[40]=2000;
+        r[40]=1000;
         r[41]=40;
         village.setVitalityRules(r,rev);
         vm.warp(start+5400);
         (energy,food,,,,)=village.vitals(address(this));
-        require(energy==4850 && food==8860, "split at the admin block");
+        require(energy==4850 && food==7410, "split at the admin block");
+        (uint64 meal, uint64 rest,) = village.routineClock(address(this));
+        require(meal == 5400 && rest == 5400, "owner edit reset awake time");
+        (meal, rest,) = village.routineClock(address(0xbeef));
+        require(meal == 0 && rest == 0, "unused wallet backdated");
+        // At the third day the due rest adds 20% to work but food still uses the base cost.
         village.work(address(this),0,0);
         (energy,food,,,,)=village.vitals(address(this));
-        require(energy==4700 && food==8770, "do not replay old time");
+        require(energy==4670 && food==7320, "do not replay old time");
     }
 }

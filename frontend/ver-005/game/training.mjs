@@ -442,13 +442,16 @@ export function startPractice({interior,attachWorld,design,previewRules,plan,sta
     if(activeMeal(s.meal)&&['profile','plot','pen','well','camp'].includes(section))line(effectText(s.meal),'study-note')
     const beerRevision=s.beer.revision
     if(section==='vitals'){
-      const preview=editorMode?()=>{
+      const preview=editorMode?scenario=>{
         if(!host.isConnected||ended)return
         const v=s.vitals
         wakeUp(v)
-        v.stamina=v.satiety=v.carry=v.foodCarry=0
+        if(scenario==='routine'){
+          v.mealAwake=v.rules[42]*v.rules[43]
+          v.restAwake=v.rules[42]*v.rules[44]
+        }else v.stamina=v.satiety=v.carry=v.foodCarry=0
         repaint()
-        open('vitals',{},'Editor preview · Rest or eat to recover.')
+        open('vitals',{},scenario==='routine'?'Editor preview · Both timers are due.':'Editor preview · Rest or eat to recover.')
       }:null
       currentPanel.status=statusPanel(host,{practice:true,bed:hasBed(homes.decor(equippedHouse()),house),v:projected(s.vitals),sceneId,house,houseToken:equippedHouse(),
         rows:design.rows,travel,stock:i=>s[foodKeys[i]],preview,beer:s.beer,

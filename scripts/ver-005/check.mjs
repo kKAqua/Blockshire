@@ -35,7 +35,7 @@ try{
   const source=readFileSync(join(contracts,'src/Vitality.sol'),'utf8')
   const bytes=source.split('bytes memory initial =')[1].split(';')[0]
   const packed=Array.from(bytes.matchAll(/hex"([a-f0-9]+)"/g),m=>m[1]).join('')
-  assert.equal(packed.length,42*4)
+  assert.equal(packed.length,48*4)
   const defaults=packed.match(/.{4}/g).map(n=>parseInt(n,16))
   assert.deepEqual(defaults,vitalityDefaults,'player defaults differ from the deployed constructor')
   assert.deepEqual(defaults,defaultVitality,'Dashboard defaults differ from the deployed constructor')

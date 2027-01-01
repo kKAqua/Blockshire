@@ -89,17 +89,24 @@ At execution the contract rechecks the administrator, current holder, pause grou
 Use the [unlock catalog](#v005-unlock-catalog) for regions and new one-time permissions. Plots, pens and automatic feeders use the same management panel and retain their individual costs, tool wear, capacity and progress checks. The admin path uses `Homestead.grantUnlock` kinds 1–3. Feeder slots are zero-based. Other upgrades use slot zero. The old route kind 4 is available only before catalog installation. Operators cannot choose arbitrary calls or recipients for fees.
 
 <a id="v005-vitality"></a>
-## Ver. 005 · When stamina and satiety changes take effect
+## Ver. 005 · Meals and sleep every three awake days
 
-[中文](MECHANICS.zh-CN.md#v005-vitality) · [Defaults and tests in Chinese](ver-005/STAMINA.zh-CN.md)
+[中文](MECHANICS.zh-CN.md#v005-vitality) · [Parameters, examples and tests in Chinese](ver-005/STAMINA.zh-CN.md)
 
-**Ver. 005 candidate, not yet deployed.** The timestamp of the block containing a successful admin update separates the two periods. Old rules apply before that instant and new rules apply from it onward. All wallets whose clocks have started switch together, including offline players and sleepers. Players need no work, meal, wake-up or signature. Unstarted wallets owe no past consumption. Live Ver. 004 keeps its existing settlement rules.
+**Ver. 005 candidate, pending deployment.** Each wallet shares two timers across characters, homes, farms and devices. Both start on first character equip or the first successful work, food or sleep action. A routine day defaults to 1,800 real seconds, matching the game day at 1× speed. Meals and sleep each come due after **3 awake days (90 minutes)**. Time awake counts offline. Both timers pause in bed.
 
-For example, start at 100 satiety without working or eating. After half a real hour at 0.5 points per hour, the owner changes the rate to 20 per hour with a floor of 40. Half an hour later satiety is **89.75**. The two periods cost 0.25 and 10 points. This example illustrates timing only. Ver. 005 defaults stay unchanged.
+| Due | Default effect | How to reset |
+|---|---|---|
+| Meal | Awake stamina loss rises from 40 to 50 points per hour. Satiety below 30 has the same effect. At zero satiety the rate is 60. Only the highest multiplier applies. | Eat bag food or a tavern dish with positive satiety recovery. One serving is allowed even at full satiety when due. Beer does not count. |
+| Sleep | Work costs 20% more stamina and loses the high-stamina tool discount. Fatigue below 30 stamina applies the same surcharge only once. | Sleep for 60 consecutive real seconds in an equipped home with a bed. Short naps do not add up. Stamina still recovers gradually at the house rate. |
 
-- Each interval uses its own rates, hunger thresholds and multipliers, carrying fractional consumption forward. Sleep continues and the time to full updates using the new speed for the original house design. A lower cap clips excess points. Raising a cap or the passive floor grants no points.
-- Only the owner of the round’s monetary policy contract can call `setVitalityRules` with the current revision and pay network gas. Failed transactions leave the rules unchanged. Work and food use the terms in effect at execution. Public reads require no signature and expose the queried wallet address to the RPC provider.
-- The player reads status and rates at the same block. Local Editor previews switch at the Dashboard save time. Drafts have no effect on chain. Activation requires new contracts and a compatible client.
+Eating resets only the meal timer. Sleep resets only the rest timer. Low balances can still trigger their own effects. Exhaustion blocks opening new plots and pens only below 10 stamina. Players can continue routine farm care.
+
+**Before logging out.** Awake satiety drops by 20 points per real hour down to 20. Work separately consumes 60% of its base stamina cost as satiety and may take it to zero. Sleep cuts passive loss by 95% to one point per hour, stopping at 60. Going to bed below 60 grants no points. From full satiety, eight hours asleep leaves 92 and a week leaves 60. Reaching full stamina or reconnecting keeps the player asleep. Waking manually, successful work, eating, drinking beer, swapping characters or removing the bed or home in use ends sleep. Sleep never consumes inventory automatically. Crops, animals and weather continue.
+
+**Administration.** Dashboard → Treasury → Vitality exposes 48 settings, including routine day length, separate meal and sleep periods, minimum continuous sleep, awake loss, sleeping percentage, both floors, condition thresholds and multipliers. The routine day does not change the world calendar. Only the round’s monetary policy owner can submit `setVitalityRules` with the current revision and pay network gas. A successful update divides time at the transaction block timestamp, including offline and sleeping wallets. Accrued seconds and fractional loss carry forward. New intervals apply to existing counters without retroactive charges or forced waking. Lower caps clip excess points. Higher caps or floors grant no points. Failed transactions leave state unchanged.
+
+The player reads rules, balances and both timers at one block. Public reads need no signature and expose the queried address to the RPC provider. The Editor can preview both deadlines and applies local Dashboard drafts at save time. Older drafts remain separate. Drafts have no on-chain effect. Activation requires new contracts and a compatible client. Ver. 004 retains its existing rules.
 
 <a id="v005-quest-budget"></a>
 ## Ver. 005 · NPC task rewards

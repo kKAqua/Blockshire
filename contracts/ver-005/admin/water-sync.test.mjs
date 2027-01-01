@@ -90,3 +90,37 @@ test('legacy snapshots keep local watering rules and invalid values never partia
   assert.deepEqual(s,original)
   assert.equal(admin.version('operating',releaseTag),1)
 })
+
+// The vitality draft uses the same three-tool bridge as the crop windows.
+// This exercises the assembled bridge rather than the form validator alone.
+test('Dashboard routine drafts update Editor and Studio without changing older economy records',async()=>{
+  const {defaultPlan}=await import('../../../frontend/ver-005/game/monetary.mjs')
+  const {defaultVitality}=await import('../../../tools/toolbox/vitality-rules.mjs')
+  const {newVitals,projected,refreshVitals,routine}=await import('../../../frontend/ver-005/game/vitality.mjs')
+  const old={topic:'economy',id:'economy:ver-005',key:'',seq:9,value:{...defaultPlan(),pools:{},vitality:defaultVitality.slice(0,42)}}
+  const rows=new Map([[old.id,structuredClone(old)]])
+  const admin=await open('admin',rows)
+  assert.equal(admin.read('economy'),null)
+  const vitality=defaultVitality.with(43,1).with(44,4).with(45,1250).with(46,73).with(47,120)
+  const plan={...defaultPlan(),pools:{},vitality}
+  assert.throws(()=>admin.saveEconomy(old.value,0))
+  for(const [index,bad] of [[42,0],[43,366],[44,0],[45,10001],[46,101],[47,0]])
+    assert.throws(()=>admin.saveEconomy({...plan,vitality:vitality.with(index,bad)},0))
+  await admin.saveEconomy(plan,0)
+  await assert.rejects(admin.saveEconomy(plan,0),{status:409})
+  for(const tool of ['editor','studio']){
+    const client=await open(tool,rows),settings=client.read('economy').vitality
+    assert.deepEqual(settings,vitality)
+    assert.throws(()=>client.saveEconomy(plan,1))
+    const player={...newVitals(defaultVitality,0),fresh:false}
+    refreshVitals(player,settings,1800)
+    assert.equal(routine(player).mealDue,true)
+    assert.equal(routine(player).restLeft,5400)
+    const sleeping={...player,sleeping:true,houseDesign:0}
+    assert.equal(projected(sleeping,1919).restAwake,1800)
+    assert.equal(projected(sleeping,1920).restAwake,0)
+    assert.equal(projected(sleeping,1800+3600).satiety,8750)
+    assert.equal(projected(sleeping,1800+86400).satiety,7300)
+  }
+  assert.deepEqual(rows.get(old.id),old)
+})
