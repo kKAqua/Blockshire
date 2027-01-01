@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {fieldParts} from './river-models.mjs'
 import {homesteadMaps} from './homesteads.mjs'
 import {crops,herds,fauna} from './homestead-models.mjs'
 import {createRealm,travel} from './realm.mjs'
-import {validate,hero,reach,nearby,idx,tiles} from './world.mjs'
+import {appearance,validate,hero,reach,nearby,idx,tiles} from './world.mjs'
 
 const kind=(m,k)=>m.objs.filter(o=>o.kind===k)
 const plants=m=>m.objs.filter(o=>crops.includes(o.kind))
@@ -82,4 +83,32 @@ test('ranch enclosures, livestock, wild animals, and approaches to all interacti
   }
  }
  assert.deepEqual(new Set(pets),new Set(fauna))
+})
+
+test('field details survive project and preset saves without moving the footprint or the gate',()=>{
+ const project=createRealm()
+ const all=project.maps.flatMap(m=>m.objs)
+ project.presets=[]
+ let count=0
+ for(const [kind,parts] of Object.entries(fieldParts)){
+  const o=all.find(a=>a.kind===kind)
+  assert.ok(o&&!o.locked,kind)
+  count+=parts.length
+  o.hiddenParts=[parts[0][0]]
+  o.partTints=Object.fromEntries(parts.map(([key])=>[key,'#11ffee']))
+  o.partOffsets=Object.fromEntries(parts.map(([key])=>[key,[24,-24,5]]))
+  project.presets.push({...appearance(o),name:kind})
+ }
+ assert.equal(count,29)
+ const roundTrip=()=>validate(JSON.parse(JSON.stringify(project)),true)
+ const saved=roundTrip()
+ assert.deepEqual(saved.presets,project.presets)
+ const restored=saved.maps.flatMap(m=>m.objs)
+ for(const kind of Object.keys(fieldParts))assert.deepEqual(restored.find(o=>o.kind===kind),all.find(o=>o.kind===kind))
+ const boat=all.find(o=>o.kind==='skiff')
+ boat.partOffsets.sail=[25,0,0]
+ assert.throws(roundTrip)
+ delete boat.partOffsets.sail
+ boat.hiddenParts=['vane']
+ assert.throws(roundTrip)
 })

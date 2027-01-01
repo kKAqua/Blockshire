@@ -4,6 +4,7 @@ import {mkdirSync,readFileSync,writeFileSync,readdirSync,cpSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
+import published from '../../frontend/ver-005/game/design/published.mjs'
 import {buildRiverMesh} from '../../tools/ver-005/editor/world/river-mesh.build.mjs'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
@@ -14,9 +15,15 @@ export function stageWorld(out,standalone=false){
  mkdirSync(out,{recursive:true})
  const aliases={
   'scripts/furniture/hearth.mjs':'interior-hearth.mjs','scripts/furniture/forest.mjs':'interior-forest.mjs',
-  'frontend/ver-005/game/world/farm-paint.mjs':'farm-paint.mjs'
+  'frontend/ver-005/game/world/farm-paint.mjs':'farm-paint.mjs',
+  'frontend/ver-005/game/design/published.mjs':'genesis-cast.mjs'
  }
- for(const [src,dst] of Object.entries(aliases))cpSync(join(root,src),join(out,dst))
+ for(const [src,dst] of Object.entries(aliases)){
+  if(dst==='genesis-cast.mjs'){
+   const cast=published.cast.map(({cell,anchor,clips})=>({cell,anchor,clips}))
+   writeFileSync(join(out,dst),'export default '+JSON.stringify({cast})+'\n')
+  }else cpSync(join(root,src),join(out,dst))
+ }
  const crops=join(out,'farm-paint.mjs'),source=text(crops),end='return {plots,drawBed,drawCrop,drawProduce}'
  if(!source.includes(end))throw Error('Review single crop painting')
  writeFileSync(crops,source.replace(end,"drawCrop.single=(ctx,k,phase)=>cropSprite(nameOf(k),phase).render(ctx,0,0,false,0)\n"+end))

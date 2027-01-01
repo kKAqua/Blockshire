@@ -1,10 +1,11 @@
+import {framing,walkFrame,shorten} from './play-motion.mjs'
 import {createRealm,destinations,addConnectedMap,district,resolvePlace,travel,arrival,pairDoor,landmarks,makeCluster,stampCluster} from './realm.mjs'
 import {readRealm,commitRealm} from './realm-storage.mjs'
 import {connectTools,terms,catalogue,catalogKey} from './realm-catalog.mjs'
 import {drawScreen,screenNames,newScreens} from './realm-screens.mjs'
 import {loadInterior,packInterior} from './interior-art.mjs'
 import {interiorShell,snapFurnishing} from './interiors.mjs'
-import {riverParts} from './river-models.mjs'
+import {riverParts,fieldParts} from './river-models.mjs'
 import {surround} from './estate-layout.mjs'
 import {actors,loadEstate,packEstate} from './estate-art.mjs'
 import {maxMaps,forms,trees,lightSources,appearance,copyLook,estate,panels,initial,validate,makeMap,items,terrain,groups,hero,grid,reach,nearby,R,spot,inside,idx,tiles,size,obj,land,cells} from './world.mjs'
@@ -64,7 +65,7 @@ root.innerHTML=`<header>
  <div class="float tools edit-only">${modes.map(([id,k,n])=>b(id,k,n)).join('')}${sep}${b('grid','grid','网格 G')}${b('collision','block','碰撞 C')}${sep}${b('rotate','rotate','旋转选中组件 R')}${b('copy','copy','复制组件 Ctrl D')}${b('trash','trash','删除组件 Delete')}</div>
  <div id="help" class="maphint edit-only" hidden></div>
  <div class="float light edit-only">${lamps.map(([id,k,n])=>b(id,k,n)).join('')}</div>
- <div class="float zoom">${b('camera','rotate','旋转相机 Q')}${sep}${b('out','sub','缩小')}${realm&&!readOnly?'<button id="fit" class="mini flat" data-act="fit" title="全景 / 返回近景" aria-label="全景 / 返回近景"><span id="scale"></span> ▾</button>':'<span id="scale" class="mini"></span>'}${b('in','add','放大')}${sep}${b('home','reset','居中 F')}</div>
+ <div class="float zoom">${b('camera','rotate','旋转相机 Q')}${sep}${b('out','sub','缩小')}${realm||readOnly?'<button id="fit" class="mini flat" data-act="fit" title="全景 / 返回近景" aria-label="全景 / 返回近景"><span id="scale"></span> ▾</button>':'<span id="scale" class="mini"></span>'}${b('in','add','放大')}${sep}${b('home','reset','居中 F')}</div>
  <div class="float player-only tools"><b id="level"></b>${b('route','flag','按入口寻路','flat','寻路')}${realm?b('cycle','sun','切换时段','flat'):''}${b('edit','close','返回编辑','flat','返回编辑')}</div>
  <div id="walkinfo" class="float player-only playhint"></div>
  <div id="toast" role="status" class="float"></div>
@@ -88,6 +89,7 @@ function toast(s){
  toastTimer=setTimeout(()=>$('toast').style.display='none',3200)
 }
 function dialog(title,html){
+ if(playing)stopInput()
  const d=$('dialog')
  d.innerHTML='<div class="sp"><h2>'+esc(title)+'</h2>'+b('close','close','关闭')+'</div>'+html
  if(!d.open)d.showModal()
@@ -119,10 +121,74 @@ function warmArt(){
    }
  })
 }
-let closeView
+let closeView,pass,intro,manualZoom=false
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const held=new Set(),taps=new Set()
+const movement={a:'left',d:'right',w:'up',s:'down',arrowleft:'left',arrowright:'right',arrowup:'up',arrowdown:'down'}
+function stopInput(){held.clear();taps.clear();if(drag?.type==='stick')drag=null}
+function steer(){
+ if(closeView)fitMap()
+ if(intro)followPlayer(1,true)
+ path=[];interact=null;player.goal=null
+}
+function controls(){
+ const down=dir=>Number([...held,...taps].some(key=>movement[key]===dir))
+ const touch=drag?.type==='stick'&&drag.active
+ const dx=touch?drag.dx:down('right')-down('left'),dy=touch?drag.dy:down('down')-down('up')
+ const quick=taps.size&&(!held.size||(!realm&&!project.screens))
+ taps.clear()
+ return {dx,dy,quick,run:touch?Math.hypot(dx,dy)>52:held.has('shift'),interact:!!interact,reduced:reduced.matches}
+}
+function followPlayer(dt,snap=false){
+ if(!player||closeView)return
+ const m=map(),modern=!!(project.screens||realm)
+ const f=framing(m,cv.width,cv.height)
+ if(snap)intro=null
+ if(modern&&!manualZoom&&!activeScreen){
+  cam.zoom=f.zoom
+  if(intro){
+   intro.elapsed+=dt
+   const t=reduced.matches?1:Math.min(1,Math.max(0,(intro.elapsed-.30)/1.04))
+   const mix=t*t*(3-2*t)
+   cam.zoom=intro.zoom+(f.zoom-intro.zoom)*mix
+   cam.cx=intro.x+(player.x+.5-intro.x)*mix
+   cam.cy=intro.y+(player.y+.5-intro.y)*mix
+   const [a,b]=unproject(f.x*mix,f.y*mix,cam.r)
+   cam.cx-=a;cam.cy-=b
+   if(t===1)intro=null
+   set('scale',Math.round(cam.zoom*100)+'%')
+   dirty=true;return
+  }
+ }
+ const [dx,dy]=modern&&!activeScreen?unproject(f.x*f.zoom/cam.zoom,f.y*f.zoom/cam.zoom,cam.r):[-cam.look-cam.lift,cam.look-cam.lift]
+ const x=player.x+.5-dx-cam.cx,y=player.y+.5-dy-cam.cy
+ const gain=snap||reduced.matches?1:1-Math.exp(-f.rate*dt)
+ if(snap||Math.abs(x)+Math.abs(y)>.001){
+  cam.cx+=x*gain;cam.cy+=y*gain;dirty=true
+ }
+}
+function resetPlayCamera(enter=false){
+ closeView=null;manualZoom=false;intro=null
+ const m=map()
+ cam.look=cam.lift=0
+ if(!project.screens&&!realm||activeScreen){
+  // Keep centred framing for legacy grid projects and authored title screens.
+  cam.zoom=m.style==='town'?Math.max(.95,Math.min(3.1,cv.width/690,cv.height/390)):estate(m)?Math.max(.79,Math.min(2.6,cv.width/790,cv.height/440)):Math.min(4,Math.max(2,Math.round(cv.width/425)))
+  cam.look=cv.width<600&&m.objs.some(o=>o.kind==='field')&&m.objs.some(o=>o.kind==='cottage')?-Math.min(3.9,m.n*.12):0
+  cam.lift=m.id==='market'?-3.5:0
+ }else if(enter&&m.style==='model'&&!m.id.startsWith('room-')&&!reduced.matches){
+  const zoom=Math.min(framing(m,cv.width,cv.height).zoom,cv.width/(m.n*29),cv.height/(m.n*17))
+  intro={elapsed:0,zoom,x:m.n/2-.9,y:m.n/2-.9}
+ }
+ followPlayer(0,!intro)
+ set('scale',Math.round(cam.zoom*100)+'%')
+ dirty=true
+}
 function fitMap(){
+ if(playing&&intro)resetPlayCamera()
  if(closeView?.id===current){
   Object.assign(cam,closeView.view);closeView=null
+  if(playing)followPlayer(0,true)
  }else{
   closeView={id:current,view:{cx:cam.cx,cy:cam.cy,zoom:cam.zoom,r:cam.r}}
   const n=map().n
@@ -134,6 +200,7 @@ function fitMap(){
  invalidate();sync()
 }
 function home(){
+ if(playing)return resetPlayCamera()
  closeView=null
  const m=map()
  cam.look=cam.lift=0
@@ -272,6 +339,7 @@ function inspector(){
   set('right',title+cell+(realm?linksView(m):'')+'<section><h3>'+icon('layers')+'场景设置</h3><input data-map="title" value="'+esc(m.title)+'" maxlength="36"><p>'+m.n+' × '+m.n+' 格 · '+m.objs.length+' 个组件</p>'+'<label>场景画风<select data-style aria-label="场景画风">'+[['meadow','自由地形'],['town','青瓦街市'],['estate','原画背景'],['model','立体模型']].filter(([key])=>!realm||key!=='estate'||m.style==='estate').map(([id,label])=>opt(id,label,m.style||(estate(m)?'estate':'model'))).join('')+'</select></label>'+(estate(m)&&!['town','meadow'].includes(m.style)?'<p>原画外围不可选中。拆分只在空闲草地和苔藓上重建林带与溪流，可撤销。</p>'+b('unpack','layers','拆分为可编辑环境','accent fill','拆分为可编辑环境'):'')+b('start','flag','出生场景','fill',project.start===m.id?'默认进入此场景':'设为起始场景')+'</section><section class="stack">'+b('validate','publish','场景检查','fill','检查全部场景')+b('history','clock','历史版本','fill','版本记录')+b('export','save','导出','fill','导出工程 JSON')+'</section>');return
  }
  const [w,d]=size(o),lock=o.locked?'disabled':''
+ const isActor=o.kind==='hero'||o.kind==='villager'
  const variants=estate(m)&&!o.slice&&forms(o)
  const same=m.objs.filter(a=>a.kind===o.kind&&a!==o&&!a.locked&&!a.slice).length
  const formView=variants?`<section class="look"><h3>${trees.includes(o.kind)?'树形':'建筑门面'}</h3>
@@ -282,11 +350,11 @@ function inspector(){
  const manage=o.kind==='hero'||o.slice?'':`<div class="row looks">${b('keepLook','save','保存外观预设','grow','存为预设')}${same?b('matchLook','layers','同类套用','grow','同类套用'):''}</div>`
  const field=(k,l,min,max)=>'<label>'+l+'<input '+lock+' type="number" data-prop="'+k+'" value="'+o[k]+'" min="'+min+'" max="'+max+'"></label>'
  const check=(k,l)=>'<label class="switch">'+l+'<input type="checkbox" '+(o[k]?'checked':'')+' data-prop="'+k+'" '+(k==='locked'?'':lock)+'></label>'
- set('right',title+`<section><div class="sp"><div class="scene-title">${esc(o.name)}</div><small class="mini">${placing?'待放置':'#'+o.id}</small></div><div style="height:10px"></div><canvas id="prop" class="propview" width="392" height="274"></canvas><div class="preview-meta"><small>${w} × ${d} 格 · ${group(o.kind)}</small>${b('model','cube','模型拆解','flat','模型拆解')}</div></section>
+ set('right',title+`<section><div class="sp"><div class="scene-title">${esc(o.name)}</div><small class="mini">${placing?'待放置':'#'+o.id}</small></div><div style="height:10px"></div><canvas id="prop" class="propview" width="392" height="274"></canvas><div class="preview-meta"><small>${w} × ${d} 格 · ${group(o.kind)}</small>${isActor?b('poses','play','核对人物动作','flat','四向动作'):b('model','cube','模型拆解','flat',fieldParts[o.kind]?'体积剖面':'模型拆解')}</div></section>
  ${formView}${extraProps(o,lock)}
  <section><h3>${icon('move')}变换</h3><div class="row">${placing?'':field('x','X 坐标',0,m.n-w)+field('y','Y 坐标',0,m.n-d)}${field('h','高度',0,40)}</div>
  <div class="row"><span>朝向</span><select data-prop="r" ${lock}>${[0,1,2,3].map(n=>opt(n,n*90+'°',o.r)).join('')}</select>${b('rotate','rotate','旋转','icon')}</div>
- <div class="row"><span>配色</span><select data-prop="v" ${lock}>${(items[o.kind].variants||['原色','配色 II','配色 III']).map((n,i)=>opt(i,n,o.v)).join('')}</select><input type="color" value="${o.tint||'#d19366'}" data-prop="tint" title="叠加色" ${lock}></div>${o.tint?b('clearTint',null,'还原默认颜色','flat','清除叠加色'):''}
+ ${isActor?'':`<div class="row"><span>配色</span><select data-prop="v" ${lock}>${(items[o.kind].variants||['原色','配色 II','配色 III']).map((n,i)=>opt(i,n,o.v)).join('')}</select><input type="color" value="${o.tint||'#d19366'}" data-prop="tint" title="叠加色" ${lock}></div>`}${o.tint?b('clearTint',null,'还原默认颜色','flat','清除叠加色'):''}
  ${glow}${manage}${realm&&!placing?b('under','grid','编辑脚下地块','fill','编辑脚下地块'):''}</section><section><h3>${icon('block')}对象设置</h3><input data-prop="name" value="${esc(o.name)}" maxlength="32" ${lock}>${o.kind==='hero'?'':check('solid','阻挡通行')}${placing?'':check('locked','锁定位置')}</section>
  ${o.kind==='hero'?'':`<section><h3>${icon('flag')}交互</h3>
  <div class="stack"><select aria-label="目标场景" data-prop="target" ${lock}>${opt('','留在本场景',o.target)+(hosted||o.target==='@plaza'?opt('@plaza','返回 · 河畔广场',o.target):'')+project.maps.filter(x=>x.id!==current).map(x=>opt(x.id,'前往 · '+x.title,o.target)).join('')}</select>
@@ -307,6 +375,26 @@ function apply(k,value){
  }
  if(placing)refresh();else edit(before)
 }
+function inspectActor(){
+ const o=placing||selected()
+ if(!o||!['hero','villager'].includes(o.kind))return
+ const id=o.actor??(o.kind==='hero'?0:1)
+ const faces=['正面','左侧','背面','右侧']
+ dialog(actors[id]+' · 四向动作','<div class="poses">'+faces.map(name=>'<div><canvas width="120" height="186"></canvas>'+name+'</div>').join('')+'</div><div class="row"><button data-pose="idle">待机</button><button data-pose="walk" class="accent">行走</button></div><p>使用试玩中的原始角色帧，按脚底对齐。预览不修改场景或装配。</p>')
+ const panel=$('dialog'),cells=[...panel.querySelectorAll('canvas')]
+ let moving=true
+ for(const button of panel.querySelectorAll('[data-pose]'))button.onclick=()=>{
+  moving=button.dataset.pose==='walk'
+  for(const el of panel.querySelectorAll('[data-pose]'))el.classList.toggle('accent',el===button)
+ }
+ const start=performance.now()
+ function preview(now){
+  if(!panel.open||!cells[0].isConnected)return
+  for(const [r,c] of cells.entries())thumb(c,{...o,r,moving,stride:(now-start)*.088},0,false,false,now-start)
+  requestAnimationFrame(preview)
+ }
+ requestAnimationFrame(preview)
+}
 function inspectModel(){
  const o=placing||selected();if(!o)return
  const s=model({...o,slice:null});viewAngle=0
@@ -321,6 +409,7 @@ function updateModel(){
 }
 
 function moveCamera(f,px=cv.width/2,py=cv.height/2){
+ if(playing){closeView=null;intro=null;manualZoom=true}
  const [dx,dy]=unproject(px-cv.width/2,py-cv.height/2,cam.r),old=cam.zoom
  cam.zoom=Math.max(hosted||realm ? .125 : .5,Math.min(5,Math.round((old+f)*8)/8))
  cam.cx+=dx*(1/old-1/cam.zoom);cam.cy+=dy*(1/old-1/cam.zoom)
@@ -383,6 +472,9 @@ cv.onpointerdown=e=>{
   drag={type:'pinch',dist:Math.hypot(a.px-d.px,a.py-d.py),zoom:cam.zoom};return
  }
  if(pointers.size>2)return
+ if(playing&&!activeScreen&&e.pointerType==='touch'&&!closeView){
+  drag={type:'stick',...p,dx:0,dy:0};return
+ }
  const pan=e.button===1||space||(!playing&&mode==='hand')
  if(pan||playing){
   drag={type:'pan',...p,cx:cam.cx,cy:cam.cy,walk:playing&&!pan};return
@@ -419,6 +511,12 @@ cv.onpointermove=e=>{
   if(a&&d)moveCamera(drag.zoom*Math.hypot(a.px-d.px,a.py-d.py)/Math.max(1,drag.dist)-cam.zoom,(a.px+d.px)/2,(a.py+d.py)/2)
   return
  }
+ if(drag?.type==='stick'){
+  drag.dx=p.px-drag.px;drag.dy=p.py-drag.py
+  if(!drag.active&&Math.hypot(drag.dx,drag.dy)>9){steer();drag.active=true}
+  if(Math.hypot(drag.dx,drag.dy)<6)drag.dx=drag.dy=0
+  return
+ }
  if(drag?.type==='pan'){
   const [a,d]=unproject((p.px-drag.px)/cam.zoom,(p.py-drag.py)/cam.zoom,cam.r)
   cam.cx=Math.min(map().n,Math.max(0,drag.cx-a));cam.cy=Math.min(map().n,Math.max(0,drag.cy-d));dirty=true;return
@@ -440,6 +538,7 @@ cv.onpointerup=e=>{
  if(d?.type==='brush'&&mode==='brush'&&shape!=='fill')paint(point(e))
  drag=null
  if(d?.skipped)toast('水面和深渊已避开现有组件及出生点')
+ if(d?.type==='stick'&&!d.active)walk(d)
  if(d?.type==='pan'&&d.walk&&Math.hypot(point(e).px-d.px,point(e).py-d.py)<7)walk(d)
  if(d?.type==='obj'&&hover){
   if(hover.ok){Object.assign(d.o,hover.o);edit(d.before)}
@@ -476,28 +575,30 @@ function play(id=current,origin=''){
  const m=project.maps.find(m=>m.id===id)
  if(!m||!hero(m))return toast('请先放置旅人出生点')
  if(!origin)try{validate(project,true)}catch(e){toast(e.message);return}
- closeView=null;resetMode();current=id;playing=true;root.classList.add('play');player={...hero(m)};sel=null;path=[];interact=null
+ stopInput();closeView=null;resetMode();current=id;playing=true;root.classList.add('play')
+ // A doorway supplies a spawn, never a replacement identity.
+ if(!origin)party.actor=hero(m).actor??0
+ player={...hero(m),actor:party.actor,stride:0,tracks:[],moving:false}
+ pass=grid(m);sel=null;path=[];interact=null
+ resize(false)
  if(origin)Object.assign(player,arrival(m,origin))
  $('level').textContent=m.title
  root.querySelector('[data-act=route]').style.display=project.screens&&!activeScreen&&m.objs.some(o=>o.target)?'':'none'
  nearKey='';nearTarget=null;updateNearby()
- cam.cx=player.x+.5;cam.cy=player.y+.5;cam.zoom=m.style==='town'?Math.max(.95,Math.min(3.1,innerWidth/690,innerHeight/390)):estate(m)?Math.max(.79,Math.min(2.6,innerWidth/790,innerHeight/440)):Math.min(4,Math.max(2,Math.round(innerWidth/425)))
- if(m.id==='market')cam.zoom=Math.min(2.7,Math.max(.95,Math.min(innerWidth/(innerWidth<560?470:890),innerHeight/540)))
- if(m.style==='model'&&realm)cam.zoom=Math.max(1.25,Math.min(3.4,innerWidth/(m.n*21),innerHeight/(m.n*13)))
- cam.look=innerWidth<600&&m.objs.some(o=>o.kind==='field')&&m.objs.some(o=>o.kind==='cottage')?-Math.min(3.9,m.n*.12):0
- cam.lift=m.id==='market'?-3.5:0
- cam.cx+=cam.look+cam.lift;cam.cy+=cam.lift-cam.look
+ const stairs=origin&&origin.split('-')[0]===id.split('-')[0]
+ resetPlayCamera(!stairs)
  updateOverlay();invalidate();sync()
 }
 function updateNearby(){
  const x=Math.round(player.x),y=Math.round(player.y)
- const key=[current,x,y,!!path.length,activeScreen].join('/')
+ const moving=path.length||player.moving
+ const key=[current,x,y,!!moving,activeScreen].join('/')
  if(key===nearKey)return
  nearKey=key
  nearTarget=null
  const info=$('walkinfo')
- info.textContent=path.length?'行走中 · 点击其他位置改变方向':'点击地面移动 · 点击建筑或人物互动 · WASD 行走'
- if(path.length||activeScreen||!project.screens)return
+ info.textContent=moving?'行走中 · 点击其他位置改变方向':matchMedia('(pointer: coarse)').matches?'点地面或拖动行走 · 点击建筑或人物互动':'点击寻路 · WASD 行走 · Shift 快跑 · 0 全景'
+ if(moving||activeScreen||!project.screens)return
  const m=map(),close=m.objs.filter(o=>(o.target||o.text||o.panel)&&cells(o).some(([a,b])=>Math.abs(a-x)+Math.abs(b-y)<=2))
  if(!close.length)return
  const graph=reach(m,{x,y})
@@ -540,7 +641,7 @@ function finishInteraction(){
  else toast(o.name)
 }
 function navigate(x,y,o){
- const m=map(),p={x:Math.round(player.x),y:Math.round(player.y)},graph=reach(m,p)
+ const m=map(),p={x:Math.round(player.x),y:Math.round(player.y)},graph=reach(m,p,pass)
  let route=o?nearby(m,graph,o):graph.path(x,y)
  // In the painted view prefer the door step on the visible facade. If a
  // designer blocks it, retain the closest reachable neighbouring cell.
@@ -551,7 +652,10 @@ function navigate(x,y,o){
   if(inside(m,i,j))route=graph.path(i,j)??route
  }
  if(!route){toast('此处无法通行');return}
- path=route;interact=o;player.goal=path.at(-1)
+ stopInput()
+ if(closeView)fitMap()
+ if(intro)followPlayer(1,true)
+ path=shorten(player,route,m,pass);interact=o;player.goal=path.at(-1)
  if(!path.length)finishInteraction()
  dirty=true
 }
@@ -565,21 +669,17 @@ function frame(time){
  if(hosted&&window.frameElement?.hidden){lastFrame=time;requestAnimationFrame(frame);return}
  const m=map(),dt=Math.min(.15,(time-lastFrame)*.001);lastFrame=time
  if(playing&&player&&!$('dialog').open){
-  player.moving=!!path.length
-  if(path.length){
-   const p=path[0],dx=p.x-player.x,dy=p.y-player.y,l=Math.hypot(dx,dy)
-   player.r=Math.abs(dx)>Math.abs(dy)?(dx>0?3:1):(dy>0?0:2)
-   if(l<=dt*5.2){Object.assign(player,path.shift());if(!path.length){player.goal=null;player.moving=false;finishInteraction()}}
-   else{player.x+=dx/l*dt*5.2;player.y+=dy/l*dt*5.2}
-   dirty=true
-  }
+  const input=controls(),walking=player.moving,routing=path.length
+  if(closeView&&(input.dx||input.dy||routing))fitMap()
+  const moved=walkFrame(player,m,pass,path,cam.r,input,input.quick?Math.max(dt,(project.screens||realm) ? .10 : .23):dt,time)
+  if(walking||moved||player.tracks.length)dirty=true
+  if(routing&&!path.length){player.goal=null;finishInteraction()}
   if(project.screens)updateNearby()
-  const x=player.x+.5+cam.lift+(cam.look||0)-cam.cx,y=player.y+.5+cam.lift-(cam.look||0)-cam.cy
-  if(!closeView&&(Math.abs(x)+Math.abs(y))>.01&&!drag){cam.cx+=x*.14;cam.cy+=y*.14;dirty=true}
+  if(!drag||drag.type==='stick')followPlayer(dt)
  }
- if(dirty||time-last>140){
+ if(dirty||time-last>(playing&&!reduced.matches?32:140)){
   if(!assets)warmArt()
-  if(estate(map())&&!root.dataset.art){
+  if(!root.dataset.art){
    g.fillStyle='#102327';g.fillRect(0,0,cv.width,cv.height)
    g.fillStyle='#d2ead8';g.textAlign='center';g.font='14px system-ui'
    g.fillText('正在加载场景素材…',cv.width/2,cv.height/2)
@@ -711,8 +811,10 @@ async function act(action){
  if(id==='close'){close();return}
  if(id==='turnLeft'||id==='turnRight'){viewAngle+=id==='turnRight'?1:-1;updateModel();return}
  if(id==='uncut'){$('cutoff').value=$('cutoff').max;updateModel();return}
+ if(id==='fullSprite')return apply('slice',null)
  if(id==='applyCut'){const el=$('cutoff');apply('slice',el.value===el.max?null:Number(el.value));close();return}
  if(id==='menu')return renderMenu()
+ if(id==='poses')return inspectActor()
  if(id==='model')return inspectModel()
  if(id==='new'&&hosted){close();reportHost('new');return}
  if(id==='new'||id==='clone')return newMap(id==='clone')
@@ -813,7 +915,7 @@ async function act(action){
  if(id==='edit'){
    if(readOnly)return
    if(hosted)reportHost('edit')
-   playing=false;player=null;root.classList.remove('play');if(live){location.replace(location.pathname);return}
+   stopInput();playing=false;player=null;root.classList.remove('play');if(live){location.replace(location.pathname);return}
    const active=screenId
    activeScreen='';simLight=''
    if(active)go(active);else chooseMap(current)
@@ -833,7 +935,7 @@ async function act(action){
  if(id==='undo'||id==='redo'){close();return id==='undo'?reverse(undo,redo):reverse(redo,undo)}
  if(id==='fit')return fitMap()
  if(id==='home'){home();sync();return}
- if(id==='camera'){cam.r=R(cam.r+1);invalidate();return}
+ if(id==='camera'){cam.r=R(cam.r+1);if(playing)followPlayer(0,true);invalidate();return}
  if(id==='in'||id==='out'){moveCamera(id==='in'?.25:-.25);return}
  if(id==='grid'||id==='collision'){if(id==='grid')lines=!lines;else collision=!collision;invalidate();sync();return}
  if(!o)return
@@ -908,16 +1010,15 @@ window.addEventListener('keydown',e=>{
   if(key==='escape'||key==='p'){act('edit');return}
   if(activeScreen)return
   if(key==='e'&&nearTarget){navigate(0,0,nearTarget);return}
-  const move={w:[-1,-1],a:[-1,1],s:[1,1],d:[1,-1],arrowup:[-1,0],arrowleft:[0,1],arrowdown:[1,0],arrowright:[0,-1]}[key]
-  if(move){
+  if(key==='0'||key==='f'||key==='q'){
+   if(!e.repeat)act(key==='0'?'fit':key==='f'?'home':'camera')
+   e.preventDefault();return
+  }
+  if(!mod&&(Object.hasOwn(movement,key)||key==='shift')){
    e.preventDefault()
-   if(path.length)return
-   let [dx,dy]=rotate(...move,-cam.r)
-   const x=Math.round(player.x),y=Math.round(player.y)
-   const pass=grid(map()),ok=(a,b)=>inside(map(),a,b)&&pass[idx(map(),a,b)]
-   if(ok(x+dx,y+dy)&&(!dx||!dy||ok(x+dx,y)&&ok(x,y+dy))){
-     interact=null;player.goal={x:x+dx,y:y+dy};path=[player.goal];dirty=true
-   }
+   if(e.repeat)return
+   if(movement[key]){steer();taps.add(key)}
+   held.add(key);return
   }
   if(key==='e'){
    const graph=reach(map(),{x:Math.round(player.x),y:Math.round(player.y)})
@@ -932,12 +1033,15 @@ window.addEventListener('keydown',e=>{
  const id=mod?({s:'save',z:e.shiftKey?'redo':'undo',y:'redo',d:'copy'})[key]:({v:'select',b:'brush',g:'grid',e:'erase',r:'rotate',c:'collision',h:'hand',q:'camera',p:'play',f:'home',delete:'trash',backspace:'trash'})[key]
  if(id){e.preventDefault();act(id).catch(e=>toast(e.message))}
 })
-window.addEventListener('keyup',e=>{if(e.code==='Space')space=false})
-window.addEventListener('blur',()=>{space=false;cancelDrag();pointers.clear()})
+window.addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());if(e.code==='Space')space=false})
+document.addEventListener('visibilitychange',stopInput)
+window.addEventListener('blur',()=>{stopInput();space=false;cancelDrag();pointers.clear()})
 window.addEventListener('beforeunload',e=>{if(changed){e.preventDefault();e.returnValue=''}})
-function resize(){
- const v=$('view')
- cv.width=v.clientWidth;cv.height=v.clientHeight;dirty=true
+function resize(reframe=true){
+ const v=$('view'),w=v.clientWidth,h=v.clientHeight
+ if(!w||!h||cv.width===w&&cv.height===h)return
+ cv.width=w;cv.height=h;dirty=true
+ if(playing&&reframe)resetPlayCamera()
 }
 new ResizeObserver(resize).observe($('view'))
 resize();home()
@@ -996,7 +1100,7 @@ function ensureReturn(m){
  throw Error('出生点附近没有可用的返程位置')
 }
 function endPlay(){
- playing=false;player=null;path=[];interact=null;root.classList.remove('play');close()
+ stopInput();playing=false;player=null;path=[];interact=null;root.classList.remove('play');close()
 }
 let previewId=0
 if(hosted){
@@ -1079,7 +1183,7 @@ boot().then(()=>{
 // HTML needs neither a local server nor access to the editor's revision store.
 async function exportPlayer(){
  const scene=JSON.stringify(validate(project,true)).replaceAll('<','\\u003c')
- const paths=['interior-hearth.mjs','interior-forest.mjs','interior-models.mjs','interior-art.mjs','river-mesh.mjs','river-models.mjs','river-ornaments.mjs','river-motion.mjs','river-art.mjs','realm-storage.mjs','realm-screens.mjs','farm-paint.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs','homestead-models.mjs','realm-catalog.mjs','world.mjs','interiors.mjs','homesteads.mjs','river-market.mjs','realm.mjs','terrain-tools.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-sprites.mjs','estate-frame.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','homestead-art.mjs','renderer.mjs','editor.mjs','editor.css']
+ const paths=['interior-hearth.mjs','interior-forest.mjs','interior-models.mjs','interior-art.mjs','river-mesh.mjs','river-models.mjs','river-ornaments.mjs','river-motion.mjs','river-art.mjs','realm-storage.mjs','realm-screens.mjs','farm-paint.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs','homestead-models.mjs','realm-catalog.mjs','world.mjs','interiors.mjs','homesteads.mjs','river-market.mjs','realm.mjs','terrain-tools.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-sprites.mjs','estate-frame.mjs','genesis-cast.mjs','genesis-motion.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','homestead-art.mjs','renderer.mjs','play-motion.mjs','editor.mjs','editor.css']
  const source=await Promise.all(paths.map(async name=>{
    const resource=new URL(typeof import.meta.resolve==='function'?import.meta.resolve('./'+name):'./'+name,import.meta.url)
    const res=await fetch(resource)
@@ -1141,6 +1245,7 @@ function linksView(m){
 }
 function extraProps(o,lock){
  const parts=riverParts(o)
+ if(fieldParts[o.kind]&&o.slice)return '<section><p>正在查看体积剖面。恢复完整外观后可以编辑各个部件。</p>'+b('fullSprite',null,'恢复完整外观','fill','恢复完整外观')+'</section>'
  let content=parts.length?'<details class="parts" open><summary>独立部件 · '+parts.length+'</summary>'+parts.map(([key,name])=>'<label class="switch">'+name+'<input type="color" data-part-color="'+key+'" title="'+name+'配色" value="'+(o.partTints?.[key]||'#7893b2')+'" '+lock+'><input type="checkbox" data-part="'+key+'" '+(o.hiddenParts?.includes(key)?'':'checked')+' '+lock+'></label>').join('')+'</details>':''
  if(!realm)return content
  if(parts.length){
@@ -1149,8 +1254,8 @@ function extraProps(o,lock){
   content+='<section><label>调整部件位置<select data-part-select class="fill" '+lock+'>'+parts.map(([key,name])=>opt(key,name,partKey)).join('')+'</select></label><div class="row">'+['横向 X','高度 Y','纵向 Z'].map((n,i)=>'<label>'+n+'<input type="number" min="-24" max="24" data-axis="'+i+'" value="'+coords[i]+'" '+lock+'></label>').join('')+'</div><small>相对模型原点，地面占地保持不变。</small>'+(o.partOffsets?.[partKey]?b('resetPart',null,'还原位置','flat fill','还原所选部件位置'):'')+'</section>'
  }
  if(o.partTints)content+=b('clearParts',null,'重置部件配色','flat fill','重置部件配色')
- if(o.kind==='villager'||o.kind==='hero')content+='<section><label>人物外观<select class="fill" data-prop="actor" '+lock+'>'+opt('','默认',o.actor??'')+actors.map((name,i)=>opt(i,name,o.actor)).join('')+'</select></label></section>'
- const key=o.actor!==undefined?'GenesisCharacters/'+o.actor:catalogKey(o.kind),meta=catalogue.get(key)
+ if(o.kind==='villager'||o.kind==='hero')content+='<section><label>人物外观<select class="fill" data-prop="actor" '+lock+'>'+opt('','默认 · '+actors[o.kind==='hero'?0:1],o.actor??'')+actors.map((name,i)=>opt(i,name,o.actor)).join('')+'</select></label></section>'
+ const key=['hero','villager'].includes(o.kind)?'GenesisCharacters/'+(o.actor??(o.kind==='hero'?0:1)):catalogKey(o.kind),meta=catalogue.get(key)
  if(meta)content+='<section class="linked"><h3>'+icon('layers')+esc(meta.name)+'</h3><small>'+esc(key)+' · '+esc(meta.standard)+'<br>'+(meta.revision?'Studio · v'+esc(meta.revision):'素材目录')+(meta.price!==undefined?' · '+esc(meta.price)+' SEED'+(meta.active===false?' · 停售':''):'')+'</small></section>'
  if(!placing&&o.kind!=='hero')content+='<section>'+b('kit','layers','创建组合','fill','组合周围的物件')+'</section>'
  return content

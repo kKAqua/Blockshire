@@ -7,6 +7,7 @@ import {art} from './estate-art.mjs'
 import {drawEstate} from './estate-frame.mjs'
 import {estateSprite} from './estate-sprites.mjs'
 import {estateNature} from './estate-nature.mjs'
+import {drawTracks} from './genesis-motion.mjs'
 import {estateGround,lawn} from './estate-ground.mjs'
 import {items,terrain,rand,size,R,idx,grid,estate} from './world.mjs'
 const cache=new Map()
@@ -70,7 +71,7 @@ const villageArt=new WeakMap(),shadows=new WeakMap()
 function streetPalette(s){
  if(villageArt.has(s))return villageArt.get(s)
  const dest=canvas(s.width,s.height),g=dest.getContext('2d')
- g.imageSmoothingQuality='high'
+ g.imageSmoothingEnabled=false
  g.drawImage(s.dest,0,0,s.width,s.height)
  const im=g.getImageData(0,0,s.width,s.height),p=im.data
  for(let i=0;i<p.length;i+=4){
@@ -104,23 +105,40 @@ const windows={
  shop:[[-46,-12],[-15,-61],[15,-49],[42,-13]],forge:[[38,-26]],
  lamp:[[9,-30]],tower:[[0,-111],[0,-36]]
 }
-Object.assign(windows,{cabana:windows.cottage,lodge:windows.cottage,villa:windows.inn,treehouse:windows.shop,barn:windows.inn})
-function visual(o,r,frame,outdoor,town=false){
+Object.assign(windows,{cabana:windows.cottage,lodge:windows.cottage,villa:windows.inn,treehouse:windows.shop})
+let pendingActor
+function missingActor(){
+ if(pendingActor)return pendingActor
+ const dest=canvas(16,18),g=dest.getContext('2d')
+ g.fillStyle='#271d30';g.fillRect(1,1,14,15)
+ g.fillStyle='#ffe9b6';g.fillRect(7,4,2,6);g.fillRect(7,12,2,2)
+ return pendingActor={dest,width:16,height:18,ax:8,ay:9,buf:new Uint8Array(288).fill(1),top:17,sprite:true}
+}
+function visual(o,r,time,outdoor,town=false){
+ if(o.kind==='hero'||o.kind==='villager'){
+  // Never pass a character through a building cutaway, street recolour
+  // or substitute humanoid mesh. Keep existing drafts unmodified.
+  return estateNature(o,r,time,art)||missingActor()
+ }
  if(!o.slice){
-  const custom=interiorSprite(o,r,frame)||homesteadSprite(o,r,frame)
+  const custom=interiorSprite(o,r,0)||homesteadSprite(o,r,0)
   if(custom)return custom
-  if(!outdoor&&['hero','villager'].includes(o.kind)&&art.walker)return estateNature(o,r,frame,art)||model(o,r,frame)
  }
  if(outdoor&&art.plains&&!o.slice){
-  const s=estateSprite(o,r,art)||estateNature(o,r,frame,art)||streetSprite(o,r,art)
-  if(s)return town&&o.kind!=='hero'&&o.kind!=='villager'?streetPalette(s):s
+  const s=estateSprite(o,r,art)||estateNature(o,r,0,art)||streetSprite(o,r,art)
+  if(s)return town?streetPalette(s):s
  }
- return model(o,r,frame)
+ return model(o,r)
 }
-export function thumb(c,o,angle=0,outdoor=false,town=false){
- const s=visual(o,angle,0,outdoor,town),g=c.getContext('2d')
+export function thumb(c,o,angle=0,outdoor=false,town=false,time=0){
+ const s=visual(o,angle,time,outdoor,town),g=c.getContext('2d')
  g.clearRect(0,0,c.width,c.height)
  g.imageSmoothingEnabled=false
+ if(o.kind==='hero'||o.kind==='villager'){
+  const f=Math.max(1,Math.min(4,Math.floor(c.width/40),Math.floor(c.height/60)))
+  g.drawImage(s.dest,Math.round(c.width/2-s.ax*f),c.height-(s.ay+11)*f,s.width*f,s.height*f)
+  return s
+ }
  const pad=s.dest.width===s.width&&!s.sprite?10:0,w=s.width-2*pad,h=s.height-2*pad,f=Math.min((c.width-4)/w,(c.height-5)/h,4)
  g.drawImage(s.dest,pad,pad,s.dest.width-pad*2,s.dest.height-pad*2,Math.round((c.width-w*f)/2),Math.round((c.height-h*f)/2),Math.round(w*f),Math.round(h*f))
  return s
@@ -130,6 +148,15 @@ export function rotate(x,y,r){
 }
 export function project(x,y,r){const [u,v]=rotate(x,y,r);return [(u-v)*16,(u+v)*8]}
 export function unproject(x,y,r){return rotate(x/32+y/16,y/16-x/32,-r)}
+// Use actual displacement after collision resolution, on the camera's screen
+// axes. Store the facing in map space so rotating the camera also turns it.
+export function advancePose(player,dx,dy,r=0){
+ const [x,y]=project(dx,dy,r),distance=Math.hypot(x,y)
+ if(!distance)return
+ const face=Math.abs(x)>Math.abs(y)?(x<0?1:3):(y<0?2:0)
+ player.r=R(face-r)
+ player.stride=(player.stride||0)+distance
+}
 export function diamond(g,x,y,w=1,d=1){
  g.beginPath();g.moveTo(x,y);g.lineTo(x+16*w,y+8*w);g.lineTo(x+16*(w-d),y+8*(w+d));g.lineTo(x-16*d,y+8*d);g.closePath()
 }
@@ -206,17 +233,17 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  }
  else{g.fillStyle='#191924';g.fillRect(0,0,ww,hh)}
  g.drawImage(bg,x-bg.width*scale/2,y-bg.height*scale/2,bg.width*scale,bg.height*scale)
+ if(playing&&player?.tracks?.length)drawTracks(g,m,player.tracks,pos,z,time)
  for(let o of list){
   if(o.kind==='hero'&&player)o=player
   const l=loc(o),{X,Y,a,b}=l
   if(X < -pad||X>ww+pad||Y< -pad||Y>hh+pad)continue
-  const walk=player===o&&o.moving
-  const s=visual(o,r,walk?1+Math.floor(time/140)%2:0,outdoor,town)
+  const s=visual(o,r,playing?time:0,outdoor,town)
   const px=Math.round(l.tx-s.ax*z),py=Math.round(l.ty-(s.ay+o.h)*z)
   entries.push({o,...l,s,px,py,depth:Y+((a+b-2)*2+interiorDepth(o))*z})
   const glow=o.glow??1
   if(s.lights){
-   for(const [dx,dy,type] of s.lights)lights.push([X+dx*z,Y+(dy-o.h)*z,type,glow])
+   for(const [dx,dy,type] of s.lights)lights.push([X+dx*z,Y+(dy-o.h)*z,type,glow,o.v])
   }else if(outdoor&&s.sprite&&windows[o.kind]){
    const mirror=(r+o.r)%2?-1:1
    for(const [dx,dy] of windows[o.kind])lights.push([X+dx*z*mirror,Y-(o.h-dy)*z,'lamp',glow])
@@ -225,7 +252,11 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
   if(o.h>0&&o.kind.startsWith('ft'))continue
   if(outdoor&&s.sprite&&s.top>36&&o.kind!=='field'&&(town||m.style==='meadow'))castShadow(g,s,X,Y,px,py,z,m.light)
   if(outdoor&&s.sprite&&o.h===0&&!['hero','villager'].includes(o.kind))continue
-  g.fillStyle=outdoor?'#28332959':'#23183648';g.beginPath();g.ellipse(X+z,Y+z,Math.max(5,(a+b)*5)*z,Math.max(2,(a+b)*2)*z,0,0,Math.PI*2);g.fill()
+  if(o.kind==='hero'||o.kind==='villager'){
+   g.fillStyle='#22172d4d';g.beginPath();g.ellipse(X,Y,11*z,3.3*z,0,0,Math.PI*2);g.fill()
+  }else{
+   g.fillStyle=outdoor?'#28332959':'#23183648';g.beginPath();g.ellipse(X+z,Y+z,Math.max(5,(a+b)*5)*z,Math.max(2,(a+b)*2)*z,0,0,Math.PI*2);g.fill()
+  }
  }
  entries.sort((a,b)=>a.depth-b.depth||a.o.h-b.o.h)
  function mark(o,stroke,fill){

@@ -1,4 +1,4 @@
-import {shopHosts,interiorModels,interiorTerrain,pigment} from './interior-models.mjs'
+import {shopHosts,interiorModels,interiorTerrain,pigment,rugs,trim} from './interior-models.mjs'
 
 // Three rotated directions per sheet. Each cell of the normal view is
 // stored separately by the same bake, so no extra sprite copies are needed.
@@ -132,6 +132,17 @@ export function interiorSprite(o,angle=0){
  g.putImageData(pixels,0,0)
  const spec=interiorModels[o.kind],a=r%2?spec.d:spec.w,b=r%2?spec.w:spec.d
  const ax=width/2-(a-b)*8,ay=height-(a+b)*8
+ // Anchor a stepped contact patch to the support plane, even on a rug.
+ // This is painted behind the piece after sampling the click mask.
+ if(!rugs.includes(o.kind)&&!trim.includes(o.kind)){
+  g.globalCompositeOperation='destination-over'
+  for(let y=0;y<8*(a+b);y++){
+   const left=Math.max(-2*y,2*y-b*32),right=Math.min(2*y,a*32-2*y)
+   if(right-left<=8)continue
+   g.fillStyle=y<(a+b)*4?'#25193637':'#25193658'
+   g.fillRect((ax+left+3)*2,(ay+y+1)*2,(right-left-6)*2,2)
+  }
+ }
  const result={dest,width,height,ax,ay,top:ay,buf,sprite:true}
  if(sprites.size>=260)sprites.delete(sprites.keys().next().value)
  sprites.set(key,result)
@@ -152,27 +163,51 @@ export function interiorTile(g,type,n){
  if(p){
   for(let y=0;y<16;y++)for(let x=0;x<32;x+=2){
    const a=(x>>1)+y,b=y-(x>>1)+16,j=b%8
-   const grain=(a*73+b*33+n*11)%53
-   let k=j===0?0:j===1&&grain%4?4:1+((b>>3)+n)%3
-   if(a===5*(n%3)+1&&j>0&&j<8&&n%7===0)k=0
-   if(grain<3&&j>1)k=Math.max(1,k-1)
+   const row=b>>3,run=(a+row*8)%16
+   let k=j===0?0:1+((row+n)%3)
+   if(j===1&&run>1&&run<13)k=4
+   if(run===0&&n%3===1)k=0
+   if(j===4&&run>4&&run<10&&n%2===0)k=1
+   if(j===5&&run>6&&run<10&&n%5===0)k=3
    dot(x,y,2,p[k])
   }
  }else if(type==='M'){
-  const s=['#4a394a','#65535a','#735c60','#80656a','#a17b70']
+  const s=['#493a4e','#625367','#705d6b','#7c646c','#947775']
   for(let y=0;y<16;y++)for(let x=0;x<32;x+=2){
    const a=(x>>1)+y,b=y-(x>>1)+16
    const u=(a+((b>>3)%2)*8)%16,v=b%8
-   dot(x,y,2,s[!v||!u?0:v===1&&u%5!==0?4:1+(n+(b>>3)+(a>>4))%3])
+   dot(x,y,2,s[!v||!u||v===7&&u===15?0:v===1&&u>2&&u<13?4:1+(n+(b>>3)+(a>>4))%3])
   }
  }else{
-  const s=type==='N'?['#813448','#963d4a','#a74851','#bd5850']:['#413963','#484471','#554d7e','#6c5d8a']
+  const s=type==='N'?['#712f47','#91394b','#a74851','#bf6256']:['#393552','#464069','#554d7e','#6c5d8a']
   for(let y=0;y<16;y++)for(let x=0;x<32;x+=2){
    const a=Math.abs(x-16)/2,b=Math.abs(y-8)
-   dot(x,y,2,s[a+b<2&&n%3===0?3:Math.abs(a-b)===2?2:(x+y+n)%11?1:0])
+   dot(x,y,2,s[a+b<=2?3:a+b===4?0:Math.abs(a-b)===2?2:1])
   }
  }
  return true
+}
+
+const edges=[[-1,-1],[1,-1],[-1,1],[1,1]]
+const braid={N:['#462037','#d39961','#8a3946'],O:['#24213f','#c39761','#564471']}
+export function runnerEdges(t,around){
+ return around.map(other=>Object.hasOwn(braid,t)&&other!==t)
+}
+// A carpet is painted tile by tile. The binding follows only the resulting
+// outer contour, including cutouts and the turn at each stair landing.
+function bind(g,x,y,t,around){
+ const visible=runnerEdges(t,around)
+ for(const [edge,[side,dy]] of edges.entries()){
+  if(!visible[edge])continue
+  for(let i=0;i<8;i++){
+   const u=x+(side>0?2*i:-2*i-2),v=y+(dy>0?7-i:i-8)
+   for(let j=0;j<3;j++){
+    if(j>2*(7-i))continue
+    g.fillStyle=braid[t][j===1&&i===4?0:j]
+    g.fillRect(u,v-j*dy,2,1)
+   }
+  }
+ }
 }
 
 // Build the rim from the current floor mask, including internal voids and
@@ -204,6 +239,9 @@ export function interiorFloor(map,r,tile,project){
     if(i===6)bar(6,1,4)
    }
   }
+ }
+ for(const {x,y,t} of placed.values()){
+  if(Object.hasOwn(braid,t))bind(g,x,y,t,edges.map(([i,j])=>placed.get(key(x+i*16,y+j*8))?.t))
  }
  // Feather gently toward the unlit perimeter. Stay inside the walk mask.
  g.globalCompositeOperation='source-atop'
