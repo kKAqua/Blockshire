@@ -1,6 +1,7 @@
+import {panelTabs} from './panel-tabs.mjs'
 import {hasBed} from './furniture.mjs'
 import {renderDrink} from './beer-ui.mjs'
-import {beerPlan} from './beer.mjs'
+import {beerPlan,beerId} from './beer.mjs'
 import {appetite,condition,routine,satietyAfter,foodIds,foodNames,foodKeys,serving,usefulUnits,roomId,roomName,nowSeconds,sleepRate,readVitals} from './vitality.mjs'
 
 const show=n=>String(Math.round(n*100)/100)
@@ -97,7 +98,7 @@ export function staminaNote(v,house,bed,now=nowSeconds()){
 function stockOf(s,i){
   return i===3?s.goods[12]:s.journey.garden.stock[16+foodIds[i]-4000]
 }
-export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,stock,preview,beer,bed=true,paused=false,practice=false}){
+export function statusPanel(host,{detail={},v,house,houseToken,sceneId,rows,travel,submit,stock,preview,beer,heldItem,bed=true,paused=false,practice=false}){
   const r=v.rules
   const box=make(host,'div',null,'vital-detail')
   meters(box)
@@ -111,14 +112,18 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
   if(st.mealDue)make(host,'small','Eat food from your bag or order a dish that restores satiety. Beer does not count.','warn')
   if(st.restDue&&!v.sleeping)make(host,'small','Sleep for '+preciseDuration(r[47])+' without waking. Food alone cannot clear missed sleep.','warn')
   if(effects.length)make(host,'small',effects.join(' · '),st.blocked?'warn':'muted')
+  const {panes}=panelTabs(host,[['rest','Rest'],['food','Food'],['stats','Recovery']],{
+    label:'Character status',initial:detail.statusTab,onChange:key=>{detail.statusTab=key}})
   const home=roomId(house),asleep=v.sleeping
-  const text=make(host,'p',staminaNote(v,house,bed),'study-note')
-  const loss=make(host,'small',satietyNote(v),'muted')
-  const controls=make(host,'div',null,'actions study-controls')
+  const text=make(panes.rest,'p',staminaNote(v,house,bed),'study-note')
+  const loss=make(panes.stats,'small',satietyNote(v),'muted')
+  const controls=make(panes.rest,'div',null,'actions study-controls')
   const valid=()=>host.isConnected
   let pending=false
   const run=async(method,index,n)=>{
     if(!valid()||pending)return
+    if(method==='eat'&&heldItem?.()!==foodIds[index])return
+    if(method==='drinkBeer'&&heldItem?.()!==beerId)return
     pending=true
     try{await submit(method,index,n)}
     catch(e){if(valid()){text.textContent=e.message;text.className='warn'}}
@@ -128,11 +133,11 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
   else if(bed&&sceneId===home)button(controls,'Sleep here',()=>run('sleep'),false)
   if(sceneId!==home&&(!asleep||v.house===houseToken))button(controls,bed?'Go to bed':'Go to bedroom',()=>travel(home),false)
   button(controls,'Visit tavern',()=>travel('tavern'))
-  make(host,'small',practice?'Stamina and satiety use real time during practice. Skipping game ticks does not change them.':
+  make(panes.rest,'small',practice?'Stamina and satiety use real time during practice. Skipping game ticks does not change them.':
     'Awake stamina loss and sleep continue offline. Work or eat to wake up.','muted')
-  make(host,'h3','Food in your bag')
-  const updateBeer=renderDrink(host,{rows,beer,paused,vitals:v,drink:()=>run('drinkBeer')})
-  const list=make(host,'div',null,'vital-food')
+  make(panes.food,'h3','Food in your bag')
+  const updateBeer=renderDrink(panes.food,{rows,beer,heldItem,paused,vitals:v,drink:()=>run('drinkBeer')})
+  const list=make(panes.food,'div',null,'vital-food')
   const limits=[]
   for(const [i,id] of foodIds.entries()){
     const available=stock(i)
@@ -146,7 +151,7 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
     const stats=[food.satiety&&'+'+food.satiety+' satiety',food.stamina&&'+'+food.stamina+' stamina']
     if(st.mealDue&&stats.some(Boolean))stats.push(food.satiety?'Counts as a meal':'Does not count as a meal')
     make(details,'small',stats.filter(Boolean).join(' · ')||'Unavailable','muted')
-    if(!max)continue
+    if(!max||heldItem?.()!==id)continue
     let quantity=1
     if(max>1){
       const select=make(item,'select')
@@ -156,9 +161,9 @@ export function statusPanel(host,{v,house,houseToken,sceneId,rows,travel,submit,
     }
     button(item,'Eat',()=>run('eat',i,quantity),false)
   }
-  make(host,'small','Eating consumes each item. Extra points above your maximum are lost. Get produce at the market or milk in the tavern.','muted')
-  const learn=make(host,'details')
-  make(learn,'summary','Stamina, work and sleep')
+  make(panes.food,'small','Select food in the hotbar to eat it here. Extra points above your maximum are lost.','muted')
+  const learn=panes.stats
+  make(learn,'h3','Work and recovery')
   const forecast=make(learn,'p',awayPreview(v),'study-note')
   forecast.hidden=!forecast.textContent
   make(learn,'p','Your wallet shares both bars and timers across all farms and characters. Eat every '+days(r[43])+' and sleep every '+days(r[44])+'. One awake day lasts '+preciseDuration(r[42])+', including time offline.','muted')
@@ -209,12 +214,13 @@ export function liveStatus(host,ctx,sceneId){
       validate:async()=>{
         const at={blockTag:await ctx.provider.getBlockNumber()}
         const next=await readVitals(c,account,at)
+        if(eating&&ctx.heldItem?.()!==foodIds[i])throw Error('Select this food in the hotbar.')
         if(!next||v.revision!==next.revision||v.sleeping!==next.sleeping||
           eating&&usefulUnits(next,i)<n)
           throw Error('Character status changed. Review again.')
       }})
     if(ok&&!eating)ctx.close()
   }
-  const update=statusPanel(host,{v,house,houseToken,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
-  ctx.onClock(()=>{if(host.isConnected&&update(withDesign(s.vitals)))ctx.open('vitals')})
+  const update=statusPanel(host,{detail:ctx.detail,heldItem:ctx.heldItem,v,house,houseToken,bed:hasBed(s.journey.interior?.decor,house),sceneId,rows,travel,submit,beer:s.beer,paused:s.trade,stock:i=>stockOf(s,i)})
+  ctx.onClock(()=>{if(host.isConnected&&update(withDesign(s.vitals)))ctx.open('vitals',ctx.detail)})
 }

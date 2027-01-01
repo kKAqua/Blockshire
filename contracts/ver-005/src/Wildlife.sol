@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {GameEngine} from "./GameEngine.sol";
 import {GenesisPlan} from "./GenesisPlan.sol";
 import {IRoundAccess} from "./IRoundAccess.sol";
@@ -183,18 +185,19 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
     }
 
     function scout() external admitted nonReentrant returns (uint256) {
+        address actor005 = sessionPlayer();
         uint256 tick = _tick();
         uint256 period = tick / PERIOD;
-        if (visits[msg.sender].stage != Stage.Idle || period < nextPeriod[msg.sender] || tick < cooldown[msg.sender]) {
+        if (visits[actor005].stage != Stage.Idle || period < nextPeriod[actor005] || tick < cooldown[actor005]) {
             revert Busy();
         }
-        Encounter storage visit = visits[msg.sender];
+        Encounter storage visit = visits[actor005];
         uint256 farmId;
-        (farmId, visit.region, visit.eligible, visit.chance, visit.generation) = habitat.reserve(msg.sender);
+        (farmId, visit.region, visit.eligible, visit.chance, visit.generation) = habitat.reserve(actor005);
         visit.stage = Stage.Scouting;
-        nextPeriod[msg.sender] = period + 1;
-        emit Scouted(msg.sender, farmId, visit.eligible, period);
-        return _request(visit, tick, msg.sender);
+        nextPeriod[actor005] = period + 1;
+        emit Scouted(actor005, farmId, visit.eligible, period);
+        return _request(visit, tick, actor005);
     }
 
     function feed() external admitted nonReentrant returns (uint256) {
@@ -344,7 +347,7 @@ contract Wildlife is Ranch, ERC721, Outflow, ReadableNFT {
 
 /// @notice Bound pet ownership index and crop and region checks.
 contract Habitat is FarmScope {
-    function _focus(uint256 key) internal override { farm.focusFarm(msg.sender, key); }
+    function _focus(uint256 key) internal override { farm.focusFarm(sessionPlayer(), key); }
 
     using SafeERC20 for IERC20;
 
@@ -609,10 +612,11 @@ contract Habitat is FarmScope {
     }
 
     function setEquipped(uint256 id, bool enable) external {
-        if (enable && (!farm.canPlay(msg.sender) || farm.farmKey(msg.sender) == type(uint256).max))
+        address actor005 = sessionPlayer();
+        if (enable && (!farm.canPlay(actor005) || farm.farmKey(actor005) == type(uint256).max))
             revert InvalidLoadout();
-        if (position[id] == 0 || Wildlife(wildlife).ownerOf(id) != msg.sender) revert InvalidLoadout();
-        _change(msg.sender, id, enable, false);
+        if (position[id] == 0 || Wildlife(wildlife).ownerOf(id) != actor005) revert InvalidLoadout();
+        _change(actor005, id, enable, false);
     }
 
     function _change(address player, uint256 id, bool enable, bool leaving) private {

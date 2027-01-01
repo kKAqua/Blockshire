@@ -44,5 +44,16 @@ export function createWorkQueue(delay=450){
       if(!running.length&&waiting.length===1)timer=setTimeout(flush,delay)
     })
   }
-  return {enqueue,cancel,busy:()=>!!(running.length||waiting.length)}
+  function plotWork(id,submitted=[]){
+    const hints=Array(9).fill(0)
+    function add(step){
+      const index=step.args[0]
+      if(step.target!=='Homestead'||!Number.isInteger(index)||index<0||index>8||hints[index])return
+      hints[index]=1+['plant','water','harvest','fertilize'].indexOf(step.method)
+    }
+    for(const step of submitted)add(step)
+    for(const item of [...running,...waiting])if(item.id===id)add(item.step)
+    return hints
+  }
+  return {enqueue,cancel,plotWork,busy:()=>!!(running.length||waiting.length)}
 }

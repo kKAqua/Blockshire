@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
@@ -225,10 +227,11 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     }
 
     function _reserveQuota(uint256 id) private {
-        (uint256 period,, uint256 used, uint256 limit, uint256 total, uint256 cap) = quota(msg.sender);
+        address actor005 = sessionPlayer();
+        (uint256 period,, uint256 used, uint256 limit, uint256 total, uint256 cap) = quota(actor005);
         if (used >= limit || (cap != 0 && total >= cap)) revert MonthlyLimit();
         requestMonth[id] = period;
-        monthlyUsage[period][msg.sender] = used + 1;
+        monthlyUsage[period][actor005] = used + 1;
         monthlyTotal[period] = total + 1;
     }
 
@@ -324,17 +327,18 @@ contract WishingPool is ERC721Holder, ERC1155Holder, ReentrancyGuard {
     }
 
     function wish(uint8 amount) external nonReentrant returns (uint256 id) {
+        address actor005 = sessionPlayer();
         if (amount != 1 && amount != 5 && amount != 10) revert InvalidAmount();
         game.checkOpen(4);
-        (bool active, uint256 age, uint256 pending,) = status(msg.sender);
+        (bool active, uint256 age, uint256 pending,) = status(actor005);
         if (!active || age <= MONTH || pending != 0) revert Ineligible();
         if (needsSnapshot(requested) || game.wishingPool() != address(this)) revert Unavailable();
         id = ++requested;
         _reserveQuota(id);
-        latest[msg.sender] = id;
-        wishes[id] = Wish(msg.sender, amount, 1, address(0), 0, 0);
+        latest[actor005] = id;
+        wishes[id] = Wish(actor005, amount, 1, address(0), 0, 0);
         snapshots[id].deadline = block.number + TIMEOUT;
-        emit Requested(id, msg.sender, amount);
+        emit Requested(id, actor005, amount);
         _snapshot(id, true);
         if (needsSnapshot(id) && !_funded(wishes[id])) revert Unavailable();
     }

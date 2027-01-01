@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {inflateSync} from 'node:zlib'
 import {renderPortrait} from './portrait.mjs'
-import {initialLook} from '../../../../frontend/ver-004/game/wardrobe-art.mjs'
-import published from '../../../../frontend/ver-004/game/design/published.mjs?v=editor7'
+import {initialLook} from '../../../../frontend/ver-005/game/wardrobe-art.mjs'
+import published from '../../../../frontend/ver-005/game/design/published.mjs?v=editor7'
 import {portrait,portraitPng} from '../../../../tools/toolbox/studio/snapshot.mjs'
 
 // Check the pixels and palette, independently of zlib's choice of compression.

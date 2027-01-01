@@ -49,3 +49,15 @@ test('An adoption consumes the exact voucher and quotes the inherited lifespan',
   installDesigns([])
   assert.ok(!validPlan(a,[step],account))
 })
+
+test('styled vouchers retain the exact uint64 ID through adoption approval',async t=>{
+  const id=(1n<<64n)-1n
+  installDesigns([...designs,{kind:12,id:String(id),base:5000,name:'Golden hen'}])
+  t.after(()=>installDesigns([]))
+  const ctx={account,a,c:{RoundPolicy:{maxLifespan:async()=>1200n}}}
+  const {step}=await voucherStep(ctx,0,1,0,id)
+  assert.equal(step.args[2],id)
+  const accepted=value=>validPlan(a,[{...step,args:[account,a.RoundPolicy,value,...step.args.slice(3)]}],account)
+  for(const valid of [id,8001n,8001,5000,5010])assert.ok(accepted(valid))
+  for(const unknown of [String(id),id-1n,id+1n,Number(id),8000n,5000n,-1,5011])assert.equal(accepted(unknown),false)
+})

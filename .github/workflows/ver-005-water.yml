@@ -1,7 +1,7 @@
 name: Ver. 005 watering
 on:
   push:
-    branches: ['work/ver-005/watering', 'work/ver-005/plot-grants', 'work/ver-005/game-sessions', 'ver-005']
+    branches: ['work/ver-005/frontend', 'work/ver-005/watering', 'work/ver-005/plot-grants', 'work/ver-005/game-sessions', 'ver-005']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,5 +31,7 @@ jobs:
       - name: Check the plot panel on desktop and mobile
         run: |
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/panel" playwright-core@1.55.0
-          cp scripts/ver-005/water-browser.mjs "$RUNNER_TEMP/panel/"
+          cp scripts/ver-005/{water,status,world}-browser.mjs "$RUNNER_TEMP/panel/"
           node "$RUNNER_TEMP/panel/water-browser.mjs"
+          node "$RUNNER_TEMP/panel/status-browser.mjs"
+          node "$RUNNER_TEMP/panel/world-browser.mjs"

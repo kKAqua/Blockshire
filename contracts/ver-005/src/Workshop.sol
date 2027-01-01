@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {IMetadataNotification} from "./MetadataNotification.sol";
 import {IVitalLink, IVitalCurrency} from "./IVitality.sol";
 import {FarmScope} from "./FarmScope.sol";
@@ -27,7 +29,7 @@ interface IWaterRanch {
 /// @notice Per-player production resources. A single immutable ranch owns animal hooks.
 /// Water is a gameplay balance, never a transferable asset or a mintable token.
 contract Workshop is ReentrancyGuard, FarmScope {
-    function _focus(uint256 key) internal override { home.focusFarm(msg.sender, key); }
+    function _focus(uint256 key) internal override { home.focusFarm(sessionPlayer(), key); }
     using SafeERC20 for IERC20;
 
     // Assigned only in the constructor to keep factory initcode compact.
@@ -158,7 +160,7 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
     // Share the same guard across tool, refill and crafting entry points.
     function _requirePlaying() private view {
-        if (!home.canPlay(msg.sender) || address(home.wildlife()) != ranch) revert Forbidden();
+        if (!home.canPlay(sessionPlayer()) || address(home.wildlife()) != ranch) revert Forbidden();
     }
     modifier playing() {
         _requirePlaying();
@@ -200,16 +202,17 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function _craft(uint256 npcId, uint256 input, uint256 output, uint256 amount) private playing nonReentrant {
+        address actor005 = sessionPlayer();
         IRoundAccess round = IRoundAccess(address(roundGame));
         round.checkOpen(4);
         round.requireService(npcId, uint8(output == 7000 ? Traits.Category.Fertilizer : Traits.Category.Feed), 2);
-        home.makeSupply(msg.sender, output, input, amount);
-        emit Crafted(msg.sender, output, input, amount);
+        home.makeSupply(actor005, output, input, amount);
+        emit Crafted(actor005, output, input, amount);
     }
 
     function _toolAccess(uint256 npcId, uint256 id) private view returns (IRoundAccess round) {
         IAdmission game = roundGame;
-        if (!game.active(msg.sender) || id < CAN || id > SICKLE) revert Forbidden();
+        if (!game.active(sessionPlayer()) || id < CAN || id > SICKLE) revert Forbidden();
         round = IRoundAccess(address(game));
         round.checkOpen(2);
         round.requireService(npcId, uint8(Traits.Category.WateringCan) + uint8(id - CAN), 0);
@@ -253,13 +256,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
     /// @notice Mint one new tool at the bound store's current sale price.
     /// Approve this Workshop for SEED. Payments go directly to the buyback pool.
     function buyToolAt(uint256 npcId, uint256 id, uint256 maxPayment, uint64 version) public nonReentrant {
+        address actor005 = sessionPlayer();
         _toolAccess(npcId, id).checkOpen(4);
         OfficialStore store = OfficialStore(home.attributes().inventory());
         (,, OfficialStore.Price memory p) = store.quote(address(supplies), id);
         if (p.sale == 0 || p.sale > maxPayment || p.version != version) revert UnavailableTool();
-        IERC20(address(currency)).safeTransferFrom(msg.sender, address(store.pool()), p.sale);
-        home.makeSupply(msg.sender, id, 0, 0);
-        emit ToolPurchased(msg.sender, id, p.sale, version);
+        IERC20(address(currency)).safeTransferFrom(actor005, address(store.pool()), p.sale);
+        home.makeSupply(actor005, id, 0, 0);
+        emit ToolPurchased(actor005, id, p.sale, version);
     }
 
     /// @notice Inspect the farm by ERC-721 token ID, including while unequipped.
@@ -388,20 +392,21 @@ contract Workshop is ReentrancyGuard, FarmScope {
     /// @notice A partially used can or bucket may be topped up. Round the deficit up so
     /// repeated partial refills never cost less than the same volume drawn at once.
     function drawWater(uint256 id) external playing nonReentrant {
+        address actor005 = sessionPlayer();
         (uint256 bps, uint256 uses) = talents.fill(id);
-        uint256 left = usesLeft(msg.sender, id);
-        if (supplies.balanceOf(msg.sender, id) == 0 || left >= uses) {
+        uint256 left = usesLeft(actor005, id);
+        if (supplies.balanceOf(actor005, id) == 0 || left >= uses) {
             revert UnavailableTool();
         }
         uint256 tick = _tick();
-        (uint256 debt, uint256 prior) = _debt(msg.sender, tick);
+        (uint256 debt, uint256 prior) = _debt(actor005, tick);
         uint256 full = WELL_CAPACITY * bps / 10000;
-        uint256 cost = currency.mealAdjusted(msg.sender, (full * (uses - left) + uses - 1) / uses, 1);
+        uint256 cost = currency.mealAdjusted(actor005, (full * (uses - left) + uses - 1) / uses, 1);
         if (debt > (WELL_CAPACITY - cost) * prior) revert LowWater();
         uint32 period = balance.wellRecovery();
-        wells[msg.sender] = Well((debt * period + prior - 1) / prior + cost * period, tick, period);
-        charges[msg.sender][id] = Charge(uses, supplies.outflow(msg.sender, id));
-        emit Filled(msg.sender, id, cost, uses);
+        wells[actor005] = Well((debt * period + prior - 1) / prior + cost * period, tick, period);
+        charges[actor005][id] = Charge(uses, supplies.outflow(actor005, id));
+        emit Filled(actor005, id, cost, uses);
     }
 
     // Legacy default. Read TalentLogic.durability(id) for the current standard uses.
@@ -607,13 +612,14 @@ contract Workshop is ReentrancyGuard, FarmScope {
     }
 
     function fillTrough(uint8 pen) external playing nonReentrant {
-        if (pen >= _land(msg.sender).pens) revert InvalidPen();
+        address actor005 = sessionPlayer();
+        if (pen >= _land(actor005).pens) revert InvalidPen();
         uint256 tick = _tick();
-        (uint256 level, uint256 rate) = _trough(msg.sender, pen, tick);
-        (,,uint32 cap,) = penCare(msg.sender, pen);
+        (uint256 level, uint256 rate) = _trough(actor005, pen, tick);
+        (,,uint32 cap,) = penCare(actor005, pen);
         if (level >= cap) revert LowWater();
-        _spend(msg.sender, BUCKET, 1);
-        _save(msg.sender, pen, cap, rate, tick);
+        _spend(actor005, BUCKET, 1);
+        _save(actor005, pen, cap, rate, tick);
     }
 
     /// @dev Called before changing the roster. Arrival adds one live drinker,

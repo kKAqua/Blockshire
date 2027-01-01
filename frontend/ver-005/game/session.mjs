@@ -1,6 +1,14 @@
+import {createGameSDK} from './game-sdk.mjs'
+import {readMined,reconcileRequest,sameRequest} from './wallet-recovery.mjs'
+import {connectUnlocks,checkUnlockIntent} from './unlock-player.mjs'
+import {readStyleStock} from './catalog-goods.mjs'
+import {baseSlot} from './catalog-definitions.mjs'
+import {catalogReader} from './catalog-reader.mjs'
 import {readConfirmedSnapshot,verifyBlock} from './confirmed-refresh.mjs'
 import {createGameSession} from './game-session.mjs'
 import {gateway,gatewayHash,relayURL} from './game-session-config.mjs'
+import {createWalletSealed} from './sealed-wallet.mjs'
+import {createSocial} from './social.mjs'
 import {verifyMinedCall} from './receipt.mjs'
 import {refreshAction} from './refresh.mjs'
 import {sameKit} from './first-equip.mjs'
@@ -14,7 +22,7 @@ import {readCounts,readPlanting} from './starter.mjs'
 import {walletReads,readFailure,authorize} from './wallet-reads.mjs?v=1'
 import {aggregate} from './rpc-aggregate.mjs?v=1'
 import {validPlan,verifyTargets} from './actions.mjs?v=buyback1'
-import {BrowserProvider, Contract, getAddress, sha256, keccak256} from '../ethers.min.js'
+import {BrowserProvider, Contract, hexlify, toUtf8Bytes, getAddress, sha256, keccak256} from '../ethers.min.js'
 import {verifyLive, validGenesisReceipt, network, check, circleUSDC, publicActions} from '../deploy-core.mjs'
 import {readOnboarding, startOperation, prepareStart, enabledPrice} from '../onboarding.mjs'
 import {bindFarmRoster,readFarmRoster,farmView,farmSteps,checkFarmIntent} from './farm-wallet.mjs'
@@ -23,7 +31,7 @@ import {readBoard} from './board.mjs?v=003rc5'
 import {readFarmRules,readGearRules} from './balance.mjs?v=003rc5'
 import {validSpeed} from './clock.mjs'
 import {readRanch} from './ranch.mjs?v=003rc5'
-import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown} from './batch.mjs?v=003rc5'
+import {capability, pendingBatch, sendBatch, resumeBatch, acknowledgeUnknown, reviewBatch} from './batch.mjs?v=003rc5'
 
 const chain = '0x14a34'
 const pins = {
@@ -184,7 +192,7 @@ async function readAssets(c,a,account,at,active,mint,rows,selection){
     selection=undefined
   const farmRoster=await readFarmRoster(c,account,at,journey.draws?.[2],rows,selection,journey.draws)
   const equippedHome=journey.draws?.[1]?.equippedToken
-  if(c.Furniture?.layout&&equippedHome!=null&&Number(journey.draws[1].equipped)<3){
+  if(c.Furniture?.layout&&equippedHome!=null&&baseSlot(7,journey.draws[1].equipped)<3){
     journey.interior=await readInterior(c.Furniture,equippedHome,at)
   }
   if(c.Furniture&&active){
@@ -240,14 +248,14 @@ export async function loadState(c,a,account,provider,rows,selection,pinnedAt) {
   state.rules=rules
   state.gearRules=gearRules
   for(const tool of state.tools)tool.limit=gearRules.limits[tool.id]
-  const [[calendar,weather],ranch,items,goods,mail,meal,vitals,beer]=await Promise.all([
-    c.Homestead.worldAt(farm,tick,pinned),
+  const [styleStock,[calendar,weather],ranch,items,goods,mail,meal,vitals,beer]=await Promise.all([
+    readStyleStock(c,account,pinned),c.Homestead.worldAt(farm,tick,pinned),
     readRanch({c,a,account,state,rows,at:pinned}),
     c.Items.balanceOfBatch(Array(7).fill(account),[7000,7001,7002,7003,7004,7005,7006],pinned),
     c.Farm.balanceOfBatch(Array(22).fill(account),Array.from({length:22},(_,i)=>i<11?5000+i:6000+i-11),pinned),
     hasMail({account,a,c},state.journey.draws[1].equippedToken,pinned),readMealEffect(c,account,pinned),readVitals(c,account,pinned),readBeer(c,account,pinned),
   ])
-  return Object.assign(state,{calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
+  return Object.assign(state,{styleStock,calendar,weather:Number(weather),ranch,items,goods,tick,mail,meal,vitals,beer})
 }
 
 const txKey=who=>'bs:84532:005-dev:tx:'+who.toLowerCase()
@@ -291,11 +299,14 @@ export async function connect(wallet, assets, report, changed) {
   const provider=new BrowserProvider(reads,84532,{cacheTimeout:-1,pollingInterval:1800})
   const c=Object.fromEntries(Object.keys(data.abi).map(k=>[k,new Contract(a[k],data.abi[k],provider)]))
   const events=['chainChanged','accountsChanged','disconnect']
+  const recipes=catalogReader(provider,Contract,{codeHash:data.designCatalog?.codeHash,game:a.Genesis,digest:keccak256})
   let closed=false
   const close=()=>{
     if(closed)return
     session?.gameSession?.stop()
     closed=true
+    recipes.close()
+    session?.social?.disconnect().catch(()=>{})
     for(const e of events)wallet.removeListener?.(e,changed)
     opening=false
     reads.close()
@@ -326,11 +337,10 @@ export async function connect(wallet, assets, report, changed) {
     for(let i=0;i<8&&!closed;i++){
       if(i)await new Promise(r=>setTimeout(r,1050))
       if(closed)break
-      const r=await provider.getTransactionReceipt(hash)
-      if(!r||r.hash.toLowerCase()!==hash.toLowerCase())continue
-      const [transaction]=await Promise.all([provider.getTransaction(hash),canonical(r.blockNumber,r.blockHash)])
-      if(!transaction||transaction.blockHash!==r.blockHash)continue
-      await identity()
+      const result=await readMined(provider,hash,identity,i>1)
+      if(!result)continue
+      const {receipt:r,transaction}=result
+      await canonical(r.blockNumber,r.blockHash)
       if(r.status===0){
         if(lastTx(account)?.hash===hash)rememberTx(account,null)
         flight=undefined
@@ -376,15 +386,31 @@ export async function connect(wallet, assets, report, changed) {
       options.finish()
     }else if(p?.id===null)return acknowledgeUnknown(account)
   }
+  async function reviewRequest(prior,visible){
+    const current=()=>visible()&&!session.sdk.snapshot().busy&&!session.gameSession?.busy()&&
+      !session.gameSession?.queued()&&pending()
+    const review=()=>reconcileRequest(prior,{provider,wallet,identity,current,reload:session.reload,canonical,
+      async verifyTransaction(record){
+        const result=await readMined(provider,record.hash,identity,true)
+        check(result,'Waiting for the reviewed transaction.')
+        if(result.receipt.status===1)verifyMinedCall({...result,hash:record.hash,account,expected:record.expected})
+      }})
+    const next=prior.hash?await review():await reviewBatch(account,prior.id,review)
+    if(prior.hash){
+      check(sameRequest(prior,current()),'Wallet activity changed. Review the current request.')
+      rememberTx(account,null)
+    }else session.mode='unsupported'
+    flight=undefined
+    return next
+  }
   async function execute(steps,mode,onStatus,starter=false,manualOverride=false) {
     await identity()
     check(!session?.gameSession?.busy()&&(manualOverride||!session?.gameSession?.queued()),'Check your game session before proceeding.')
     check(!pending(),'Check your previous wallet request before continuing.')
     check(validPlan(a,steps,account,session.state.journey?.draws?.[1]?.designs),'Unknown action or approval. Check the amount and recipient.')
-    check(mode==='unsupported'||mode==='supported','Separate confirmations are required.')
-    const redraw=steps[0].method==='requestAdminBundle'
-    if(redraw)check(starter==='redraw'&&steps.length===1,'Review the full redraw first.')
-    if(steps.length>1&&steps.some(s=>s.method==='replaceWithHouse'))check(starter===true,'Review the farm switch first.')
+    check(mode==='unsupported'||mode==='supported'&&session.mode==='supported','Separate confirmations are required.')
+    const redraw=steps.length>1&&steps.some(s=>s.method==='requestAdminDraw')
+    if(redraw)check(starter==='redraw'&&mode==='supported','This redraw requires a grouped wallet request.')
     if(starter)check(sameKit(session.state,steps,redraw),'Starter items changed. Refresh and review again.')
     const activation=steps.find(s=>s.method==='activateAndDraw')
     check(!steps.some(s=>s.method==='activate'),'Use the combined activation and draw.')
@@ -413,11 +439,14 @@ export async function connect(wallet, assets, report, changed) {
       const {target,method,args}=routed[0]
       const result=await c[target][method].staticCall(...args,{from:account})
       if(target==='USDC')check(result===true,'USDC approval failed. Refresh before retrying.')
-      if(starter){
+      // The first administrator call books the rights consumed by the other
+      // two in this atomic request. Only the wallet can simulate the whole group.
+      if(starter&&!redraw){
         for(let i=1;i<routed.length;i+=4)await Promise.all(routed.slice(i,i+4).map(step=>
           c[step.target][step.method].staticCall(...step.args,{from:account})))
       }
       await Promise.all([checkFarmIntent(c,account,selected,routed,provider),
+        checkUnlockIntent(c,account,selected,routed,provider),
         verifyTargets(a,m,steps,provider,keccak256)])
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
@@ -436,6 +465,7 @@ export async function connect(wallet, assets, report, changed) {
       if(relay)check(result===true,'The result is not ready yet.')
       // Verify approval recipients as well as the asset contract itself.
       await Promise.all([checkFarmIntent(c,account,expectedRoster,routed.slice(i),provider),
+        checkUnlockIntent(c,account,expectedRoster,routed.slice(i),provider),
         verifyTargets(a,m,steps.slice(i),provider,keccak256)])
       await identity()
       check(session.state.farmRoster===selected,'Farm selection changed. Review your action again.')
@@ -464,7 +494,8 @@ export async function connect(wallet, assets, report, changed) {
         if(!c.Furniture)m.furniture=await bindFurniture({c,a,provider},data.furniture,Contract,keccak256,at)
         check(!!m.apparel===!!m.furniture,'The two inventory collections are not both installed.')
       }
-      if(change&&state&&(key===undefined||key===selected?.active)&&
+      const updatedCatalog=c.Furniture&&await recipes.sync(c.Furniture,at,c.Apparel)
+      if(!updatedCatalog&&change&&(!dirty||change===dirty)&&!change.full&&state&&(key===undefined||key===selected?.active)&&
         (change.farm===undefined||change.farm===selected?.active)){
         const {blockTag}=at
         async function refreshOwnership(prior){
@@ -494,6 +525,7 @@ export async function connect(wallet, assets, report, changed) {
       return loadState(c,a,account,provider,data.rows,selection,at)
     })
     await identity()
+    if(session?.social?.unread)next.mail=true
     return next
   }
   try {
@@ -503,6 +535,7 @@ export async function connect(wallet, assets, report, changed) {
     m.monetary=await bindMonetary(c,a,provider,Contract,keccak256)
     m.paidDraw=await bindPaidDraw(c,a,provider,Contract,keccak256)
     m.farmRoster=await bindFarmRoster(c,a,provider,Contract,keccak256)
+    m.unlockCatalog=await connectUnlocks(c,a,provider,Contract,keccak256)
     report('Loading your farm…')
     const state=await reload()
     opening=false
@@ -514,8 +547,17 @@ export async function connect(wallet, assets, report, changed) {
       m.wishingPool={address:a.WishingPool,codeHash:keccak256(code)}
     }
     // 'ready' requires a wallet upgrade. Never propose changing account type.
-    session={get c(){return farmView(c,account,session.state.farmRoster?.active)},
-      a,account,provider,state,mode:mode==='supported'?mode:'unsupported',identity,close,pending,resume,reload,execute,discoverWish,changes,applied}
+    const social=createSocial({account,genesis:a.Genesis,chainId:m.chainId,signMessage:async text=>{
+      await identity()
+      const signature=await req('personal_sign',[hexlify(toUtf8Bytes(text)),account])
+      await identity()
+      return signature
+    }})
+    const sealedFor=valid=>createWalletSealed({wallet,account,genesis:a.Genesis,provider,identity,chainId:m.chainId,
+      allowed:()=>!closed&&valid()&&!pending()})
+    const sdk=createGameSDK({initial:state,account,read:reload,submit:execute,recover:resume,disconnect:close,changes})
+    session={sdk,sealedFor,social,getAddress,get c(){return farmView(c,account,session.state.farmRoster?.active)},
+      a,account,provider,get state(){return sdk.snapshot().state},set state(value){sdk.commit(value)},mode:mode==='supported'?mode:'unsupported',identity,close:sdk.close,pending,reviewRequest,resume:sdk.resume,reload:sdk.reload,execute:sdk.execute,discoverWish,changes,applied}
     session.gameSession=createGameSession({
       config:{gateway,gatewayHash,relayURL},account,provider,addresses:a,contracts:c,
       state:()=>session.state,identity,request:req,blocked:pending,canonical,
@@ -554,6 +596,9 @@ export async function connect(wallet, assets, report, changed) {
         throw Error('Revocation is still pending. Check your wallet before taking further action.')
       }
     })
+    if(social.connected)social.refresh().then(()=>{
+      if(!closed&&social.unread)session.state.mail=true
+    }).catch(()=>{})
     return session
   }catch(e){close();throw e}
 }

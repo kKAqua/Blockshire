@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {FarmScope} from "./FarmScope.sol";
 import {FarmRoster} from "./FarmRoster.sol";
 import {AssetRegistry} from "./AssetRegistry.sol";
@@ -33,7 +35,8 @@ abstract contract Equipment is AssetRegistry, IEquipmentHooks, FarmScope {
         return equipped[player].hasFarm ? selected[player] : type(uint256).max;
     }
     function _focus(uint256 key) internal override {
-        farmRoster.focus(msg.sender, key, msg.sender);
+        address actor005 = sessionPlayer();
+        farmRoster.focus(actor005, key, actor005);
     }
 
     function focusFarm(address player, uint256 key) external {

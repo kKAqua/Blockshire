@@ -7,7 +7,7 @@ import {validateDraft} from './token-metadata.mjs'
 import {canEdit,canManageDirectory,editableEntry,executePlan,planEdits,planDirectory,directoryRoot,fileName,repositoryPNG} from './token-sync.mjs'
 const row=(collection,id,standard='ERC-1155')=>({collection,id:String(id),standard})
 const seed=row('Farm',3000), carrot=row('Farm',3001), farm=row('Farms',0,'ERC-721')
-const session={chainId:84532,tag:'ver-004-rc7',rows:[seed,carrot,farm],prepareBatch(){throw Error('unnecessary wallet')}}
+const session={chainId:84532,tag:'ver-005-dev',rows:[seed,carrot,farm],prepareBatch(){throw Error('unnecessary wallet')}}
 function record(row) {
   const external=row.collection==='Farm'
   const baseURI=external?pagesRoot+'ver-004/nft/metadata/Farm/':''

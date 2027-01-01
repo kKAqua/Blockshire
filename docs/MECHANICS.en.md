@@ -1,6 +1,21 @@
 # <img src="../frontend/brand/BlockShire-sprout.svg" width="32" height="32" align="center" alt=""> BlockShire · Gameplay and Economy White Paper
 
-**Ver. 005** · [Unlock management](#v005-unlock-catalog) · [Game sessions](#v005-game-sessions) · [Admin farm unlocks](#v005-farm-unlocks) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+**Ver. 005** · [Scene authoring and client](#v005-frontend) · [Unlock management](#v005-unlock-catalog) · [Game sessions](#v005-game-sessions) · [Admin farm unlocks](#v005-farm-unlocks) · [Stamina and satiety](#v005-vitality) · [NPC task rewards](#v005-quest-budget) · [NFT metadata](#v005-metadata) · [Later designs](#v005-design-catalog) · [Sale contents](#v005-sale-contents) · [Friends, mail and official feedback](#v005-mailbox)
+
+<a id="v005-frontend"></a>
+## Ver. 005 scene authoring and client
+
+[简体中文](MECHANICS.zh-CN.md#v005-frontend) · [Editor guide in Chinese](ver-005/SCENES.zh-CN.md)
+
+**Authoring and playtesting.** The creek market, inn and mine use 35 original voxel models. Rotation changes a model’s footprint. A section cut only changes its appearance. Terrain, collision, the traveler spawn, dialogue and destinations belong to the project. A project holds up to 24 square maps, each 12 to 64 cells across with up to 1,200 instances. Publication checks footprints, spawn points and local paths to interactions on each map. The editor, standalone preview and offline HTML use the same models and pathfinding. Scene objects confer no NFT ownership.
+
+**Save scope.** Static builds keep revisions in the current browser. The private hosted editor scopes history to the signed-in user. Transfer projects manually with JSON. A draft does not replace the playable revision. Reload the preview after publishing. Restoring an earlier revision creates an editable draft. Offline HTML includes maps and dialogue, so review it before sharing. These operations incur no SEED fee, send no transaction and leave the public game unchanged. Existing wallet farms, interiors and the plaza retain their integrated scenes.
+
+**Gameplay interface.** In 005 practice, a component can request a character, bag, collection, tasks, weather, vitals or journal panel. Only preset operations from the active same-origin scene frame are accepted. Content cannot specify contract calls or transaction parameters. The wallet session checks the account, farm request and block height, coalesces matching reads and rejects stale snapshots and concurrent submissions. Recovery checks chain records without automatic resubmission. Repeat admin draws preserve equipment. Change it manually in Collection. The nine-slot hotbar determines the active item or tool.
+
+**Version isolation.** Practice renaming uses the current round’s fee. Pet follow preferences, Editor draw progress and plaza drafts have separate 005 storage keys. The client leaves 004 preferences and drafts in place without automatically importing them. Contracts still determine pet ownership and bonuses.
+
+**Rules.** Dashboard, Editor and NFT Studio share local test settings for 16 crops and drought loss. Existing plantings retain their original base water, yield and cycle. Drought retention uses the maturity day. Practice estimates do not settle on-chain randomness or rounding. Rain leaves water and damage details visible. The market shares plains weather, while coast and snow follow their respective rules. Awake time, sleep and unlock rules still apply. This update covers candidate source and a private preview. No new contract has been deployed.
 
 <a id="nft-library"></a>
 ## Shared NFT designs and individual tokens

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
+import {sessionPlayer} from "./SessionContext.sol";
+
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IVitality} from "./IVitality.sol";
 
@@ -275,27 +277,29 @@ abstract contract Vitality is IVitality {
     }
 
     function sleep(uint256 house,uint64 expected) external {
+        address actor005 = sessionPlayer();
         if(expected!=revision) revert StaleVitality();
         require(ledger.initialized());
         residence.admission().checkOpen(4);
-        (bool character,,,,,)=residence.equipped(msg.sender);
-        if(!character || !residence.canPlay(msg.sender) || house==type(uint256).max) revert InvalidRest();
+        (bool character,,,,,)=residence.equipped(actor005);
+        if(!character || !residence.canPlay(actor005) || house==type(uint256).max) revert InvalidRest();
         IVitalRoster roster=residence.farmRoster();
-        (bool bound,)=roster.assignment(msg.sender,1,house);
-        (State memory s,)=_project(msg.sender);
+        (bool bound,)=roster.assignment(actor005,1,house);
+        (State memory s,)=_project(actor005);
         if(!bound || !roster.hasBed(house) || s.bed!=0) revert InvalidRest();
         s.clock=clockId;
         s.house=house;
         uint32 design=residence.houses().designOf(house);
         s.bed=design<3 ? uint8(4+design) : 4;
-        players[msg.sender]=s;
-        emit Rested(msg.sender,house,true);
+        players[actor005]=s;
+        emit Rested(actor005,house,true);
     }
 
     function wake() external {
-        (State memory s,)=_project(msg.sender);
+        address actor005 = sessionPlayer();
+        (State memory s,)=_project(actor005);
         if(s.bed==0) revert InvalidRest();
-        _save(msg.sender,s);
+        _save(actor005,s);
     }
 
     function interrupt(address player,uint256 house) external {
@@ -345,35 +349,38 @@ abstract contract Vitality is IVitality {
     }
 
     function brew(uint256 units,uint64 expected) external {
+        address actor005 = sessionPlayer();
         if(expected!=beerRules.revision) revert StaleVitality();
         if(units==0 || units>100) revert InvalidFood();
         uint256 wheat=units*beerRules.wheat;
-        ledger.consumeFood(msg.sender,4000,wheat);
+        ledger.consumeFood(actor005,4000,wheat);
         brewed+=units;
-        emit Brewed(msg.sender,units,wheat);
+        emit Brewed(actor005,units,wheat);
         // The ERC-1155 receiver runs only after the full debit and counters.
-        ledger.goods().issueBeer(msg.sender,units);
+        ledger.goods().issueBeer(actor005,units);
     }
 
     function drinkBeer(uint64 expected) external {
+        address actor005 = sessionPlayer();
         BeerRules memory b=beerRules;
         if(expected!=b.revision) revert StaleVitality();
-        if(block.timestamp<nextDrink[msg.sender]) revert InvalidFood();
-        _refill(msg.sender,b.satiety,b.stamina,1,true,false);
+        if(block.timestamp<nextDrink[actor005]) revert InvalidFood();
+        _refill(actor005,b.satiety,b.stamina,1,true,false);
         ++drunk;
-        nextDrink[msg.sender]=block.timestamp+b.cooldown;
-        ledger.consumeFood(msg.sender,6100,1);
-        emit BeerDrunk(msg.sender,nextDrink[msg.sender]);
+        nextDrink[actor005]=block.timestamp+b.cooldown;
+        ledger.consumeFood(actor005,6100,1);
+        emit BeerDrunk(actor005,nextDrink[actor005]);
     }
 
     function eat(uint256 item,uint256 units,uint64 expected) external {
+        address actor005 = sessionPlayer();
         if(expected!=revision) revert StaleVitality();
         uint256 k=item==4001?22:item==4004?24:item==4006?26:item==6001?28:0;
         if(k==0 || units==0 || units>100) revert InvalidFood();
-        _restore(msg.sender,k,units,true);
+        _restore(actor005,k,units,true);
         foodConsumed[item]+=units;
-        ledger.consumeFood(msg.sender,item,units);
-        emit Ate(msg.sender,item,units);
+        ledger.consumeFood(actor005,item,units);
+        emit Ate(actor005,item,units);
     }
 
     function work(address player,uint8 action,uint256 wear) external returns(uint256) {

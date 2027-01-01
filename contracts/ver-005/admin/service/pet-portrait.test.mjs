@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import test from 'node:test'
 import {crc32,inflateSync} from 'node:zlib'
 import {pixels} from '../../../../tools/toolbox/pet-motion.mjs'
-import {tinted} from '../../../../frontend/ver-004/game/pet-profile.mjs'
+import {tinted} from '../../../../frontend/ver-005/game/pet-profile.mjs'
 import {renderPet} from './pet-portrait.mjs'
 
 const stride = 1+3*768

@@ -1,6 +1,6 @@
 // stage.mjs maps the shared player imports to the assembled Ver. 005 game.
-import published from '../../../../frontend/ver-004/game/design/published.mjs?v=editor7'
-import {paintLook} from '../../../../frontend/ver-004/game/wardrobe-art.mjs'
+import published from '../../../../frontend/ver-005/game/design/published.mjs?v=editor7'
+import {paintLook} from '../../../../frontend/ver-005/game/wardrobe-art.mjs'
 import {W,H} from '../../../../tools/toolbox/studio/human.mjs'
 import {portraitPng} from '../../../../tools/toolbox/studio/snapshot.mjs'
 

@@ -29,7 +29,7 @@ import { initialSpawnRule, spawnChange, spawnTuple, petTraits } from './spawn.mj
 export function requireReleaseCatalog(data) {
   const images=new Interface(data?.abi?.Genesis||[])
   if(!images.hasFunction('setImageURI(address,uint256,string)')||!images.hasFunction('imageURI(address,uint256)')||!images.hasEvent('ImageChanged(address,uint256,string)'))
-    throw Error('Ver. 004 RC7 合约数据缺少单件图片接口')
+    throw Error('Ver. 005 合约数据缺少单件图片接口')
   const interfaces = new Map()
   for(const x of worldRules) {
     if(!interfaces.has(x.target)) interfaces.set(x.target,new Interface(data?.abi?.[x.target] || []))
@@ -55,7 +55,7 @@ export function requireReleaseCatalog(data) {
         throw Error('许愿池限额接口与当前版本不匹配，请核对合约版本。')
     }
     if(![x.method,x.revision,x.getter].every(f=>abi.hasFunction(f)))
-      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 004 RC7 管理台。')
+      throw Error('合约数据缺少 '+x.target+' 新版调参接口，请重新加载 Ver. 005 管理台。')
   }
   const wildlife = new Interface(data?.abi?.Wildlife || [])
   const farm = new Interface(data?.abi?.FarmBalance || [])
@@ -102,7 +102,7 @@ export function requireReleaseCatalog(data) {
       !farm.hasFunction('setBreedRule(uint8,(uint16,uint16,uint8,uint8,uint8,uint8,uint8,uint8),uint16,uint8,uint64)') ||
       !wildlife.hasFunction('disposalFee(uint8)') || !wildlife.hasFunction('clearDeadAnimalAt(uint8,uint8,uint256)') ||
       !data?.rows?.some(r => r.collection === 'Items' && Number(r.id) === 7006 && r.category === 'Sickle'))
-    throw Error('合约或素材数据与 Ver. 004 RC7 不匹配，请重新加载管理台。')
+    throw Error('合约或素材数据与 Ver. 005 不匹配，请重新加载管理台。')
 }
 export const groups = ['GenesisCharacters', 'Houses', 'Farms', 'Wildlife', 'Farm', 'Items']
 export const captions = ['角色', '房屋', '农场', '宠物', '生产物资', '道具']
@@ -922,7 +922,7 @@ export function farmStats(crop, x, s, i) {
 export function farmFacts(crop, x, s, i) {
   const lines = farmStats(crop, x, s, i).flatMap((stat, i) => [
     [['平原', '海岸', '高地'][i],
-      stat ? '周期 ' + stat.duration + (crop ? ' · 浇水间隔 ' : ' · 最低水位 ') + stat.care : '不适用'],
+      stat ? '周期 ' + stat.duration + (crop ? ' · 最短补水间隔 ' : ' · 最低水位 ') + stat.care : '不适用'],
   ])
   if (!crop) {
     lines.push(['每日每只耗水', (x.thirst * 900).toLocaleString('en-US')])
@@ -1047,7 +1047,7 @@ export async function metadata(s, r, doc) {
             : 0,
     ),
   )
-  if (r.c === 0) put('Race', races[r.variant])
+  if (r.c === 0) put('Race', races[r.variant]??s.designCatalog?.find(x=>x.kind===13&&Number(x.id)===r.variant)?.name??r.raceLabel??'Race #'+r.variant)
   if ([1,2].includes(r.c)&&r.g===1) put('Supply cap',Number(cap(r)))
   if (r.c === 2) put('Climate', ['', 'Plains', 'Coast', 'Highlands'][r.climate])
   const p = s.plan,

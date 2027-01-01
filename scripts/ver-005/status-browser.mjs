@@ -5,7 +5,7 @@ import {readFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {chromium} from 'playwright-core'
 
-const base='frontend/ver-004/game',patch='frontend/ver-005/game'
+const base=join(process.argv[2]||'.','frontend/ver-005/game')
 const pageSource=readFileSync(join(base,'index.html'),'utf8')
 const css=pageSource.match(/<link rel="stylesheet" href="\.\/[^"]+">/g).join('\n')
 const panel=pageSource.match(/<dialog id="panel"[\s\S]*?<\/dialog>/)[0]
@@ -17,11 +17,13 @@ import {statusPanel} from './vitality-ui.mjs'
 const state=newVitals(undefined,100)
 wakeUp(state,100)
 let now=100
+window.foodSubmissions=0
 function paint(){
   const host=document.querySelector('#body')
   host.replaceChildren()
-  statusPanel(host,{v:projected(state,now),house:0,sceneId:'room-0-0',rows:[],stock:()=>0,bed:true,practice:true,
+  statusPanel(host,{v:projected(state,now),house:0,sceneId:'room-0-0',rows:[],stock:()=>3,heldItem:()=>window.held??null,bed:true,practice:true,
     submit(method){
+      if(method==='eat')window.foodSubmissions++
       if(method==='sleep')rest(state,0,now)
       else if(method==='wake')wakeUp(state,now)
       else throw Error('Unexpected action')
@@ -34,7 +36,7 @@ paint()
 window.advance=seconds=>{now+=seconds;paint()}
 </script>`
 
-const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||['/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>existsSync(path)),headless:true})
 try{
   const page=await browser.newPage()
   const errors=[]
@@ -43,8 +45,8 @@ try{
     const url=new URL(route.request().url()),file=url.pathname.slice(1)
     if(url.hostname!=='blockshire.test'||file.includes('..'))return route.abort()
     if(!file)return route.fulfill({body:html,contentType:'text/html'})
-    const path=[join(patch,file),join(base,file)].find(p=>existsSync(p))
-    if(!path||!/[.](?:css|js|mjs|woff)$/.test(path))return route.abort()
+    const path=join(base,file)
+    if(!existsSync(path)||!/[.](?:css|js|mjs|woff2?)$/.test(path))return route.abort()
     return route.fulfill({path,contentType:path.endsWith('.css')?'text/css':path.endsWith('.woff')?'font/woff':'text/javascript'})
   })
   page.setDefaultTimeout(5000)
@@ -70,6 +72,20 @@ try{
     await wake.click()
     await page.evaluate(()=>window.advance(1800))
     await verify(/Stamina · 80 \/ 100/)
+    const food=page.getByRole('tab',{name:'Food'}),eat=page.getByRole('button',{name:'Eat',exact:true})
+    await food.click()
+    await verify(/Select food in the hotbar/)
+    assert.equal(await eat.count(),0,'Empty hands cannot eat from stock')
+    await page.evaluate(()=>{window.held=4006;window.advance(0)})
+    await food.click()
+    assert.equal(await eat.count(),1)
+    await verify(/Strawberry/)
+    // A stale control after a stock update cannot submit a different food.
+    await page.evaluate(()=>{window.held=6001})
+    await eat.click()
+    assert.equal(await page.evaluate(()=>window.foodSubmissions),0)
+    await verify(/Stamina · 80 \/ 100/)
+    await page.getByRole('tab',{name:'Rest',exact:true}).click()
     await sleep.click()
     await page.evaluate(()=>window.advance(240))
     await verify(/Fully rested/)

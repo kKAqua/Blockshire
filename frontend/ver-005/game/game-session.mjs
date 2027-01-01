@@ -125,11 +125,21 @@ export function createGameSession({config,account,provider,state,addresses,contr
       else if(active?.id===record.grantId)active.next=BigInt(record.nonce)+1n
       confirmed(record.id,block,steps,active?.grant.farm,verified)
     }})
+  let paint
+  function showWork(){
+    // A detached scene must never affect a submitted operation.
+    try{
+      if(!paint)return
+      const id=active?.grant.farm===state().farmRoster?.active?active?.id:null
+      paint(id?queue.plotWork(id,relay.submitted(id)):[])
+    }catch{}
+  }
   const stop=()=>{
     clearTimeout(expiry)
     active=undefined
     revision++
     queue.cancel()
+    showWork()
   }
   function current(){
     if(!active)return
@@ -259,6 +269,11 @@ export function createGameSession({config,account,provider,state,addresses,contr
   }
   return {start,stop,revoke,route,current,inspect,execute,budget,relayURL,gateway,
     offer:plan=>!!relayURL&&!current()&&state().playing&&!!sessionRoute(plan,15,state().farmRoster?.active,state().tasks,addresses),
-    enqueue:(plan,send,notify)=>queue.enqueue(plan,active.id,send,notify),
-    queued:queue.busy,pending:relay.pending,resume:relay.reconcile,busy:()=>authorizing||submitting}
+    watchWork:fn=>{paint=fn},showWork,
+    enqueue(plan,send,notify){
+      const result=queue.enqueue(plan,active.id,send,notify)
+      showWork()
+      return result.finally(showWork)
+    },
+    queued:queue.busy,pending:relay.pending,resume:()=>relay.reconcile().finally(showWork),busy:()=>authorizing||submitting}
 }

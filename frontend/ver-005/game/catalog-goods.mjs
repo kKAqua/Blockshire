@@ -44,7 +44,7 @@ function balance(s,id){
   return s.goods[index+(id>=6000?11:0)]
 }
 
-export function styleBag(el,{rows,state,send},tile,button){
+export function styleBag(el,{rows,state,send,assignSlot,close},tile,button){
   if(!state.styleStock)return
   for(const row of rows){
     if(![10,11,12].includes(row.kind))continue
@@ -52,6 +52,7 @@ export function styleBag(el,{rows,state,send},tile,button){
     const canStyle=row.kind!==11&&balance(state,row.base)>0n
     if(!owned&&!canStyle)continue
     const card=tile(el,row,(row.kind===12?'Adoption voucher · ':'')+'× '+owned)
+    if(owned&&row.kind===12)assignSlot?.(card,{...row,id:BigInt(row.id)},close)
     if(canStyle)button(card,'Use 1 × #'+row.base,()=>send(stylePlan(row.id,false)),'text')
     if(owned&&row.kind!==11)button(card,'Return 1 to #'+row.base,()=>send(stylePlan(row.id,true)),'text')
   }
