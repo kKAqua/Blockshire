@@ -243,3 +243,32 @@ test('malformed layouts and empty mesh selections are rejected',()=>{
   assert.throws(()=>glb(doc,new Set()))
   assert.throws(()=>glb({...doc,objects:[{...o,visible:false}]}))
 })
+
+test('primitive-level editing preserves source geometry and survives JSON/GLB export',async()=>{
+ const {units}=await import('./solids.mjs')
+ const {splitUnit}=await import('./kit.mjs')
+ for(const kind of catalogue.keys()){
+  const model=instance(kind),parts=units(model),orig=geometry(model)
+  let cursor=0,lamps=0
+  for(let piece=0;piece<parts.length;piece++){
+   const sub=geometry({...model,piece})
+   assert.ok(!sub.tris.some((n,i)=>n!==orig.tris[cursor+i]),kind)
+   cursor+=sub.tris.length;lamps+=sub.lights.length
+  }
+  assert.equal(cursor,orig.tris.length)
+  assert.equal(lamps,orig.lights.length)
+ }
+ const doc=compose('cabin')
+ const ix=doc.objects.findIndex(o=>o.kind==='h_eastTiles')
+ const before=render(doc),n=splitUnit(doc,ix)
+ assert.ok(n>2)
+ const result=rebuild(JSON.stringify(doc))
+ assert.deepEqual(render(result).rgba,before.rgba)
+ const index=new Set([ix])
+ const cell=result.objects[ix+1],prev=JSON.stringify(cell)
+ spin(result,index);detach(result,index);nudge(result,index,2,3,4)
+ assert.equal(JSON.stringify(cell),prev)
+ assert.ok(glb(result,index).length>200)
+ assert.throws(()=>splitUnit(result,ix))
+ for(const piece of [-1,.5,900000])assert.throws(()=>restore({...doc,objects:[{...cell,piece}]}))
+})

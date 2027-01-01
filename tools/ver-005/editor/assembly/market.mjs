@@ -190,9 +190,9 @@ function windowPane(g,fire,light){
   if(light||fire)g.glow(0,6,6,12,fire?'#f9843b':'#ffdb81',.26)
 }
 function hanging(g,p,W=28,depth=13){
-  const n=Math.round(W/5),w=W/n,d=depth/4
+  const n=p===crimson?5:p===tile?8:p===teal?5:Math.round(W/5),w=W/n,d=depth/4
   for(let i=0;i<n;i++){
-    const c=i%2===0?p[4]:p===copper?oak[3]:cloth[6],a=i*w-W/2
+    const c=p===tile?i===0||i===7?'#8095b7':i===1||i===6?'#6e80aa':'#556f9d':p===crimson?i%2?'#bba3a0':'#a84348':p===teal?i%2?'#907557':'#803f4b':i%2===0?p[4]:p===copper?oak[3]:cloth[5],a=i*w-W/2
     for(let j=0;j<4;j++){
       let strip=[[a,j*d,-.4*j*j],[a+w,j*d,-.4*j*j],[a+w,(j+1)*d,-.4*(j+1)**2],[a,(j+1)*d,-.4*(j+1)**2]]
       loft(g,strip.map(([x,y,z])=>[x,y,z-.85]),strip,c,[oak[2],c,c,c])
@@ -238,12 +238,12 @@ function lawn(g,seed,r=57){
   const side=[grass[3],grass[4],grass[3]]
   // Grass shelves have the same dark lower edge as independent terrain tiles.
   g.cyl(0,0,-.9,r,1.62,[grass[4],grass[3],grass[3]],n)
-  g.cyl(0,0,.72,r-4,.26,'#a2af5a',n)
+  g.cyl(0,0,.72,r-4,.26,r===65?'#93ab4f':'#97a857',n)
   for(let j=0;j<n;j++){
-    const a=TAU*j/n,radius=r-2+rand()*4.5,x=radius*Math.cos(a),y=radius*Math.sin(a)
-    g.cyl(x,y,-.55,3+rand()*7,1.48+rand()*.07,[j%4?'#9da956':grass[4],...side.slice(0,2)],8)
+    const a=TAU*j/n,radius=r-3+rand()*3,x=radius*Math.cos(a),y=radius*Math.sin(a)
+    g.cyl(x,y,-.55,3+rand()*5,1.48+rand()*.07,[j%4?'#91a254':grass[4],...side.slice(0,2)],8)
     for(let i=0;i<2;i++){
-      let d=6+rand()*7,u=x+Math.cos(a)*d,v=y+Math.sin(a)*d
+      let d=4+rand()*4,u=x+Math.cos(a)*d,v=y+Math.sin(a)*d
       g.cyl(u,v,-.23,rand()*2.3+.65,.5+rand()*.33,grass[i+3],6)
     }
     if(j%3===0)flower(g,x,y,.98,j)
@@ -262,7 +262,18 @@ function wildflowers(g,seed){
     else {g.box(x,y,0,.7,.7,2,grass[3]);g.box(x-.9,y+.2,0,.77,.7,1.33,grass[6])}
   }
 }
-function hearth(g){
+// The hearth opening faces the centre of the square along the diagonal.
+function hearth(base){
+  const rot=([x,y,z])=>[(x+y)*Math.SQRT1_2,(y-x)*Math.SQRT1_2,z]
+  const g={
+    face:(points,c)=>base.face(points.map(rot),c),
+    cyl:(x,y,z,...args)=>base.cyl(...rot([x,y,z]),...args),
+    glow:(x,y,z,...args)=>base.glow(...rot([x,y,z]),...args),
+    box:(x,y,z,w,d,h,c)=>{
+      const loop=t=>[[x,y,t],[x+w,y,t],[x+w,y+d,t],[x,y+d,t]].map(rot)
+      loft(base,loop(z),loop(z+h),c,[c])
+    }
+  }
   const n=16
   g.cyl(0,0,0,22,3.2,rock[2],n)
   g.cyl(0,0,1,18,15,rock[1],n)
@@ -271,7 +282,7 @@ function hearth(g){
     if(Math.sin((a+b)/2)>.73&&j<3)continue
     const layer=(h,r)=>[[r-3,a],[r,a],[r,b],[r-3,b]].map(([u,v])=>[u*Math.cos(v),u*Math.sin(v),h])
     const r=22-j*1.05
-    loft(g,layer(j*4.8,r),layer(j*4.8+4.55,r-.6),rock[4],[rock[2],rock[3+(i*3+j)%2],rock[2],rock[2]])
+    loft(g,layer(j*4.8,r),layer(j*4.8+4.55,r-.6),rock[3],[rock[2],['#63586c','#777886'][(i*3+j)%2],rock[2],rock[2]])
   }
   g.box(-12,15,1,24,5,12,rock[0])
   for(let i=-6;i<=6;i++){
@@ -285,7 +296,7 @@ function hearth(g){
   }
   g.cyl(0,0,18.5,19,2.5,oak[3],12);g.cyl(0,0,21,17.5,1.5,oak[5],12)
   cup(g,0,0,22,15,9,11,rock,12)
-  g.glow(0,24,6,26,'#f7782b',.63)
+  g.glow(0,24,6,22,'#f7782b',.43)
 }
 function stack(g){
   for(let j=0;j<6;j++){
@@ -314,8 +325,8 @@ function signMug(g){
   for(let [x,y,z,r] of [[0,7,25,7],[-5,9,25,5.2],[5,10,25,6],[0,14,25,5],[-3,7,29,4.5],[4,5,28,4],[2,16,22,2.6],[-4,16,23,2]])ball(g,x,y,z,r,cloth,1,.8)
 }
 function loaves(g,x,y,z,i){
-  ball(g,x,y,z+1.6,2.3,malt,1.43,.8)
-  for(let k=-1;k<2;k++)g.box(x-1.1,y+k*1.34-.22,z+3.12,2.2,.45,.25,i%2?malt[6]:malt[5])
+  ball(g,x,y,z+1.6,2.3,dyes('493040 643845 824746 925745 ad6e4a bd8854 d89a62 ffcd94'),1.43,.8)
+  for(let k=-1;k<2;k++)g.box(x-1.1,y+k*1.34-.22,z+3.12,2.2,.45,.25,i%2?malt[4]:malt[3])
 }
 function display(g,kind){
   g.box(-19,-6,1,38,12,10,oak[2])
@@ -325,7 +336,7 @@ function display(g,kind){
     for(let x of [-19,19])g.box(x-1,6*s-1,0,2,2,12.5,oak[3])
   }
   for(let i=-2;i<2;i++)g.box(-20,i*3.6,11,40,3.48,1.7,oak[i%2?5:4])
-  const color=[crimson,teal,cloth,tile][kind]
+  const color=[crimson,teal,oak,tile][kind]
   g.box(-12,-7.2,12.7,24,14.7,.52,color[4]);g.box(-12,7,4,24,.6,9,color[3])
   for(const x of [-11.5,11])g.box(x,7.58,4,.62,.23,9,copper[5])
   if(kind===0){
@@ -452,10 +463,11 @@ function chimneyCap(g){
   for(let s of [-1,1]){g.box(-7,5*s-2,12,14,4,3.5,rock[4]);g.box(5*s-2,-4,12,4,8,3.5,rock[4])}
   g.box(-3.25,-3.25,13,6.5,6.5,.3,ink)
 }
+const blueTiles=dyes('302641 3f3651 4d5069 51769d 658eae 7496b2 8fb6ca a5cbdc')
 const structures=[
- ['inn','双层酒馆',98,68,76,29,tile],['smith','铁匠工坊',92,58,46,25,tile],
- ['bread','烘焙铺',95,65,46,28,['#2e263c','#332c44','#403551','#474363','#515377','#615d82','#7978a0']],
- ['goods','杂货铺',73,53,41,22,tile]
+ ['inn','双层酒馆',105,68,76,29,blueTiles],['smith','铁匠工坊',92,58,46,25,blueTiles],
+ ['bread','烘焙铺',95,65,46,28,['#2e263c','#332c44','#403551','#474363','#58597d','#636588','#7978a0']],
+ ['goods','杂货铺',73,53,41,22,dyes('29243f 38344e 41405d 49537b 5e7195 6984a2 86a5bf afcbd0')]
 ]
 export default function setup({part,scene}){
  const reg=(id,name,group,draw)=>part('m_'+id,name,group,draw)
@@ -558,11 +570,11 @@ export default function setup({part,scene}){
    for(let x of [-6,0,6])ball(g,x,4,12,2.5,teal)
  })
  reg('rug','绣边圆地毯','集市陈设',g=>{
-   g.cyl(0,0,0,24,.35,copper[5],32);g.cyl(0,0,.35,22,.24,crimson[3],32);g.cyl(0,0,.59,17,.2,crimson[2],32)
+   g.cyl(0,0,0,24,.35,copper[5],32);g.cyl(0,0,.35,22,.24,crimson[3],32);g.cyl(0,0,.59,17,.2,'#8c4945',32)
  })
  reg('gravel','浅色土路与碎石','街边绿地',(g,s)=>{
    const rnd=roll(152+s)
-   g.box(-75.03,-75.03,-6,150.06,150.06,6,soil[4])
+   g.box(-75.03,-75.03,-6,150.06,150.06,6,s>400?'#997859':'#a37754')
    for(let j=0;j<13;j++){
      let x=rnd()*124-62,y=rnd()*124-62
      for(let k=0;k<3;k++){
@@ -706,9 +718,9 @@ export default function setup({part,scene}){
  })
  // Geometry is assembled by local sockets. Every attached part keeps its
  // own centre, rotation, material, seed and editable transform.
- function tileRoad({put},nightMode=false){
+ function tileRoad({put},nightMode=false,seed=237){
    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)
-     put(nightMode?'m_blueRoad':'m_gravel',i*150,j*150,0,(i+j+8)%4,'集市路面',237+i*13+j*19)
+     put(nightMode?'m_blueRoad':'m_gravel',i*150,j*150,0,(i+j+8)%4,'集市路面',seed+i*13+j*19)
  }
  function mount({put,at},u,v,r,group,k=1){
    const c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2))
@@ -725,24 +737,29 @@ export default function setup({part,scene}){
  function house(env,id,u,v,r,k=1,detail=true){
    const [,label,W,D,H,P]=structures.find(p=>p[0]===id)
    const group=label+' '+u, add=mount(env,u,v,r,group,k),w=W/2,d=D/2,inn=id==='inn',smith=id==='smith',bread=id==='bread'
-   add(id+'Hull',0,0,1,0,u)
-   add(id+'Gable',0,0,H+1);add(id+'Roof',0,0,H+1,0,u);add(id+'Eaves',0,0,H+1,0,u);add(id+'Ridge',0,0,H+1,0,u)
+   add(id+'Hull',0,0,1,0,Math.abs(u))
+   add(id+'Gable',0,0,H+1);add(id+'Roof',0,0,H+1,0,Math.abs(u));add(id+'Eaves',0,0,H+1,0,Math.abs(u));add(id+'Ridge',0,0,H+1,0,Math.abs(u))
    add('smallVent',-w*.55,-6,H+P-9)
    const door=inn?-3:bread?27:smith?21:15
+   if(bread&&detail){
+     add('door',w,0,6,3);add('stairs',w,0,1,3)
+     add('brassLamp',w,14,21,3)
+   }else{
    add(inn?'blueDoor':bread?'redDoor':'door',door,d,6)
    add(inn?'stairs':'porch',door,d,1)
    add('brassLamp',door-12,d+1,20)
+   }
    add(inn?'dark':smith?'dark':'glass',-w+16,d,11)
    add('dark',-w*.35,-d,11,2)
    add('glass',w*.36,-d,11,2)
    for(let i of [-1,1])add('dark',-w,i*d*.46,11,1)
-   add('glass',w,d*.46,11,3);add('dark',w,-d*.46,11,3)
+   if(!bread||!detail){add('glass',w,d*.46,11,3);add('dark',w,-d*.46,11,3)}
    for(let s of [-1,1])add('scroll',s*(w+1.5),0,H-9,s===1?3:1,0,.7)
    if(!detail)return
    if(inn){
-     add('kegSign',-27,d,38)
-     add('arch',23,d,41);add('balcony',23,d,39)
-     add('fireWindow',23,d,9,0,0,1.35)
+     add('kegSign',-21,d,38)
+     add('arch',28,d,38);add('balcony',28,d,36)
+     add('fireWindow',29,d,9,0,0,1.35)
      add('scrollRed',39,d,48)
      add('scroll',-42,d,44)
      for(let i of [-1,1]){
@@ -751,7 +768,7 @@ export default function setup({part,scene}){
      }
      add('trim',-28,d+15,40);add('clothes',7,d+3,15,0,0,.69)
      add('brassLamp',37,d,25);add('brassLamp',w,10,24,3)
-     add('menu',25,d+19,1,0,0,1.1)
+     add('menu',18,d+19,1,0,0,1.2)
      add('barrel',-29,d+9,1);add('barrel',-41,d+12,1)
      add('barrel',w+8,15,1);add('barrel',w+10,2,1)
      add('bush',26,d+7,1);add('bush',38,d+7,1,0,4)
@@ -762,12 +779,12 @@ export default function setup({part,scene}){
      add('brassLamp',-35,d,23)
      add('bush',42,d+4,1)
    }else if(bread){
-     add('bakeryShade',-8,d+1,36,0,0,1.10)
-     add('bakeryShelf',-8,d+19,1)
-     add('bakerySign',-36,d+5,18,0,0,.73)
-     add('bakerySign',20,d+3,34,0,0,.7)
-     add('breadBin',14,d+30,1)
-     add('brassLamp',39,d+1,24)
+     add('bakeryShade',0,d+1,39,0,0,.91)
+     add('bakeryShelf',3,d+13,1,0,0,.92)
+     add('bakerySign',-18,d+2,23,0,0,.68)
+     add('bakerySign',30,d+3,21,0,0,.72)
+     add('breadBin',37,d+11,1)
+     add('brassLamp',44,d+1,24)
      add('bush',-40,d+8,1)
    }
  }
@@ -776,7 +793,7 @@ export default function setup({part,scene}){
    const a=mount(env,u,v,r,group,k)
    a('stall',0,-10,1);a(id+'Shade',0,-10,37);a(id+'Shelf',0,6,1);a(id+'Sign',0,1,34,0,0,.91)
    a('brassLamp',18,7,19,0,0,.7)
-   if(id==='trinkets')a('jars',10,1,14.25)
+   if(id==='trinkets'){a('jars',9,7,14.25);a('pot',26,5,1);a('crate',26,14,1);a('jars',26,14,9.75)}
    a(id==='armory'?'swordRack':'barrel',-28,10,1)
    a('crate',-28,-2,1);a(id==='fish'?'pot':'bush',29,-4,1)
  }
@@ -807,7 +824,7 @@ export default function setup({part,scene}){
  })
  function shrine(env,u,v,k,festival){
    const a=mount(env,u,v,0,festival?'夜祭主台':'晶石广场',k)
-   a(festival?'nightLawn':'dais')
+   if(festival)a('nightLawn');else a('dais',0,0,0,0,7,1.075)
    for(let i=0;i<4;i++)a('arc'+i,0,0,1)
    if(festival){
      for(const side of [-1,1]){
@@ -826,65 +843,88 @@ export default function setup({part,scene}){
        env.at('m_daisies',x,y,1.4,0,'星点野花',i)
      }
    }else{
-     a('west',0,0,1);a('east',0,0,1);a('orb',0,0,33)
-     for(let i=0;i<8;i++)a('daisies',Math.cos(i*TAU/8)*33,Math.sin(i*TAU/8)*33,1,0,5+i)
+     for(const side of [-1,1]){let tip=a(side>0?'east':'west',0,0,1,0,0,.741);tip.sz=.96};a('orb',0,0,31)
+     for(let i=0;i<12;i++)a('daisies',Math.cos(i*TAU/12)*33,Math.sin(i*TAU/12)*33,1.2,0,5+i)
      a('coping',31,31,1,0,0,.65)
    }
  }
  scene('plaza','日间广场',{width:600,height:338,background:'#946f54'},env=>{
    tileRoad(env)
-   for(const [i,x,y,s] of [[1,492,68,1.56],[2,198,42,1.43],[3,236,112,.72],[4,43,204,1.38],[5,110,257,.76],[6,544,274,.51],[7,90,45,.84]])plot(env,x,y,s,i)
-   house(env,'inn',510,69,0,1.05)
-   house(env,'smith',227,31,3,.99)
-   house(env,'goods',2,170,3,.96)
-   const forge=mount(env,130,54,0,'锻炉庭院')
+   for(const [i,x,y,s] of [[1,509,88,1.29],[2,257,45,.94],[3,218,123,.64],[4,64,199,.86],[5,126,260,.95],[6,550,273,.48],[7,62,42,1.09],[8,37,309,.82],[9,463,69,.88],[10,559,61,.86],[11,369,224,.86],[12,345,338,.86],[13,76,256,.93],[14,548,238,.47],[15,288,95,.43],[16,331,174,.63],[17,399,225,.86]])plot(env,x,y,s,i)
+   house(env,'inn',509,75,0,1.1)
+   house(env,'smith',242,41,3,1.06)
+   house(env,'goods',-17,171,0,1.11)
+   const forge=mount(env,146,52,0,'锻炉庭院',1.13)
    forge('furnace',0,0,1);forge('chimney',0,0,34)
    forge('anvil',28,6,1);forge('barrel',-29,4,1);forge('pot',-24,17,1)
-   forge('mineFence',-24,31,1);forge('mineFence',8,43,1)
-   shop(env,'armory',238,104,3,1.2)
-   shop(env,'trinkets',72,187,3,1.22)
+   forge('mineFence',-24,34,1);forge('barrel',-29,13,1)
+   mount(env,180,120,3,'刀剑摊外')('mineFence',0,0,1,0,0,.65)
+   mount(env,187,128,3,'刀剑摊外')('bush',0,0,1,0,2,1.37)
+   mount(env,32,50,3,'锻炉西院')('bush',0,0,1,0,3,1.05)
+   mount(env,63,33,3,'锻炉西院')('mineFence',0,0,1)
+   shop(env,'armory',246,111,3,1.18)
+   shop(env,'trinkets',72,194,3,1.3)
    mount(env,109,230,0,'宝物店前')('rug',0,0,1.42)
-   mount(env,167,206,0,'路口旗饰')('flags',0,0,0)
-   mount(env,548,269,0,'旅行商铺')('freestanding',0,0,1,0,0,1.19)
+   mount(env,161,211,0,'路口旗饰')('flags',0,0,0)
+   mount(env,549,277,3,'旅行商铺')('freestanding',0,0,1,0,0,1.09).sz=1.43
+   mount(env,535,272,0,'旅行商铺')('barrel',0,0,1)
+   mount(env,558,278,0,'旅行商铺')('crate',0,0,1)
+   mount(env,564,272,0,'旅行商铺')('menu',0,0,1,3,0,.66)
+   mount(env,529,276,0,'旅行商铺')('bush',0,0,1)
    shrine(env,365,202,1,false)
-   house(env,'goods',232,393,0,1,false)
-   house(env,'goods',412,390,3,1,false)
-   for(let i=0;i<3;i++)mount(env,27+i*36,30-i*4,0,'北侧树篱')('tree',0,0,0,0,i)
+   house(env,'goods',245,385,0,1,false)
+   house(env,'goods',440,392,0,1,false)
+   for(let i=0;i<3;i++)mount(env,18+i*36,34-i*4,0,'北侧树篱')('tree',0,0,0,0,i)
    mount(env,102,225,3,'宝物店前')('terrace',0,0,2,0,0,.83)
-   mount(env,32,239,3,'旧货摊')('chest',0,0,1.4,0,0,1.31)
-   mount(env,157,268,3,'旧货摊')('cart',0,0,1)
-   mount(env,416,103,0,'酒馆路标')('arrow',0,0,1,0,0,.84)
-   mount(env,580,114,3,'酒馆街桌')('terrace',0,0,1.44)
-   mount(env,429,177,3,'草坪野餐')('coping',0,0,1.1,0,0,.83)
-   mount(env,551,292,0,'旅行商铺')('crate',0,0,1)
-   mount(env,554,293,0,'旅行商铺')('jars',0,0,9.54)
+   mount(env,6,245,3,'旧货摊')('chest',0,0,1.4,0,0,1.31)
+   mount(env,163,271,3,'旧货摊')('cart',0,0,1)
+   mount(env,77,321,3,'旧货摊')('flags',0,0,1,0,0,.73)
+   mount(env,86,286,3,'旧货摊')('barrel',0,0,1)
+   mount(env,94,280,3,'旧货摊')('crate',0,0,1)
+   mount(env,478,125,3,'酒馆街桌')('bush',0,0,1,0,3,1.34)
+   mount(env,522,128,3,'酒馆街桌')('bush',0,0,1,0,4,1.24)
+   mount(env,421,108,0,'酒馆路标')('arrow',0,0,1,0,0,.84)
+   mount(env,594,104,3,'酒馆街桌')('terrace',0,0,1.44)
+   mount(env,417,183,3,'草坪野餐')('coping',0,0,1.1,0,0,.83)
+   mount(env,549,287,0,'旅行商铺')('crate',0,0,1)
+   mount(env,549,287,0,'旅行商铺')('jars',0,0,9.54)
+   house(env,'goods',-11,343,0,.97,false)
+   const fence=mount(env,22,45,3,'锻炉西院')
+   fence('mineFence',0,0,1);fence('barrel',13,0,1);fence('crate',23,0,1);fence('barrel',32,0,1)
    const edge=mount(env,38,264,0,'旧货摊')
    edge('crate',0,0,1);edge('barrel',12,0,1);edge('pot',0,-11,1)
  })
  scene('street','面包街',{width:540,height:304,background:'#946f54'},env=>{
-   tileRoad(env)
-   for(const [i,x,y,s] of [[1,345,81,1.49],[2,208,65,1.09],[3,505,170,1.01],[4,54,212,1.25],[5,32,23,.87],[6,256,299,1.2]])plot(env,x,y,s,i)
-   house(env,'bread',345,79,0,1.32)
-   house(env,'goods',180,24,0,1.03)
-   house(env,'goods',515,92,3,1)
-   shop(env,'fish',470,163,0,1.2)
-   shop(env,'trinkets',44,184,3,1.1)
-   const west=mount(env,225,81,0,'陶罐架')
-   west('skyShade',-6,-9,36);west('stall',-6,-9,1,0,0,.96)
+   tileRoad(env,false,747)
+   for(const [i,x,y,s] of [[1,317,93,.78],[2,249,94,.65],[3,538,218,1.23],[4,94,189,.76],[5,140,20,.76],[6,273,263,1.24],[7,416,139,.91],[8,34,140,.48],[9,217,227,1.01],[10,351,281,.82],[11,509,167,.8]])plot(env,x,y,s,i)
+   house(env,'bread',389,103,0,1.33)
+   house(env,'goods',553,91,3,1.07)
+   shop(env,'fish',522,217,0,1.29)
+   mount(env,511,131,3,'鱼市货堆')('freestanding',0,0,1,0,0,1.29).sz=1.56
+   mount(env,461,148,3,'鱼市货堆')('crate',0,0,1,0,0,1.22)
+   mount(env,499,236,3,'鱼市货堆')('barrel',0,0,1,0,0,1.22)
+   mount(env,522,242,3,'鱼市货堆')('crate',0,0,1,0,0,1.28)
+   mount(env,471,126,3,'鱼市货堆')('menu',0,0,1,0,0,1.4)
+   const west=mount(env,255,83,0,'陶罐架',1.22)
+   west('skyShade',-6,-11,41,0,0,1.31);west('stall',-6,-9,1,0,0,.96)
    for(let i=0;i<3;i++){west('crate',i*12-18,0,1);west('pot',i*12-18,0,10)}
    west('pot',5,13,1);west('barrel',-19,13,1);west('pot',-7,16,1)
-   mount(env,117,204,0,'西街入口')('rug',0,0,1.3)
-   mount(env,114,201,0,'西街入口')('terrace',0,0,2.26)
-   mount(env,382,278,0,'巷口')('flags',0,0,.3)
-   const east=mount(env,457,120,0,'鱼市货堆')
+   mount(env,192,92,0,'店外蓝陶罐')('pot',0,0,0,0,0,1.58)
+   mount(env,155,14,0,'路口货架')('crate',0,0,0,0,0,1.58)
+   mount(env,132,6,0,'路口货架')('barrel',0,0,0,0,0,1.25)
+   const east=mount(env,455,130,0,'鱼市货堆')
    east('crate',0,0,1);east('barrel',-13,0,1);east('crate',1,10,1);east('pot',-11,11,1)
-   const sw=mount(env,129,226,0,'路边货堆')
+   const sw=mount(env,205,226,0,'路边货堆',1.2)
    sw('crate',0,0,0);sw('barrel',12,0,0);sw('barrel',22,1,0);sw('crate',0,0,9)
-   house(env,'smith',25,310,0,1.2,false)
-   house(env,'bread',289,351,3,1.27,false)
-   for(let [i,x,y,s] of [[1,20,296,1.4],[2,101,322,1.69],[3,159,332,1.5],[4,229,354,1.78],[5,37,7,1.36],[6,446,18,1.3],[7,498,26,2.1],[8,537,44,1.76]])mount(env,x,y,0,'街边树木')('tree',0,0,0,0,i,s)
+   house(env,'bread',13,257,0,1.33,false)
+   mount(env,65,249,0,'屋顶烟道')('chimney',0,0,71,0,0,1.16)
+   house(env,'goods',-8,162,0,1.11,false)
+   house(env,'goods',326,314,3,1.07,false)
+   for(let [i,x,y,k] of [[1,-31,295,2.59],[2,43,354,2.05],[3,129,363,1.94],[4,199,375,2.00],[5,254,391,2.25],[6,445,24,1.7],[7,507,58,2.17],[8,544,73,2.17]]){
+     const elm=mount(env,x,y,0,'街边树木')('tree',0,0,0,0,i,k)
+     elm.paint='#407c97'
+   }
  })
-
  scene('festival','夜祭石台',{width:540,height:304,background:'#241e39',night:true,tint:[.40,.445,.805]},env=>{
    tileRoad(env,true)
    shrine(env,270,146,2.36,true)

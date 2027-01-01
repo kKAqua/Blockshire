@@ -8,7 +8,7 @@ const plank=pal('402638 603e44 81514d 97624f b0795d c48c6d')
 const iron=pal('262239 413a52 685e72 897e88 a7a4a6 ccc9bd eae2cc')
 const slate=pal('282339 3d374f 484562 4c5779 5576a0 658dad 87b6d6')
 const red=pal('451b34 6c1d32 912536 b42435 d84746 f08662')
-const moss=pal('324f3c 456c45 62884d 8baa53 9ec761 b2df61')
+const moss=pal('324f3c 456c45 62884d 79994d 96b956 aecf6b')
 const leaf=pal('172639 103944 125054 146656 218e60 37ad70 80c962')
 const grass=pal('4b5f4f 638359 74915e 879d64 96a860 a3b264 b9c874')
 const sand=pal('875747 986249 b07353 c68d59 cea55f e5bc74')
@@ -160,7 +160,7 @@ function slope(g,side,p,under){
  for(let a=0;a<36;a++){
   const z=profile(a)
   if(under){strip(g,x(a),-3,z-9,1,102,7,wood,2);continue}
-  g.box(x(a),-5,z-4,1,106,5,[p[5],p[5],p[2]])
+  g.box(x(a),-5,z-4,1,106,5,[p[5],p[5],p[3]])
   for(let y of [-5.7,101]){
    g.box(x(a),y,z-5,1,.7,6,[p[5],p[4],p[2]])
    if(a<6||a>12&&a<19||a>29)g.box(x(a),y,z-.4,1,.75,1.6,p[6])
@@ -171,8 +171,8 @@ function slope(g,side,p,under){
   let t=profile(v)
   for(let j=-4+(v===22?0:10);j<98;j+=19){
    let length=Math.min(16,99-j)
-   g.box(x(v),j,t+.7,1,length,1.14,[p[4],p[3],p[2]])
-   g.box(x(v-1),j+1,profile(v-1)+.7,1,Math.max(1,length*.6),.9,p[6])
+   g.box(x(v),j,t+.7,1,length*.42,.78,[p[5],p[4],p[4]])
+   g.box(x(v-1),j+1,profile(v-1)+.7,1,Math.max(1,length*.24),.9,p[6])
   }
  }
  for(let row=0;row<3;row++)for(let y=-4+(row===1?1:9);y<99;y+=19){
@@ -209,17 +209,22 @@ reg('flue','空心石烟囱',cabin,g=>{
  g.box(-4,-4,37,8,8,1.3,iron[0])
  g.box(8,-4,40,.6,5,2,iron[4]);g.box(-3,8,39,3,.6,2,iron[4])
 })
+reg('smoke','炉烟与晨雾',cabin,g=>{
+ const p=pal('7e8197 9599a9 a6afb8 b6c2ca c4d1d6 d0dee0 e9ecdf')
+ for(const [x,y,z,w] of [[0,0,0,3],[1,-1,4,4],[-2,-1,7,6],[-1,-5,9,5],[-2,-7,13,7],[-3,-6,17,8]])
+  clump(g,x,y,z,w,1.1*w,p,5)
+})
 reg('moss','坡面苔斑与嫩叶',cabin,(g,seed)=>{
  const rnd=rr(seed+142)
  function patch(u,v,a,b,t){
   for(let j=-a;j<=a;j++){
    let x=u+j,h=Math.round(b*Math.sqrt(1-(j/(a+.35))**2))
-   if(h&&x>=-4&&x<68)g.box(x,v-h,profile(x-(x<32?31:32))+.75,1,h*2,t-.55,[moss[t],moss[t],moss[t-1]])
+   if(h&&x>=-4&&x<68)g.box(x,v-h,profile(x-(x<32?31:32))+.75,1,h*2,t*.74-.22,[moss[t],moss[t],moss[t-1]])
   }
  }
- for(let [x,y,a,b] of [[30,16,6,15],[58,11,7,14],[40,94,6,8],[54,60,3,5],[10,74,5,8],[21,6,4,7],[19,95,6,6]]){
+ for(let [x,y,a,b] of [[32,21,5,14],[62,19,4,9],[40,93,4,10],[56,55,2,4],[10,74,5,8],[21,6,4,7],[19,95,6,6]]){
   patch(x,y,a+1,b,2);patch(x,y,a,b-1,3);patch(x-1,y,a-2,b-3,4)
-  for(let j=0;j<12;j++){
+  for(let j=0;j<7;j++){
    let u=x+Math.round((rnd()-.5)*(a*2+9)),v=y+Math.round((rnd()-.5)*(b*2+8))
    v=Math.max(-1,Math.min(98,v))
    patch(u,v,1+Math.floor(rnd()*2),2+Math.floor(rnd()*3),j%2?3:4)
@@ -236,7 +241,7 @@ reg('vine','檐口下垂藤',cabin,(g,s)=>{
 // on the 512 × 288 contact sheet, transformed onto the ground plane.
 function local(x,y){return [(x-475)/5+(y-300)/2.5,(y-300)/2.5-(x-475)/5]}
 reg('lawn','林间连片草甸',forest,g=>{
- g.box(-238,-240,-8,587,514,8,[grass[3],grass[0],wood[1]])
+ g.box(-238,-240,-8,587,514,8,['#879d65',grass[0],wood[1]])
 })
 reg('road','金土与磨损路沿',forest,g=>{
  const pts=[[379,630],[395,601],[419,610],[488,599],[514,576],[591,564],[592,520],[553,515],[548,488],[498,451],[527,439],[568,449],[605,472],[649,477],[693,496],[745,499],[784,482],[801,463],[855,461],[900,448],[1017,462],[1044,479],[1077,552],[1052,590],[967,611],[938,638],[897,684],[934,724],[976,797],[529,790],[512,717],[475,694],[421,678]]
@@ -278,9 +283,9 @@ reg('daisy','白雏菊',forest,g=>{
  g.box(-.65,-.65,1.24,1.3,1.3,.5,'#e7b955')
 })
 reg('slab','旧灰踏石',forest,(g,s)=>{
- const r=3+s%11,t=[pier[4],pier[3],pier[2]]
- disk(g,0,0,.17,r*1.1,r*.85,1.6,t,8)
- disk(g,0,0,1.67,r,r*.78,.7,[pier[5],pier[4],pier[2]],9)
+ const r=1.5+s%10,t=[pier[4],pier[3],pier[2]]
+ disk(g,0,0,.17,r*1.1,r*.85,1.4,t,8)
+ disk(g,0,0,1.67,r,r*.78,.7,['#aba092','#9d8a78','#7f6d61'],9)
  const rnd=rr(32+s)
  for(let j=0;j<6;j++){
   let a=rnd()*Math.PI*2
@@ -320,8 +325,8 @@ reg('trunk','老橡树干与根',forest,(g,s)=>{
  }
 })
 reg('crown','分簇橡树冠',forest,(g,s)=>{
- let r=rr(s),u=.84+(s%7)*.04
- let p=s>=500?pal('18243a 173549 174755 17545a 1b635e 218278 359877'):leaf
+ let r=rr(s),u=.80+(s%7)*.037
+ let p=s>=500?pal('221f32 24273a 253349 23394a 1e4955 1e5458 24635e'):pal('19293e 213946 194554 145759 167460 238d62 3c9d70')
  clump(g,0,0,0,34*u,44*u,p,3)
  for(let j=0;j<10;j++){
   let t=j*2.4,a=(j<6?25:14)*u,x=Math.round(Math.cos(t)*a),y=Math.round(Math.sin(t)*a),z=(j<6?3:25)*u+r()*9
@@ -409,7 +414,7 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
  P('lawn',0,0,0,0,'草地');P('road',0,0,0,0,'土路')
  for(let k of ['sill','body','frame','panes','rafters','eastTiles','westTiles','moss'])P(k)
  P('round',32,96,55);P('round',32,0,55,2)
- P('door',64,50);P('awning',64,50);P('flue',20,28,84)
+ P('door',64,50);P('awning',64,50);P('flue',20,30,84).sz=.87;P('smoke',20,30,122)
  for(let [x,y,s] of [[42,102,3],[39,102,11],[18,102,1],[30,-6,5]])P('vine',x,y,profile(x-32),0,'林间小屋',s)
  P('shed',37,-24,0,0,'柴棚')
  for(let [x,y,k] of [[552,471,7],[587,489,3],[633,495,5],[573,516,3],[611,523,2],[594,555,5],[688,554,9],[657,635,5],[784,615,7],[716,668,3],[671,676,2]])A('slab',x,y,0,0,'门前踏石',k)
@@ -421,21 +426,21 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
    put('h_yardPost',u+(k?0:32),v-(k?32:0),0,0,'院栏'+x)
   }
  }
- A('blueSpire',1022,232);A('mail',976,660);A('chop',740,394)
+ A('blueSpire',1022,232).sx=1.15;A('mail',976,660);A('chop',740,394)
  A('tun',266,482)
  for(let [x,y,s] of [[218,438,0],[318,503,1],[245,527,2],[174,476,3]]){
   A('crate',x,y,0,0,'木箱'+x)
   if(s<3)A('fruit',x,y,4,0,'木箱'+x,s)
  }
  for(let [x,y] of [[708,169],[225,664],[259,426],[144,316],[186,284],[596,119],[794,82],[1191,354],[79,534],[1196,557]])A('berry',x,y,0,0,'莓丛'+x,x===708||x===225?x%419:500+x)
- for(let [x,y] of [[188,170],[468,117],[587,109],[822,106],[991,108]]){A('trunk',x,y,0,0,'林后冠'+x,500+x);A('crown',x,y,34,0,'林后冠'+x,500+x)}
- const trees=[[-39,285],[76,359],[195,235],[311,158],[466,38],[693,82],[836,66],[914,73],[998,87],[1168,182],[1281,160],[1248,442],[1204,485],[1290,645],[36,509],[35,789],[142,862]]
+ for(let [x,y] of [[138,170],[418,97],[592,104],[797,106],[1006,98]]){A('trunk',x,y,0,0,'林后冠'+x,500+x);A('crown',x,y,44,0,'林后冠'+x,500+x)}
+ const trees=[[-39,269],[65,370],[218,292],[331,118],[471,38],[708,87],[846,106],[919,73],[1033,102],[1180,202],[1281,155],[1281,450],[1234,525],[1290,685],[-5,524],[30,804],[92,902]]
  trees.forEach(([x,y],i)=>{
   const s=(i>1&&i<9?500:0)+37+i*11,b='橡树'+i
-  A('shade',x,y,0,0,b,s);A('trunk',x,y,0,0,b,s);A('crown',x,y,40,0,b,s)
+  A('shade',x,y,0,0,b,s);A('trunk',x,y,0,0,b,s);A('crown',x,y,46,0,b,s)
  })
  const r=rr(868)
- for(let [x,y] of [[612,123],[633,231],[744,203],[302,607],[1017,676],[423,543],[936,391],[803,101]]){
+ for(let [x,y] of [[854,401],[908,420],[1037,546],[177,378],[618,535],[713,372],[612,123],[633,231],[744,203],[302,607],[1017,676],[423,543],[936,391],[803,101]]){
   for(let j=0;j<5;j++)A('turf',x+r()*150-75,y+r()*70-35,0,0,'草带'+x,Math.round(r()*600))
  }
  for(let [x,y] of [[643,213],[677,209],[683,253],[716,243],[753,236],[762,198],[816,260],[305,608],[366,668],[1043,697],[1114,673],[1003,698],[1058,631],[1168,619],[336,638]])A('daisy',x,y)
@@ -453,14 +458,25 @@ function prism(g,ring,low,high,c){
 }
 function slab(g,x,y,z,w,d,h,p,c=.5){
  // Opposing bevels meet at a single vertex on the narrowest broken stones.
+ c=Math.min(c,w/2,d/2)
  const ring=[[x+c,y],[x+w-c,y],[x+w,y+c],[x+w,y+d-c],[x+w-c,y+d],[x+c,y+d],[x,y+d-c],[x,y+c]]
   .filter(([u,v],i,a)=>i===0||u!==a[i-1][0]||v!==a[i-1][1])
   .map(([a,b])=>[a,b-.55*a])
  prism(g,ring,z,z+h,p)
 }
+// The eastern half of the old bridge runs diagonally into its anchorage.
+// Apply a skew to every stone of that span, including the underside.
+function masonry(g,side){
+ if(!side)return g
+ const p=([u,v,w])=>[1.06*u,v+.68*u,w]
+ return {face:(a,c)=>g.face(a.map(p),c),beam:(a,b,w,c)=>g.beam(p(a),p(b),w,c)}
+}
 reg('channel','河道与岸下暗流',quay,g=>{
+ const sea=pal('254560 314966 395b80 486f95 6481a2 94b9db b8e5f2')
  g.box(-12,-478,-71,186,956,19,sea[4])
- for(let x of [0,154])for(let j=0;j<9;j++){
+ disk(g,28,-21,-52.12,38,105,.53,sea[2],12)
+ disk(g,37,4,-51.99,31,68,.54,sea[3],13)
+ for(let x of [0,169])for(let j=0;j<9;j++){
    let y=j*70-330,k=x?x-17:9
    disk(g,k,y,-52.1,21+j%3*3,57,.28+j*.02,sea[3],9)
    disk(g,x,y,-52.05,17,43,.44+j*.02,sea[2],9)
@@ -473,14 +489,15 @@ reg('channel','河道与岸下暗流',quay,g=>{
 })
 reg('bank','两层草坡河床',quay,g=>{
  g.box(-418,-478,-74,413,956,71,[grass[3],wood[1],wood[2]])
- g.box(-418,-478,-4,413,956,4,[grass[4],grass[1],grass[0]])
+ g.box(-418,-478,-4,413,956,4,['#95aa50',grass[1],grass[0]])
 })
 reg('wharf','木驳岸与水线',quay,(g,s)=>{
+ const wood=pal('241735 4b2940 673e44 77484f')
  const r=rr(s),len=60
  g.box(-6,0,-63,5,len,62,wood[1])
  for(let j=0;j<4;j++){
   let z=-56+j*14
-  g.box(-5,0,z,5,len,13.7,[wood[3],wood[j===0?1:2],wood[1]])
+  g.box(-5,0,z,5,len,13.98,[wood[3],wood[j===0?1:2],wood[1]])
   for(let k=0;k<3;k++)g.box(-.09,r()*44,z+r()*10, .32,4+r()*9,.7,j===0?wood[1]:wood[3])
  }
  g.box(-6,0,-1,6,len,1,[grass[4],wood[3],wood[1]])
@@ -494,33 +511,38 @@ reg('pile','岸柱与端木年轮',quay,g=>{
  g.box(6,-1,-48,.8,1.5,39,wood[3])
  g.cyl(0,0,-52,7.4,1.2,sea[6],9)
 })
-reg('brokenCore','石桥台与拱底',quay,g=>{
- for(const [z,h,w] of [[-62,20,23],[-43,9,29],[-35,9,34],[-27,8,44],[-20,8,49],[-13,9,52]]){
+reg('brokenCore','石桥台与拱底',quay,(g,s)=>{
+ if(s===3)g.box(-32,-103,-59,36,104,59,[pier[5],pier[2],pier[2]])
+ g=masonry(g,s===3)
+ for(const [z,h,w] of [[-62,26,27],[-37,8,34],[-30,7,41],[-24,7,48],[-18,7,51],[-12,8,52]]){
   slab(g,-5,-102,z,w+5,102,h,[pier[3],pier[1],pier[2]],1)
-  slab(g,-5,-2.8,z,w+6,3,h-.5,[pier[3],pier[2],pier[3]],.5)
+  if(s!==3&&z< -15)slab(g,5,-95,z,w-3,96,h,['#514d46','#413c36','#8f8673'],.5)
+  slab(g,-5,-2.8,z,w+7,3,h-.08,[pier[3],pier[2],pier[4]],.5)
   slab(g,-5,-103,z,w+6,3,h-.5,[pier[3],pier[1],pier[2]],.5)
  }
  const r=rr(647)
  for(let j=0;j<18;j++){
   let x=r()*26+1,z=-5-r()*40
   for(let k=0;k<3;k++){
-   const u=x+k*1.6
-   g.beam([u,.5-.55*u,z],[u+1.65,.5-.55*(u+1.65),z+(k===1?1:-1)],.87,pier[2])
+   const u=x+k*1.6,h=z< -15?1.12:.45
+   g.beam([u,h-.55*u,z],[u+1.65,h-.55*(u+1.65),z+(k===1?1:-1)],.87,pier[2])
    z+=(k===1?1:-1)
   }
  }
 })
 reg('roughEdge','裸露断口叠石',quay,(g,s)=>{
- const ends=[47,51,55,52,60,61,54,50,55]
+ g=masonry(g,s===3)
+ const ends=[49,46,51,44,57,57,51,53,53]
  for(let j=0;j<9;j++){
   let y=-102+j*11.3,x=ends[(j+s)%9]
   slab(g,41,y,-15-j%3*2,x-41,11.2,12+j%3*2,[pier[4],pier[2],pier[3]],1.6)
-  slab(g,37,y,-22-j%3*2,x-43,11,9+j%3*2,[pier[3],pier[1],pier[2]],2)
-  if(j%2===0)slab(g,33,y,-28,x-45,9,8,[pier[3],pier[2],pier[2]],1)
+  slab(g,37,y,-22-j%3*2,Math.max(4.5,x-43),11,9+j%3*2,[pier[3],pier[1],pier[2]],2)
+  if(j%2===0)slab(g,33,y,-28,Math.max(2.6,x-45),9,8,[pier[3],pier[2],pier[2]],1)
  }
 })
 reg('bridgeTop','错缝石铺桥面',quay,(g,s)=>{
- const r=rr(440+s),ends=[47,51,55,52,60,61,54,50,55]
+ g=masonry(g,s===3)
+ const r=rr(440+s),ends=[49,46,51,44,57,57,51,53,53]
  for(let row=0;row<9;row++){
   let y=-102+row*11.35,x=-7,end=ends[(row+s)%9]
   while(x<end){
@@ -534,7 +556,8 @@ reg('bridgeTop','错缝石铺桥面',quay,(g,s)=>{
   }
  }
 })
-reg('parapet','桥背矮石护沿',quay,g=>{
+reg('parapet','桥背矮石护沿',quay,(g,s)=>{
+ g=masonry(g,s===3)
  for(let i=0;i<4;i++){
   let x=-6+i*14,h=[11,10,9.5,8][i]
   slab(g,x,-104,-4,14.2,10,h+4,[pier[4],pier[2],pier[3]],.9)
@@ -564,14 +587,14 @@ reg('mast','缠绳门桅',craft,g=>{
   let a=j*Math.PI/3
   g.box(6.7*Math.cos(a)-.5,6.7*Math.sin(a)-.5,3,1,1,104,wood[j%3+1])
  }
- for(let z of [12,34,45,78,95]){
+ for(let z of [14,37,47,85]){
   g.cyl(0,0,z,8,6,[wood[0],wood[0],wood[0]],10)
   g.cyl(0,0,z+1.4,8.35,4.9,[rope[2],rope[1],rope[1]],10)
   g.cyl(0,0,z+2.5,8.45,.7,rope[3],10)
  }
  g.cyl(0,0,112,6.6,1.5,wood[4]);g.cyl(0,0,113.5,4.9,.3,wood[3]);g.cyl(0,0,113.8,3.3,.3,wood[4])
 })
-const cablePoint=t=>[26*t,-108*t,84+13*t-33*t*(1-t)]
+const cablePoint=t=>[5+21*t,5-113*t,85+14*t-48*t*(1-t)]
 reg('cord','下垂门绳',craft,g=>{
  for(let k=0;k<20;k++)g.beam(cablePoint(k/20),cablePoint((k+1)/20),1.6,rope[2])
 })
@@ -582,7 +605,7 @@ reg('pennant','海蓝三角旗',craft,(g,s)=>{
 reg('anchor','蓝底白锚布旗',craft,g=>{
  for(let j=-11;j<=11;j++){
   let x=-j*.24+.85*Math.cos(j/4),z=-j*.15
-  g.box(x,j,z-23,1.5,1.1,23,[navy[4],navy[3],navy[2]])
+  g.box(x,j,z-23,1.5,1.1,23,[navy[5],'#6896df',navy[3]])
   if(Math.abs(j)<2||Math.abs(j)>9)g.box(x+1.25,j,z-22,.46,1,21,navy[4])
   g.box(x+1.35,j,z-23,.35,1,1,navy[1])
  }
@@ -713,7 +736,7 @@ reg('stallRoof','海货条纹布篷',shop,g=>{
  g.beam([-80,0,62],[4,0,62],3,wood[1])
  for(let j=0;j<6;j++){
   let x=-79+j*13.6,c=p[j%5]
-  for(let k=0;k<16;k++)g.box(x,k*2,62-k*1.04-Math.sin(k*.23)*2,13.6,2.1,2.4,c)
+  for(let k=0;k<16;k++)g.box(x,k*2,62-k*1.04-Math.sin(k*.23)*2,13.6,2.1,2.4,[c,c,c])
   g.box(x,31,42,13.6,1.6,6,[c,c,c]);g.box(x+1,31,40,11.6,1.4,2.1,c)
  }
 })
@@ -770,67 +793,106 @@ reg('eddy','浅滩回流',quay,(g,s)=>{
   g.box(r+j*6-1,j*5-3,.02+j*.1,4,3,.38,sea[5])
  }
 })
+// Broad shaded water oaks. Their outer leaf cushions have a narrow range
+// of blue-greens, with a cooler underside where branches overlap.
+reg('jettyAwning','盐仓木雨蓬',shop,g=>{
+ for(let i=0;i<4;i++)strip(g,7*i,-47,10-i*2,7.1,48,2.9,wood,i%2?4:3)
+ for(let y of [-44,-4]){
+  strip(g,0,y,3,29,2,2,wood,2)
+  g.beam([0,y,-12],[22,y,3],2,wood[2])
+ }
+})
+reg('jettyPorthole','舷窗与铜框',shop,g=>{
+ for(let j=0;j<14;j++){
+  const p=t=>[1,Math.cos(t*Math.PI/7)*8,Math.sin(t*Math.PI/7)*9]
+  g.beam(p(j),p(j+1),2.6,wood[1])
+  g.beam([0,0,0],p(j),1.9,iron[1])
+ }
+ g.box(2,-.8,-8,1,1.5,16,wood[4]);g.box(2,-7,-1,1,14,2,wood[4])
+})
+reg('deltaCrown','河湾水栎树冠',quay,(g,s)=>{
+ const p=pal('222b3d 1f3648 1a4554 174956 184955 1c505e 23565e')
+ const r=rr(s),u=.94+(s%5)*.03
+ clump(g,0,0,0,43*u,60*u,p,4)
+ for(let j=0;j<17;j++){
+  const a=j*2.4,d=(j<11?35:22)*u,x=Math.cos(a)*d,y=Math.sin(a)*d
+  const z=(j<11?6:31)+r()*9,m=13+r()*10
+  clump(g,x,y,z,m,1.65*m,p,j<11?3:4)
+  if(j%2===0)clump(g,x*1.24,y*1.24,z+m*.22,m*.63,m*.96,p,4)
+ }
+})
 scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',night:false},({put,at})=>{
  const A=(k,x,y,z=0,t=0,b='',s=0)=>at('h_'+k,x,y-15,z,t,b,s)
  const P=(k,x=0,y=0,z=0,t=0,b='',s=0)=>A(k,229+x-y,303+.5*(x+y),z,t,b,s)
- P('channel');P('bank');P('bank',154,0,0,2)
+ P('channel');P('bank');P('bank',169,0,0,2)
  for(let side=0;side<2;side++){
-  const x=side?154:0,y=side?-188:0,t=side*2,group=side?'东桥断面':'西桥断面'
+  const x=side?144:0,y=side?-122:0,t=side*2,group=side?'东桥断面':'西桥断面'
   for(let k of ['brokenCore','roughEdge','bridgeTop'])P(k,x,y,0,t,group,side?3:0)
   if(!side)P('parapet',x,y,0,t,group)
-  if(side)P('parapet',x,y-95,0,t,group)
-  for(let j=side?-4:-7;j<(side?3:5);j++){
+  if(side)P('parapet',x,y-102,0,t,group,3)
+  for(let j=side?-6:-7;j<5;j++){
    if(j===-2||j===-1)continue
    let v=y+(side?-1:1)*j*60
-   P('wharf',x,v,0,t,'驳岸'+side,(j+10005)%10000)
-   P('pile',x,v,0,t,'驳岸'+side)
+   P('wharf',side?169:x,v,0,t,'驳岸'+side,(j+10005)%10000)
+   P('pile',side?169:x,v,0,t,'驳岸'+side)
   }
-  P('pile',x,y+(side?1:-1)*120,0,t,'驳岸'+side)
+  if(!side)P('pile',x,y-120,0,t,'驳岸'+side)
  }
  P('shorePath')
- for(let [x,y,s] of [[67,-20,3],[73,-11,1],[57,-20,4],[54,-10,2],[67,-37,3],[73,-44,2],[79,-34,2],[48,-34,1],[75,-56,1]])P('splinter',x,y,-52,0,'断口落石',s)
- P('mast',-44,0,0,0,'锚旗门');P('mast',-18,-108,0,0,'锚旗门')
+ for(let [x,y,s] of [[70,-12,3],[79,-8,1],[67,-9,4],[64,-10,2],[68,-37,3],[80,-30,2],[84,-21,2],[54,-34,1],[73,-26,1]])P('splinter',x,y,-52,0,'断口落石',s)
+ P('mast',-39,5,-4,0,'锚旗门');P('mast',-18,-108,0,0,'锚旗门')
  P('cord',-44,0,0,0,'锚旗门')
  for(let t of [.19,.32,.71,.837]){
   const [x,y,z]=cablePoint(t)
-  P('pennant',x-44,y,z,0,'锚旗门',Math.round(t*100))
+  P('pennant',x-44,y,z,0,'锚旗门',Math.round(t*100)).sz=1.22
  }
  let [u,v,z]=cablePoint(.51)
- P('anchor',u-44,v,z,0,'锚旗门')
+ P('anchor',u-44,v,z,0,'锚旗门').sz=1.14
  P('gull',-18,-108,114,0,'锚旗门')
- A('hull',74,281,0,0,'渔艇')
- for(let x of [-19,18])A('seat',74+x,281+x*.5,0,0,'渔艇')
- A('net',100,290,8,0,'渔艇')
- A('lantern',70,279,4,0,'渔艇')
- A('net',365,212,0,0,'晾网架')
- A('seat',365,211,0,1,'晾网架')
- for(let [x,y,s] of [[202,138,0],[390,184,1],[449,603,0]]){
+ A('hull',78,272,0,0,'渔艇').sx=1.32
+ for(let x of [-19,18])A('seat',78+x,272+x*.5,0,0,'渔艇')
+ A('net',104,282,8,0,'渔艇')
+ A('lantern',74,264,4,0,'渔艇')
+ A('net',366,217,0,0,'晾网架')
+ A('seat',366,216,0,1,'晾网架');A('crate',387,205,0,0,'晾网架').sz=1.65;A('crate',343,190,0,0,'晾网架').sz=1.6
+ for(let [x,y,s] of [[231,137,0],[392,180,1],[437,560,0]]){
   let b='渔屋'+x
   A('warehouse',x,y,0,0,b,s);A('warehouseTiles',x,y,0,0,b,s)
   A('warehouseWindow',x-23,y-12,11,0,b);A('warehouseWindow',x+24,y-12,11,3,b)
  }
- A('sign',180,124,64,0,'渔屋202');A('harpoons',414,172,0,0,'渔屋390')
- A('fishCounter',165,119,0,0,'鱼铺摊位')
- A('stallRoof',165,119,0,0,'鱼铺摊位')
- for(let [x,y,s] of [[211,312,1],[180,320,0],[198,308,1],[161,297,0],[72,311,1],[101,313,0],[237,170,0],[251,162,1],[453,166,0],[424,174,0],[101,130,1],[123,125,1]]){
+ A('sign',209,123,64,0,'渔屋231');A('harpoons',414,172,0,0,'渔屋392')
+ A('fishCounter',164,105,0,0,'鱼铺摊位')
+ A('stallRoof',166,99,0,0,'鱼铺摊位')
+ A('jettyAwning',269,114,36,0,'渔屋231')
+ A('jettyPorthole',259,123,32,0,'渔屋231')
+ A('bucket',148,116);A('bucket',140,130);A('bucket',107,114)
+ for(let [x,y,s] of [[26,245,0],[57,73,0],[145,104,1],[211,312,1],[180,320,0],[198,308,1],[161,297,0],[72,311,1],[101,313,0],[237,170,0],[251,162,1],[453,166,0],[424,174,0],[101,130,1],[123,125,1]]){
   A('crate',x,y,0,0,'货箱'+x)
   if(s)A('catch',x,y,7.8,0,'货箱'+x)
  }
- for(let [x,y] of [[31,299],[48,303],[12,286],[71,116],[131,131],[151,120]])A('tun',x,y)
+ for(let [x,y] of [[51,67],[70,83],[6,39],[26,41],[9,283],[30,293],[48,300],[75,111],[132,123],[154,105]])A('tun',x,y)
  A('pike',214,368,-51.44,0,'鱼影')
  P('eddy',57,43,-51.75);P('eddy',74,-110,-51.74);P('eddy',62,-69,-51.71);P('eddy',86,-184,-51.75)
- A('rag',111,330);A('bucket',155,334);A('fishingPole',134,337);A('bucket',168,133);A('bucket',210,281);A('bucket',57,103)
- for(let [x,y] of [[259,135],[281,124],[301,118],[309,99],[320,106],[289,113],[427,428],[448,447],[420,441],[69,89],[7,44]])A('berry',x,y,0,0,'灌木'+x,x+500)
+ A('rag',108,329);A('bucket',155,334);A('fishingPole',139,335);A('bucket',168,133);A('bucket',210,281);A('bucket',57,103)
+ for(let [x,y] of [[445,428],[453,432],[461,436],[444,451],[465,444],[458,432],[447,432],[469,419],[449,420],[454,447],[254,134],[275,124],[298,116],[309,99],[320,106],[289,113],[297,98],[319,89],[310,88],[427,428],[448,447],[420,441],[69,89],[7,44]]){const o=A('berry',x,y,0,0,'灌木'+x,x+500);o.sx=o.sy=1.16;o.sz=1.16}
  for(let [x,y] of [[19,203],[138,218],[219,206],[275,211],[281,271],[341,175],[425,191],[76,341],[91,350],[149,146]])A('turf',x,y,0,0,'岸边杂草',x)
  for(let [x,y] of [[306,216],[286,235],[291,199],[71,333],[95,155],[112,349],[137,222]])A('daisy',x,y)
- for(let [x,y] of [[-15,393],[17,387],[586,92]]){A('coastOak',x,y,0,0,'岸橡'+x);A('crown',x+8,y+19,41,0,'岸橡'+x,x+600)}
- for(let [x,y] of [[499,126],[528,103],[578,68],[544,44]]){A('trunk',x,y,0,0,'远岸'+x,x);A('crown',x,y,37,0,'远岸'+x,x+100)}
- const trees=[[-28,400],[15,389],[45,375],[74,553],[162,553],[211,575],[280,574],[346,564],[409,572],[474,507],[530,536],[543,465],[575,420],[607,364],[543,132],[498,132],[441,153],[384,106],[308,87],[357,49]]
- trees.forEach(([x,y],j)=>{
-  let s=j===9?69:500+j*11,b='岸林'+j
-  if(j<3){A('berry',x,y,0,0,b,s);return}
-  if(j===15){x=540;y=121}
-  A('trunk',x,y,0,0,b,s);A('crown',x,y,45,0,b,s)
+ // position of root, crown attachment height, and relative spread
+ const trees=[
+  [-18,411,28,.78],[31,395,4,.77],[106,620,143,.86],[174,606,114,.86],
+  [216,593,56,.89],[292,575,50,1.03],[336,552,56,.99],[404,584,57,1.17],
+  [486,580,53,1.15],[552,575,60,1.21],[577,443,50,1.24],[522,441,51,1.04],
+  [546,377,59,1.0],[590,339,63,1.18],[548,311,71,.88],[588,304,74,1.12],
+  [528,340,113,.92],[553,352,184,1.20],[515,148,33,1.13],[487,155,62,.9],
+  [417,108,56,1.01],[378,79,44,1.03],[334,56,60,1.08],[300,29,63,.89],
+  [447,62,68,1.15],[514,69,65,1.05],[585,72,61,1.04],
+  [-4,640,150,1.23],[65,620,82,1.22],[156,645,67,1.27],[231,657,81,1.08],[335,646,78,1.05],[443,636,65,1.12],[547,656,53,1.23]]
+ trees.forEach(([x,y,z,u],j)=>{
+  const b='岸林'+j,s=42+17*j
+  const trunk=A('trunk',x,y,0,0,b,s)
+  trunk.sz=(z+12)/69
+  const crown=A('deltaCrown',x,y,z,0,b,s)
+  crown.sx=crown.sy=crown.sz=u
  })
 })
 }

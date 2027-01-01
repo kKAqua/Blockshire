@@ -1,7 +1,7 @@
 // BlockShire · modular inn. Unit grid shared by both viewpoints. Every board,
 // shingle, plate and cask is closed geometry. No image textures or billboards.
 export default function setup({part,scene}){
- const wood=['#392637','#492d3b','#5a3842','#70434a','#81504d','#965d50','#ac725c','#c58a68','#e0ae7b']
+ const wood=['#332337','#40293d','#4b3044','#5c3848','#6a4250','#7c5050','#956256','#af775e','#cc9c76']
  const iron=['#292238','#41374c','#5b5265','#817687','#9f97a1','#c4bac0']
  const stone=['#352c41','#504458','#706070','#857480','#978693','#ab99a1']
  const gold=['#774338','#b06b46','#dd9b55','#f4cb7b','#fff0b3']
@@ -33,9 +33,9 @@ export default function setup({part,scene}){
    for(let j=0;j<4;j++){
      const a=j*8,y=4+Math.floor(22*rnd(s,j))
      for(const [start,end] of (s+j)%3===0?[[0,y],[y,32]]:[[0,32]]){
-       let base=['#83504d','#895651','#86514e','#8b5752','#824f4e'][(s+j*3+start)%5]
+       let base=['#77494c','#7a4c51','#75494e','#805054','#73484e'][(s+j*3+start)%5]
        b(a+.35,start+.3,-.78,7.3,end-start-.6,.78,[base,wood[3],wood[4]])
-       if((s+j)%2===0)b(a+.41,start+.42,0,.45,Math.min(13,end-start-.8),.055,'#9b6456')
+       if((s+j)%2===0)b(a+.41,start+.42,0,.45,Math.min(13,end-start-.8),.055,'#8c595a')
        if(end-start>11&&(s+j)%3===1){
          let i=a+2+Math.floor(rnd(s+10,j)*3)
          b(i,start+3,.005,.42,5,.052,'#77464a')
@@ -46,10 +46,10 @@ export default function setup({part,scene}){
    }
  })
  house('band','木台封边与横枋',({b})=>{
-   b(-2,0,-10,4,32,9,wood[1])
+   b(-2,0,-15,4,32,14,'#281935')
    for(let x of sides){
-    b(x>0?2:-2.8,0,-7,.8,31.7,4,wood[3])
-    b(x>0?2:-2.5,0,-9.5,.5,31.7,1.3,wood[2])
+    b(x>0?2:-2.8,0,-7,.8,31.7,4,'#39233c')
+    b(x>0?2:-2.5,0,-9.5,.5,31.7,1.3,'#321934')
     for(let y of [3,29])b(x>0?2.8:-3.25,y,-5.8,.45,1.1,1.2,iron[2])
    }
  })
@@ -68,7 +68,8 @@ export default function setup({part,scene}){
     b(-5.2,0,z+2.5,10.4,32,.86,wood[z===20?5:4])
    }
  })
- house('post','榫接立柱',({b})=>{
+ house('post','榫接立柱',({b,s})=>{
+   if(s===804)for(let j=0;j<4;j++)b(-7,1,j*12,6,6,10.8,stone[j%2?2:1])
    b(-4,-4,0,8,8,84,wood[3])
    for(let z of [0,7,69,77]){
     b(-5,-5,z,10,10,z?5:7,wood[z===7?2:4])
@@ -96,11 +97,12 @@ export default function setup({part,scene}){
  })
  house('shelf','三层橡木桶架',({b,l})=>{
    for(let x of [-9,9])for(let y of [-29,29]){
-    b(x-1.5,y-1.5,0,3,3,49,wood[3]);b(x-2,y-2,0,4,4,4,wood[4])
-    for(let z of [5,22,45])b(x-1.8,y-1.8,z,3.6,3.6,1.5,iron[2])
+    b(x-1.5,y-1.5,0,3,3,46,wood[3]);b(x-2,y-2,0,4,4,4,wood[4])
+    for(let z of [5,22,44.3])b(x-1.8,y-1.8,z,3.6,3.6,1.5,iron[2])
    }
    for(let z of [1,22,44]){
     b(-11,-31,z,22,62,2,wood[3])
+    if(z===44)for(let i=0;i<12;i++)b(10.9,-30+i*5,z-3,1.2,4.84,4,i%2?red[2]:gold[1])
     for(let x of [-11,9])b(x,-31,z+1.2,2.25,62,1.45,wood[5])
     for(let y of [-24,24])b(-10,y-1.2,z-.8,20,2.4,2.5,wood[3])
    }
@@ -151,7 +153,7 @@ export default function setup({part,scene}){
     for(let z of [1,13,16])b(x-.8,-16,z,2.6,32,1.8,z===13?gold[0]:wood[3])
    }
    b(-10,-16,16,20,32,2,wood[3])
-   for(let k=0;k<4;k++)b(-10.24+k*5.12,-15.94,17.96,5.04,31.88,2.04,['#965a50','#9d6054','#95574c','#a2624e'][(s+k)%4])
+   for(let k=0;k<4;k++)b(-10.24+k*5.12,-15.94,17.96,5.04,31.88,2.04,['#83514f','#885553','#80504f','#8d574e'][(s+k)%4])
    b(10.12,-16,19.14,.3,32,.72,wood[7])
    for(let y of [-12,12])b(8,y,3,4.2,1,1,gold[1])
    b(11.6,-16,3,1.1,32,1,gold[2])
@@ -212,7 +214,7 @@ export default function setup({part,scene}){
  })
  dine('rug','金边紫绒圆毯',({c,b})=>{
    c(0,0,0,51,.36,'#39304e',48);c(0,0,.36,49,.13,'#94615f',48)
-   c(0,0,.49,47.9,.13,'#503c67',48)
+   c(0,0,.49,47.9,.13,'#554069',48)
    for(let j=0;j<24;j++){
      const a=pi*j/12
      b(48.5*Math.cos(a)-.8,48.5*Math.sin(a)-.8,.61,1.6,1.6,.09,'#dd9865')
@@ -220,7 +222,7 @@ export default function setup({part,scene}){
  })
  dine('persian','酒红织毯',({b,s})=>{
    const width=s?84:104,depth=s?58:72
-   for(let [i,col] of ['#54243d','#a45b56','#792f45','#c1755e','#853247'].entries()){
+   for(let [i,col] of ['#4c223c','#7e454b','#622b3c','#995251','#70293f'].entries()){
     let t=[0,1,2,4,4.7][i]
     b(-width/2+t,-depth/2+t,.14+i*.115,width-2*t,depth-2*t,.125,col)
    }
@@ -294,15 +296,15 @@ export default function setup({part,scene}){
     b(x-.32,y-.32,h+1.5,.64,.64,1.5,ink)
     b(x-1.1,y-1.1,h+2.5,2.2,2.2,2.45,light(wick[2]))
     b(x-.59,y-.56,h+4,.99,1.1,2.9,light(wick[4]))
-    f(x,y,h+4,10,'#ffcd61',.38)
+    f(x,y,h+4,12,'#ffcd61',.22)
    }
-   f(0,0,12,29,'#ffad4d',.28)
+   f(0,0,12,32,'#ffad4d',.16)
  })
  fire('sconce','铜灯壁架',({b,c,f})=>{
    b(-1,-2,-1,3,4,14,wood[3]);b(0,-1,11,8,2,2,gold[1]);c(7,0,8,1.4,4,iron[2])
    c(7,0,0,3.54,2,gold[1],8);c(7,0,2,2.91,6,light(wick[3]),8);c(7,0,8,3.6,1.7,gold[2],8)
    for(let x of sides)for(let y of sides)b(7+x*2.25-.4,y*2.25-.4,1,.8,.8,8,gold[0])
-   f(7,0,5,36,'#ffb14d',.52)
+   f(7,0,5,42,'#ffb14d',.42)
  })
  fire('hearth','拱券石砌壁炉',({b,c,l,f})=>{
    b(-23,-4,0,46,12,76,stone[2]);b(-21.5,-3,72,43,10,6,stone[3])
@@ -317,16 +319,16 @@ export default function setup({part,scene}){
    }
    b(-7,8,32,14,8,4,stone[5])
    b(-24,1,35,48,14,3,wood[4]);b(-26,.5,38,52,17,3,wood[6])
-   for(let i=0;i<11;i++)b(-23.4+i*4.3,14.9,34,4.2,1,3.3,i%2?red[2]:gold[2])
+   for(let i=0;i<11;i++)b(-23.4+i*4.3,15.9,34,4.2,1,3.3,i%2?red[2]:gold[2])
    b(-18,2,0,36,18,2.6,stone[3])
    for(let i=-3;i<=3;i++)b(i*5.8-2.8,12,0,5.65,11-Math.abs(i)*1.5,3.6,stone[4-i%2])
    l(-13,16,5,13,11,6,3.2,wood[1]);l(-12,11,4,14,16,5,3.7,wood[2])
    for(let i=-5;i<=5;i++){
      let h=[9,16,13,19,24,17,13,21,16,11,8][i+5],x=i*2.55
      b(x-1.6,10,6,3.2,3.5,h,light('#d3432b'));b(x-1.4,13.5,5,2.9,2.2,h*.73,light(wick[1]))
-     b(x-1,15.7,6,2,1.1,h*.44,light(i%3?wick[3]:wick[4]))
+     b(x-1,15.7,6,2,1.1,h*.44,light(i%3?wick[2]:wick[3]))
    }
-   f(0,14,16,50,'#ff7f28',.6);f(0,14,9,24,'#ffcb4c',.61)
+   f(0,14,16,40,'#ff7f28',.35);f(0,14,9,21,'#ffcb4c',.26)
  })
  // The trophy faces +X. Paired horns, open jaw, ridged skull, separate teeth.
  decor('dragon','蓝翼兽首壁饰',({b,c,l})=>{
@@ -429,7 +431,7 @@ export default function setup({part,scene}){
    b(0,-13,-12,2,26,24,wood[4]);b(1.96,-12,-11,.53,24,22,blue[0])
    for(let d of sides)b(2,d*11.4-.61,-12,1.2,1.22,24,gold[0])
    for(let [y,z,w,h] of [[-9,0,6,8],[-6,-8,7,5],[1,-5,6,11],[7,-7,3,5]]){
-    b(2.55,y,z,.69,w,h,cloth);b(3.25,y+1,z+h-2,.44,1.08,1.08,red[3])
+    b(2.55,y,z,.69,w,h,'#b08c7d');b(3.25,y+1,z+h-2,.44,1.08,1.08,red[3])
     for(let j=0;j<h-3;j+=2)b(3.24,y+.6,z+j+.5,.32,w-1.51,.68,wood[6])
    }
  })
@@ -458,8 +460,8 @@ export default function setup({part,scene}){
    b(-2,-1.3,17,4,31.7,3,wood[5]);b(-1.6,1.7,8.4,3,25.6,9,red[1])
    for(let j=0;j<6;j++){
      let z=j%2?6.6:7.6
-     b(1.4,2+j*4.19,z,.83,4.19,17-z,s%2?'#be967d':red[j%2?2:3])
-     b(1.37,2+j*4.19,z,.91,4.19,1.4,s%2?'#e6d1b7':gold[1])
+     b(1.4,2+j*4.19,z,.83,4.19,17-z,s%2?'#9b7d78':red[j%2?2:3])
+     b(1.37,2+j*4.19,z,.91,4.19,1.4,s%2?'#c0a3a2':gold[1])
    }
  })
  prop('jug','双耳陶酒坛',({b,c})=>{
@@ -498,148 +500,136 @@ export default function setup({part,scene}){
  for(const hall of [false,true])scene(hall?'hall':'tavern',hall?'酒馆 · 演奏大厅':'酒馆 · 蓝翼吧台',{width:512,height:288,background:'#100e20'},({put,at})=>{
    let group='',seq=0
    // Both viewpoints use the same modular plan, with the west wall at X=0.
-   const ox=hall?340:438,oy=10
+   const ox=hall?241:439,oy=hall?64:8
    function p(k,x,y,z=0,r=0,s=undefined){
      return at('t_'+k,ox+x-y,oy+(x+y)/2,z,r,group,s??(seq++*11+3)%1024)
    }
-   for(let j=0;j<12;j++){
-     group='地板 · 第 '+(j+1)+' 排'
-     for(let i=0;i<8;i++)p('floor',i*32,j*32,0,0,1+i+8*j)
+   const scale=(o,sx,sy=sx,sz=1)=>Object.assign(o,{sx,sy,sz})
+   for(let j=-3;j<12;j++){
+     group='地板 · 第 '+(j+4)+' 排'
+     for(let i=0;i<8;i++)p('floor',i*32,j*32,0,0,1+i+8*(j+3))
      p('band',256,j*32)
    }
    group='门槛'
    for(let i=0;i<8;i++)p('band',i*32,384,0,3)
    group='酒窖护墙'
-   for(let i=0;i<12;i++){
-     p('wainscot',0,i*32)
-     if(i%2===0)p('post',0,i*32)
+   for(let i=-3;i<12;i++){
+     let h=i>=5?1.75:1.39
+     scale(p('wainscot',0,i*32),1,1,h)
+     if(i%2===0||i===5)scale(p('post',0,i*32),1.6,1.5,h)
    }
-   p('post',0,384)
+   scale(p('post',0,384,0,0,804),1.8,1.8,1.86)
    group='炉边护墙'
    for(let i=0;i<8;i++){
-     p('wainscot',(i+1)*32,0,0,1)
-     if(i%2===1)p('post',(i+1)*32,0)
+     scale(p('wainscot',(i+1)*32,-96,0,1),1,1,1.54)
+     if(i%2===1)scale(p('post',(i+1)*32,-96),1.8,1.6,1.5)
    }
    group='入门阶'
-   for(let i=0;i<2;i++)p('floor',88+i*32,384,-2)
-   p('mat',120,399,-1.9)
-   // Rear dais, window-side barrels, staircase.
-   const sy=hall?64:10
+   for(let i=0;i<2;i++)p('floor',106+i*32,384,0)
+   scale(p('mat',133,377,.08,1),1,1.24)
    group='小乐台'
-   for(let x of [6,38])for(let y of [sy,sy+32,sy+64])p('stage',x,y)
-   p('steps',70,sy+64,0,3);p('stageRug',44,sy+51,12.84,1)
-   p('harp',23,sy+17,12.8);p('lute',23,sy+71,12.8,3)
-   p('tun',16,sy+48,12.8);p('herb',16,sy+48,36.8)
-   p('candles',24,sy+87,12.8)
-   p('wine',47,sy+11,12.8)
-   p('stand',49,sy+60,13.62);p('drum',46,sy+36,13.62)
-   p('jug',46,sy+85,12.81)
-   p('rail',68,sy+2,12.81,0,0)
-   p('rail',68,sy+65,12.81,0,1)
-   p('rail',62,sy+94,12.81,1,1)
-   p('flag',5,sy+31,44,0,1)
-   if(hall){
-    group='后排酒桶'
-    for(let y of [17,40])p('tun',19,y)
-    p('herb',19,40,24);p('wine',19,16,24)
-    p('wine',31,32);p('sconce',6,9,46)
+   for(let x of [6,38])for(let y of [-58,-26,6,38])scale(p('stage',x,y),1,1,2.5)
+   for(let i=0;i<3;i++)scale(p('steps',70+i*12,27,0,3),1,1,3-i)
+   p('stageRug',45,34,32.1,1)
+   p('harp',17,-30,32);p('lute',26,-9,32,3)
+   for(let j of [-54,14,47]){
+     p('tun',17,j,32);p('herb',17,j,56)
    }
+   p('wine',45,-31,32)
+   p('stand',38,7,32.82);p('drum',45,-12,32)
+   p('jug',36,57,32.01)
+   p('rail',68,-55,32,0,0)
+   p('rail',68,-23.3,32,0,0)
+   p('rail',68,37,32,0,1)
+   p('rail',64,68,32,1,1)
+   p('rail',32.3,68,32,1,1)
+   p('flag',5,26,57,0,1)
+   group='后排酒桶'
+   for(let y of [85,126])p('tun',16,y)
+   p('herb',16,85,24);p('wine',16,126,24)
+   p('wine',52,80);p('wine',52,87)
    group='后室楼梯'
-   const stair=hall?165:110
-   p('stairs',10,stair+34,0,3)
-   p('door',5,stair+18,33);p('sconce',5,stair+43,45)
-   p('pennants',11,stair-8,78)
-   p('post',7,stair+44)
-   if(!hall){
-     group='后场酒窖'
-     for(let y of [170,218])p('tun',17,y)
-     p('herb',17,170,24);p('wine',16,219,24)
-     p('tun',40,171);p('candles',40,171,24)
-     p('wine',17,194,.1)
-   }
-   // Six casks in two bays. The end-grain caps face the bar.
-   const shift=hall?30:0
+   scale(p('stairs',10,170,0,3),.94,.47,1.26)
+   p('door',5,152,42)
+   scale(p('post',7,178),1.45,1.44,1.57)
+   group='后场酒窖'
+   for(let y of [92,115])p('tun',37,y)
+   p('herb',37,115,24)
+   p('candles',37,92,24)
+   p('wine',31,74,.1)
    group='桶架'
-   for(let y of [260+shift,322+shift]){
-    p('shelf',17,y)
-    for(let j of [-14,12]){
-     p('keg',17,y+j,3.8)
-     p('keg',17,y+j,24.8)
+   for(let y of [265,340]){
+    scale(p('shelf',23,y),1.54,1.21,1.46)
+    for(let j of [-15,14]){
+     scale(p('keg',23,y+j,5.13),1.22,1.46,1.48)
+     scale(p('keg',23,y+j,36.1),1.22,1.46,1.48)
     }
-    p('wine',15,y+(y===260+shift?-14:2),46.8)
-    p('tap',28.7,y-14,33)
+    p('tap',37.36,y-15,44)
    }
-   p('keg',17,310+shift,47.16)
-   p('keg',17,336+shift,47.16)
-   p('flag',29,294+shift,26,0,0)
-   p('candles',18,280+shift,46.8)
-   p('crate',15,261+shift,46.8)
+   for(let y of [312,341])scale(p('keg',23,y,68),1.46,1.61,1.91)
+   scale(p('flag',42,306,47,0,0),1,1.07,1.38)
+   p('candles',33,250,67.2)
+   p('beer',21,259,67.2);p('jug',22,271,67.2)
+   p('crate',22,284,67.2)
    group='兽首与铜灯'
-   Object.assign(p('dragon',5,260+shift,75),{sx:1.23,sy:1.17,sz:1.13})
-   p('sconce',6,354+shift-5,66)
-   p('board',5,215+shift,51);p('pennants',6,165+shift,78)
-   if(!hall)p('pennants',7,281,78)
-   const y0=hall?224:184
+   scale(p('dragon',5,271,117),1.68,1.48,1.78)
+   p('sconce',6,361,135)
+   p('sconce',6,192,130)
+   scale(p('board',5,204,73),1.14,1.85,3.04)
+   scale(p('pennants',13,144,114),1,1.12,1.72)
+   const y0=140
    group='吧台'
-   for(let k=0;k<5;k++)p('counter',62,y0+16+k*32)
-   p('counter',36,y0+10,0,1)
-   for(let j of [42,106])p('runner',88,y0+j)
-   for(let j of [26,54,103,131])p('seat',83,y0+j,.72)
-   p('keg',37,y0+10,20);p('tap',48.64,y0+10,29)
-   p('lever',61,y0+11,20)
-   p('candles',61,y0+27,20)
-   p('beer',65,y0+45,20)
-   p('beer',58,y0+60,20)
-   p('beer',62,y0+99,20)
-   p('plate',64,y0+(hall?149:136),20)
-   p('candles',60,y0+119,20)
-   p('wine',56,y0+81,20);p('cutlery',69,y0+(hall?138:125),20,1);p('jug',44,y0+36,.1)
-   if(!hall){
-     group='果筐与门边储物'
-     p('crate',63,336,20)
-     p('tun',64,357);p('crate',64,357,24,1)
-     p('tun',44,367);p('crate',39,346)
-     p('herb',44,367,24);p('wine',57,377)
-     p('crate',20,366);p('herb',20,376)
-   }
+   for(let k=0;k<6;k++)scale(p('counter',70,y0+16+k*32),1.32,1,1.25)
+   scale(p('counter',46,150,0,1),1,.69,1.25)
+   for(let j of [52,116])scale(p('runner',96,y0+j),1.3,1)
+   for(let j of [166,192,289])scale(p('seat',97,j,.72),1.1,1.1,1.04)
+   p('keg',46,150,25,2);p('tap',34.4,150,34,2)
+   p('lever',61,174,25)
+   p('candles',76,207,25)
+   p('beer',75,190,25)
+   p('beer',70,281,25)
+   p('plate',71,159,25)
+   scale(p('candles',65,267,25),.61,.61,1)
+   p('wine',62,147,25);p('cutlery',72,171,25,1);p('jug',45,183,.1)
+   group='果筐与门边储物'
+   p('crate',63,329,25)
+   scale(p('tun',96,310),.83,.83,.76)
+   p('tun',83,356);p('crate',83,356,24,1)
+   p('tun',52,366);p('crate',55,341)
+   p('herb',52,366,24);p('wine',60,378)
+   p('crate',70,374);p('herb',31,365,67.2)
    group='炉火与铜灯'
-   p('hearth',165,5)
-   p('wine',148,17,41);p('wine',157,17,41);p('herb',180,18,41)
-   p('flag',92,5,39,1,1)
-   p('sconce',67,5,50,1)
+   scale(p('hearth',151,-73),1.31,1.1,1.68)
+   p('wine',128,-58,69);p('wine',141,-58,69);p('wine',164,-58,69)
+   scale(p('flag',67,-90,50,1,1),1,1.5,1.53)
    group='炉边客座'
-   p('teaTable',112,39)
-   p('wine',112,39,14.15)
-   p('seat',93,41);p('seat',131,39)
-   p('tun',208,17);p('tun',209,41);p('wine',207,17,24)
-   p('tun',229,26);p('wine',222,57);p('logs',186,39);p('jug',95,13)
-   p('crate',235,58,0,1)
+   p('teaTable',106,-26)
+   p('wine',106,-26,14.15)
+   p('seat',86,-14);p('seat',105,-48)
+   p('tun',214,-36);p('tun',214,-15);p('wine',214,-36,24)
+   p('tun',235,-24);p('wine',220,-3);p('logs',196,-66);p('jug',232,-7)
+   p('crate',227,10,0,1)
    group='圆毯与表演箱'
-   const rug=hall?[117,177]:[118,96]
-   Object.assign(p('rug',...rug),{sx:.824,sy:.824})
-   p('box',rug[0]-10,rug[1]-15,.65)
-   p('wine',rug[0]+6,rug[1]-20,.65)
-   p('plate',rug[0]+8,rug[1]-9,.65);p('jug',rug[0]-15,rug[1]+4,.66)
+   scale(p('rug',109,96),.949,.949)
+   p('box',96,60,.65)
+   p('wine',115,63,.65)
+   p('plate',110,76,.65);p('jug',117,51,.66)
    function table(x,y,id,r,s){
     group=id
     const U=[1,0,-1,0][r],V=[0,1,0,-1][r]
-    function q(k,a,b,z=0){p(k,x+U*a-V*b,y+V*a+U*b,z+.76,r)}
-    p('persian',x,y,0,r,s)
+    function q(k,a,b,z=0){return p(k,x+U*a-V*b,y+V*a+U*b,z+.76,r)}
+    if(s!==null)p('persian',x,y,0,r,s)
     q('table',0,0)
     q('bench',0,24);q('bench',0,-24)
-    q('candles',-15,4,20.16);q('roast',0,-4,20.16)
-    q('wine',-26,-9,20.16);q('beer',20,-8,20.16)
+    q('candles',s===null?-7:15,s===null?10:-8,20.16);q('roast',-.45,-4,20.16)
+    q('wine',-26,-9,20.16);q('beer',20,8,20.16)
     q('plate',9,9,20.16);q('plate',-14,-9,20.16)
-    q('beer',-27,8,20.16);q('beer',24,7,20.16)
+    q('beer',-27,8,20.16)
     q('wine',28,-1,20.16);q('cutlery',-4,9,20.14)
-    if(!s){q('teaTable',-44,-9);q('plate',-44,-9,14.15)}
    }
-   table(201,hall?118:174,'炉旁长桌',0,0)
-   table(182,hall?245:286,'门边宴席',hall?1:0,0);p('pack',hall?222:195,hall?266:322,.87)
-   if(hall)table(176,345,'南侧小宴',0,1)
-   else {
-     group='南侧酒桶'
-     p('tun',231,335);p('tun',234,359);p('herb',231,335,24)
-   }
+   table(188,36,'壁炉小宴',0,1)
+   table(188,156,'炉旁长桌',0,null)
+   table(199,281,'门边宴席',0,0)
+   p('pack',240,289,.87)
  })
 }

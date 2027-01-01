@@ -1,4 +1,4 @@
-import {catalogue,geometry,transform,instance,compose,restore} from './solids.mjs'
+import {units,modelLabel,geometry,transform,instance,compose,restore} from './solids.mjs'
 
 // All operations act on plain placements. There is no hidden reference layer.
 export function selectSet(doc,index,multi){
@@ -12,6 +12,15 @@ export function nudge(doc,indices,x,y,z){
 }
 export function spin(doc,indices,turn=1){
  let x=0,y=0
+ const only=indices.size===1?doc.objects[[...indices][0]]:null
+ if(only?.piece!==undefined){
+  const {lo,hi}=geometry(only),center=lo.map((v,j)=>(v+hi[j])/2)
+  const before=transform(only)(...center)
+  only.r=((only.r+turn)%4+4)%4
+  const after=transform(only)(...center)
+  only.x+=before[0]-after[0];only.y+=before[1]-after[1]
+  return
+ }
  for(const i of indices){x+=doc.objects[i].x;y+=doc.objects[i].y}
  x/=indices.size;y/=indices.size
  const ca=Math.round(Math.cos(Math.PI/2*turn)),sa=Math.round(Math.sin(Math.PI/2*turn))
@@ -32,6 +41,17 @@ export function duplicate(doc,indices,dx=10,dy=-5){
   doc.objects.push({...o,group:indices.size>1?group:'',x:o.x+dx,y:o.y+dy,lock:false,visible:true})
  }
  return first
+}
+export function splitUnit(doc,index){
+ const obj=doc.objects[index]
+ if(obj.lock||obj.piece!==undefined)throw Error('这个部件无法继续细分')
+ const components=units(obj)
+ if(components.length<2)throw Error('已是最小构件')
+ if(components.length+doc.objects.length-1>2500)throw Error('请在较小场景中拆分，单场可容纳 2500 件')
+ const group=obj.group||unique(doc)
+ const items=components.map((_,piece)=>({...obj,piece,group}))
+ doc.objects.splice(index,1,...items)
+ return items.length
 }
 export function detach(doc,indices){for(let ix of indices)doc.objects[ix].group=''}
 export function rebuild(doc){
@@ -70,8 +90,8 @@ export function glb(doc,indices=null){
  }
  for(const [i,o] of doc.objects.entries()){
   if(indices?!indices.has(i):!o.visible)continue
-  let key=o.kind+':'+o.seed+':'+o.paint
-  const label=catalogue.get(o.kind).name
+  let key=o.kind+':'+o.seed+':'+o.paint+':'+(o.piece??'full')
+  const label=modelLabel(o)
   if(!cache.has(key)){
    const {tris}=geometry(o),n=tris.length/10,coords=new Float32Array(n*9),color=new Float32Array(n*9)
    const min=[Infinity,Infinity,Infinity],max=min.map(v=>-v)

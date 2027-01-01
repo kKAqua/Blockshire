@@ -1,5 +1,5 @@
-import {catalogue,plans,install,compose,instance,geometry,transform,restore,render,clamp,camera} from './solids.mjs'
-import {selectSet,nudge,spin,duplicate,detach,rebuild,assemblies,addSet,glb} from './kit.mjs'
+import {modelLabel,catalogue,plans,install,compose,instance,geometry,transform,restore,render,clamp,camera} from './solids.mjs'
+import {splitUnit,selectSet,nudge,spin,duplicate,detach,rebuild,assemblies,addSet,glb} from './kit.mjs'
 import market from './market.mjs'
 import harbor from './harbor.mjs'
 import tavern from './tavern.mjs'
@@ -94,7 +94,7 @@ function fill(){
  if(tab===1)for(const c of [...favorites(),...presets])add(c.group+' · '+c.objects.length,plans.get(c.id).name,c.objects)
  if(tab===2)for(let i=doc.objects.length-1;i>=0;i--){
   const o=doc.objects[i],c=catalogue.get(o.kind)
-  add((o.visible?'':'隐 · ')+(o.lock?'锁 · ':'')+(i+1)+' '+c.name+(o.group?' / '+o.group:''),c.group,null,i)
+  add((o.visible?'':'隐 · ')+(o.lock?'锁 · ':'')+(i+1)+' '+modelLabel(o)+(o.group?' / '+o.group:''),c.group,null,i)
  }
  if(!lib.children.length)lib.textContent='没有匹配的部件'
 }
@@ -122,13 +122,13 @@ function preview(){
 function inspector(){
  const o=item(),n=selected().size
  $('edit').hidden=!o;$('intro').hidden=!!o
- set('name',o?(n>1?o.group:catalogue.get(o.kind).name):plan().name)
+ set('name',o?(n>1?o.group:modelLabel(o)):plan().name)
  set('size',o?n+' 件 · '+Math.round(angle*180/Math.PI)%360+'°':doc.objects.length+' 件')
  set('props',o?'属性 · '+(ix+1):'部件属性')
  if(o){
   $('groupName').value=o.group
   $('groups').replaceChildren(...[...new Set(doc.objects.map(t=>t.group).filter(Boolean))].map(name=>new Option(name,name)))
-  set('partinfo',(o.group||catalogue.get(o.kind).group)+'　#'+(ix+1)+' · '+o.r*90+'°')
+  $('split').disabled=n!==1||o.piece!==undefined||o.lock;set('partinfo',(o.group||catalogue.get(o.kind).group)+'　#'+(ix+1)+' · '+o.r*90+'°')
   for(const k of fields)$(k).value=+o[k].toFixed(3)
   $('paint').value=o.paint||'#bf735e'
   set('visible',o.visible?'隐藏':'显示');set('lock',o.lock?'解锁':'锁定')
@@ -155,7 +155,7 @@ function draw(){
  }
  set('metrics',doc.objects.length+' 件 · '+Math.round(r.triCount/1000)+'k 三角形 · '+catalogue.size+' 种模型')
  set('pct',Math.round(v.zoom*100)+'%');$('yaw').value=Math.round(v.yaw*180/Math.PI)
- set('floating',item()?(solo?'独立预览 · ':'')+(item().lock?'已锁定 · ':'')+catalogue.get(item().kind).name+(sel.size>1?' × '+sel.size:''):'')
+ set('floating',item()?(solo?'独立预览 · ':'')+(item().lock?'已锁定 · ':'')+modelLabel(item())+(sel.size>1?' × '+sel.size:''):'')
 }
 function request(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(!anim)draw()})}}
 function refresh(){
@@ -236,6 +236,11 @@ on('rotate',()=>change(()=>spin(doc,selected())))
 on('duplicate',()=>change(()=>{ix=duplicate(doc,selected());solo=false},true))
 on('visible',()=>{let show=!item().visible;apply(o=>o.visible=show);solo=false})
 on('lock',()=>{let lock=!item().lock;change(()=>{for(const i of selected())doc.objects[i].lock=lock},true)})
+on('split',()=>change(()=>{
+  const count=splitUnit(doc,ix)
+  solo=false;multi=false
+  note('拆成 '+count+' 个构件，点画面或场景树单独选择')
+ }))
 on('apart',()=>change(()=>{detach(doc,selected());multi=false}))
 on('delete',()=>change(()=>{const s=selected();doc.objects=doc.objects.filter((_,i)=>!s.has(i));ix=-1;solo=false}))
 on('focus',()=>{solo=!solo;refresh();panel()})
@@ -274,7 +279,7 @@ on('join',()=>change(()=>{
 }))
 on('stash',()=>{
  if(!item())return note('先在画面选中部件或组合')
- const group='★ '+(item().group||catalogue.get(item().kind).name)
+ const group='★ '+(item().group||modelLabel(item()))
  const saved={...doc,objects:[...selected()].map(i=>doc.objects[i]),group}
  try{localStorage.setItem('assembly-favorites-1',JSON.stringify([saved,...favorites().filter(c=>c.group!==group)].slice(0,30)))
   showTab(1);panel('left');note('已收藏，可在其他场景的组合栏使用')
