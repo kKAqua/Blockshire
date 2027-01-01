@@ -758,7 +758,7 @@ function download(content,type,file){
 }
 function renderMenu(){
  const m=map()
- dialog('场景管理',`<div class="stack"><label>场景名称<input id="title" maxlength="36" value="${esc(m.title)}"></label>
+ dialog('场景管理',`<div class="stack">${realm?'<a href="./assembly/" style="color:#83dfbc;font-weight:600">独立部件 · 场景搭建 ↗</a>':''}<label>场景名称<input id="title" maxlength="36" value="${esc(m.title)}"></label>
  <div class="row">${b('rename',null,'重命名','','重命名')}${b('start','flag','起始场景','',m.id===project.start?'已是起始场景':'设为起始场景')}</div>
  <div class="row">${b('new','add','新建','','新建场景')}${b('clone','copy','复制','','复制场景')}${b('delMap','trash','删除','icon')}</div>
  <div class="row">${b('undo','undo','撤销','','撤销')}${b('redo','redo','重做','','重做')}${b('history','clock','历史','','历史')}</div>
@@ -1269,7 +1269,7 @@ function unlockView(o,lock){
   (item?'<small>'+esc(o.unlock)+' · '+(item.price==null?'尚无管理台快照':(item.open?esc(item.price)+' SEED':'暂停开放')+' · 区块 '+esc(item.block))+'</small>':'')
 }
 function directory(){
- let html='<p>选择地点进入编辑 · '+project.maps.length+' 张地图</p><div class="atlasGrid">'
+ let html='<p><a style="color:#83dfbc;font-weight:600" href="./assembly/">独立部件 · 场景搭建 ↗</a></p><p>选择地点进入编辑 · '+project.maps.length+' 张地图</p><div class="atlasGrid">'
  const section=(title,rows)=>'<section><h3>'+title+'</h3>'+rows.join('')+'</section>'
  const link=(id,label,n)=>b('go:'+id,null,'编辑 '+label,'line'+(id===(screenId||current)?' on':''),'<span>'+esc(label)+'</span><small>'+esc(n??'↗')+'</small>')
  for(const [name,list] of byDistrict()){
