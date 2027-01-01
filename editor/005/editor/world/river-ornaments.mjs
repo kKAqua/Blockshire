@@ -76,44 +76,50 @@ function spring(g,v){
 
 function grove(g,v,seed){
  const {beam,ball,cyl,group}=g,rng=random(seed*109)
- const wood=['#503043','#6c3d3b','#90503c','#a56343']
+ // The fork opens just below the 42 px actor's head. Set the large masses
+ // first, keeping the trunk and roots inside the same two-cell footprint.
+ const wood=['#503043','#774443','#a0614e','#bd8156']
  function limb(a,b,w,phase){
   beam(a,b,w,wood[phase])
-  beam([a[0]-.25*w,a[1],a[2]+.34*w],[b[0]-.19*w,b[1],b[2]+.42*w],.28*w,wood[phase+1])
+  beam([a[0]-.25*w,a[1],a[2]+.49*w],[b[0]-.19*w,b[1],b[2]+.52*w],.24*w,wood[phase+1])
  }
- const tilt=11*rng()-5,h=51+12*rng(),root=[0,6,0],fork=[tilt,28,2],heart=[-tilt,h,0]
+ const tilt=11*rng()-5,h=56+9*rng(),root=[0,6,0],fork=[tilt,21,2],heart=[-tilt,h,0]
  cyl(0,3,0,8,6,wood[1],8)
- for(let i=0;i<8;i++){
-  const a=i*tau/8
-  const point=(d,y)=>[Math.cos(a)*d,y,Math.sin(a)*d]
-  limb(point(4,13),point(9,4),5,1)
-  limb(point(9,4),point(13+rng()*7,1),3,0)
- }
- limb(root,fork,13,1);limb(fork,heart,10,0)
- const crowns=[]
  for(let i=0;i<6;i++){
-  const a=i*tau/6+(rng()-.5)*.5
+  const a=(i+rng()*.45)*tau/6
   const point=(d,y)=>[Math.cos(a)*d,y,Math.sin(a)*d]
-  const elbow=point(13+rng()*4,h-16+rng()*5),end=point(18+rng()*16,h-4+rng()*19)
-  limb(fork,elbow,6,1);limb(elbow,end,4,1)
-  crowns.push([...end,19+rng()*6])
+  limb(point(4,13),point(8,4),6,1)
+  limb(point(8,4),point(13+rng()*7,1),3,0)
  }
- crowns.push([tilt*2,h+15+rng()*7,-3,28])
+ limb(root,fork,12,1);limb(fork,heart,9,0)
+ const crowns=[]
+ const lean=rng()*tau
+ for(let i=0;i<5;i++){
+  const a=lean+i*tau/5+(rng()-.5)*.32
+  const point=(d,y)=>[Math.cos(a)*d,y,Math.sin(a)*d]
+  const elbow=point(14+rng()*5,33+rng()*5),end=point(22+rng()*11,h+(i%2?9:0)+rng()*7)
+  limb(fork,elbow,7,1);limb(elbow,end,4,0)
+  crowns.push([...end,19+rng()*5])
+ }
+ crowns.push([tilt*2,h+18+rng()*5,-3,27])
  group('foliage')
- // Crown volumes are rasterised in the same depth buffer as branches. The
- // green material IDs are decoded into leaf clusters after projection.
+ // The cap and its scalloped silhouette share a material. Smaller lobes
+ // intersect their parent so the contour stays continuous through turns.
  for(const [x,y,z,r] of crowns){
-  ball(x,y,z,r*.88,r*.65,r,'#008300')
-  for(let j=0;j<10;j++){
-   const a=j*tau/10,d=(.49+rng()*.53)*r,rr=r*(.25+rng()*.32)
-   ball(x+Math.cos(a)*d,y+(rng()-.33)*r*.68,z+Math.sin(a)*d,rr,rr*.73,rr,j%2?'#008300':'#00a800')
+  const leaf='#008300'
+  ball(x,y,z,r,r*.6,r*.91,leaf)
+  for(let j=0;j<2;j++){
+   const a=lean+(j+rng()*.32)*tau/2,d=r*(.34+rng()*.28)
+   const rr=r*(.39+rng()*.16)
+   ball(x+Math.cos(a)*d,y+r*(.3+rng()*.23),z+Math.sin(a)*d,rr,rr*.74,rr,leaf)
+  }
+  for(let j=0;j<8;j++){
+   const a=(j+rng()*.28)*tau/8,d=(.72+rng()*.14)*r,rr=r*(.27+rng()*.22)
+   const u=x+Math.cos(a)*d,t=y+(rng()-.52)*r*.62,b=z+Math.sin(a)*d
+   ball(u,t,b,rr,rr*.82,rr,leaf)
    if(j%2===0){
-    const l=d+rr*.86,tx=x+Math.cos(a)*l,tz=z+Math.sin(a)*l
-    // Small pointed leaves interrupt the crown's outer silhouette.
-    for(let k=-2;k<=2;k++){
-     const tip=[tx+Math.cos(a+k*.33)*4,y+k*1.45,tz+Math.sin(a+k*.33)*4]
-     g.poly([[tx-4,y-3,tz],[tx,y+2,tz+3],tip],k%2?'#008300':'#00a800')
-    }
+    const bud=3+rng()
+    ball(u+Math.cos(a)*rr*.83,t-rr*.23,b+Math.sin(a)*rr*.83,bud,bud*.87,bud,leaf)
    }
   }
  }

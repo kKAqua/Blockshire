@@ -44,13 +44,22 @@ function clip(points,height){
  }
  return clipped
 }
-const blue=['313148','423e5a','4e5070','555e88','667caa','7d9bc1','a0bbd8']
-const teal=['292f46','253d56','295b72','3a707e','4c878f','6c9f9b','95bea8']
-const berry=['39283e','562f4b','74394b','904658','ab5a61','c3796c','de9b83']
+// Named material ramps at native resolution. The darks deliberately overlap
+// across roof, plaster and timber. Instance dyes are applied after the ramps.
+const blue=['302c43','3c384f','4c4864','585878','686e93','7a88a8','97adc4']
+const teal=['292a41','31394f','354e64','43667b','527b89','729895','a2b4ab']
+const berry=['36283d','4c3044','6d3e51','884d60','a56467','be7c74','d79e85']
+const timber=['2b2034','392438','4c2d3c','623941','784747','91584d','ad7159','c68a65','dfac7b']
+const linen=['413247','654451','8e6058','ad7a64','d7a477','edd09c','fae4b9']
+const slate=['2b2439','3e3449','53475c','695c6c','827281','9b8991','b9a8a5','d5c7b7']
+const amber=['7e3d34','a35037','c76b39','e69549','f6bd62','ffdf87','fff2b4']
+const rose=['3c273e','562e43','7d3d4b','a84c58','c86763','df8978','f2b087']
+const mint=['202337','203443','1b4c50','296761','41806c','6a9b73','a4bb77']
+const aqua=['25233c','283854','315376','396e89','5093a1','78b8ba','b2ddcc']
 const leaf=[
- ['27213d','173345','1a444b','1e574a','2a704c','3d864e','6c9e4f','a6bc58','dcd880'],
- ['25223d','193343','163d50','1b555f','236865','328366','509f70','84ba76','bedd8b'],
- ['31233f','3c3240','5e473a','775b36','997235','b88b3c','dba548','e9be62','fbe69c']
+ ['252236','253345','1b454c','205651','2e7060','548c61','94b961'],
+ ['272238','223443','203c4c','1c4c59','20515c','296362','448871'],
+ ['33233d','483443','704840','90523c','af6a3b','cd8c43','e8b456']
 ]
 function colors(ramp){
  if(!paletteCache.has(ramp))paletteCache.set(ramp,ramp.map(hex=>[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16))))
@@ -81,45 +90,48 @@ function shade(view,o,id,oy,s){
   const lit=R>203&&G>119&&R-B>100
   let r,g,b
   if(tree&&G>R+36&&G>B+16){
-   // Two scales of clustered leaf tips. Crown depth and luminance keep
-   // sunlit tips on the upper ridges and cool shade between the boughs.
-   const t=noise((x+(y>>1))>>2,y>>2),p=noise((x+((y>>1)&1))>>1,y>>1),q=noise(x,y)
-   const occluded=above>z+1.4||left>z+1.4
-   const exposure=clamp((height-39)/62,0,1)
-   let i=(G-89)/29+exposure*3.55+(t-.5)*2+(p-.5)*1.45
-   if(occluded)i-=.8
-   else if(q>.85&&p>.63)i+=1.9
-   ;[r,g,b]=leaves[clamp(Math.round(i),0,8)]
+   // Give a whole mass one midtone. Shade only the lower silhouettes and
+   // the folds between boughs. Reserve small light clusters for the crown.
+   const fold=above>z+2||left>z+2,rim=below<z-4||right<z-4
+   const tip=noise((x+(y>>1))>>2,(y+((x>>1)&1))>>2)
+   const exposure=height+.36*(G-125)+(tip-.5)*8
+   let i=exposure<43?1:exposure<60?2:exposure<82?3:exposure<98?4:5
+   if(fold||rim)i=Math.max(0,i-2)
+   else if(i>=4&&G>135&&tip>.86)i++
+   ;[r,g,b]=leaves[i]
   }else{
-   const cool=B>R+6&&B>G+1
    const slot=view.ids[view.idmap[k]]
+   const cool=B>R+6&&B>G+1
    const shingle=slot!=='chimney'&&slot!=='kiln'&&house&&(height>(id==='shed'?42:id==='forge'||id==='fishery'?52:93))&&
     (cool||(id==='forge'||id==='fishery')&&Math.abs(R-B)<14&&G<112||id==='furnisher'&&G>R+7||id==='tailor'&&R>G*1.3&&B>G+5)
    const fabric=small&&slot==='roof'&&(R>G*1.6&&R>110||G>R+25&&B>R+25||id==='smithyard'&&R>120&&G>82&&B<G-30)
-   if(id==='pennants'&&slot==='flags'){
-    r=R*1.17+13;g=G*1.17+11;b=B*1.14+12
-   }else if(shingle||fabric&&v){
-    const value=shingle?(l-43)/20+(id==='tavern'?-.15:.9):(l-38)/17
-    ;[r,g,b]=roof[clamp(Math.round(value),0,6)]
-   }else if(lit){
-    r=R*.85+23;g=G*.91+11;b=B*.89+11
-   }else if(R-G>14&&Math.abs(B-G)<39&&R>B+11){
-    // Warm wood, deliberately violet in the joints and cast shadows.
-    const plank=Math.round(l/8)*8
-    r=plank+(R-G)*.48;g=plank-(R-G)*.28+3;b=plank-(R-G)*.19+9+(B-G)*.5
-   }else{
-    r=R*.86+l*.07+5;g=G*.86+l*.07+4;b=B*.86+l*.07+9
-   }
-   // Ambient occlusion at fascia lips, jambs and counters, never at the
-   // transparent outer border. Inset amber panes retain their own light.
-   let occlusion=0
-   for(let m=1;m<=5;m++){
-    const d=depth[k-w*m-(m>>1)]-z
-    if(d>2.25&&d<27)occlusion+=(6-m)*.019
-   }
+   // Use interlocking form shadows, not a continuous gradient on every edge.
    const rim=z-Math.min(right,below)
-   const shadow=lit||id==='pennants'?0:occlusion+(rim>6?.22:rim>2?.12:0)+clamp((7-height)*.016,0,.12)
-   r+=(44-r)*shadow;g+=(29-g)*shadow;b+=(51-b)*shadow
+   const shade=(above-z>3&&above-z<24?1:0)+(left-z>3&&left-z<24?.5:0)
+   const value=l-shade*9-(rim>6?10:0)-(height<6?7:0)
+   let ramp,index
+   if(shingle||fabric&&v){
+    ramp=roof
+    index=shingle?(value-34)/23+(id==='tavern'?-.15:.92):(value-35)/19
+   }else if(slot==='chimney'||slot==='kiln'&&!lit&&R-G<46){
+    ramp=colors(slate);index=(value-25)/26
+   }else if(lit){
+    ramp=colors(amber);index=(l-108)/21
+    if(slot==='windows')index-=1.75
+   }else if(G>R+10&&G>B+3){
+    ramp=colors(mint);index=(value-23)/25
+   }else if(B>R+12||G>R+11){
+    ramp=colors(aqua);index=(value-27)/27
+   }else if(R>G*1.37&&B>G+4&&R>G+32){
+    ramp=colors(rose);index=(value-27)/25
+   }else if(R>G+12&&G>B+16&&value>129){
+    ramp=colors(linen);index=(value-45)/30
+   }else if(R>G+10&&R>B+4){
+    ramp=colors(timber);index=(value-31)/19
+   }else{
+    ramp=colors(slate);index=(value-31)/24
+   }
+   ;[r,g,b]=ramp[clamp(Math.round(index),0,ramp.length-1)]
   }
   const tint=dyes[view.idmap[k]]
   if(tint){
@@ -128,7 +140,31 @@ function shade(view,o,id,oy,s){
   }
   img[j]=r;img[j+1]=g;img[j+2]=b
  }
+ if(house||small)joinHighlights(view)
  return buf
+}
+
+// Remove stray glints at subpixel joins. Preserve the outline, inlaid
+// emblems, lanterns and visible edges between separately editable parts.
+function joinHighlights({img,w,h,depth,idmap,ids}){
+ const luma=new Uint8Array(w*h)
+ const paint=new Uint32Array(img.buffer)
+ for(let i=0;i<luma.length;i++){
+  const k=i*4
+  luma[i]=(img[k]*3+img[k+1]*6+img[k+2])/10
+ }
+ const preserve=ids.map(id=>['crests','lanterns','flags','kiln','tools','goods'].includes(id))
+ for(let i=w;i<luma.length-w;i++){
+  if(depth[i]<-900||preserve[idmap[i]]||luma[i]<82)continue
+  const max=Math.max(luma[i-1],luma[i+1],luma[i+w],luma[i-w])
+  if(luma[i]-max<25)continue
+  let best=-1
+  for(const j of [i-1,i+1,i-w,i+w,i-w+1,i+w-1,i-w-1,i+w+1]){
+   if(idmap[j]!==idmap[i]||Math.abs(depth[i]-depth[j])>4)continue
+   if(best<0||luma[j]>luma[best])best=j
+  }
+  if(best>=0&&luma[best]<luma[i]-19)paint[i]=paint[best]
+ }
 }
 export function riverRaster(meshes,o,r=0,seed=0){
  const {id,w,d,scale}=riverModels[o.kind],kit=createMesh(meshes,id,o.v||0,seed)

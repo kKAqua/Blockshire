@@ -702,10 +702,11 @@ function shopStructure(g,t,mode){
        let c=pick(colours)
        if(!t&&a<=2&&R()>.68)c=pick(['#626e48','#637344','#70804b'])
        let v1=V(start,.18,z),v2=V(start,.18,z2),v3=V(end,1.43,z2),v4=V(end,1.43,z)
-       const Q=[v1,v2,v3,v4]
+       const shoulder=Math.min(wz*.22,1.75)
+       const Q=[v1,v2,V(end-i*1.52,1.2,z2),V(end,1.43,z2-shoulder),V(end,1.43,z+shoulder),V(end-i*1.52,1.2,z)]
        join(Q,Q.map(([x,y,z])=>[x,y-1.5,z]),ridge)
        poly(Q.map(([x,y,z])=>[x,y+.03,z]),c)
-       poly([V(end-i*.75,1.45,z+.28),V(end-i*.75,1.45,z2-.24),V(end,1.5,z2-.36),V(end,1.5,z+.27)],R()>.57?reflection:c)
+       poly([V(end-i*.75,1.45,z+.28),V(end-i*.75,1.45,z2-.24),V(end,1.5,z2-shoulder),V(end,1.5,z+shoulder)],R()>.81?reflection:c)
        z+=wz
      }
    }
@@ -884,8 +885,8 @@ function heritage(g,id){
     for(let j=0;j<4;j++)b(0,(1.5-j)*h/4,5.13,w-.45,h/4+.2,.4,glow[j])
     if(inn){
       // Diamond leading is clipped at the four edges of the glass.
-      for(let dir of sides)for(let k=-2;k<=2;k++){
-        const off=.4*k,a=Math.max(-.5,-.5-off),t=Math.min(.5,.5-off)
+      for(let dir of sides)for(let k=-1;k<=1;k++){
+        const off=.56*k,a=Math.max(-.5,-.5-off),t=Math.min(.5,.5-off)
         bar(s,[u+a*w,y+dir*(a+off)*h,r+5.6],[u+t*w,y+dir*(t+off)*h,r+5.6],.97,ink)
       }
     }else{
@@ -999,7 +1000,7 @@ function heritage(g,id){
         for(let k=-length-run*(j%2)/2;k<length;k+=run){
           const a=Math.max(-length,k)+.21,b=Math.min(length,k+run)-.21
           if(b-a<1)continue
-          const x=span*j,z=x+span+(rand()-.5)*.66
+          const x=span*j,z=x+span+(rand()-.5)*1.36
           const t=1.85+rand()*.65
           const tile=[V(x,a,.3),V(x,b,.3),V(z-1.6,b,t-.32),V(z,b-1.9,t),V(z,a+1.9,t),V(z-1.6,a,t-.32)]
           poly(tile,pick(tiles))
@@ -1007,7 +1008,7 @@ function heritage(g,id){
             const U=tile[i],T=tile[(i+1)%6]
             poly([U,T,[T[0],T[1]-1.85,T[2]],[U[0],U[1]-1.85,U[2]]],inn?'#30385c':ink)
           }
-          if(b-a>4&&rand()>.23)poly([V(z-.56,a+.9,t),V(z-.56,b-1,t),V(z,b-1,t+.12),V(z,a+1,t+.12)],trim)
+          if(b-a>4&&rand()>.68)poly([V(z-.56,a+.9,t),V(z-.56,b-1,t),V(z,b-1,t+.12),V(z,a+1,t+.12)],trim)
         }
       }
       B(sign*(half-.35),eave-1.55,0,3.7,4.8,length*2+1.1,deep)
@@ -1501,19 +1502,19 @@ function heritage(g,id){
   // Hip returns use the actual top and bottom rectangles. Each course ends
   // at the same hip as its neighbour, even when the upper room is offset.
   function lean(s,center,start,end,width,y,fall,lowerCenter=center,lowerWidth=width){
-    const rows=Math.ceil((end-start)/7)
+    const rows=Math.ceil((end-start)/9)
     const p=(u,t,d)=>plane(s,center+(lowerCenter-center)*t+u*(width+(lowerWidth-width)*t),y-t*fall+d,start+(end-start)*t)
     const field=d=>[p(-.5,0,d),p(.5,0,d),p(.5,1,d),p(-.5,1,d)]
     join(field(-3),field(0),ink)
     for(let j=0;j<rows;j++){
-      const t=j/rows,v=(j+1)/rows,cols=Math.ceil((width+(lowerWidth-width)*v)/11.5)
+      const t=j/rows,v=(j+1)/rows,cols=Math.ceil((width+(lowerWidth-width)*v)/14)
       for(let i=0;i<cols+j%2;i++){
         const a=Math.max(-.5,(i-.5*(j%2))/cols-.5)+.016/cols
         const b=Math.min(.5,(i+1-.5*(j%2))/cols-.5)-.016/cols
-        const f=[p(a,t,.34),p(b,t,.34),p(b,v,1.8),p(a,v,1.8)]
+        const lip=Math.min(.14/cols,(b-a)/4),f=[p(a,t,.34),p(b,t,.34),p(b,v-.18/rows,1.6),p(b-lip,v,1.8),p(a+lip,v,1.8),p(a,v-.18/rows,1.6)]
         join(f,f.map(([x,y,z])=>[x,y-1.8,z]),pick(tiles))
         const dw=.077/cols
-        if(rand()>.35)poly([p(a+dw,v-.07/rows,1.77),p(b-dw,v-.07/rows,1.77),p(b-dw,v,1.92),p(a+dw,v,1.92)],trim)
+        if(rand()>.77)poly([p(a+dw,v-.07/rows,1.77),p(b-dw,v-.07/rows,1.77),p(b-dw,v,1.92),p(a+dw,v,1.92)],trim)
       }
     }
     for(let k of sides)beam(p(k/2,0,.91),p(k/2,1,.91),3.14,chestnut)

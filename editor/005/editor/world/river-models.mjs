@@ -43,7 +43,17 @@ const labels={
  papers:'张贴告示',coping:'石顶',lamp:'灯罩',flags:'彩旗',flames:'火焰',lid:'箱盖'
 }
 const parts=Object.fromEntries(Object.entries(groups).map(([name,ids])=>[key(name),ids.split(' ').map(id=>[id,labels[id]])]))
-export const riverParts=o=>parts[o.kind]||[]
+// The same saved part keys drive model and pixel-brush inspectors.
+export const fieldParts={
+ barn:[['roof','瓦顶与檐口'],['windows','侧窗'],['loft','阁楼窗'],['door','双开仓门'],['step','门阶'],['lanterns','门灯'],['hook','吊钩'],['vane','风车或风向标']],
+ skiff:[['seats','座板'],['mast','桅杆'],['rig','缆绳'],['sail','船帆'],['flag','船旗']],
+ feeder:[['feed','干草'],['braces','铁箍']],
+ waterer:[['water','水面'],['braces','铁箍']],
+ spire:[['left','左后晶柱'],['right','右后晶柱'],['core','主晶柱'],['east','右前晶柱'],['west','左前晶柱']],
+ reef:[['left','左侧晶簇'],['center','主晶簇'],['right','右侧晶簇'],['front','前侧晶簇']],
+ waystone:[['gem','主晶石'],['rune','符文'],['band','饰带']]
+}
+export const riverParts=o=>parts[o.kind]||fieldParts[o.kind]||[]
 
 function blockout(id,w,d){
  return (box,v=0)=>{
