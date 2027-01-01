@@ -28,7 +28,7 @@ const opt=(v,s,match)=>'<option value="'+esc(v)+'" '+(v===match?'selected':'')+'
 const short=(s)=>'<span class="biglabel">'+s+'</span>'
 root.innerHTML=`<header>
  <div class="logo"><svg viewBox="0 0 24 24" width="27" height="27"><path fill="#88eaba" d="M2 4h7v2h3v6H8V9H4V7H2zM13 8V5h3V3h7v6h-3v2h-5v4h-2v5h-3v-8h3z"/><path fill="#46ad83" d="M2 7h3v2h4v3H7v-1H4V9H2zm16 1h5v2h-3v2h-5v3h-2v5h-2v-3h1v-6h4V9h2z"/></svg><strong>BlockShire</strong><span class="badge">005</span></div>
- <i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出')}
+ ${root.dataset.plaza?'<a class="plazaBack" href="../../" title="回到河畔广场">广场</a>':''}<i class="sep soft"></i>${b('assets','layers','组件库','icon flat mobile')}<select id="maps" aria-label="场景"></select>${b('new','add','新建场景','icon flat extra')}${b('menu','more','场景管理与导入导出')}
  <div class="grow"></div><span id="status" class="muted"></span>
  ${b('undo','undo','撤销 Ctrl Z','icon flat extra')}${b('redo','redo','重做 Ctrl Shift Z','icon flat extra')}${b('history','clock','版本记录','icon flat extra')}${b('properties','tune','属性','mobile right flat icon')}
  ${b('save','save','保存草稿 Ctrl S','flat',short('保存'))}${b('play','play','试玩 P','',short('试玩'))}${b('publish','publish','保存并发布','accent',short('保存并发布'))}

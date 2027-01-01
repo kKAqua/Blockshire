@@ -9,3 +9,4 @@
 #level{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:550px){#studio.play .player-only.tools{max-width:calc(100% - 176px);padding-inline:6px;left:6px}.playhint{white-space:normal;font-size:12px}}
 #studio.practice .playhint{bottom:auto;top:70px;pointer-events:none}
+.plazaBack{color:var(--a);white-space:nowrap;text-decoration:none}

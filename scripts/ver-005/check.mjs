@@ -8,7 +8,7 @@ import {stage} from './stage.mjs'
 import {vitalityDefaults} from '../../frontend/ver-005/game/vitality.mjs'
 import {defaultVitality} from '../../tools/ver-005/toolbox/vitality-rules.mjs'
 
-execFileSync(process.execPath,['--test','scripts/nft-library.test.mjs','tools/ver-005/editor/world/world.test.mjs'],{stdio:'inherit'})
+execFileSync(process.execPath,['--test','scripts/nft-library.test.mjs','tools/ver-005/editor/world/world.test.mjs','tools/ver-005/editor/world/plaza-storage.test.mjs','tools/ver-005/editor/world/plaza-migration.test.mjs'],{stdio:'inherit'})
 const root=stage()
 const contracts=join(root,'contracts/ver-005')
 const run=(cmd,args,cwd=root)=>execFileSync(cmd,args,{cwd,stdio:'inherit'})
