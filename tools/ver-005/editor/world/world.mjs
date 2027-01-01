@@ -57,15 +57,21 @@ export function validate(project,strict=false){
  const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b
  const str=(s,n)=>typeof s==='string'&&s.length<=n
  check(project?.format==='blockshire.world.005'&&Array.isArray(project.maps)&&num(project.maps.length,1,24))
+ const gates=new Set()
  const ids=new Set(project.maps.map(m=>m.id))
  check(ids.size===project.maps.length&&ids.has(project.start))
  for(const m of project.maps){
   check(str(m.id,36)&&/^[a-z0-9-]{1,36}$/.test(m.id)&&str(m.title,36)&&num(m.n,12,64)&&['day','dusk','night'].includes(m.light)&&Array.isArray(m.tiles)&&m.tiles.length===m.n**2&&m.tiles.every(t=>str(t,1)&&Object.hasOwn(terrain,t)))
   check(Array.isArray(m.objs)&&m.objs.length<=1200&&new Set(m.objs.map(o=>o.id)).size===m.objs.length)
+  if(m.plazaGate!==undefined){
+   const g=m.plazaGate
+   check(g&&!Array.isArray(g)&&num(g.x,0,3470)&&num(g.y,0,1707)&&!gates.has(g.x+','+g.y),'广场入口坐标无效或重叠')
+   gates.add(g.x+','+g.y)
+  }
   const occupied=new Map()
   for(const o of m.objs){
    check(o&&typeof o==='object'&&!Array.isArray(o)&&Object.hasOwn(items,o.kind)&&str(o.kind,18)&&num(o.id,1,1e8)&&num(o.x,0,m.n-1)&&num(o.y,0,m.n-1)&&num(o.h,0,40)&&num(o.v,0,2)&&num(o.r,0,3)&&str(o.name,32)&&str(o.text,240)&&str(o.target,36)&&typeof o.solid==='boolean'&&typeof o.locked==='boolean')
-   check(!o.target||ids.has(o.target),m.title+' · 目标场景不存在')
+   check(!o.target||ids.has(o.target)||(o.target==='@plaza'&&o.kind!=='hero'),m.title+' · 目标场景不存在')
    if(o.panel!==undefined)check(str(o.panel,10)&&(!o.panel||Object.hasOwn(panels,o.panel)),'未知的练习面板')
    if(o.tint!==undefined)check(str(o.tint,7)&&/^#[0-9a-f]{6}$/i.test(o.tint))
    if(o.slice!=null)check(num(o.slice,1,140))

@@ -10,6 +10,85 @@ const previous=structuredClone(original)
 previous.buildings.find(s=>s.id==='forge').x+=8
 const old='blockshire.studio.plaza.004.1',key='blockshire.studio.plaza.005.1'
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+// Read the rendered pixels, not a test coordinate or the sandbox's tainted canvas.
+async function portalPoint(page){
+  const game=page.locator('#game')
+  for(let attempt=0;attempt<10;attempt++){
+    const shot=await game.screenshot({scale:'css'})
+    const position=await page.evaluate(async data=>{
+      const image=await createImageBitmap(new Blob([Uint8Array.from(atob(data),v=>v.charCodeAt(0))],{type:'image/png'}))
+      const {width,height}=image,canvas=document.createElement('canvas')
+      canvas.width=width;canvas.height=height
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(image,0,0)
+      const pixels=ctx.getImageData(0,0,width,height).data
+      let x=0,y=0,n=0
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i]===118&&pixels[i+1]===255&&pixels[i+2]===222){
+        x+=(i/4)%width;y+=Math.floor(i/4/width);n++
+      }
+      return n>=10?{x:x/n,y:y/n}:null
+    },shot.toString('base64'))
+    if(position)return position
+    await page.waitForTimeout(150)
+  }
+  assert.fail('The practice portal did not appear')
+}
+async function checkPortal(page,mobile,click){
+  const world=page.frameLocator('#worldFrame'),title='萤火谷',versions='BlockShire:005:world:versions'
+  await click('#addScene')
+  await page.locator('#newName').fill(title)
+  await page.locator('#newSize').selectOption('24')
+  await page.locator('#newTile').selectOption('a')
+  assert(await page.locator('#connectPlaza').isChecked())
+  await click('#createScene')
+  await world.locator('#stage').waitFor()
+  const id=await page.locator('#sceneChoice').inputValue()
+  assert.match(id,/^scene-/)
+  await click('#backPlaza')
+  await click('#editGates')
+  assert.match(await page.locator('.gateRow').first().textContent(),/萤火谷.*X \d+.*Y \d+/)
+  await click('#gateSave')
+  await page.locator('#gateSheet').waitFor({state:'hidden'})
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].project,versions)
+  const map=saved.maps.find(m=>m.id===id)
+  assert(map.plazaGate&&map.n===24&&map.tiles.includes('a'))
+  assert(map.objs.some(o=>o.kind==='sign'&&o.target==='@plaza'))
+  await page.reload()
+  await page.locator('#sceneChoice option[value="'+id+'"]').waitFor({state:'attached'})
+  await click('#testGame')
+  const street=page.frameLocator('#game').frameLocator('iframe[src*="sceneGates=1"]')
+  await street.locator('#world').waitFor()
+  const frame=page.frames().find(f=>f.url().includes('/world/scene.html?'))
+  const position=await portalPoint(page)
+  const game=page.locator('#game')
+  if(mobile)await game.tap({position})
+  else await game.click({position})
+  async function returnFromScene(byKeyboard){
+    await world.locator('#studio.play #level').waitFor()
+    assert.equal(await world.locator('#level').textContent(),title)
+    if(byKeyboard){
+      await page.waitForFunction(()=>document.activeElement.id==='worldFrame'&&document.activeElement.contentDocument.activeElement.id==='stage')
+      await page.keyboard.press('e')
+    }else{
+      // Project the visible arrow on the saved sign, relative to the spawn.
+      const hero=map.objs.find(o=>o.kind==='hero'),sign=map.objs.find(o=>o.target==='@plaza')
+      const dx=sign.x-hero.x,dy=sign.y-hero.y
+      const stage=world.locator('#stage'),box=await stage.boundingBox()
+      const zoom=parseInt(await world.locator('#scale').textContent(),10)/100
+      const position={x:box.width/2+(dx-dy)*16*zoom,y:box.height/2+((dx+dy)*8-12)*zoom}
+      if(mobile)await stage.tap({position})
+      else await stage.click({position})
+    }
+    await game.waitFor()
+    assert.equal(page.frames().find(f=>f.url().includes('/world/scene.html?')),frame)
+  }
+  await returnFromScene(true)
+  // The same player must still be near the door after returning.
+  await page.waitForFunction(()=>document.activeElement.id==='game'&&document.activeElement.contentDocument.activeElement.tagName==='IFRAME')
+  await page.keyboard.press('e')
+  await returnFromScene(false)
+  await click('#stopGame')
+}
 async function check(mobile){
   const issues=[],seen=new Set()
   const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile})
@@ -84,10 +163,11 @@ async function check(mobile){
   await page.waitForTimeout(1500)
   assert([...seen].some(s=>s.endsWith('/world/river-street.js')))
   await click('#stopGame')
+  await checkPortal(page,mobile,click)
   assert.deepEqual(await data(old),previous)
   assert.deepEqual(await data(key),previous)
   assert.deepEqual(issues,[])
   await context.close()
-  console.log(mobile?'Mobile':'Desktop','· native plan, migration, edit, undo, versions, 005 practice and isolation passed')
+  console.log(mobile?'Mobile':'Desktop','· migration, edit, undo, versions, practice, scene creation and two plaza round trips passed')
 }
 try{await check(false);await check(true)}finally{await browser.close()}

@@ -13,7 +13,7 @@ const repo=resolve(process.argv[2]||'.')
 const origin='https://blockshire.test'
 const editor='/editor/world/',scenes='/ver-005/scenes/'
 const files=new Map([[scenes,'frontend/ver-005/scenes/index.html'],[editor,'tools/ver-005/editor/world/index.html']])
-for(const name of ['editor.css','editor.mjs','world.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
+for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','scene-templates.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
   files.set(editor+name,'tools/ver-005/editor/world/'+name)
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||
   ['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>existsSync(p))})
