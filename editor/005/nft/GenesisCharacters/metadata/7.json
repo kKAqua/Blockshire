@@ -1,0 +1,79 @@
+{
+  "name": "Marina",
+  "description": "Marina is a Genesis character in BlockShire. The portrait shows the original Studio design.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/GenesisCharacters/images/7.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "7"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "GenesisCharacters"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-721"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Character"
+    },
+    {
+      "trait_type": "Background Color",
+      "value": "#8ac1ce"
+    },
+    {
+      "trait_type": "Race",
+      "value": "Maridian"
+    },
+    {
+      "trait_type": "Gender",
+      "value": "Female"
+    },
+    {
+      "trait_type": "Skin Tone",
+      "value": "Petal"
+    },
+    {
+      "trait_type": "Hairstyle",
+      "value": "Long Curls"
+    },
+    {
+      "trait_type": "Hair Color",
+      "value": "Custom"
+    },
+    {
+      "trait_type": "Hair Color Hex",
+      "value": "#d96771"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Cute"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Dot"
+    },
+    {
+      "trait_type": "Eye Color",
+      "value": "Emerald"
+    },
+    {
+      "trait_type": "Outfit",
+      "value": "Shell Bikini"
+    },
+    {
+      "trait_type": "Headwear",
+      "value": "None"
+    }
+  ]
+}

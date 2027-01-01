@@ -1,0 +1,75 @@
+/* Stamina and satiety share one touch target below the clock. */
+#hud #vitals[hidden]{display:none}
+#hud #vitals{
+  position:absolute;left:0;top:calc(100% + 6px);display:grid;gap:4px;justify-content:stretch;
+  min-height:44px;width:min(42vw,165px);padding:6px 9px;font-size:14px;line-height:1;
+  background:#18362ff5;border:2px solid #3b2528;border-radius:6px;
+  box-shadow:inset 0 0 0 1px #dca864,0 2px 0 #23182c80
+}
+#hud #vitals small{font:600 12px/1 var(--pixel);color:#ffda8d;text-align:center}
+#vitals small:empty{display:none}
+#game #hud:has(#vitals:not([hidden]))~.practice-tip{top:calc(max(10px,env(safe-area-inset-top)) + 135px)}
+.vital-meter{display:flex;align-items:center;gap:7px;color:#f7f1d5;font-variant-numeric:tabular-nums}
+.vital-detail{display:grid;gap:10px;padding:12px;background:#163d34;border:2px solid #b78a53;border-radius:5px}
+.vital-detail .vital-meter{font:600 14px/1.3 var(--pixel)}
+.vital-number{min-width:3ch;text-align:right}
+.vital-detail .vital-number{width:min(49vw,173px)}
+.vital-icon{width:12px;height:14px;flex:none;background:#ffe687;clip-path:polygon(41% 0,100% 0,60% 40%,94% 40%,19% 100%,37% 56%,0 56%)}
+.vital-meter:nth-child(2) .vital-icon{height:12px;background:#fea364;clip-path:polygon(8% 27%,36% 27%,35% 0,66% 0,66% 25%,92% 25%,92% 41%,100% 41%,100% 76%,80% 76%,80% 100%,23% 100%,23% 79%,0 79%,0 42%,8% 42%)}
+.vital-track{flex:1;min-width:30px;height:10px;background:#0e1d22;border:1px solid #081b20;box-shadow:0 1px #678474;overflow:hidden}
+.vital-track i{display:block;height:100%;background:#8bcc73;border-top:2px solid #d3f486;box-sizing:border-box}
+.vital-meter:nth-child(2) i{background:#e0914b;border-color:#ffcc75}
+.vital-meter.warning i{background:#d85642;border-color:#ff9779}
+.vital-food{display:grid;gap:6px}
+.vital-food article{display:flex;flex-flow:row wrap;align-items:center;gap:10px;padding:8px}
+#body .vital-food img{width:36px;height:36px;image-rendering:pixelated;object-fit:contain}
+.vital-food article div{display:grid;flex:1 1 105px;gap:2px}
+.vital-food select{width:auto;max-width:85px;min-height:40px}
+@media(max-width:490px){
+  #hud #vitals{width:min(43vw,140px);font-size:13px}
+  .vital-detail{padding:9px}
+  .vital-food article{gap:6px;padding:6px}
+  #body .vital-food article :is(button,select){padding:5px 8px;font-size:14px}
+  #body .vital-food img{width:25px;height:25px}
+}
+
+/* Shared between the tavern, bag and character sheet. */
+#body .beer-card{display:grid;gap:8px;margin:8px 0;padding:10px;border:2px solid #bd9056;border-radius:6px;background:#19382f}
+#body .beer-card header{display:flex;align-items:center;gap:10px;min-width:0}
+#body .beer-card header div{display:grid;gap:3px}
+#body .beer-card img{width:44px;height:44px;image-rendering:pixelated;object-fit:contain}
+#body .beer-card .study-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#body .beer-card :is(button,select){min-height:42px;max-width:100%}
+#body .beer-card label{display:flex;align-items:center;gap:6px}
+#body .beer-card button{flex:1 1 auto;min-width:0;padding-inline:9px}
+#body .beer-card select{width:auto;margin:0}
+#body .beer-card header strong{color:#ffe19e}
+
+/* Prices use the current market snapshot. Keep the whole comparison legible
+   before revealing ingredients and checkout under the five dishes. */
+#body .dish-menu{display:grid;gap:9px;min-width:0;font-size:14px;font-variant-numeric:tabular-nums}
+#body .dish-menu header,#body .dish-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px}
+#body .dish-menu header strong{color:#ffe09a}
+#body .dish-menu small{font:inherit;line-height:1.32}
+#body .dish-hint{color:#b9efaa}
+#body .dish-list{display:grid;gap:5px}
+#body .dish-row{width:100%;min-width:0;padding:8px 10px;text-align:left;background:#245240;color:#ffefbd;border:1px solid #56806a;box-shadow:inset 0 2px #31654c,inset 0 -2px #193f34,0 1px #101f1c}
+#body .dish-row[aria-pressed=true]{border-color:#ffce71;background:#304b32;box-shadow:inset 0 0 0 1px #d4a053,0 2px #181c14}
+#body .dish-row b{font-size:14px;color:#ffdb86}
+#body .dish-row small{font:13px/1.34 var(--pixel);color:#dceacf}
+#body .dish-row .dish-points{text-align:right;color:#ade4d3}
+#body .dish-info{display:grid;gap:4px;padding:10px;border:1px solid #ab8552;background:#18352e;border-radius:6px}
+#body .dish-info small:first-child{color:#ffda87;font-weight:700}
+#body .dish-menu .study-controls{display:flex;gap:6px;flex-wrap:wrap}
+#body .dish-menu .study-controls button{flex:1 1 auto;min-height:42px;font-size:15px;padding:7px}
+#body .dish-bag{border-block:1px solid #537657;padding:4px 0}
+#body .dish-bag summary{cursor:pointer;padding:10px 0;color:#ffe6a4;font-weight:700}
+#body .dish-bag div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:8px 0}
+#body .dish-bag div+div{border-top:1px solid #3d6151}
+#body .dish-bag button{width:100%;margin:6px 0}
+@media(max-width:500px){
+  #body .dish-row{padding:7px 9px}
+  #body .dish-row small{grid-column:1/-1}
+  #body .dish-row .dish-points{text-align:left}
+}
+#body .dish-bag .dish-points{flex-basis:100%;color:#ade4d3}

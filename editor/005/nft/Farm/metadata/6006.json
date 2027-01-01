@@ -1,0 +1,35 @@
+{
+  "name": "Peacock Plume",
+  "description": "A colorful tail feather shed by a peacock on a BlockShire ranch.",
+  "image": "https://kkaqua.github.io/Blockshire/nft/Farm/images/6006.png",
+  "attributes": [
+    {
+      "trait_type": "Generation",
+      "value": "Genesis"
+    },
+    {
+      "trait_type": "Generation ID",
+      "value": 1
+    },
+    {
+      "trait_type": "Design ID",
+      "value": "6006"
+    },
+    {
+      "trait_type": "Category",
+      "value": "Product"
+    },
+    {
+      "trait_type": "Variant",
+      "value": "6"
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Farm"
+    },
+    {
+      "trait_type": "Standard",
+      "value": "ERC-1155"
+    }
+  ]
+}
