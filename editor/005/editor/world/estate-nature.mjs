@@ -249,7 +249,9 @@ function render(o,r,v,frame,art,source,seed,form){
  }
  if(actor){
   const step=frame?(frame%2?2:6):0
-  c.drawImage(source,step*32,r*42,32,42,-14,-35,28,37)
+  // Zero uses a 10 × 4 sheet with a taller transparent top margin.
+  if(source.width===400&&source.height===232)c.drawImage(source,step*40,r*58+14,40,44,-17,-36,34,38)
+  else c.drawImage(source,step*32,r*42,32,42,-14,-35,28,37)
  }else if(tree){
   c.scale(growth,growth)
   treeShape(c,k,stamp,art,form,seed)
@@ -316,7 +318,7 @@ function render(o,r,v,frame,art,source,seed,form){
 
 export function estateNature(o,angle=0,frame=0,art){
  if(!art||o.slice||!Object.hasOwn(bounds,o.kind))return null
- const source=o.kind==='hero'?art.walker:o.kind==='villager'?art.villager:
+ const source=o.actor!=null&&art['actor'+o.actor]?art['actor'+o.actor]:o.kind==='hero'?art.walker:o.kind==='villager'?art.villager:
    ['grass','mushroom'].includes(o.kind)?art.plains:art.scenery
  if(!source?.width)return null
  let sprites=cache.get(source)
