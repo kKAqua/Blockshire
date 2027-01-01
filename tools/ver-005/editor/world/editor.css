@@ -75,3 +75,7 @@ button.caption{height:auto;background:#563145;border:2px solid #efb95e;border-ra
 #walkinfo button{background:var(--a);width:auto;padding:0 12px;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #studio.play #screenLayers:not([hidden])~#walkinfo{display:none}
 #warning{color:#ffc387}
+
+#studio[data-realm] .zoom #fit{width:auto;min-width:48px;padding:0 4px;font-variant-numeric:tabular-nums;color:#cde2e7;white-space:nowrap}
+#studio[data-realm] .zoom #fit[aria-pressed=true]{background:#314942;color:#9df5c8}
+@media(max-width:375px){#studio[data-realm]:not(.play) .light{bottom:59px}}

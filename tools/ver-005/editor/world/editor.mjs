@@ -64,7 +64,7 @@ root.innerHTML=`<header>
  <div class="float tools edit-only">${modes.map(([id,k,n])=>b(id,k,n)).join('')}${sep}${b('grid','grid','网格 G')}${b('collision','block','碰撞 C')}${sep}${b('rotate','rotate','旋转选中组件 R')}${b('copy','copy','复制组件 Ctrl D')}${b('trash','trash','删除组件 Delete')}</div>
  <div id="help" class="maphint edit-only" hidden></div>
  <div class="float light edit-only">${lamps.map(([id,k,n])=>b(id,k,n)).join('')}</div>
- <div class="float zoom">${b('camera','rotate','旋转相机 Q')}${sep}${b('out','sub','缩小')}<span id="scale" class="mini"></span>${b('in','add','放大')}${sep}${b('home','reset','居中 F')}</div>
+ <div class="float zoom">${b('camera','rotate','旋转相机 Q')}${sep}${b('out','sub','缩小')}${realm&&!readOnly?'<button id="fit" class="mini flat" data-act="fit" title="全景 / 返回近景" aria-label="全景 / 返回近景"><span id="scale"></span> ▾</button>':'<span id="scale" class="mini"></span>'}${b('in','add','放大')}${sep}${b('home','reset','居中 F')}</div>
  <div class="float player-only tools"><b id="level"></b>${b('route','flag','按入口寻路','flat','寻路')}${realm?b('cycle','sun','切换时段','flat'):''}${b('edit','close','返回编辑','flat','返回编辑')}</div>
  <div id="walkinfo" class="float player-only playhint"></div>
  <div id="toast" role="status" class="float"></div>
@@ -119,7 +119,22 @@ function warmArt(){
    }
  })
 }
+let closeView
+function fitMap(){
+ if(closeView?.id===current){
+  Object.assign(cam,closeView.view);closeView=null
+ }else{
+  closeView={id:current,view:{cx:cam.cx,cy:cam.cy,zoom:cam.zoom,r:cam.r}}
+  const n=map().n
+  cam.cx=cam.cy=n/2
+  cam.zoom=Math.max(.125,Math.min((cv.width-26)/(n*32+68),(cv.height-126)/(n*16+174)))
+  const [dx,dy]=rotate(-2,-2,-cam.r)
+  cam.cx+=dx;cam.cy+=dy
+ }
+ invalidate();sync()
+}
 function home(){
+ closeView=null
  const m=map()
  cam.look=cam.lift=0
  cam.cx=cam.cy=m.id==='quay'?19:m.n/2
@@ -145,6 +160,15 @@ function home(){
  }
  if(m.style==='model'&&m.tiles.some(t=>'JKLMNO'.includes(t)))cam.zoom=Math.min(3,Math.max(.55,Math.min(cv.width/(m.n*26),cv.height/(m.n*18))))
  if(m.id==='hall')cam.zoom=Math.max(cam.zoom,1.5)
+ if(realm&&cv.width<640&&m.id!=='market'){
+  const indoor=m.style==='model'
+  const focus=hero(m)
+  if(focus&&!indoor){
+   cam.cx=focus.x+.5
+   cam.cy=focus.y+.5
+  }
+  cam.zoom=Math.max(cam.zoom,Math.min(indoor?1.65:1.15,cv.width/(indoor?320:462)))
+ }
  cam.r=0;invalidate()
 }
 function invalidate(){cam.bg=null;dirty=true}
@@ -166,6 +190,7 @@ function sync(){
  const m=map(),focus=selected()
  set('count',m.n+' × '+m.n+' 格　·　'+m.objs.length+' 个组件')
  set('mode',playing?'试玩模式':placing?'摆放 · '+esc(placing.name):({select:'选择模式',brush:'画笔 '+radius+' × '+radius,hand:'平移模式',erase:'橡皮擦'})[mode])
+ if($('fit'))$('fit').setAttribute('aria-pressed',String(!!closeView))
  set('scale',Math.round(cam.zoom*100)+'%')
  for(const el of root.querySelectorAll('button[data-act]')){
   const id=el.dataset.act
@@ -451,7 +476,7 @@ function play(id=current,origin=''){
  const m=project.maps.find(m=>m.id===id)
  if(!m||!hero(m))return toast('请先放置旅人出生点')
  if(!origin)try{validate(project,true)}catch(e){toast(e.message);return}
- resetMode();current=id;playing=true;root.classList.add('play');player={...hero(m)};sel=null;path=[];interact=null
+ closeView=null;resetMode();current=id;playing=true;root.classList.add('play');player={...hero(m)};sel=null;path=[];interact=null
  if(origin)Object.assign(player,arrival(m,origin))
  $('level').textContent=m.title
  root.querySelector('[data-act=route]').style.display=project.screens&&!activeScreen&&m.objs.some(o=>o.target)?'':'none'
@@ -550,7 +575,7 @@ function frame(time){
   }
   if(project.screens)updateNearby()
   const x=player.x+.5+cam.lift+(cam.look||0)-cam.cx,y=player.y+.5+cam.lift-(cam.look||0)-cam.cy
-  if((Math.abs(x)+Math.abs(y))>.01&&!drag){cam.cx+=x*.14;cam.cy+=y*.14;dirty=true}
+  if(!closeView&&(Math.abs(x)+Math.abs(y))>.01&&!drag){cam.cx+=x*.14;cam.cy+=y*.14;dirty=true}
  }
  if(dirty||time-last>140){
   if(!assets)warmArt()
@@ -676,7 +701,7 @@ async function act(action){
   $('demoLight').innerHTML=icon(k)+label
   return
  }
- if(playing&& !['edit','close','home','camera','in','out'].includes(id))return
+ if(playing&& !['edit','close','fit','home','camera','in','out'].includes(id))return
  if(modes.some(([name])=>id===name)){
   resetMode();mode=id
   if(id==='brush'){sel=null;leftTab='地形'}
@@ -806,6 +831,7 @@ async function act(action){
   image.toBlob(blob=>download(blob,'image/png',m.id+'.png'));close();return
  }
  if(id==='undo'||id==='redo'){close();return id==='undo'?reverse(undo,redo):reverse(redo,undo)}
+ if(id==='fit')return fitMap()
  if(id==='home'){home();sync();return}
  if(id==='camera'){cam.r=R(cam.r+1);invalidate();return}
  if(id==='in'||id==='out'){moveCamera(id==='in'?.25:-.25);return}
