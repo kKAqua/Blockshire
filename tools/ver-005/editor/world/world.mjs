@@ -1,20 +1,27 @@
+import {validScreens} from './realm-screens.mjs'
+import {interiorModels,interiorTerrain,interiorLights,interiorSoft,layeredPair} from './interior-models.mjs'
+import {riverModels,riverParts,riverLights} from './river-models.mjs'
+import {homesteadModels,homesteadTerrain,crops,herds,fauna} from './homestead-models.mjs'
 import {buildings} from './models-buildings.mjs'
 import {nature} from './models-nature.mjs'
 import {props} from './models-props.mjs'
-export const items={...buildings,...props,...nature}
-export const groups={'建筑':Object.keys(buildings),'设施':Object.keys(props).filter(k=>!['hero','villager'].includes(k)),'自然':Object.keys(nature),'人物':['hero','villager']}
+export const items={...buildings,...props,...nature,...riverModels,...homesteadModels,...interiorModels}
+export const groups={'街市':Object.keys(riverModels),'建筑':Object.keys(buildings),
+ '室内':Object.keys(interiorModels).filter(k=>!k.startsWith('ft')),'家具':Object.keys(interiorModels).filter(k=>k.startsWith('ft')),
+ '农场':Object.keys(homesteadModels).filter(k=>![...crops,...herds,...fauna].includes(k)),
+ '作物':crops,'牲畜':herds,'宠物':fauna,'设施':Object.keys(props).filter(k=>!['hero','villager'].includes(k)),'自然':Object.keys(nature),'人物':['hero','villager']}
 export const panels=Object.freeze({profile:'角色资料',bag:'背包',album:'收藏与装配',tasks:'任务',forecast:'天气预报',vitals:'耐力与饱腹',journal:'农场手册'})
-export const terrain={g:['草地','#829856'],s:['石砖','#a79b87'],p:['泥路','#b79165'],w:['河流','#377891'],b:['木板','#996647'],f:['深色岩石','#544458'],r:['地毯','#923e48'],m:['苔藓','#596f49'],a:['细沙','#d5ac70'],v:['深渊','#201d33']}
+export const terrain={g:['草地','#829856'],s:['石砖','#a79b87'],p:['泥路','#b79165'],w:['河流','#377891'],b:['木板','#996647'],f:['深色岩石','#544458'],r:['地毯','#923e48'],m:['苔藓','#596f49'],a:['细沙','#d5ac70'],v:['深渊','#201d33'],...interiorTerrain,...homesteadTerrain}
 export const R=n=>((n%4)+4)%4
 export const size=o=>{const {w,d}=items[o.kind];return o.r%2?[d,w]:[w,d]}
 export const cells=o=>{let [w,d]=size(o),a=[];for(let j=0;j<d;j++)for(let i=0;i<w;i++)a.push([o.x+i,o.y+j]);return a}
-const soft=['flowers','grass','mushroom','hero','villager','arch']
+const soft=[...interiorSoft,'flowers','grass','mushroom','hero','villager','arch']
 export const idx=(m,x,y)=>y*m.n+x
 export const inside=(m,x,y)=>x>=0&&y>=0&&x<m.n&&y<m.n
 export const land=(m,x,y)=>inside(m,x,y)&&!['w','v'].includes(m.tiles[idx(m,x,y)])
 export function spot(m,o,ignore=o.id){
  const taken=new Set()
- for(const a of m.objs)if(a.id!==ignore&&(a.solid||o.solid||a.kind===o.kind))for(const [x,y] of cells(a))taken.add(idx(m,x,y))
+ for(const a of m.objs)if(a.id!==ignore&&(!layeredPair(a,o)&&(a.solid||o.solid||a.kind===o.kind)))for(const [x,y] of cells(a))taken.add(idx(m,x,y))
  return cells(o).every(([x,y])=>land(m,x,y)&&!taken.has(idx(m,x,y)))
 }
 export const obj=(kind,x,y,r=0,v=0,id=1)=>({kind,x,y,r,v,id,solid:!soft.includes(kind),h:0,name:items[kind].name,locked:false,text:'',target:''})
@@ -55,46 +62,72 @@ export function nearby(m,graph,o){
 // Older exterior drafts inherit the new artwork without changing saved data.
 // Dungeon and interior maps have a void surround and retain their own look.
 export const estate=m=>m.style?['estate','town','meadow'].includes(m.style):m.id!=='mine'&&m.id!=='hall'&&!m.tiles.includes('v')
-export const trees=['oak','pine','willow','maple']
+export const trees=['riv-grove','oak','pine','willow','maple']
 export const facades=['cottage','inn','shop']
 export function forms(o){
  if(trees.includes(o.kind))return ['成树','幼树','古树']
  if(facades.includes(o.kind))return ['原貌','招牌','雨棚']
 }
-export const lightSources=['lamp','campfire','forge','fountain','tower',...facades]
+export const lightSources=['lamp','campfire','forge','fountain','tower',...facades,...riverLights,...interiorLights,'waystone','cabana','lodge','villa','treehouse','barn']
 // A library entry deliberately carries appearance, never another instance's
 // interaction, entry point, collision switches, section cut or location.
 export function appearance(o){
  const result={kind:o.kind,v:o.v}
  for(const key of ['form','glow','tint'])if(o[key]!=null)result[key]=o[key]
+ if(o.partOffsets)result.partOffsets=structuredClone(o.partOffsets)
+ if(o.partTints)result.partTints={...o.partTints}
+ if(o.actor!=null)result.actor=o.actor
+ if(o.hiddenParts?.length)result.hiddenParts=[...o.hiddenParts]
  return result
 }
 export function copyLook(source,target){
  if(source.kind!==target.kind||target.locked||source===target)return false
- delete target.glow;delete target.tint;delete target.form
+ delete target.partOffsets;delete target.partTints;delete target.actor;delete target.hiddenParts;delete target.glow;delete target.tint;delete target.form
  Object.assign(target,appearance(source))
  return true
+}
+export const maxMaps=72
+function validParts(o){
+ const keys=riverParts(o).map(([id])=>id)
+ if(o.actor!==undefined&&(!['villager','hero'].includes(o.kind)||!Number.isInteger(o.actor)||o.actor<0||o.actor>12))return false
+ if(o.partOffsets!==undefined&&(!o.partOffsets||typeof o.partOffsets!=='object'||Array.isArray(o.partOffsets)||
+  !Object.entries(o.partOffsets).every(([key,xyz])=>keys.includes(key)&&Array.isArray(xyz)&&xyz.length===3&&xyz.every(v=>Number.isInteger(v)&&Math.abs(v)<=24))))return false
+ if(o.partTints!==undefined&&(!o.partTints||typeof o.partTints!=='object'||Array.isArray(o.partTints)||
+  !Object.entries(o.partTints).every(([id,value])=>keys.includes(id)&&typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value))))return false
+ return o.hiddenParts===undefined||Array.isArray(o.hiddenParts)&&o.hiddenParts.length<=keys.length&&
+   new Set(o.hiddenParts).size===o.hiddenParts.length&&o.hiddenParts.every(k=>keys.includes(k))
 }
 export function validate(project,strict=false){
  const check=(ok,reason='场景数据格式错误')=>{if(!ok)throw Error(reason)}
  const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b
  const str=(s,n)=>typeof s==='string'&&s.length<=n
- check(project?.format==='blockshire.world.005'&&Array.isArray(project.maps)&&num(project.maps.length,1,24))
+ check(project?.format==='blockshire.world.005'&&Array.isArray(project.maps)&&num(project.maps.length,1,maxMaps))
  if(project.presets!==undefined){
   check(Array.isArray(project.presets)&&project.presets.length<=64,'预设数量无效')
   for(const p of project.presets){
    check(p&&typeof p==='object'&&!Array.isArray(p)&&str(p.kind,18)&&Object.hasOwn(items,p.kind)&&str(p.name,32)&&p.name.trim()&&num(p.v,0,2),'组件预设无效')
-   check(Object.keys(p).every(k=>['name','kind','v','form','glow','tint'].includes(k)),'预设不能携带交互或位置')
+   check(Object.keys(p).every(k=>['name','kind','v','form','glow','tint','hiddenParts','partTints','partOffsets','actor'].includes(k)),'预设不能携带交互或位置')
+   check(validParts(p),'预设部件无效')
    if(p.form!==undefined)check(forms(p)&&num(p.form,0,2),'预设造型无效')
    if(p.glow!==undefined)check(lightSources.includes(p.kind)&&num(p.glow,0,3),'预设光源无效')
    if(p.tint!==undefined)check(str(p.tint,7)&&/^#[0-9a-f]{6}$/i.test(p.tint),'预设配色无效')
   }
  }
+ if(project.clusters!==undefined){
+  check(Array.isArray(project.clusters)&&project.clusters.length<=48,'组合库数量超限')
+  for(const kit of project.clusters){
+   check(kit&&str(kit.name,32)&&kit.name.trim()&&Array.isArray(kit.objects)&&num(kit.objects.length,2,100),'组合内容无效')
+   check(kit.objects.every(o=>o&&o.kind!=='hero'&&!o.target&&!o.locked&&!o.panel&&!o.text&&!o.landmark&&!o.unlock),'组合不能携带入口或交互')
+   validate({format:project.format,start:'kit',maps:[{...makeMap('kit','组合',64),objs:kit.objects}]})
+  }
+ }
  const gates=new Set()
  const ids=new Set(project.maps.map(m=>m.id))
+ if(project.opening!==undefined)check(['entry','draw'].includes(project.opening)&&project.screens,'开场界面不存在')
+ if(project.screens!==undefined)check(validScreens(project.screens,ids),'界面图层或跳转位置无效')
  check(ids.size===project.maps.length&&ids.has(project.start))
  for(const m of project.maps){
-  check(str(m.id,36)&&/^[a-z0-9-]{1,36}$/.test(m.id)&&str(m.title,36)&&num(m.n,12,64)&&['day','dusk','night'].includes(m.light)&&Array.isArray(m.tiles)&&m.tiles.length===m.n**2&&m.tiles.every(t=>str(t,1)&&Object.hasOwn(terrain,t)))
+  check(str(m.id,36)&&/^[a-z0-9-]{1,36}$/.test(m.id)&&str(m.title,36)&&num(m.n,12,64)&&['day','dawn','dusk','night'].includes(m.light)&&Array.isArray(m.tiles)&&m.tiles.length===m.n**2&&m.tiles.every(t=>str(t,1)&&Object.hasOwn(terrain,t)))
   check(Array.isArray(m.objs)&&m.objs.length<=1200&&new Set(m.objs.map(o=>o.id)).size===m.objs.length)
   if(m.environmentBuilt!==undefined)check(typeof m.environmentBuilt==='boolean','场景环境标志无效')
   if(m.style!==undefined)check(['estate','town','meadow','model'].includes(m.style),'未知场景画风')
@@ -108,6 +141,10 @@ export function validate(project,strict=false){
    check(o&&typeof o==='object'&&!Array.isArray(o)&&Object.hasOwn(items,o.kind)&&str(o.kind,18)&&num(o.id,1,1e8)&&num(o.x,0,m.n-1)&&num(o.y,0,m.n-1)&&num(o.h,0,40)&&num(o.v,0,2)&&num(o.r,0,3)&&str(o.name,32)&&str(o.text,240)&&str(o.target,36)&&typeof o.solid==='boolean'&&typeof o.locked==='boolean')
    check(!o.target||ids.has(o.target)||(o.target==='@plaza'&&o.kind!=='hero'),m.title+' · 目标场景不存在')
    if(o.panel!==undefined)check(str(o.panel,10)&&(!o.panel||Object.hasOwn(panels,o.panel)),'未知的练习面板')
+   check(validParts(o),'模型部件无效')
+   if(o.actor!==undefined)check(['villager','hero'].includes(o.kind)&&num(o.actor,0,12),'人物素材无效')
+   if(o.landmark!==undefined)check(['stalls','trade','camp','news','bridge'].includes(o.landmark),'未知地标')
+   if(o.unlock!==undefined)check(str(o.unlock,64)&&(!o.unlock||/^[a-z0-9][a-z0-9-]*$/.test(o.unlock)),'区域解锁标识无效')
    if(o.form!==undefined)check(forms(o)&&num(o.form,0,2),'建筑门面或树形无效')
    if(o.glow!==undefined)check(lightSources.includes(o.kind)&&num(o.glow,0,3),'灯光强度无效')
    if(o.tint!==undefined)check(str(o.tint,7)&&/^#[0-9a-f]{6}$/i.test(o.tint))
@@ -118,7 +155,7 @@ export function validate(project,strict=false){
      check(land(m,x,y),m.title+' · '+o.name+' 位于水面或深渊')
      const k=idx(m,x,y)
      const list=occupied.get(k)||[]
-     check(!list.some(a=>a.solid||o.solid||a.kind===o.kind),m.title+' · 碰撞重叠')
+     check(!list.some(a=>!layeredPair(a,o)&&(a.solid||o.solid||a.kind===o.kind)),m.title+' · 碰撞重叠')
      list.push(o);occupied.set(k,list)
     }
    }

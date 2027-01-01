@@ -171,7 +171,7 @@ async function checkFarm(mobile){
   const canvas=world.locator('#stage'),title='林下田庄',versions='BlockShire:005:world:versions'
   const press=locator=>mobile?locator.tap():locator.click()
   const tool=id=>press(world.locator('[data-act="'+id+'"]'))
-  await page.goto(prefix+'?template=farm')
+  await page.goto(prefix+'classic.html?template=farm')
   await page.locator('#addSheet[open]').waitFor()
   assert(await page.locator('#blueprints [value=farm]').isChecked())
   await world.locator('#studio[data-art=ready]').waitFor({state:'attached'})
@@ -260,7 +260,7 @@ async function checkVillage(mobile){
       return false
     },await canvas.elementHandle())
   }
-  await page.goto(prefix+'?template=village')
+  await page.goto(prefix+'classic.html?template=village')
   await page.locator('#addSheet[open]').waitFor()
   assert(await page.locator('#blueprints [value=village]').isChecked())
   assert.equal(await page.locator('#newSize').inputValue(),'32')
@@ -301,7 +301,7 @@ async function checkVillage(mobile){
     }
     assert.equal(project.presets[0].name,name)
     assert(!('target' in project.presets[0])&&!('x' in project.presets[0]))
-    await page.goto(prefix)
+    await page.goto(prefix+'classic.html')
     await page.locator('#sceneChoice').selectOption(id)
     await world.locator('#studio[data-art=ready]').waitFor({state:'attached'})
     await action('tab:组件')
@@ -330,6 +330,8 @@ async function checkVillage(mobile){
   assert.equal(await light.textContent(),'夜晚')
   if(mobile)await light.tap()
   else await light.click()
+  assert.equal(await light.textContent(),'清晨')
+  await light.click()
   assert.equal(await light.textContent(),'白天')
   assert(await page.locator('[data-act=save]').isHidden())
   assert.deepEqual(await storage(),before)
@@ -346,7 +348,7 @@ async function check(mobile){
   const at=sel=>page.locator(sel)
   const click=async sel=>mobile?at(sel).tap():at(sel).click()
   const data=k=>page.evaluate(name=>JSON.parse(localStorage.getItem(name)),k)
-  await page.goto(prefix)
+  await page.goto(prefix+'classic.html')
   await load()
   assert.equal(await at('#nTiles').textContent(),'1,054')
   assert.equal(await at('#outline button').count(),88)

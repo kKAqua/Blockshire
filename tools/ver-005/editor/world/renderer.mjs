@@ -1,3 +1,7 @@
+import {interiorSprite,interiorTile,interiorFloor} from './interior-art.mjs'
+import {interiorDepth,interiorLights} from './interior-models.mjs'
+import {homesteadSprite,homesteadTile} from './homestead-art.mjs'
+import {riverSprite} from './river-art.mjs'
 import {streetSprite} from './estate-street.mjs'
 import {art} from './estate-art.mjs'
 import {drawEstate} from './estate-frame.mjs'
@@ -12,6 +16,8 @@ const pixel=(col,k=1)=>0xff000000|Math.min(255,(col>>16)*k)|Math.min(255,((col>>
 // Rasterise the three camera-facing faces of each cuboid into a local
 // orthographic depth buffer. Rotations change geometry before projection.
 export function model(o,angle=0,frame=0){
+ const mesh=riverSprite(o,angle,frame)
+ if(mesh)return mesh
  const k=o.kind,t=items[k],r=R(o.r+angle),seed=(o.id||0)%4+18,key=[k,r,seed,o.v,o.slice,o.tint,frame].join('/')
  if(cache.has(key))return cache.get(key)
  const boxes=[]
@@ -89,7 +95,7 @@ function castShadow(g,s,x,y,px,py,z,light){
  g.save()
  g.globalAlpha=light==='night'?.14:light==='dusk'?.27:.2
  g.translate(x,y)
- g.transform(z,0,(light==='dusk'?-.63:-.36)*z,-.24*z,0,0)
+ g.transform(z,0,(light==='dawn'?.73:light==='dusk'?-.63:-.36)*z,-.24*z,0,0)
  g.drawImage(shadows.get(s),(px-x)/z,(py-y)/z)
  g.restore()
 }
@@ -98,7 +104,13 @@ const windows={
  shop:[[-46,-12],[-15,-61],[15,-49],[42,-13]],forge:[[38,-26]],
  lamp:[[9,-30]],tower:[[0,-111],[0,-36]]
 }
+Object.assign(windows,{cabana:windows.cottage,lodge:windows.cottage,villa:windows.inn,treehouse:windows.shop,barn:windows.inn})
 function visual(o,r,frame,outdoor,town=false){
+ if(!o.slice){
+  const custom=interiorSprite(o,r,frame)||homesteadSprite(o,r,frame)
+  if(custom)return custom
+  if(!outdoor&&['hero','villager'].includes(o.kind)&&art.walker)return estateNature(o,r,frame,art)||model(o,r,frame)
+ }
  if(outdoor&&art.plains&&!o.slice){
   const s=estateSprite(o,r,art)||estateNature(o,r,frame,art)||streetSprite(o,r,art)
   if(s)return town&&o.kind!=='hero'&&o.kind!=='villager'?streetPalette(s):s
@@ -130,7 +142,8 @@ export function tile(type,n){
  const rng=i=>rand(i,n,12)
  const dot=(x,y,w,h,c)=>rect(g,x,y,w,h,c)
  g.fillStyle=base;g.fillRect(0,0,32,16)
- if(type==='s'||type==='f'){
+ if(interiorTile(g,type,n)||homesteadTile(g,type,rng)){/* collection tile */}
+ else if(type==='s'||type==='f'){
   for(let a=-16;a<32;a+=8)for(let b=-16;b<32;b+=8){
    const r=rng(a+b*31),s=type==='s'
    const x=16+a-b,y=(a+b)/2
@@ -159,7 +172,7 @@ export function tile(type,n){
  tileCache.set(key,c);return c
 }
 export function ground(map,r,lines,collision){
- const base=estate(map)&&art.plains?estateGround(map,r,art.plains,tile):null
+ const base=estate(map)&&art.plains?estateGround(map,r,art.plains,tile):interiorFloor(map,r,tile,project)
  if(base&&!lines&&!collision)return base
  const scale=base?.resolution||1,n=map.n,raw=canvas((n*32+40)*scale,(n*16+40)*scale)
  const g=raw.getContext('2d'),cx=n*16+20,cy=n*8+20
@@ -200,13 +213,16 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
   const walk=player===o&&o.moving
   const s=visual(o,r,walk?1+Math.floor(time/140)%2:0,outdoor,town)
   const px=Math.round(l.tx-s.ax*z),py=Math.round(l.ty-(s.ay+o.h)*z)
-  entries.push({o,...l,s,px,py,depth:Y+(a+b-2)*2*z})
+  entries.push({o,...l,s,px,py,depth:Y+((a+b-2)*2+interiorDepth(o))*z})
   const glow=o.glow??1
-  if(outdoor&&s.sprite&&windows[o.kind]){
+  if(s.lights){
+   for(const [dx,dy,type] of s.lights)lights.push([X+dx*z,Y+(dy-o.h)*z,type,glow])
+  }else if(outdoor&&s.sprite&&windows[o.kind]){
    const mirror=(r+o.r)%2?-1:1
    for(const [dx,dy] of windows[o.kind])lights.push([X+dx*z*mirror,Y-(o.h-dy)*z,'lamp',glow])
    if(m.light!=='day')lights.push([X,Y+(8-o.h)*z,'pool',glow])
-  }else if(['lamp','campfire','inn','forge','fountain','cottage','tower','shop'].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind,glow])
+  }else if(['lamp','campfire','inn','forge','fountain','cottage','tower','shop','waystone',...interiorLights].includes(o.kind))lights.push([X,Y-(o.h+s.top*.45)*z,o.kind,glow,o.v])
+  if(o.h>0&&o.kind.startsWith('ft'))continue
   if(outdoor&&s.sprite&&s.top>36&&o.kind!=='field'&&(town||m.style==='meadow'))castShadow(g,s,X,Y,px,py,z,m.light)
   if(outdoor&&s.sprite&&o.h===0&&!['hero','villager'].includes(o.kind))continue
   g.fillStyle=outdoor?'#28332959':'#23183648';g.beginPath();g.ellipse(X+z,Y+z,Math.max(5,(a+b)*5)*z,Math.max(2,(a+b)*2)*z,0,0,Math.PI*2);g.fill()
@@ -227,6 +243,7 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
    g.shadowColor='#82ffda';g.shadowBlur=5
   }
   g.drawImage(s.dest,px,py,s.width*z,s.height*z)
+  if(playing&&s.animate)s.animate(g,px,py,z,time)
   if(playing&&o.kind==='cottage'&&s.sprite){
    // Wisps drift away from the chimney. Use small discrete pixel clusters.
    const side=(o.r+r)%2?-1:1,opacity=g.globalAlpha
@@ -242,12 +259,12 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
   g.shadowBlur=0;g.globalAlpha=1
  }
  if(m.light!=='day'){
-  g.fillStyle=m.light==='dusk'?'#8c35474b':'#1414439c';g.fillRect(0,0,ww,hh)
+  g.fillStyle=m.light==='dawn'?'#f4bb922e':m.light==='dusk'?'#8c35474b':'#11114789';g.fillRect(0,0,ww,hh)
  }
  g.globalCompositeOperation='screen'
- for(const [X,Y,kind,glow] of lights){
+ for(const [X,Y,kind,glow,variant] of lights){
    if(!glow)continue
-   const warm=kind!=='fountain',b=warm?'255,134,41':'49,190,255'
+   const warm=kind!=='fountain',b=kind==='waystone'?['204,247,86','193,107,255','66,225,255'][variant]:warm?'255,134,41':'49,190,255'
    const pool=kind==='pool',rad=z*(pool?58:kind==='lamp'?24:37)*(.65+.35*glow)*(1+Math.sin(time*.004+X)*.04)
    const f=g.createRadialGradient(X,Y,0,X,Y,rad)
    f.addColorStop(0,'rgba('+b+','+(pool?.21:m.light==='day'?.16:.77)+')');f.addColorStop(.53,'rgba('+b+','+(pool?.09:m.light==='day'?.04:.2)+')');f.addColorStop(1,'rgba('+b+',0)')
@@ -267,7 +284,7 @@ export function compose(g,m,cam,list,player,selected,hover,time,playing){
  return (x,y)=>{
    for(let i=entries.length-1;i>=0;i--){
     const {o,s,px,py}=entries[i],u=Math.floor((x-px)/z),v=Math.floor((y-py)/z)
-    if(u>=0&&u<s.width&&v>=0&&v<s.height&&s.buf[u+v*s.width])return o
+    if(!(playing&&o.kind==='hero')&&u>=0&&u<s.width&&v>=0&&v<s.height&&s.buf[u+v*s.width])return o
    }
  }
 }

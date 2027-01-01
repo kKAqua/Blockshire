@@ -65,7 +65,7 @@ async function check(mobile){
   const click=selector=>mobile?page.locator(selector).tap():page.locator(selector).click()
   const state=()=>page.evaluate(()=>[document.querySelector('#game').src,
     ...Object.keys(localStorage).sort().filter(key=>key.startsWith('blockshire.studio.')).map(key=>[key,localStorage.getItem(key)])])
-  await page.goto(prefix)
+  await page.goto(prefix+'classic.html')
   await page.locator('#openAtlas:enabled').waitFor()
   const original=await state()
   await click('#openAtlas')

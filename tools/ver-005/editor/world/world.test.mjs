@@ -1,3 +1,6 @@
+import {interiorModels,interiorTerrain,interiorLights,interiorSoft,layeredPair} from './interior-models.mjs'
+import {riverModels,riverParts,riverLights} from './river-models.mjs'
+import {homesteadModels,homesteadTerrain,crops,herds,fauna} from './homestead-models.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildings} from './models-buildings.mjs'
@@ -105,7 +108,7 @@ test('distinct soft decorations may share a tile, duplicate or solid overlaps ca
 })
 
 test('terrain boundaries, water, void, and bridges agree with the routing grid',()=>{
-  const m=scene()
+  const m=scene('start',32)
   const untouched=m.tiles.slice()
   for(const [x,y] of [[-1,1],[m.n,0],[0,-1],[0,m.n]]){
     tiles(m,x,y,'w')
@@ -207,7 +210,7 @@ test('drafts may be unfinished, but each published map needs one free spawn and 
 test('project imports reject bad versions, identities, dimensions, terrain and dangling exits',()=>{
   const bad=[
     d=>{d.format='blockshire.world.004'},d=>{d.start='missing'},
-    d=>{d.maps=[]},d=>{d.maps=Array.from({length:25},(_,i)=>scene(i?'map-'+i:'start'))},
+    d=>{d.maps=[]},d=>{d.maps=Array.from({length:73},(_,i)=>scene(i?'map-'+i:'start'))},
     d=>d.maps.push(scene()),d=>{d.start=d.maps[0].id=42},d=>{d.start=d.maps[0].id=null},
     d=>{d.start=d.maps[0].id='Bad Name'},d=>{d.start=d.maps[0].id='x'.repeat(37)},
     (_,m)=>{m.title='x'.repeat(37)},(_,m)=>{m.light='morning'},
@@ -222,7 +225,7 @@ test('project imports reject bad versions, identities, dimensions, terrain and d
     mutate(data,data.maps[0])
     assert.throws(()=>validate(data),String(mutate))
   }
-  const maximum=world(...Array.from({length:24},(_,i)=>scene('map-'+i,i===0?64:12)))
+  const maximum=world(...Array.from({length:72},(_,i)=>scene('map-'+i,i===0?64:12)))
   assert.doesNotThrow(()=>validate(maximum,true))
 })
 
@@ -259,13 +262,13 @@ test('scene interactions are limited to the seven practice views and keep their 
 })
 
 test('the library exposes each model exactly once, including the two character rigs',()=>{
-  const kinds=[...Object.keys(buildings),...Object.keys(props),...Object.keys(nature)]
+  const kinds=[...Object.keys(buildings),...Object.keys(props),...Object.keys(nature),...Object.keys(riverModels),...Object.keys(homesteadModels),...Object.keys(interiorModels)]
   assert.deepEqual(Object.keys(items).sort(),kinds.sort())
   assert.deepEqual(Object.values(groups).flat().sort(),kinds)
   assert.deepEqual([...groups['人物']].sort(),['hero','villager'])
   for(const [kind,t] of Object.entries(items)){
     assert.ok(Number.isInteger(t.w)&&t.w>0&&Number.isInteger(t.d)&&t.d>0,kind)
-    const m=scene()
+    const m=scene('start',32)
     const o=add(m,kind,4,3,{r:1})
     assert.equal(o.name,t.name)
     assert.ok(o.name.trim())

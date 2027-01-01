@@ -1,3 +1,4 @@
+import {publishWorld} from './authoring.mjs'
 import {marketArt,installMarketArt} from './plaza-art.mjs'
 import {installPracticeGates} from './plaza-gates.mjs'
 // Build the 005 Editor directly from the same mesh, navigation and painting
@@ -57,7 +58,7 @@ export function buildPlaza(out,standalone=false){
   page=change(page,'href="plaza.css"','href="plaza.css?v='+hash(css)+'"')
   page=change(page,'href="plaza-atlas.css"','href="plaza-atlas.css?v='+hash(atlasCSS)+'"')
   if(!standalone)page=change(page,'data-runtime="./"','data-runtime="../../"')
-  put('index.html',page)
+  put('classic.html',page)
 }
 // The public pilot lives entirely under editor/005. Copy the wallet-free
 // practice renderer only. Asset trees may be shared by Git object ID on Pages.
@@ -76,13 +77,7 @@ export function exportPlaza(site,out){
     'nft','editor/art','editor/trails/gate.mjs','toolbox/pet-motion.mjs','toolbox/pet-rules.mjs'])
     cpSync(join(site,file),join(out,file),{recursive:true})
   for(const icon of ['map.png','cottage-key.png'])cpSync(join(site,'editor/art/items/icons',icon),join(out,'art/items/icons',icon))
-  for(const f of readdirSync(world)){
-    if(f.startsWith('plaza')||f.endsWith('.test.mjs'))continue
-    cpSync(join(world,f),join(out,'editor/world',f))
-  }
-  cpSync(join(root,'frontend/ver-005/scenes/index.html'),join(out,'ver-005/scenes/index.html'))
-  const samples=join(out,'editor/world')
-  writeFileSync(join(samples,'index.html'),change(read(samples,'index.html'),'<div id="studio">','<div id="studio" data-plaza="../../">'))
+  publishWorld(out,true)
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)
   exportPlaza(resolve(process.argv[2]),resolve(process.argv[3]))
