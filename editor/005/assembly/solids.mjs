@@ -35,12 +35,45 @@ export function restore(data){
  if(!plans.has(data?.id)||data.version!==1||!Array.isArray(data.objects)||data.objects.length>2500)throw Error('不支持的布局')
  const objects=data.objects.map(o=>{
   if(!o||!catalogue.has(o.kind)||!Number.isInteger(o.seed)||o.seed<0||o.seed>9999||![0,1,2,3].includes(o.r)||!['x','y','z','r','seed','sx','sy','sz'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=10000)||![o.sx,o.sy,o.sz].every(n=>n>=.1&&n<=10)||typeof o.group!=='string'||o.group.length>100||typeof o.paint!=='string'||o.paint&&!/^#[a-f0-9]{6}$/i.test(o.paint))throw Error('模型或坐标不合法')
-  return {...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
+  if(o.piece!==undefined&&(!Number.isInteger(o.piece)||o.piece<0||o.piece>=units(o).length))throw Error('无效细件')
+  return {...(o.piece===undefined?{}:{piece:o.piece}),...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
  })
  return {version:1,id:data.id,objects}
 }
-export function geometry(o){
+// A component's boxes, beams and cylinders are complete manifold primitives.
+// Keep contiguous hand-built faces together. Never split a mesh into pixels.
+const batches=new Map()
+export function units(o){
  const key=o.kind+'/'+o.seed
+ if(batches.has(key))return batches.get(key)
+ const result=[],names={box:'块体',cyl:'柱体',beam:'梁材',face:'折面组'}
+ let lamps=[],faces=null
+ function op(method,args){
+  if(method==='glow'){
+   const light={method,args}
+   if(result.length)result.at(-1).ops.push(light)
+   else lamps.push(light)
+   return
+  }
+  if(method!=='face'||!faces){
+   const batch={name:names[method],ops:lamps}
+   lamps=[];result.push(batch);faces=method==='face'?batch:null
+  }
+  result.at(-1).ops.push({method,args})
+ }
+ const g={}
+ for(const method of [...Object.keys(names),'glow'])g[method]=(...args)=>op(method,args)
+ catalogue.get(o.kind).make(g,o.seed)
+ if(batches.size>=30)batches.delete(batches.keys().next().value)
+ batches.set(key,result)
+ return result
+}
+export function modelLabel(o){
+ const base=catalogue.get(o.kind).name
+ return o.piece===undefined?base:base+' · '+units(o)[o.piece].name+(o.piece+1)
+}
+export function geometry(o){
+ const key=o.kind+'/'+o.seed+'/'+(o.piece??'full')
  if(shapes.has(key))return shapes.get(key)
  let tris=[],lights=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
  function face(points,c){
@@ -75,7 +108,8 @@ export function geometry(o){
   },
   glow(x,y,z,r,c,k=.45){lights.push([x,y,z,r,color(c),k])}
  }
- catalogue.get(o.kind).make(g,o.seed)
+ if(o.piece===undefined)catalogue.get(o.kind).make(g,o.seed)
+ else for(const {method,args} of units(o)[o.piece].ops)g[method](...args)
  if(!tris.length||tris.length%10||tris.some(n=>!Number.isFinite(n))) throw Error(o.kind+' invalid solid')
  const body={tris:new Float64Array(tris),lo,hi,lights}
  if(shapes.size>700)shapes.delete(shapes.keys().next().value)
