@@ -52,6 +52,9 @@ export function nearby(m,graph,o){
  }
  return choices.sort((a,b)=>a.length-b.length)[0]??null
 }
+// Older exterior drafts inherit the new artwork without changing saved data.
+// Dungeon and interior maps have a void surround and retain their own look.
+export const estate=m=>m.style?m.style==='estate':m.id!=='mine'&&m.id!=='hall'&&!m.tiles.includes('v')
 export function validate(project,strict=false){
  const check=(ok,reason='场景数据格式错误')=>{if(!ok)throw Error(reason)}
  const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b
@@ -63,6 +66,7 @@ export function validate(project,strict=false){
  for(const m of project.maps){
   check(str(m.id,36)&&/^[a-z0-9-]{1,36}$/.test(m.id)&&str(m.title,36)&&num(m.n,12,64)&&['day','dusk','night'].includes(m.light)&&Array.isArray(m.tiles)&&m.tiles.length===m.n**2&&m.tiles.every(t=>str(t,1)&&Object.hasOwn(terrain,t)))
   check(Array.isArray(m.objs)&&m.objs.length<=1200&&new Set(m.objs.map(o=>o.id)).size===m.objs.length)
+  if(m.style!==undefined)check(['estate','model'].includes(m.style),'未知场景画风')
   if(m.plazaGate!==undefined){
    const g=m.plazaGate
    check(g&&!Array.isArray(g)&&num(g.x,0,3470)&&num(g.y,0,1707)&&!gates.has(g.x+','+g.y),'广场入口坐标无效或重叠')

@@ -1,0 +1,237 @@
+import {rand,R} from './world.mjs'
+
+// Screen-space textures stay continuous across cell boundaries. Only the
+// active map is retained, even when cycling through a project full of maps.
+const scale=2, margin=20*scale
+const GRASS=0,MOSS=1,PATH=2,SAND=3,WATER=4,FLOOR=5
+const kinds={g:GRASS,m:MOSS,p:PATH,a:SAND,w:WATER}
+let art,last
+function canvas(w,h){
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  return c
+}
+
+function crop(image,x,y,w,h,outline){
+  const c=canvas(w,h),g=c.getContext('2d')
+  if(outline){
+    g.beginPath()
+    for(let i=0;i<outline.length;i+=2)g.lineTo(outline[i],outline[i+1])
+    g.closePath();g.clip()
+  }
+  g.drawImage(image,x,y,w,h,0,0,w,h)
+  return c
+}
+
+// Cache sprites at their final pixel sizes. Rescaling while a brush's dirty
+// rectangle clips a sprite can otherwise sample a different column of pixels.
+function sprite(source,w,h){
+  const c=canvas(w,h),g=c.getContext('2d')
+  g.drawImage(source,0,0,w,h)
+  return c
+}
+
+function grassTuft(plains,x,y,w,h){
+  const c=crop(plains,x,y,w,h),g=c.getContext('2d')
+  const image=g.getImageData(0,0,w,h),data=image.data
+  // Keep the dark leaves, dropping the flat meadow surrounding them.
+  for(let i=0;i<data.length;i+=4)data[i+3]=(136-data[i])*5
+  g.putImageData(image,0,0)
+  return sprite(c,Math.round(w*.38),Math.round(h*.38))
+}
+
+// A periodic value field avoids both seams and white-noise speckling. Several
+// wavelengths break up the banks at different scales, down to individual pixels.
+function field(step,seed){
+  const f=new Float32Array(512*512),mask=512/step-1
+  for(let y=0;y<512;y+=step)for(let x=0;x<512;x+=step){
+    const u=x/step,v=y/step
+    const a=rand(u,v,seed),b=rand((u+1)&mask,v,seed)
+    const c=rand(u,(v+1)&mask,seed),d=rand((u+1)&mask,(v+1)&mask,seed)
+    for(let j=0;j<step;j++){
+      const l=a+(c-a)*j/step,r=b+(d-b)*j/step
+      for(let i=0;i<step;i++)f[x+i+(y+j)*512]=l+(r-l)*i/step-.5
+    }
+  }
+  return f
+}
+
+function texture(image,x,y,w,h){
+  const pixels=crop(image,x,y,w,h).getContext('2d').getImageData(0,0,w,h).data
+  const mirror=(i,n)=>Math.abs((i+2*n)%(2*n)-n)
+  const data=new Uint32Array(pixels.buffer)
+  return (u,v)=>data[mirror(u,w-1)+mirror(v,h-1)*w]
+}
+
+function materials(plains){
+  const broad=field(32,3),medium=field(8,7),fine=field(4,9)
+  const road=texture(plains,708,908,38,26),river=texture(plains,1437,361,40,99)
+  const ripples=texture(plains,1414,544,68,43)
+  const dirt=new Uint32Array(512*512),sand=new Uint32Array(dirt.length)
+  const water=new Uint32Array(dirt.length),moss=new Uint32Array(dirt.length)
+  const edge=new Float32Array(dirt.length)
+  for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++,i++){
+    const h=broad[i],f=fine[i],m=medium[i]
+    edge[i]=h*.21+m*.16+f*.14+(rand(x,y,16)-.5)*.045
+    const tone=Math.round(h*14+m*5+f*3)
+    const u=x+Math.round(h*32),v=y+Math.round(broad[(i+217)&262143]*20)
+    // Packed ABGR as in renderer.mjs. Clamp the lighter sand highlights
+    // before packing, so no red channel can overflow into green.
+    const clay=road(u,v)
+    const red=(clay&255)+tone,green=((clay>>8)&255)+tone,blue=((clay>>16)&255)+tone
+    dirt[i]=0xff000000|red|(green<<8)|(blue<<16)
+    sand[i]=0xff000000|Math.min(255,red+8)|((green+38)<<8)|((blue+42)<<16)
+    const a=river(u,v),b=ripples(x-Math.round(h*19),v),mix=.48+h*.93
+    water[i]=0xff000000|((a&255)*mix+(b&255)*(1-mix))|
+      ((((a>>8)&255)*mix+((b>>8)&255)*(1-mix))<<8)|
+      ((((a>>16)&255)*mix+((b>>16)&255)*(1-mix))<<16)
+    moss[i]=0x00354e1c|Math.round(39+h*35+m*22+f*16)<<24
+  }
+  // Small, isolated silhouettes from the estate illustration, in source pixels.
+  const stone=crop(plains,459,443,61,34,[0,14,13,4,23,0,40,0,54,5,61,14,61,22,48,30,29,34,11,30,0,22])
+  const boulder=crop(plains,1360,786,80,43,[0,30,11,19,31,3,47,2,59,7,69,19,80,26,75,34,57,39,43,42,11,37,0,35])
+  const reeds=crop(plains,1478,332,56,92,[2,41,9,41,12,35,7,23,12,19,20,44,23,32,19,7,23,1,32,22,27,30,33,52,40,29,40,23,48,17,50,35,45,41,51,39,55,44,46,60,55,55,47,74,47,91,16,90,4,84,7,63,0,57,11,59])
+  const stones=[4,8,10,12,15].map(h=>sprite(stone,h*2,h))
+  const rocks=[12,15,18].map(h=>sprite(boulder,h*2,h))
+  const tufts=[grassTuft(plains,728,339,176,73),grassTuft(plains,629,409,131,54),grassTuft(plains,920,437,200,75)]
+  return {plains,dirt,sand,water,moss,edge,medium,fine,stones,rocks,tufts,reeds:sprite(reeds,18,29)}
+}
+
+// Interpolate membership between cell centres. Adjacent cells of the same
+// material form a single shape, including at inside and outside corners.
+function paint(g,grid,n,left,top,width,height){
+  const {dirt,sand,water,moss,edge,medium,fine}=art
+  const image=g.createImageData(width,height),out=new Uint32Array(image.data.buffer)
+  const stride=n+2,cx=g.canvas.width/2
+  for(let y=top;y<top+height;y++){
+    const row=(y+.5-margin)*2
+    // The padded grass ring also rounds off rivers at the edge of the map.
+    const half=Math.min(row,n*32*scale-row)+16*scale
+    const x0=Math.max(left,Math.ceil(cx-half)),end=Math.min(left+width,cx+half)
+    for(let x=x0,i=(y-top)*width+x0-left;x<end;x++,i++){
+      const dx=x+.5-cx,u=(row+dx)/(32*scale),v=(row-dx)/(32*scale)
+      const here=grid[Math.floor(u)+1+(Math.floor(v)+1)*stride]
+      if(here===FLOOR)continue
+      const a=Math.floor(u-.5),b=Math.floor(v-.5),k=a+1+(b+1)*stride
+      const tl=grid[k],tr=grid[k+1],bl=grid[k+stride],br=grid[k+stride+1]
+      const j=(x&511)+((y&511)<<9)
+      if(tl===tr&&tl===bl&&tl===br){
+        if(here!==GRASS)out[i]=here===MOSS?moss[j]:here===PATH?dirt[j]:here===SAND?sand[j]:water[j]
+        continue
+      }
+      const s=u-.5-a,t=v-.5-b
+      const l=(1-s)*(1-t),r=s*(1-t),p=(1-s)*t,q=s*t
+      const w0=+(tl===WATER),w1=+(tr===WATER),w2=+(bl===WATER),w3=+(br===WATER)
+      const wet=w0*l+w1*r+w2*p+w3*q
+      const noise=edge[j],grain=fine[j],patch=medium[j]
+      const beach=(tl===SAND)*l+(tr===SAND)*r+(bl===SAND)*p+(br===SAND)*q
+      if(wet>.26){
+        const depth=wet-.42+noise*.68
+        if(depth>-.055){
+          // South-facing banks expose a cut into the soil. At the foot of
+          // the bank a broken line of reflected sky meets the deeper stream.
+          const slope=(w1-w0)*(1-t)+(w3-w2)*t+(w2-w0)*(1-s)+(w3-w1)*s
+          const foot=depth-.052-Math.max(0,slope)*(beach>.1 ? .054 : .15)
+          if(depth<0)out[i]=beach>.1?0xff72b8d9:patch>0?0xff4a795a:0xff568c7d
+          else if(foot<0)out[i]=foot>-.029?0xff45372b:grain+patch>.18?0xff575373:grain>.02?0xff514459:0xff4a3945
+          else if(foot<.026&&grain+patch>-.19)out[i]=grain>.1?0xffece798:0xffc7c456
+          else if(foot<.102+grain*.11)out[i]=patch<-.16?0xff745322:0xff89651c
+          else out[i]=water[j]
+          continue
+        }
+      }
+      // Extend soft ground right up to straight man-made floors.
+      const path=(tl===PATH)*l+(tr===PATH)*r+(bl===PATH)*p+(br===PATH)*q
+      const floor=(tl===FLOOR)*l+(tr===FLOOR)*r+(bl===FLOOR)*p+(br===FLOOR)*q
+      const edgeOfPath=path+beach+wet+floor-.46+noise*1.52+grain*.14
+      if((path>0||beach>0)&&edgeOfPath>-.07){
+        if(beach>path){
+          out[i]=edgeOfPath<0?0xb14e849d:edgeOfPath<.067?0xff649cc4:sand[j]
+        }else{
+          out[i]=edgeOfPath<-.035?0x824f753d:edgeOfPath<.015?0xbf4c7580:edgeOfPath<.145+patch*.32+grain*.31?
+            (patch>0?0xff4c78bf:0xff5886cf):dirt[j]
+        }
+      }else{
+        const cover=(tl===MOSS)*l+(tr===MOSS)*r+(bl===MOSS)*p+(br===MOSS)*q
+        const amount=Math.min(1,(cover+noise*3*Math.min(cover,1-cover)-.2)*1.65)
+        if(amount>0)out[i]=0x00354e1c|((moss[j]>>>24)*amount)<<24
+      }
+    }
+  }
+  g.putImageData(image,left,top)
+}
+
+function details(g,t,x,y,seed,bank){
+  const roll=rand(seed,15),flip=rand(seed,33)<.5?-1:1
+  const px=x+Math.floor(rand(seed,19)*13)-6,py=y+Math.floor(rand(seed,20)*7)-3
+  if(t==='w'){
+    if(roll<(bank ? .085 : .012)){
+      const rock=art.rocks[Math.floor(rand(seed,7)*3)]
+      g.drawImage(rock,px-rock.width/2,py-rock.height+4)
+    }else if(bank&&roll<.14){
+      g.drawImage(art.reeds,px-9,py-25)
+    }else if(roll>.69){
+      g.fillStyle='#69e0d5ad';g.fillRect(px,py,7,1);g.fillRect(px-5,py+2,4,1)
+      if(roll>.91){
+        g.fillStyle='#e8fff9';g.fillRect(px,py-1,4,1);g.fillRect(px+1,py-3,1,5)
+      }
+    }
+  }else if(t==='p'||t==='a'){
+    if(roll<(t==='a' ? .028 : .152)){
+      const stone=art.stones[1+Math.floor(rand(seed,7)*4)]
+      g.drawImage(stone,px-stone.width/2,py-(stone.height>>1))
+      if(rand(seed,8)>.5)g.drawImage(art.stones[0],px+stone.width/2,py+2)
+    }else if(roll>.77){
+      g.fillStyle='#a0634652';g.fillRect(px,py,4,2);g.fillRect(px+flip*5,py+3,2,1)
+      g.fillStyle='#fff3af8c';g.fillRect(px,py,3,1)
+    }
+  }else if(t==='m'&&roll<.058){
+    const tuft=art.tufts[Math.floor(rand(seed,7)*3)]
+    g.drawImage(tuft,x-(tuft.width>>1),y-(tuft.height>>1))
+  }
+}
+
+export function estateGround(map,r,plains,tile){
+  r=R(r)
+  const n=map.n,stride=n+2
+  if(last?.n!==n||last.r!==r||last.map!==map||last.plains!==plains){
+    const raw=canvas((32*n+40)*scale,(16*n+40)*scale)
+    raw.resolution=scale
+    last={n,r,map,plains,raw,grid:new Uint8Array(stride*stride),tiles:Array(n*n).fill('g'),cells:[]}
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const u=[x,n-1-y,n-1-x,y][r],v=[y,x,n-1-y,n-1-x][r]
+      last.cells.push({x:raw.width/2+(u-v)*16*scale,y:margin+(u+v+1)*8*scale,
+        k:u+1+(v+1)*stride,variant:Math.floor(rand(x,y,19)*16)})
+    }
+  }
+  const {raw,grid,tiles,cells}=last
+  let left=raw.width,top=raw.height,right=0,bottom=0
+  for(let i=0;i<cells.length;i++){
+    const t=map.tiles[i]
+    if(t===tiles[i])continue
+    const {x,y,k}=cells[i]
+    tiles[i]=t;grid[k]=kinds[t]??FLOOR
+    // A change affects the blend out to the centres of all eight neighbours.
+    left=Math.min(left,x-32*scale);right=Math.max(right,x+32*scale)
+    top=Math.min(top,y-24*scale);bottom=Math.max(bottom,y+24*scale)
+  }
+  if(left>=right)return raw
+  if(art?.plains!==plains)art=materials(plains)
+  const g=raw.getContext('2d')
+  paint(g,grid,n,left,top,right-left,bottom-top)
+  g.save()
+  g.beginPath();g.rect(left,top,right-left,bottom-top);g.clip()
+  g.imageSmoothingEnabled=false
+  for(let i=0;i<cells.length;i++){
+    const {x,y,k,variant}=cells[i],t=tiles[i]
+    if(t==='g'||x<left-40||x>right+40||y<top-16||y>bottom+30)continue
+    if(grid[k]===FLOOR){
+      g.drawImage(tile(t,variant),x-16*scale,y-8*scale,32*scale,16*scale)
+    }else{
+      const bank=grid[k-1]!==WATER||grid[k+1]!==WATER||grid[k-stride]!==WATER||grid[k+stride]!==WATER
+      details(g,t,x,y,i,bank)
+    }
+  }
+  g.restore()
+  return raw
+}

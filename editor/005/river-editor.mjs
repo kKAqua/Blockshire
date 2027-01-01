@@ -8416,7 +8416,7 @@ async function start(){
 
 // Entry point bundled in the same module as the Studio geometry. Keep the
 // native 2:1 projection, degree bearings, thresholds and road encoding intact.
-import {installWorkspace} from './plaza-workspace.mjs?v=1b15c68a1b17'
+import {installWorkspace} from './plaza-workspace.mjs?v=85e782d54243'
 import {createPlazaStorage} from './plaza-storage.mjs?v=fc05d4a7673a'
 const plazaStore=createPlazaStorage({
   getItem:key=>localStorage.getItem(key),
