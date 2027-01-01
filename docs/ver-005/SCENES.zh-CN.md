@@ -1,5 +1,19 @@
 # BlockShire Ver. 005 场景制作
 
+## 先核对人物和取景
+
+在层级查找 hero，选中主角，在属性中选择人物并打开「四向动作」。对照待机、行走和脚底位置。12 人取 32 × 42 原格，脚底在 (16, 40)。Zero 取 004 的 40 × 58 原格，脚底在 (20, 57)。原画只随镜头整体缩放。旧工程的染色和剖切值不再改变人物。Studio 独立造型不在此处改写。
+
+试玩时按 WASD 或方向键行走，按住 Shift 快跑。手机拖动行走，点地面寻路。按 0 在全景与近景间切换，F 回到人物，Q 旋转视角。可从小木屋选 Yuki，进试玩后走到平原，确认出门后仍是同一名角色。另起一次试玩使用新起点的角色。系统减少动态效果会保留人物朝向并停用行走换帧。
+
+## 美术复核顺序
+
+1. 固定 32 × 16 的地格，两个地面轴各走 (16, 8) 和 (−16, 8)。先摆定稿角色，再定门高、台阶、道具比例与落脚点。
+2. 先分材质和受光面，再加窗灯、屋檐阴影和树冠边缘。市场默认单体在原像素下检查四个朝向，每个朝向最多 64 个非透明色，用户染色和动态光效另算。
+3. 先检查轮廓和主体色块，再组合部件。核对屋脊、招牌、树根和地面接触处，改变一个部件的配色、显隐和位移，复查其他部件及点击范围。
+4. 在电脑和手机的编辑全景、跟随近景中分别复核。再检查清晨、白天、黄昏和夜晚。发现漂浮、噪点或遮挡错误，回到原模型或材料调色后重复检查。在[风车牧场](https://kkaqua.github.io/Blockshire/editor/005/?scene=ranch-0)选中谷仓，试着隐藏门灯、移动风车。在海岸农场选中帆船，给船帆单独配色。7 类户外对象新增 29 个部件，每个轴可偏移 −24 到 24。部件跟随主体坐标，不能独自改变占地或入口。旧的体积剖面可点「恢复完整外观」再编辑部件。
+5. 保存工程再载入，核对角色、过门、交互与部件设置。运行下方 Genesis 测试，对照 004 原渲染在 1、2、4 倍下的角色图层。该检查不评判整幅画面的美术效果。
+
 ## 用一条路线验证编辑结果
 
 1. 打开 [005 世界编辑器](https://kkaqua.github.io/Blockshire/editor/005/)。在市场右侧「场景连接」定位蓝灯酒馆，试着隐藏屋顶、给墙面配色或调整烟囱高度。模型的 X、Z 沿地面，Y 是高度。每轴可调 −24 至 24，改变局部位置不扩大地面占地。
@@ -65,6 +79,8 @@ node scripts/ver-005/check.mjs
 node scripts/ver-005/package-tools.mjs /tmp/blockshire-005-site
 node scripts/ver-005/plaza-editor.mjs /tmp/blockshire-005-site /tmp/blockshire-005-export
 node scripts/ver-005/realm-browser.mjs /tmp/blockshire-005-export
+node scripts/ver-005/genesis-browser.mjs /tmp/blockshire-005-export
+node scripts/ver-005/homestead-parts-browser.mjs /tmp/blockshire-005-export
 python3 -m http.server 8090 --bind 127.0.0.1 --directory /tmp/blockshire-005-site
 ```
 

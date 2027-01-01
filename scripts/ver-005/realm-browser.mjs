@@ -29,6 +29,67 @@ async function inspectMap(){
   colors:new Set(new Uint32Array(ctx.getImageData(0,0,32,32).data.buffer)).size
  }
 }
+// Observe the actual pair of draws (Aqua sheet -> cached cell -> stage).
+// Measure the feet relative to the floor so a camera pan cannot fake a walk.
+function observeWalk(){
+ const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage
+ const cells=new WeakMap(),frames=new Set()
+ let origin,zoom
+ const state={frames,restore(){proto.drawImage=draw}}
+ proto.drawImage=function(image,x,y,w,h){
+  if(image instanceof Image&&image.src.endsWith('/aqua/0-sheet.png'))cells.set(this.canvas,[x,y])
+  if(this.canvas.id==='stage'){
+   if(image.resolution){
+    origin=x+w/2
+    zoom=w*image.resolution/image.width
+   }
+   if(cells.has(image)){
+    const [sx,sy]=cells.get(image)
+    state.x=(x+w/2-origin)/zoom
+    state.row=sy/42
+    if(state.row===1)frames.add(sx)
+   }
+  }
+  return draw.apply(this,arguments)
+ }
+ return state
+}
+async function checkWalk(page,mobile,click,select){
+ const near=percent=>page.waitForFunction(min=>parseInt(document.querySelector('#scale').textContent)>=min,percent)
+ const play=async(id,min)=>{
+  await select(id)
+  await click('header [data-act=play]')
+  await page.locator('#studio.play #level').waitFor()
+  await near(min)
+ }
+ const back=()=>click('[data-act=edit]')
+ await play('farm-0-0',mobile?180:245)
+ await back()
+ const watch=await page.evaluateHandle(observeWalk)
+ try{
+  const min=mobile?139:187
+  await play('market',min)
+  await page.waitForFunction(s=>Number.isFinite(s.x),watch)
+  const start=await watch.evaluate(s=>s.x)
+  await page.keyboard.press('0')
+  await page.waitForFunction(limit=>parseInt(document.querySelector('#scale').textContent)<limit,min/2)
+  // One keydown, no OS key repeats. The old one-tile step stopped at 32 px.
+  await page.keyboard.down('a')
+  try{
+   await near(min)
+   await page.waitForFunction(({s,start})=>s.x<start-65&&s.frames.size>=4,{s:watch,start})
+  }finally{await page.keyboard.up('a')}
+  await page.waitForFunction(s=>s.row===5,watch) // Aqua's left idle row
+  const stopped=await watch.evaluate(s=>s.x)
+  await page.waitForTimeout(350)
+  assert(Math.abs(await watch.evaluate(s=>s.x)-stopped)<2,'Walk continued after keyup')
+ }finally{
+  await watch.evaluate(s=>s.restore())
+  await watch.dispose()
+ }
+ await back()
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),pending),null)
+}
 async function check(mobile){
  const viewport=mobile?{width:390,height:844}:{width:1440,height:900}
  const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
@@ -101,6 +162,7 @@ async function check(mobile){
   assert(parseInt(await scale())<parseInt(close))
   await click('#fit')
   assert.equal(await scale(),close)
+  await checkWalk(page,mobile,click,select)
   await focusShop()
   const original=await color.inputValue()
   assert.notEqual(original,tint)
@@ -170,7 +232,7 @@ async function check(mobile){
   assert.equal(await level.textContent(),custom)
   assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),protectedKeys),protectedKeys.map(k=>'untouched '+k))
   assert.deepEqual(issues,[])
-  console.log(viewport.width+'px · '+maps.length+' maps, screens, parts, room, draft and local player OK')
+  console.log(viewport.width+'px · '+maps.length+' maps, screens, follow camera, walk, parts, room, draft and local player OK')
  }catch(error){
   console.error(viewport.width,issues,await page.locator('#status,#toast,#dialog h2').allTextContents())
   throw error

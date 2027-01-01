@@ -45,9 +45,24 @@ export function buildRiverMesh(){
  heritage=patch(heritage,'const t=1.4+rand()*.63','const t=1.85+rand()*.65')
  heritage=patch(heritage,'V(z-.86,b,t-.17),V(z,b-.92,t),V(z,a+.92,t),V(z-.86,a,t-.17)',
     'V(z-1.6,b,t-.32),V(z,b-1.9,t),V(z,a+1.9,t),V(z-1.6,a,t-.32)')
+ // Leave the gable timber exposed. The visible faces have independent
+ // chamfered shoulders, a broad lower lip and occasional worn ridges.
+ heritage=patch(heritage,'const x=span*j,z=x+span+(rand()-.5)*.66','const x=span*j,z=x+span+(rand()-.5)*1.36')
+ heritage=patch(heritage,'if(b-a>4&&rand()>.23)','if(b-a>4&&rand()>.68)')
+ heritage=patch(heritage,'if(rand()>.35)poly([p(a+dw','if(rand()>.77)poly([p(a+dw')
+ heritage=patch(heritage,'Math.ceil((end-start)/7)','Math.ceil((end-start)/9)')
+ heritage=patch(heritage,'*v)/11.5','*v)/14')
+ heritage=patch(heritage,'const f=[p(a,t,.34),p(b,t,.34),p(b,v,1.8),p(a,v,1.8)]',
+  'const lip=Math.min(.14/cols,(b-a)/4),f=[p(a,t,.34),p(b,t,.34),p(b,v-.18/rows,1.6),p(b-lip,v,1.8),p(a+lip,v,1.8),p(a,v-.18/rows,1.6)]')
+ heritage=patch(heritage,'for(let k=-2;k<=2;k++)','for(let k=-1;k<=1;k++)')
+ heritage=patch(heritage,'const off=.4*k','const off=.56*k')
  let shops=section('shops',null,'function fittedHall(')
  shops=patch(shops,'small?5:6.6','small?6.4:9')
  shops=patch(shops,'&&a%2?4:small?6:8','&&a%2?6:small?9:13')
+ shops=patch(shops,'const Q=[v1,v2,v3,v4]',`const shoulder=Math.min(wz*.22,1.75)
+       const Q=[v1,v2,V(end-i*1.52,1.2,z2),V(end,1.43,z2-shoulder),V(end,1.43,z+shoulder),V(end-i*1.52,1.2,z)]`)
+ shops=patch(shops,'V(end,1.5,z2-.36),V(end,1.5,z+.27)],R()>.57?reflection:c)',
+  'V(end,1.5,z2-shoulder),V(end,1.5,z+shoulder)],R()>.81?reflection:c)')
  const stalls=section('stalls'),smith=section('smithyard')
  return [core,shops,heritage,stalls,smith,'export {modelKit,projectModel,shopDetails,shopStructure,heritage,marketStructure,smithyard}'].join('\n')
 }

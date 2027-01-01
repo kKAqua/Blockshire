@@ -1,3 +1,4 @@
+import {genesisPose} from './genesis-motion.mjs'
 // Native plaza cutouts, registered at their feet. The transparent margins
 // include painted shadows, so hit testing samples opacity, not the rectangle.
 // Source coordinates correspond to toolbox/studio/buildings/scenery-atlas.js.
@@ -214,9 +215,11 @@ function paintPixels(ctx,width,height,o,v){
   let r=pixels[i],g=pixels[i+1],b=pixels[i+2]
   // Apply seasonal ramps only to foliage. Keep the trunk, roots and shadow.
   if(palette&&g>r*.91&&g>b*.82&&g-r+b>10&&alpha>110){
-   const a=Math.min(7.99,Math.max(0,(r*.25+g*.65+b*.1-12)/25))
-   const n=Math.floor(a),t=a-n
-   for(let c=0;c<3;c++)pixels[i+c]=palette[n][c]*(1-t)+palette[n+1][c]*t
+   // Keep a single ramp step across a leaf mass. A bright seam is
+   // reserved for the sunward top, leaving dark space below the bough.
+   const value=r*.25+g*.65+b*.1
+   const n=Math.max(0,Math.min(y<height*.62?7:5,Math.floor((value-2)/30)))
+   for(let c=0;c<3;c++)pixels[i+c]=palette[n][c]
   }
   if(tint&&alpha>100){
    const light=(r*.3+g*.5+b*.2)/150
@@ -227,18 +230,17 @@ function paintPixels(ctx,width,height,o,v){
  if(palette||tint)ctx.putImageData(im,0,0)
  return buf
 }
-function render(o,r,v,frame,art,source,seed,form){
+function render(o,r,v,pose,art,source,seed,form){
  const k=o.kind,growth=palettes[k]?[1,.65,1.3][form]*(.94+(seed%5)*.023):1
  const [half,top,base]=bounds[k].map(n=>Math.ceil(n*growth))
- const width=2*half+20,height=top+base+20
- const x=width/2,y=top+10,tree=['oak','pine','willow','maple'].includes(k)
+ const width=pose?.w??2*half+20,height=pose?.h??top+base+20
+ const x=pose?.ax??width/2,y=pose?.ay??top+10,tree=['oak','pine','willow','maple'].includes(k)
  const dest=document.createElement('canvas')
  dest.width=width*scale;dest.height=height*scale
  const c=dest.getContext('2d')
  c.imageSmoothingEnabled=false
  c.scale(scale,scale);c.translate(x,y)
- const actor=k==='hero'||k==='villager'
- if(!actor&&r%2)c.scale(-1,1)
+ if(!pose&&r%2)c.scale(-1,1)
  function stamp(name,size,dx=0,dy=0,ratio=1){
   const [sx,sy,w,h,u,a]=atlas[name],s=size/a
   c.drawImage(art.scenery,sx,sy,w,h,dx-u*s*ratio,dy-size,w*s*ratio,h*s)
@@ -247,11 +249,8 @@ function render(o,r,v,frame,art,source,seed,form){
   c.fillStyle='#10233745'
   c.beginPath();c.ellipse(0,0,w,h,0,0,Math.PI*2);c.fill()
  }
- if(actor){
-  const step=frame?(frame%2?2:6):0
-  // Zero uses a 10 × 4 sheet with a taller transparent top margin.
-  if(source.width===400&&source.height===232)c.drawImage(source,step*40,r*58+14,40,44,-17,-36,34,38)
-  else c.drawImage(source,step*32,r*42,32,42,-14,-35,28,37)
+ if(pose){
+  c.drawImage(source,pose.sx,pose.sy,width,height,-x,-y,width,height)
  }else if(tree){
   c.scale(growth,growth)
   treeShape(c,k,stamp,art,form,seed)
@@ -305,7 +304,7 @@ function render(o,r,v,frame,art,source,seed,form){
   }
   c.restore()
  }
- const buf=paintPixels(c,width,height,o,v)
+ const buf=paintPixels(c,width,height,pose?{kind:k}:o,v)
  if(tree){
   c.globalCompositeOperation='destination-over'
   shade(form===2?24:19,5)
@@ -316,19 +315,22 @@ function render(o,r,v,frame,art,source,seed,form){
  return {dest,width,height,buf,ax:x-(long?(r%2?-8:8):0),ay:y-(tree?16:long?12:8),top,sprite:true,boxes:1}
 }
 
-export function estateNature(o,angle=0,frame=0,art){
- if(!art||o.slice||!Object.hasOwn(bounds,o.kind))return null
- const source=o.actor!=null&&art['actor'+o.actor]?art['actor'+o.actor]:o.kind==='hero'?art.walker:o.kind==='villager'?art.villager:
+export function estateNature(o,angle=0,time=0,art){
+ const actor=o.kind==='hero'||o.kind==='villager'
+ if(!art||o.slice&&!actor||!Object.hasOwn(bounds,o.kind))return null
+ const id=actor?(o.actor??(o.kind==='hero'?0:1)):null
+ const source=actor?art['actor'+id]??(id===0?art.walker:id===1?art.villager:null):
    ['grass','mushroom'].includes(o.kind)?art.plains:art.scenery
  if(!source?.width)return null
  let sprites=cache.get(source)
  if(!sprites){sprites=new Map();cache.set(source,sprites)}
  const r=((o.r||0)+angle)&3,v=(o.v||0)%3
+ const pose=actor?genesisPose(id,r,o.moving,time,o.stride):null
  const seed=palettes[o.kind]||o.kind==='bush'?Math.abs(o.id||0)%12:0
  const form=o.form===1||o.form===2?o.form:0
- const key=[o.kind,r,v,frame,form,seed,o.tint,o.target==='@plaza'].join('/')
+ const key=[o.kind,r,v,pose?.sx,pose?.sy,form,seed,o.tint,o.target==='@plaza'].join('/')
  if(sprites.has(key))return sprites.get(key)
- const model=render(o,r,v,frame,art,source,seed,form)
+ const model=render(o,r,v,pose,art,source,seed,form)
  if(sprites.size>200)sprites.clear()
  sprites.set(key,model)
  return model

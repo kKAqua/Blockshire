@@ -123,3 +123,13 @@ test('lights, motion and picking follow displaced parts through turns, cuts and 
  assert.deepEqual(clipped.lights,[])
  assert.deepEqual(clipped.buf,hidden.buf)
 })
+
+test('all default market models keep compact material ramps and exact pick silhouettes at four rotations',()=>{
+ for(const kind of Object.keys(riverModels))for(let turn=0;turn<4;turn++){
+  const {img,buf}=riverRaster(meshes,{kind},turn)
+  const colors=new Set(new Uint32Array(img.buffer,img.byteOffset,buf.length))
+  colors.delete(0)
+  assert.ok(colors.size>1&&colors.size<=64,kind+' turn '+turn+' colors '+colors.size)
+  assert.ok(buf.every((key,i)=>Boolean(key)===Boolean(img[i*4+3])),kind+' turn '+turn)
+ }
+})

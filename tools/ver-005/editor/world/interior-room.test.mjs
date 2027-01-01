@@ -72,3 +72,26 @@ test('empty room shells keep dimensions, floor, light, walls and one unlinked do
     validate({format:'blockshire.world.005',start:'room',maps:[map]},true)
   }
 })
+
+test('room structures stay on the native lattice and full-size doors clear the 40px foot anchor',()=>{
+ for(const kind of ['wainscot','beamPost','fanlight','hearthFire','roomSteps','roomDoor','barOak','ironBlock','tailorForm','fishIce']){
+  const spec=interiorModels[kind]
+  for(const v of [0,1,2]){
+   const parts=[]
+   spec.make((...args)=>parts.push(args),v,19)
+   for(const [x,y,z,w,d,h,c] of parts){
+    assert.ok([x,y,z,w,d,h].every(Number.isInteger),kind)
+    assert.ok(x>=0&&y>=0&&z>=0&&w>0&&d>0&&h>0&&x+w<=spec.w*16&&y+d<=spec.d*16,kind+' '+[x,y,z,w,d,h])
+    assert.match(c,/^#[0-9a-f]{6}$/i)
+    if(kind==='roomDoor'&&x<25&&x+w>7)assert.ok(z>=46||z+h<=6,'door headroom')
+   }
+  }
+ }
+})
+test('the carpet hem follows exposed sides and never divides neighbouring rug tiles',async()=>{
+ const {runnerEdges}=await import('./interior-art.mjs')
+ const first=runnerEdges('N',['J','N','N','O'])
+ assert.deepEqual(first,[true,false,false,true])
+ assert.deepEqual(runnerEdges('O',['O','O','O','O']),[false,false,false,false])
+ assert.deepEqual(runnerEdges('J',['K','M','O','O']),[false,false,false,false])
+})
