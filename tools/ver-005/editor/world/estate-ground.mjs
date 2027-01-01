@@ -3,8 +3,8 @@ import {rand,R} from './world.mjs'
 // Screen-space textures stay continuous across cell boundaries. Only the
 // active map is retained, even when cycling through a project full of maps.
 const scale=2, margin=20*scale
-const GRASS=0,MOSS=1,PATH=2,SAND=3,WATER=4,FLOOR=5
-const kinds={g:GRASS,m:MOSS,p:PATH,a:SAND,w:WATER}
+const GRASS=0,MOSS=1,PATH=2,SAND=3,WATER=4,FLOOR=5,SNOW=6,ICE=7
+const kinds={g:GRASS,m:MOSS,p:PATH,a:SAND,w:WATER,n:SNOW,i:ICE}
 let art,last
 function canvas(w,h){
   const c=document.createElement('canvas')
@@ -69,6 +69,7 @@ function materials(plains){
   const ripples=texture(plains,1414,544,68,43)
   const lane=new Uint32Array(512*512),dirt=new Uint32Array(512*512),sand=new Uint32Array(dirt.length)
   const water=new Uint32Array(dirt.length),moss=new Uint32Array(dirt.length)
+  const snow=new Uint32Array(dirt.length),ice=new Uint32Array(dirt.length)
   const edge=new Float32Array(dirt.length)
   for(let y=0,i=0;y<512;y++)for(let x=0;x<512;x++,i++){
     const h=broad[i],f=fine[i],m=medium[i]
@@ -83,6 +84,14 @@ function materials(plains){
     const earth=Math.round(tone*.58+f*4)
     lane[i]=0xff000000|(161+earth)|((121+earth)<<8)|((87+earth)<<16)
     sand[i]=0xff000000|Math.min(255,red+8)|((green+38)<<8)|((blue+42)<<16)
+    // Snow drifts and frozen pools share one periodic texture with the
+    // river. They are walkable and never fill a deleted patch of ground.
+    const drift=h+m*.6+f*.32,shade=drift<-.37?-19:drift<-.22?-7:drift>.32?8:0
+    const sky=Math.round(tone*.75+shade)
+    snow[i]=0xff000000|(218+sky)|((229+sky)<<8)|(Math.min(255,240+sky)<<16)
+    const crack=Math.abs(Math.sin((x+2*y)*Math.PI/64+.3*m+.12*f))
+    const glaze=Math.round(h*25+f*12)+(crack<.08&&m>.12?27:0)
+    ice[i]=0xff000000|(150+glaze)|((193+glaze)<<8)|(Math.min(255,219+glaze)<<16)
     const a=river(u,v),b=ripples(x-Math.round(h*19),v),mix=.48+h*.93
     water[i]=0xff000000|((a&255)*mix+(b&255)*(1-mix))|
       ((((a>>8)&255)*mix+((b>>8)&255)*(1-mix))<<8)|
@@ -96,13 +105,13 @@ function materials(plains){
   const stones=[4,8,10,12,15].map(h=>sprite(stone,h*2,h))
   const rocks=[12,15,18].map(h=>sprite(boulder,h*2,h))
   const tufts=[grassTuft(plains,728,339,176,73),grassTuft(plains,629,409,131,54),grassTuft(plains,920,437,200,75)]
-  return {plains,lane,dirt,sand,water,moss,edge,medium,fine,stones,rocks,tufts,reeds:sprite(reeds,18,29)}
+  return {plains,lane,dirt,sand,water,snow,ice,moss,edge,medium,fine,stones,rocks,tufts,reeds:sprite(reeds,18,29)}
 }
 
 // Interpolate membership between cell centres. Adjacent cells of the same
 // material form a single shape, including at inside and outside corners.
 function paint(g,grid,n,left,top,width,height){
-  const {sand,water,moss,edge,medium,fine}=art
+  const {sand,water,snow,ice,moss,edge,medium,fine}=art
   const town=last.style==='town',dirt=town?art.lane:art.dirt
   const image=g.createImageData(width,height),out=new Uint32Array(image.data.buffer)
   const stride=n+2,cx=g.canvas.width/2
@@ -119,7 +128,7 @@ function paint(g,grid,n,left,top,width,height){
       const tl=grid[k],tr=grid[k+1],bl=grid[k+stride],br=grid[k+stride+1]
       const j=(x&511)+((y&511)<<9)
       if(tl===tr&&tl===bl&&tl===br){
-        if(here!==GRASS)out[i]=here===MOSS?moss[j]:here===PATH?dirt[j]:here===SAND?sand[j]:water[j]
+        if(here!==GRASS)out[i]=here===MOSS?moss[j]:here===PATH?dirt[j]:here===SAND?sand[j]:here===SNOW?snow[j]:here===ICE?ice[j]:water[j]
         continue
       }
       const s=u-.5-a,t=v-.5-b
@@ -146,6 +155,20 @@ function paint(g,grid,n,left,top,width,height){
       // Extend soft ground right up to straight man-made floors.
       const path=(tl===PATH)*l+(tr===PATH)*r+(bl===PATH)*p+(br===PATH)*q
       const floor=(tl===FLOOR)*l+(tr===FLOOR)*r+(bl===FLOOR)*p+(br===FLOOR)*q
+      const white=(tl===SNOW)*l+(tr===SNOW)*r+(bl===SNOW)*p+(br===SNOW)*q
+      const blue=(tl===ICE)*l+(tr===ICE)*r+(bl===ICE)*p+(br===ICE)*q
+      if(white+blue>0){
+        const lip=white+blue+floor-.43+noise*.87+grain*.09
+        if(lip>0||wet>.16){
+          const glacier=white===0||blue>0&&blue+noise>.48
+          out[i]=glacier?ice[j]:lip<.045?0xffb6a28c:lip<.11?0xfffffafa:snow[j]
+          continue
+        }
+        if(lip>-.08&&(path>0||beach>0)){
+          out[i]=grain>.04?0xff987369:0xff76564a
+          continue
+        }
+      }
       const edgeOfPath=path+beach+wet+floor-.46+noise*1.52+grain*.14
       if((path>0||beach>0)&&edgeOfPath>-.07){
         if(beach>path){
@@ -170,7 +193,11 @@ function details(g,t,x,y,seed,bank){
   if(['meadow','town'].includes(last.style)){
     // Only the grain of the ground and ripples are part of a tile. All
     // identifiable plants, reeds and rocks are independent instances.
-    if(t==='w'&&roll>.55){
+    if((t==='n'||t==='i')&&roll>.67){
+      g.fillStyle=t==='i'?'#ecfdffe3':'#97adcc63'
+      g.fillRect(px,py,5+Math.round(roll*5),2)
+      g.fillStyle='#fcffff91';g.fillRect(px+1,py-2,8,2);g.fillRect(px-5,py+1,3,1)
+    }else if(t==='w'&&roll>.55){
       g.fillStyle='#98e8d8ac';g.fillRect(px,py,9,1);g.fillRect(px+5,py+2,6,2)
     }else if(last.style==='town'&&t==='p'&&roll>.67){
       // Small irregular patches of worn clay belong to the path texture.
@@ -264,7 +291,10 @@ export function estateGround(map,r,plains,tile){
 let turf
 export function lawn(g,m,x,y,z){
  const n=m.n,town=m.style==='town'
- if(!turf||turf.n!==n||turf.town!==town){
+ // Painting one snow tile must not change the entire surrounding meadow.
+ const snow=(m.tiles.includes('n')||m.tiles.includes('i'))&&m.tiles.reduce((a,t)=>a+(t==='i'||t==='n'),0)>n*n/4
+ const sea=!snow&&['w','f'].includes(m.tiles[0])&&m.tiles.at(-1)===m.tiles[0]&&m.tiles.includes('w')
+ if(!turf||turf.n!==n||turf.town!==town||turf.snow!==snow||turf.sea!==sea){
   const w=n*46,h=n*24,fieldCanvas=canvas(w,h)
   const ctx=fieldCanvas.getContext('2d'),im=ctx.createImageData(w,h)
   const data=new Uint32Array(im.data.buffer),wide=field(64,11),small=field(16,41),fine=field(4,8)
@@ -275,10 +305,13 @@ export function lawn(g,m,x,y,z){
    const rim=(Math.abs(i-w/2)+Math.abs(j-h/2)*2)/margin
    const shade=Math.max(0,Math.min(1,(rim-.86+d*.07)/.52))
    const tone=(v,t)=>Math.floor(v+delta+(t-v-delta)*shade)
-   data[j*w+i]=0xff000000|tone(town?147:145,22)|tone(town?166:163,45)<<8|tone(town?91:86,46)<<16
+   if(rim>=1&&(snow||sea)){
+    const [r,g,b]=snow?[152,174,204]:[35,104,116]
+    data[j*w+i]=0xff000000|tone(r,22)|tone(g,45)<<8|tone(b,46)<<16
+   }else data[j*w+i]=0xff000000|tone(town?147:145,22)|tone(town?166:163,45)<<8|tone(town?91:86,46)<<16
   }
   ctx.putImageData(im,0,0)
-  turf={n,town,fieldCanvas}
+  turf={n,town,snow,sea,fieldCanvas}
  }
  const {width:w,height:h}=turf.fieldCanvas
  g.fillStyle='#162d2e';g.fillRect(0,0,g.canvas.width,g.canvas.height)

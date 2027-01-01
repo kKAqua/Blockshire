@@ -1,6 +1,10 @@
+import {homesteadFiles} from './homestead-models.mjs'
 // Both the standalone pilot and the tool suite already ship these originals.
 // Project JSON may select a style, never provide an arbitrary image URL.
+export const actors='Aqua Elowen Kael Luna Orion Nyx Flint Marina Fenrir Flora Zero Yuki Void'.split(' ')
 const files={
+ ...Object.fromEntries(actors.map((k,i)=>['actor'+i,'../art/qa-002/characters/'+k.toLowerCase()+'/'+i+'-sheet.png'])),
+ ...homesteadFiles,
  farm:'../art/estate/2000.webp',
  plains:'../art/estate/plains.webp',cabin:'../art/estate/cabin-plains.webp',
  hall:'../art/estate/hall-plains.webp',tree:'../art/estate/tree-plains.webp',

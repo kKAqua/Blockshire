@@ -2,6 +2,12 @@
 
 [仓库首页](README.md) · [版本归档](docs/versions.md)
 
+## 2027-01-01 · Ver. 005 全场景制作
+
+- [005 编辑器](https://kkaqua.github.io/Blockshire/editor/005/)采用新的场景工程。市场、商铺、住宅、农场、牧场、秘境共 35 张可编辑地图，另有两张可设计的开场界面。市场五个地标直接定位到可移动对象。
+- 市场 18 种模型提供 71 个独立部件，可改颜色、显隐和局部位置。新增室内空房、家具吸附、单株作物、组合库、往返入口和多房型回程。修正 Zero 的切帧规格。
+- 草稿、历史和本机试玩独立保存，可导出 JSON、PNG 和离线 HTML。Dashboard 解锁和 Studio 定稿信息供本机参考。仅面向 /editor/005/ 单独发布，保留[此前的 005 工程入口](https://kkaqua.github.io/Blockshire/editor/005/classic.html)，不切换默认编辑器，不改 004、正式游戏、合约或玩家数据。[场景制作指南](docs/ver-005/SCENES.zh-CN.md)
+
 ## 2027-01-01 · Ver. 005 河畔市场与实景目录
 
 - [河畔市场](https://kkaqua.github.io/Blockshire/editor/005/)近景、全景和[漫游](https://kkaqua.github.io/Blockshire/editor/005/?view=walk)沿用同一张广场。重新处理十栋建筑的瓦面、木梁、窗灯及招牌，调整树木投影、泥路与许愿池夜景。保留旧布局的坐标、通行规则与逐格铺路数据。

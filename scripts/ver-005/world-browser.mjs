@@ -3,7 +3,7 @@
 // Serve the same isolated Editor and player routes as the static 005 package.
 // No web server, cloud scene API, wallet or external connection is involved.
 import assert from 'node:assert/strict'
-import {existsSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {existsSync,mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -12,19 +12,28 @@ import {chromium} from 'playwright-core'
 const repo=resolve(process.argv[2]||'.')
 const origin='https://blockshire.test'
 const editor='/editor/world/',scenes='/ver-005/scenes/'
-const files=new Map([[scenes,'frontend/ver-005/scenes/index.html'],[editor,'tools/ver-005/editor/world/index.html']])
-for(const name of ['editor.css','editor.mjs','world.mjs','terrain-tools.mjs','estate-layout.mjs','scene-templates.mjs','estate-art.mjs','estate-frame.mjs','estate-sprites.mjs','estate-nature.mjs','estate-ground.mjs','estate-street.mjs','renderer.mjs','models-buildings.mjs','models-nature.mjs','models-props.mjs'])
-  files.set(editor+name,'tools/ver-005/editor/world/'+name)
+const temp=mkdtempSync(join(tmpdir(),'blockshire-world-005-'))
+const {stageWorld}=await import(pathToFileURL(join(repo,'scripts/ver-005/authoring.mjs')))
+const {player}=stageWorld(temp)
+const files=new Map([[editor,join(temp,'index.html')]])
+for(const name of readdirSync(temp))files.set(editor+name,join(temp,name))
+for(const name of readdirSync(join(repo,'frontend/ver-005/game/furniture-items')))files.set('/ver-005/play/furniture-items/'+name,join(repo,'frontend/ver-005/game/furniture-items',name))
+for(const key of Object.values((await import(pathToFileURL(join(repo,'tools/ver-005/editor/world/homestead-models.mjs')))).homesteadFiles)){
+ const path=new URL(key,origin+editor).pathname
+ files.set(path,join(repo,path.startsWith('/editor/')?'tools':'',path))
+}
 for(const name of ['plains','cabin-plains','hall-plains','tree-plains','2000']){
   const file='/editor/art/estate/'+name+'.webp'
   files.set(file,'tools'+file)
 }
 for(const name of ['scenery.webp','walker.png'])files.set('/editor/005/'+name,'tools/toolbox/studio/buildings/'+name)
 files.set('/editor/art/qa-002/characters/elowen/1-sheet.png','tools/editor/art/qa-002/characters/elowen/1-sheet.png')
+for(const name of readdirSync(join(repo,'tools/editor/art/qa-002/characters'))){
+ const dir='/editor/art/qa-002/characters/'+name+'/'
+ for(const f of readdirSync(join(repo,'tools',dir)))if(f.endsWith('-sheet.png'))files.set(dir+f,'tools'+dir+f)
+}
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||
   ['/usr/bin/google-chrome','/usr/bin/chromium'].find(p=>existsSync(p))})
-const temp=mkdtempSync(join(tmpdir(),'blockshire-world-005-'))
-
 async function check(viewport,mobile){
   const options={viewport,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'}
   const context=await browser.newContext(options)
@@ -38,14 +47,15 @@ async function check(viewport,mobile){
   context.on('page',observe)
   await context.route('**/*',route=>{
     const url=new URL(route.request().url())
+    if(url.origin===origin&&url.pathname===scenes)return route.fulfill({body:player,contentType:'text/html; charset=utf-8'})
     const file=url.origin===origin&&files.get(url.pathname)
     if(!file||route.request().method()!=='GET'){
       errors.push('Unexpected request '+url.href)
       return route.abort()
     }
-    if(/\.(png|webp)$/.test(file))return route.fulfill({path:join(repo,file)})
+    if(/\.(png|webp)$/.test(file))return route.fulfill({path:resolve(repo,file)})
     const contentType=file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html'
-    return route.fulfill({path:join(repo,file),contentType:contentType+'; charset=utf-8'})
+    return route.fulfill({path:resolve(repo,file),contentType:contentType+'; charset=utf-8'})
   })
   const page=await context.newPage()
   const tap=(node,position)=>mobile?node.tap({position}):node.click({position})
