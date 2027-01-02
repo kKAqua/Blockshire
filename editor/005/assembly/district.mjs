@@ -256,12 +256,13 @@ function quarter(put,seed,structures){
       fit('oculus','oculus','gable',[0,d+1.86,12])
       place('post','innGallery',bay)
       fit('upper','innArch','post',[2,2,45])
-      fit('rail','innRail','upper',[0,0,0],[0,0,1.6],{scale:[1,1,1.25]})
+      fit('rail','tavernBalcony','upper',[0,0,0],[0,0,1.76],{scale:[1,1,.82606]})
       face('mug','kegSign',entry+17,45,{scale:same(1.125)})
       face('flag','scroll',-w*.82,40,{paint:'#525884'})
       place('kegStand','cellarRack',[-w+10,d+7,.3])
       for(const s of [-1,1])side('banner'+s,s>0?'scrollRed':'scroll',s*d*.52,46,{paint:s>0?'#883a46':'#5b537d'})
       place('board','menu',[entry+30,d+30,1.58],{turn:3,scale:same(.88)})
+      place('busker','buskerCase',[w+2.77,d+27.12,.15])
       place('table','deckTable',[w+21,-11,.59],{turn:3})
       place('arrow','arrow',[-w-9,d+9,.55],{turn:3})
     }else if(bakery){
@@ -292,9 +293,9 @@ function quarter(put,seed,structures){
     for(const j of [-1,1]){
       const p=bakery?[w+10,d+14+6*j,.44]:[w*.8+j*5,d+9+vary(2),.44]
       place('shrub'+j,'bush',p,{seed:random(10000),...(inn?{scale:same(1.35)}:{})})
-      if(inn&&j>0)place('bank'+j,'bush',[w+2,d+17,0],{scale:[1.32,1.36,1.21],seed:(grain.seed+1)%10000})
+      if(inn&&j>0)place('bank'+j,'bush',[w+1,d+16,0],{scale:[1.42,1.42,1.34],seed:(grain.seed+1)%10000,paint:'#47714c'})
     }
-    place('tankard','barrel',[w+7,d-3,.44],inn?{scale:same(1.45)}:{})
+    place('tankard','barrel',inn?[w+5,d-1,.39]:[w+7,d-3,.44],inn?{scale:same(1.32)}:{})
     const border=bakery?[w+17,d+27,.48]:inn?[entry+21,d+9,.19]:[-w+26,d+8,.24]
     place('herbs','herbTuft',border,{seed:grain.seed,scale:same(inn?1:1.27)})
   }
@@ -440,7 +441,7 @@ function quarter(put,seed,structures){
     garden('河鲜摊草地',[shop+150,row+16,0],.87,0)
     garden('巷口矮树',[-175,-88,0],1.14,2,2,'city')
     house('bread',[shop,row,.96],0,1.37)
-    house('goods',[-105,164,.3],3,1.13,false,'对街')
+    house('goods',[-124,156,.3],3,1,false,'对街')
     booth('fish',[shop+158,row+21,.1],0,1.28)
     const stock=lot('烤坊粮车',[shop-96,row+50,.2],1.14)
     stock.start('crate')

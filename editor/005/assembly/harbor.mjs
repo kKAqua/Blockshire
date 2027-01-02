@@ -1058,7 +1058,7 @@ reg('cord','下垂门绳',craft,g=>{
 })
 const makeBluePennant=legacy=>(g,s)=>{
  const p=s%2?navy:legacy?slate:pal('292949 383265 484778 4d6fa0 5681bb 7fb3ef')
- for(let j=0;j<14;j++){let w=(14-j)*.68;g.box(j*.1,-w*.5,-j-1,1.1,w,1.1,[p[5],p[5],p[4]])}
+ for(let j=0;j<14;j++){let w=(14-j)*.68;g.box(j*.1,-w*.5,-j-1,1.1,w,1.1,legacy?[p[5],p[5],p[4]]:[navy[4],j===13?navy[3]:navy[4],navy[3]])}
 }
 reg('pennant','海蓝三角旗 · 旧件',craft,makeBluePennant(true))
 reg('bluePennant','海蓝三角旗',craft,makeBluePennant(false))
@@ -1470,15 +1470,21 @@ function crossings(kit,roll){
    const jamb=direction>0?7.45:-7.45
    kit.attach(side+'Jamb'+direction,'h_pile',side,[-2.5,start+jamb,0],nil,{turn,group})
    const count=Math.ceil((478-direction*start)/60)
-   const pitch=(478-direction*start)/count
+   // A short panel beyond the end pile leaves room for the first full
+   // timber bay. Distribute all remaining spans over the same quay.
+   const opening=i?[]:direction>0?[68.8]:[27,51]
+   const span=(478-direction*start-opening.reduce((sum,n)=>sum+n,0))/(count-opening.length)
    const run=side+(direction>0?'Pos':'Neg'),label=(i?'东岸':'西岸')+(direction>0?'南段':'北段')
    let previous=side
    for(let bay=0;bay<count;bay++){
-    const id=run+bay,outer=direction===1?60:0
+    const id=run+bay,outer=direction===1?60:0,pitch=opening[bay]??span
     kit.attach(id,'h_slatQuay',previous,bay?'next':[0,start,0],[0,60-outer,0],
      {turn,group:label,seed:roll(10000),scale:[1,pitch/60,1]})
     kit.pin(id,'next',[0,outer,0])
-    kit.attach(id+'post','h_pile',id,'next',nil,{turn,group:label})
+    // Keep every waterline ring level even where low-bank piles stand proud.
+    const crown=i?1:direction===1?([1.04,1.12][bay]??1):bay===1?1.026:1
+    kit.attach(id+'post','h_pile',id,[0,outer,waterLevel],[0,0,waterLevel],
+     {turn,group:label,scale:[1,1,crown]})
     previous=id
    }
   }
@@ -1503,10 +1509,12 @@ function gate(kit,roll){
  const a=cablePoint(0),b=cablePoint(1),joint=[0,0,a[2]]
  kit.attach('mastL','h_mast','west',[-50,-2,0],nil,opts)
  kit.attach('line','h_cord','mastL',joint,a,opts)
- kit.attach('mastR','h_mast','line',b,[0,0,b[2]],opts)
+ // The tall pole's upper lashing meets the high end of the cable.
+ const tall=1.085
+ kit.attach('mastR','h_mast','line',b,[0,0,b[2]/tall],{...opts,scale:[1,1,tall]})
  for(const pole of ['mastL','mastR'])skirt(kit,pole+'Foot',pole,nil,23,23,group,true)
- for(const [i,t] of [.23,.35,.76,.89].entries()){
-  const opts={group,seed:roll(2),scale:[1,1.08,1.13]}
+ for(const [i,t] of [.245,.375,.739,.845].entries()){
+  const opts={group,seed:roll(2),scale:[1,1.22,1.22]}
   kit.attach('flag'+i,'h_bluePennant','line',cablePoint(t),[0,0,0],opts)
  }
  kit.attach('banner','h_anchor','line',cablePoint(.56),[.85,0,0],opts)
@@ -1633,7 +1641,7 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
   for(let i=0;i<8;i++){
    const y=-215+i*77+sprout(24)+row*26
    const opening=Math.max(0,1-Math.abs(y+49)/177)
-   const setback=53+row*65+Math.round(89*opening)+sprout(12)
+   const setback=53+row*65+Math.round(89*opening)+sprout(12)-(!row&&i===3?18:0)
    tree('east',-setback,y,'river',1.04+row*.13,.56+sprout(17)*.01)
    if(!row)other(-22,y,14,5,i%3===0)
   }
@@ -1667,6 +1675,7 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
  }
  for(let i=0;i<12;i++)meadow(-13-sprout(16),-191+i*29,10,4,i%7===0)
  // The rear bank acts as a landing for unloaded baskets.
+ tree('east',-110,-42,'jade',.69,1.15)
  kit.attach('dockVat','h_tun','hull',[25,-35,0],nil,{group:'卸货台',scale:[1,1,1.6]})
  kit.attach('deckVat','h_tun','hull',[7,-32,0],nil,{group:'卸货台',scale:[1.04,1.05,1.31]})
  kit.attach('rodCase','h_bucket','hull',[-2,-43,0],nil,{group:'卸货台',scale:[1.2,1.2,1.55]})
