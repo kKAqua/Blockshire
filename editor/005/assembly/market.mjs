@@ -138,7 +138,7 @@ function walls(g,W,D,H,two,seed){
         }
         for(let i=-f;i<f-.1;i+=5){
           const sz=Math.min(4.78, f-i),j=rnd()
-          slat(i,base,sz,.98,L,two?(k===1?(j>.68?'#936b56':'#795348'):(j>.54?'#794446':'#673c41')):oak[3+(j>.54?1:0)])
+          slat(i,base,sz,.98,L,two?(k===1?(axis&&i<0?(i< -30?cloth[3+(j>.68?1:0)]:j>.68?'#bb9b76':'#ad856e'):(j>.68?'#936b56':'#795348')):(j>.54?'#794446':'#673c41')):oak[3+(j>.54?1:0)])
           if(j>.5)slat(i+1.2,base+L*.31,.38,.27,L*(j*.48),oak[3],.6)
         }
         for(let i=0,n=Math.ceil(2*f/24);i<=n;i++)slat(-f+2*f*i/n-1.29,base-1,2.58,3.1,L+1,oak[2])
@@ -195,7 +195,7 @@ function windowPane(g,fire,light){
 function hanging(g,p,W=28,depth=13){
   const n=p===crimson?5:p===tile?8:p===teal?5:Math.round(W/5),w=W/n,d=depth/4
   for(let i=0;i<n;i++){
-    const c=p===tile?i===0||i===7?'#8095b7':i===1||i===6?'#6e80aa':'#556f9d':p===crimson?i%2?'#bba3a0':'#a84348':p===teal?i%2?'#907557':'#803f4b':i%2===0?p[4]:p===copper?oak[3]:cloth[5],a=i*w-W/2
+    const c=p===tile?i===0||i===7?'#8095b7':i===1||i===6?'#6e80aa':'#556f9d':p===crimson?i%2?'#bba0a8':'#a04448':p===teal?i%2?'#907557':'#803f4b':i%2===0?p[4]:p===copper?oak[3]:cloth[5],a=i*w-W/2
     for(let j=0;j<4;j++){
       let strip=[[a,j*d,-.4*j*j],[a+w,j*d,-.4*j*j],[a+w,(j+1)*d,-.4*(j+1)**2],[a,(j+1)*d,-.4*(j+1)**2]]
       loft(g,strip.map(([x,y,z])=>[x,y,z-.85]),strip,c,[oak[2],c,c,c])
@@ -318,11 +318,11 @@ function signMug(g){
   for(let i=0;i<5;i++)g.box(-16,i*3,7,32,2.9,2.4,oak[i%2?4:5])
   g.box(-16,14.3,6,32,1.7,3.5,oak[2])
   bunting(g,[-15,16,8],[15,16,8],7,1.2,3)
-  cup(g,0,8,9,8,9.5,15,oak,12)
-  for(const h of [10,20.5,23])g.cyl(0,8,h,h===10?8.6:9.8,1.6,[iron[5],iron[4],iron[3]],12)
+  cup(g,0,8,9,8,9.5,15,dyes('2a1d32 42283b 593445 a26752 a26752 a26752 ce9767 dfb77c'),12)
+  for(const h of [10,20.5,23])g.cyl(0,8,h,h===10?8.6:9.8,1.6,[iron[3],iron[3],iron[3]],12)
   for(let j=-3;j<=3;j++){
     const a=j*Math.PI/6
-    g.beam([9*Math.sin(a),8+9*Math.cos(a),11],[9.5*Math.sin(a),8+9.5*Math.cos(a),21],.68,oak[3])
+    g.beam([9*Math.sin(a),8+9*Math.cos(a),11],[9.5*Math.sin(a),8+9.5*Math.cos(a),21],.68,oak[4])
   }
   for(let [a,b] of [[[8,9,21],[14,9,21]],[[14,9,21],[14,9,13]],[[14,9,13],[8,9,13]]])g.beam(a,b,2.6,crimson[4])
   for(let [x,y,z,r] of [[0,7,25,7],[-5,9,25,5.2],[5,10,25,6],[0,14,25,5],[-3,7,29,4.5],[4,5,28,4],[2,16,22,2.6],[-4,16,23,2]])ball(g,x,y,z,r,cloth,1,.8)
@@ -340,7 +340,7 @@ function display(g,kind){
   }
   for(let i=-2;i<2;i++)g.box(-20,i*3.6,11,40,3.48,1.7,oak[i%2?5:4])
   const color=[crimson,oak,oak,tile][kind]
-  g.box(-12,-7.2,12.7,24,14.7,.52,color[4]);g.box(-12,7,4,24,.6,9,color[3])
+  g.box(-12,-7.2,12.7,24,14.7,.52,color[4]);g.box(-12,7,4,24,.6,9,kind===1?oak[5]:color[3])
   for(const x of [-11.5,11])g.box(x,7.58,4,.62,.23,9,copper[5])
   if(kind===0){
     for(let i=0;i<3;i++){
@@ -469,23 +469,26 @@ function lantern(g){
   cup(g,0,0,1,4,6,3,flame);g.cyl(0,0,4,6,6,flame[5],10);cup(g,0,0,10,6,4,3,flame)
   for(let [h,r] of [[1,4.2],[4,6.12],[7,6.12],[10,6.12],[13,4.2]])g.cyl(0,0,h,r,.52,h===1||h===13?oak[3]:flame[3],10)
   g.cyl(0,0,13.5,2.7,.6,flame[7],8)
-  g.glow(4.3,4.3,11,18,'#e7451a',.71);g.glow(4,4,5,8,'#ff9a37',1.12)
+  g.glow(4.3,4.3,12,31.4,'#f85419',.64);g.glow(4,4,5,5.6,'#ffb43a',1.32)
 }
 function candle(g,h=5,r=1.4){
   g.cyl(0,0,0,r+.6,.94,cloth[5],8);g.cyl(0,0,.5,r,h,cloth[7],8)
   g.cyl(0,0,h+.5,.25,.94,ink,5)
   cup(g,0,0,h+1,.97,.15,3,flame,6)
-  g.glow(0,0,h+1,16,'#ffbf55',.48)
+  g.glow(0,0,h+1,12,'#ffb94b',.54)
   g.glow(0,0,h+1,55,'#ffbd4a',.19)
 }
-function portico(g){
+function portico(g,solid=false){
   for(let j=0;j<5;j++)g.box(-15,2*j,0,30,1.92,1.77,oak[j%2?4:5])
   for(let s of [-1,1]){
     g.beam([s*13,.5,-8],[s*13,8,0],2.3,oak[2])
     g.box(s*13-1.1,7,0,2.2,2.2,9.5,oak[3])
     g.box(s*13-1.1,0,7.5,2.2,9.5,1.6,oak[3])
   }
-  for(let k=-2;k<=2;k++)g.box(k*4.6-.68,7.5,1.7,1.36,1.6,6.3,oak[3])
+  for(let k=-2;k<=2;k++){
+    const w=solid?5.22:1.36
+    g.box(k*(solid?5.4:4.6)-w/2,7.5,1.7,w,1.6,6.3,oak[solid?2:3])
+  }
   g.box(-15,7,7.6,30,2.7,2,oak[4]);g.box(-15,7,-.5,30,3,2.2,oak[2])
 }
 function arch(g){
@@ -511,7 +514,7 @@ function chimneyCap(g){
 }
 const blueTiles=dyes('302641 3f3651 4d5069 51769d 658eae 7496b2 8fb6ca a5cbdc')
 const structures=[
- ['inn','双层酒馆',105,68,65,29,blueTiles],['smith','铁匠工坊',92,58,46,25,blueTiles],
+ ['inn','双层酒馆',105,68,76,29,blueTiles],['smith','铁匠工坊',92,58,46,25,blueTiles],
  ['bread','烘焙铺',95,65,46,28,['#2e263c','#332c44','#403551','#474363','#58597d','#636588','#7978a0']],
  ['goods','杂货铺',73,53,41,22,dyes('29243f 38344e 41405d 49537b 5e7195 6984a2 86a5bf afcbd0')]
 ]
@@ -519,7 +522,7 @@ export default function setup({part,scene}){
  const reg=(id,name,group,draw)=>part('m_'+id,name,group,draw)
  for(const [id,label,W,D,H,P,col] of structures){
    if(id==='inn')reg('innHull','双层酒馆 · 高墙梁柱','街屋木构',(g,s)=>walls(g,W,D,76,true,s))
-   reg(id==='inn'?'innLowHull':id+'Hull',label+' · 梁柱墙身','街屋木构',(g,s)=>walls(g,W,D,H,H>60,s))
+   reg(id==='inn'?'innLowHull':id+'Hull',label+' · 梁柱墙身','街屋木构',(g,s)=>walls(g,W,D,id==='inn'?65:H,H>60,s))
    reg(id+'Gable',label+' · 两侧山墙','街屋木构',g=>gable(g,W,D,P-2))
    reg(id+'Roof',label+' · 错缝双坡瓦顶','街屋屋顶',(g,s)=>roof(g,W,D,P,col,s))
    reg(id+'Eaves',label+' · 托檐与封檐板','街屋屋顶',(g,s)=>roof(g,W,D,P,col,s,1))
@@ -537,7 +540,7 @@ export default function setup({part,scene}){
  reg('blueDoor','蓝漆双扇木门','门窗灯饰',g=>portal(g,teal))
  reg('redDoor','红漆双扇木门','门窗灯饰',g=>portal(g,crimson))
  reg('arch','二层拱形窗洞','门窗灯饰',arch)
- reg('balcony','挑出式木阳台','门窗灯饰',portico)
+ reg('balcony','挑出式木阳台','门窗灯饰',g=>portico(g))
  reg('glass','菱格明窗','门窗灯饰',g=>windowPane(g,false,true))
  reg('dark','菱格暗窗','门窗灯饰',g=>windowPane(g,false,false))
  reg('fireWindow','壁炉铁窗','门窗灯饰',g=>windowPane(g,true,false))
@@ -548,10 +551,10 @@ export default function setup({part,scene}){
    for(let s of [-1,1])g.box(13.5*s-1.4,-15,1,2.8,19,58,oak[2])
    for(let z of [1,33,58])g.box(-16,-16,z,32,20,3,oak[2])
    for(let z of [3,36])g.box(-16,4,z,32,1.3,1.2,oak[4])
-   for(let j=0;j<4;j++)g.box(-16,-16+5*j,60,32,5.2,6-1.5*j,blueTiles[4])
+   for(let j=0;j<4;j++)g.box(-16,-16+5*j,60,32,5.2,13-1.5*j,oak[j===3?3:2])
  })
  reg('innArch','酒馆斜角拱窗','门窗灯饰',world=>arch(diagonal(world)))
- reg('innRail','酒馆斜角露台','门窗灯饰',world=>portico(diagonal(world)))
+ reg('innRail','酒馆斜角露台','门窗灯饰',world=>portico(diagonal(world),true))
  reg('innFire','酒馆斜角炉窗','门窗灯饰',world=>{
    const g=diagonal(world)
    windowPane(g,false,false)
@@ -559,12 +562,32 @@ export default function setup({part,scene}){
    for(let j=0;j<5;j++)g.box(j-.2,2.76,1.5,.9,.3,3+2*(j%2),'#913635')
  })
 
+ reg('cellarRack','酒馆双桶架','集市陈设',g=>{
+   // Staves and iron hoops share the barrel axis, resting on two bunks.
+   for(let y of [-5,4])g.box(-13,y-1.1,0,26,2.2,2.3,oak[2])
+   for(let x of [-6.3,6.3]){
+     const rim=(y,r)=>Array.from({length:12},(_,i)=>{
+       let a=i*TAU/12
+       return [x+r*Math.sin(a),y,7.7+r*Math.cos(a)]
+     })
+     for(let j=-2;j<2;j++){
+       let bulge=t=>5.94-.22*Math.abs(t)
+       loft(g,rim(j*3.4,bulge(j)),rim((j+1)*3.4,bulge(j+1)),oak[3],[oak[3],oak[4],oak[3],oak[2]])
+     }
+     for(let y of [-5.9,-2,4.9])loft(g,rim(y,6.04),rim(y+1,6.04),iron[2],[iron[3],iron[2]])
+     plate(g,x,7.7,6.8,5.42,.82,oak[2],12)
+     plate(g,x,7.7,7.61,4.43,.32,oak[3],12)
+     for(let j of [-2,0,2])g.beam([x+j,8,4.1],[x+j,8,11.3],.45,oak[2])
+   }
+ })
  reg('kegSign','啤酒杯与木托','商铺招牌',signMug)
  reg('menu','小酒桶菜单牌','商铺招牌',menu)
  reg('scroll','蓝色燕尾店旗','门窗灯饰',g=>siding(g,teal))
  reg('scrollRed','红色燕尾店旗','门窗灯饰',g=>siding(g,crimson))
  reg('stairs','三层石阶','街屋木构',g=>{
    for(let j=0;j<3;j++)for(let k=0;k<4;k++)g.box(-14+7*k,j*3.6,0,6.85,3.55,4.9-j*1.55,rock[4+(k+j)%2])
+   for(let k=0;k<4;k++)g.box(-14+k*7,10.8,.05,6.85,3.85,1.58,'#746879')
+   for(let j=0;j<6;j++)for(let k=0;k<5;k++)g.box(-10+j*5+k*8,14.8+j*5,.05,7.9,4.84,1.58,'#746879')
  })
  reg('porch','木板门廊与台阶','街屋木构',g=>{
    for(let i=0;i<5;i++)g.box(-20,i*3.8,0,40,3.6,4.85-(i>2?(i-2)*1.65:0),oak[i%2?4:5])
@@ -575,6 +598,53 @@ export default function setup({part,scene}){
    reg(type+'Shelf',label+'陈列柜台','集市陈设',g=>display(g,i))
    reg(type+'Shade',label+'条纹篷布','集市陈设',g=>hanging(g,p,43,19))
  }
+ // One continuous axle inside four rolled panels, sharing support points
+ // with both side braces. The rear cloth terminates inside the roll.
+ reg('marketRoll','宝物摊 · 布卷与前撑','集市陈设',g=>{
+   const ringX=(x,r)=>Array.from({length:12},(_,i)=>{
+     const a=i*TAU/12
+     return [x,12+r*Math.cos(a),-5.2+r*Math.sin(a)]
+   })
+   for(let j=-2;j<2;j++){
+     g.section?.('麻布卷')
+     const x=j*11
+     loft(g,ringX(x,4),ringX(x+10.96,4),'#ccb9a9',
+       ['#b9a698','#d3c1ad','#ebe1d0','#e9d3be','#dbccb8','#b9aa9d','#978a84','#796869','#807173','#8a7978','#aa9592','#c7b9ae'])
+     const end=(y,z,d,h)=>[[x,y,z],[x+10.99,y,z],[x+10.99,y+d,z-h],[x,y+d,z-h]]
+     loft(g,end(0,-1.64,9.2,4.15),end(0,-.25,9.2,4.15),'#b7a6a2',['#8a7775'])
+   }
+   for(let j=-2;j<=2;j++){
+     g.section?.('绑带与铜扣')
+     loft(g,ringX(11*j-0.55,4.15),ringX(11*j+0.55,4.15),oak[3],[oak[4],oak[3],oak[4]])
+     g.beam([11*j,0,0],[11*j,12,-2.2],1.2,oak[3])
+   }
+   for(const s of [-1,1]){
+     g.section?.('边杆与撑脚')
+     const x=22*s
+     if(s<0)loft(g,ringX(-23.45,1.52),ringX(23.45,1.52),oak[3],[oak[2],oak[3]])
+     g.beam([x,12,-5.2],[x,3.2,-8],2.36,iron[4])
+     g.beam([x,3.2,-8],[x,5.8,-22],3.8,iron[4])
+     g.beam([x,5.8,-22],[20*s,6,-24],3.8,iron[4])
+     g.beam([x,3.2,-8],[20*s,0,-6.5],2.48,oak[4])
+     g.beam([x,12,-5.2],[x,17.5,-9],2.67,iron[5])
+     g.beam([x,17.5,-9],[x,22.3,-23.4],1.92,iron[5])
+     g.beam([x,22.3,-23.4],[20*s,16.6,-25],1.52,iron[3])
+     loft(g,ringX(x,3.84),ringX(x+1.4*s,3.65),iron[4],[iron[5],iron[4]])
+     loft(g,ringX(x+1.38*s,1.83),ringX(x+1.94*s,1.61),oak[3],[copper[3],copper[4]])
+   }
+ })
+ reg('salesDesk','宝物摊 · 洽谈小案','集市陈设',g=>{
+   for(const x of [-7,7])for(const y of [-4,4])g.box(x-1,y-1,0,2,2,8,oak[2])
+   g.box(-8,-4.6,2,16,9.2,5.9,oak[2])
+   for(let i=0;i<3;i++)g.box(-9,-5.55+i*3.7,8,18,3.59,1.36,oak[3])
+   g.box(-7,-5.1,9.33,8,10,.45,crimson[1])
+   g.box(-7,4.9,3.43,8,.52,6.28,crimson[1])
+   for(let x of [-7,.6])g.box(x,5.39,3.52,.41,.31,6,copper[4])
+   g.cyl(4,-1,9.4,2.25,.79,copper[3],10)
+   g.cyl(4,-1,10.19,1.91,.39,oak[3],10)
+   g.box(-4.7,-1,9.85,3.61,3.1,.41,cloth[5])
+ })
+
  reg('silkShade','宝物摊 · 束带卷棚','集市陈设',silk)
  reg('pouchSign','宝物摊 · 铜星钱袋招牌','商铺招牌',pouchSign)
  reg('skyShade','蓝帆布遮棚','集市陈设',g=>hanging(g,tile,30,18))
@@ -664,7 +734,7 @@ export default function setup({part,scene}){
  })
  reg('gravel','浅色土路与碎石','街边绿地',(g,s)=>{
    const rnd=roll(152+s)
-   g.box(-75.03,-75.03,-6,150.06,150.06,6,s>400?'#9c795c':'#a37754')
+   g.box(-75.03,-75.03,-6,150.06,150.06,6,s>400?'#997859':'#a37754')
    for(let j=0;j<13;j++){
      let x=rnd()*124-62,y=rnd()*124-62
      for(let k=0;k<3;k++){
@@ -828,7 +898,9 @@ export default function setup({part,scene}){
  })
  reg('nightLawn','夜祭 · 深色草岛','街边绿地',(g,seed)=>{
    const rand=roll(seed+8)
-   const layers=['#767b65','#7f8268','#8a9069','#909869','#a1a66b','#a9ad6f','#b0b270','#b2b56e']
+   // Ground bounce spreads from the open approach between the two processions.
+   g.glow(65,65,2,121,'#f9bd6b',.29)
+   const layers=['#767b60','#6b7b54','#778653','#909864','#8f9d56','#9aa45b','#a2af5e','#a8b358']
    for(let i=0;i<layers.length;i++)g.cyl(0,0,.13+i*.105,76-6.4*i,.13,layers[i],42)
    for(let i=0;i<46;i++){
      const a=TAU*i/46,x=Math.cos(a)*75,y=Math.sin(a)*75

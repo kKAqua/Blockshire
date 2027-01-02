@@ -4,8 +4,8 @@ import {section} from './roofs.mjs'
 
 const palette=s=>s.split(' ').map(c=>'#'+c)
 const beam=palette('291d2c 352233 412839 4a2d38 57333a 673d3d 73443e 814c41 955c4c')
-const fir=palette('4c3038 5a383f 674045 744648 87504c 8b584e 945c52 9d6655 ae785f')
-const shadedFir=palette('412634 4f2e39 643e46 71474a 784b4c 794747 86504d 905952 98615a')
+const fir=palette('4c3038 5a383f 553843 5d3a41 87504c 8b584e 965d53 9d6556 ae785f')
+const shadedFir=palette('412634 4f2e39 643e46 71474a 784b4c 7c484a 83504e 905952 98615a')
 const rock=palette('292333 372d42 43394d 52475a 685968 796576 8b8192 9c93a1')
 const glass=palette('211e33 29263d 38344d 393850 474961 535876')
 const paint=palette('4d1d2f 6c2030 862832 9c2936 a32b35 ae323a c64245 d95652')

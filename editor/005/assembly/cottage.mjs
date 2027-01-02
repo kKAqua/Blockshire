@@ -121,8 +121,9 @@ function rafters(g){
   for(const end of [-half,lon]){
    g.section?.('山墙博风板')
    const beam=(dz,extend,depth,c)=>g.beam(pt(end,0,H(0)+dz),pt(end,s*(span+extend),H(span+extend)+dz),depth,wood[c])
-   beam(-5.9,1.7,6.5,0);beam(-4.6,1.8,5.82,s>0?3:4)
-   beam(-2.81,2.12,3.67,s>0?2:3)
+   // Leave the face of the exposed bargeboards in warm oiled fir.
+   beam(-5.9,1.7,6.5,5);beam(-4.6,1.8,5.82,s>0?7:4)
+   beam(-2.81,2.12,3.67,s>0?6:3)
    for(const v of [7,23])g.beam(pt(end+Math.sign(end)*2.96,v*s,H(v)-5.2),pt(end+Math.sign(end)*2.96,s*(v+6),H(v+6)-5.82),.7,wood[4])
   }
  }
@@ -141,7 +142,10 @@ function rafters(g){
   // Close the concave section as a strip of convex prisms.
   for(let k=0;k<6;k++){
    const loop=u=>[k,k+1,12-k,13-k].map(j=>cut(u)[j])
-   solid(g,loop(a),loop(b),blue[i===5?4:2], [blue[1],blue[5],blue[k===3&&i===5?7:5],blue[5]],blue[2],true)
+   // The cold end above the flue is damp. Carry the same patina
+   // across two saddle sections and onto the adjacent moss.
+   const glaze=i===0?'#28444b':i===1?'#2f4857':blue[5]
+   solid(g,loop(a),loop(b),blue[i===5?4:2], [blue[1],glaze,k===3&&i===5?blue[7]:glaze,glaze],blue[2],true)
   }
  }
 }
@@ -153,6 +157,7 @@ function lichens(g,seed=0){
  const grow=(u,v,w,h,age,n)=>{
   g.section?.('瓦上苔簇')
   function lobe(x,y,l,b,lift,c){
+   if(x<-rafter*.65&&Math.abs(y)<4)c=Math.max(2,c-2)
    x=Math.max(-rafter+l,Math.min(rafter+2.82-l,x))
    const ring=(z,k)=>Array.from({length:8},(_,i)=>{
     const t=i*Math.PI*.25,a=x+k*Math.cos(t)*l,d=y+k*Math.sin(t)*b

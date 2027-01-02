@@ -3,15 +3,22 @@ import interiors from "./interiors.mjs"
 // shingle, plate and cask is closed geometry. No image textures or billboards.
 export default function setup({part,scene}){
  const wood=['#332337','#40293d','#4b3044','#5c3848','#6a4250','#7c5050','#956256','#af775e','#cc9c76']
- const iron=['#292238','#41374c','#5b5265','#817687','#9f97a1','#c4bac0']
+ const iron=['#292238','#41374c','#5b5265','#817687','#9f97a1','#bdaaa9']
  const stone=['#352c41','#504458','#706070','#857480','#978693','#ab99a1']
- const gold=['#774338','#b06b46','#dd9b55','#f4cb7b','#fff0b3']
+ const gold=['#774338','#b06b46','#dd9b55','#ca8e57','#fff0b3']
  const ale=['#51303b','#773e35','#bc6b36','#efa94b','#f5e3c1','#fff1d2']
  const red=['#50273a','#703043','#90394a','#b45052','#d57561']
  const blue=['#22213b','#2e3150','#414871','#52699a','#7395b0','#a6bac9']
  const green=['#16333d','#24505a','#307476','#4f9786','#9cb98d']
- const wick=['#bc582b','#ec872b','#ffbd43','#ffe87b','#fffbc4']
+ const wick=['#bc582b','#ec872b','#ffbd43','#ffe87b','#f9e789']
  const ink='#261d30',dark='#170f23',cloth='#e0c2a0'
+ // The brass hardware is weathered. Reserve the gold ramp for cut edges.
+ // Separate wax, flame and cloth avoid white highlights away from the wick.
+ const brassFitting=['#ae6d47','#ae7653','#bc7a47','#c69662']
+ const pewter=['#665569','#726274']
+ const linen=['#ae806d','#b27952','#b58f72']
+ const beeswax=['#cb9d65','#f4d696']
+ const flame=['#ab372d','#d1682e','#d66840','#f2a53e']
  const light=c=>[c,c,c]
  const define=(kind,label,family,fn)=>part('t_'+kind,label,family,(g,s=0)=>{
     function b(...v){g.box(...v)}
@@ -30,19 +37,19 @@ export default function setup({part,scene}){
  const rnd=(s,i)=>((s*37+i*157+s*i*11+97)%101)/101
  // Four floorboards per tile. Lengths are staggered across adjacent bays.
  house('floor','烟熏橡木地板 · 单元',({b,s})=>{
-   b(0,0,-5,32,32,4.4,['#68414c',wood[1],wood[2]])
+   b(0,0,-5,32,32,4.4,[wood[3],wood[1],wood[2]])
    for(let j=0;j<4;j++){
      const a=j*8,y=4+Math.floor(22*rnd(s,j))
      for(const [start,end] of (s+j)%3===0?[[0,y],[y,32]]:[[0,32]]){
-       let base=['#754950','#774b50','#73484d','#7c4c50','#75494d'][(s+j*3+start)%5]
-       b(a+.19,start+.16,-.78,7.62,end-start-.32,.78,[base,wood[3],wood[4]])
+       let base=['#77494c','#7a4c51','#75494e','#805054','#73484e'][(s+j*3+start)%5]
+       b(a+.35,start+.3,-.78,7.3,end-start-.6,.78,[base,wood[3],wood[4]])
        if((s+j)%2===0)b(a+.41,start+.42,0,.45,Math.min(13,end-start-.8),.055,'#8c595a')
        if(end-start>11&&(s+j)%3===1){
          let i=a+2+Math.floor(rnd(s+10,j)*3)
          b(i,start+3,.005,.42,5,.052,'#77464a')
-         b(i+.54,start+7,.006,.33,2.3,.052,'#975c51')
+         b(i+.54,start+7,.006,.33,2.3,.052,'#784b4c')
        }
-       if(start)b(a+1,start+.91,0,.72,.65,.071,'#623c42')
+       if(start)b(a+1,start+.91,0,.72,.65,.071,'#744d53')
      }
    }
  })
@@ -50,7 +57,7 @@ export default function setup({part,scene}){
    b(-2,0,-15,4,32,14,'#281935')
    for(let x of sides){
     b(x>0?2:-2.8,0,-7,.8,31.7,4,'#39233c')
-    b(x>0?2:-2.5,0,-9.5,.5,31.7,1.3,'#321934')
+    b(x>0?2:-2.5,0,-9.5,.5,31.7,1.3,'#32233d')
     for(let y of [3,29])b(x>0?2.8:-3.25,y,-5.8,.45,1.1,1.2,iron[2])
    }
  })
@@ -119,18 +126,19 @@ export default function setup({part,scene}){
        b(sign>0?10:-11,-r+.5,j+8,1,2*r-1,1,wood[3])
        if(a<7)b(sign>0?11:-11.6,-r+1.3,j+8,.6,2*r-2.6,1,wood[4+(a+s)%2])
      }
-     for(let x of [-9,7])b(x,-r-.42,j+8,2,2*r+.84,1,iron[j>3?3:j< -3?1:2])
+     // Keep the brightest reflection on the shoulder of each hoop.
+     for(let x of [-9,7])b(x,-r-.42,j+8,2,2*r+.84,1,iron[j>5?2:j>3?4:j< -3?1:2])
    }
-   for(let x of [-9,7])for(let z of [-.45,17])b(x,-3,z,2,6,.45,iron[z<0?1:4])
+   for(let x of [-9,7])for(let z of [-.45,17])b(x,-3,z,2,6,.45,iron[z<0?1:2])
    for(let d of sides)for(let y of [-4,0,4]){
      let h=y?10:13
      b(d>0?11.6:-11.85,y-.2,(17-h)/2,.25,.4,h,wood[2])
    }
  })
  cellar('tap','黄铜龙头',({b,c})=>{
-   b(0,-1.45,-1.4,3,2.9,2.8,gold[0]);b(.9,-1,-1,5,2,2,gold[2])
-   c(5,0,-2.7,.9,4.8,gold[2],8);c(5,0,-3,.7,.35,ink,8)
-   b(4.35,-2.5,2,1.3,5,1.1,gold[3])
+   b(0,-1.45,-1.4,3,2.9,2.8,gold[0]);b(.9,-1,-1,5,2,2,brassFitting[1])
+   c(5,0,-2.7,.9,4.8,brassFitting[1],8);c(5,0,-3,.7,.35,ink,8)
+   b(4.35,-2.5,2,1.3,5,1.1,brassFitting[3])
  })
  cellar('tun','直立橡木酒桶',({b,c,s})=>{
    c(0,0,.2,9,22.6,wood[3]);c(0,0,4.8,9.65,13.4,wood[5])
@@ -163,8 +171,8 @@ export default function setup({part,scene}){
    b(-4,-6,0,8,12,1,iron[2]);b(-3,-5,1,6,10,.5,iron[3])
    for(let y=-4;y<=4;y+=2)b(-2.5,y,1.5,4,.7,.25,iron[1])
    for(let y of [-3,3]){
-     c(-2,y,1,1.35,10,iron[3],8);c(-2,y,10,1.6,2,gold[2],8)
-     b(-2,y-1,9,5,2,2,gold[2]);b(1.6,y-.8,7,1.6,1.6,3,iron[3])
+     c(-2,y,1,1.35,10,iron[3],8);c(-2,y,10,1.6,2,brassFitting[0],8)
+     b(-2,y-1,9,5,2,2,brassFitting[0]);b(1.6,y-.8,7,1.6,1.6,3,iron[3])
      b(1.5,y-.7,10,1.4,1.4,3,gold[1]);b(1.15,y-1,12.5,2,2,3,red[y>0?2:4])
    }
  })
@@ -218,18 +226,18 @@ export default function setup({part,scene}){
    c(0,0,.49,47.9,.13,'#554069',48)
    for(let j=0;j<24;j++){
      const a=pi*j/12
-     b(48.5*Math.cos(a)-.8,48.5*Math.sin(a)-.8,.61,1.6,1.6,.09,'#dd9865')
+     b(48.5*Math.cos(a)-.8,48.5*Math.sin(a)-.8,.61,1.6,1.6,.09,'#976656')
    }
  })
  dine('persian','酒红织毯',({b,s})=>{
    const width=s?84:104,depth=s?58:72
-   for(let [i,col] of ['#4c223c','#7e454b','#622b3c','#995251','#70293f'].entries()){
+   for(let [i,col] of ['#582941','#6b3944','#622b3c','#995251','#70293f'].entries()){
     let t=[0,1,2,4,4.7][i]
     b(-width/2+t,-depth/2+t,.14+i*.115,width-2*t,depth-2*t,.125,col)
    }
    for(let d of sides)for(let x=1;x<width;x+=2){
-    b(x-width/2,d>0?depth/2:-depth/2-1.35,.16,1,1.35,.22,x%3?cloth:wood[6])
-    if(x%8===1)b(x-width/2,d*(depth/2-3)-.45,.58,1,.9,.1,'#bb7259')
+    b(x-width/2,d>0?depth/2:-depth/2-1.35,.16,1,1.35,.22,x%3?linen[0]:wood[6])
+    if(x%8===1)b(x-width/2,d*(depth/2-3)-.45,.58,1,.9,.1,'#90474b')
    }
  })
  dine('runner','吧台长地毯',({b})=>{
@@ -238,13 +246,13 @@ export default function setup({part,scene}){
  })
  prop('beer','起泡麦酒杯',({b,c,s})=>{
    c(0,0,0,3.7,.9,iron[2],10);c(0,0,.8,3.34,5.8,ale[1],10)
-   c(0,0,4.8,3.55,.9,iron[3],10);c(0,0,6,3.6,1.3,ale[4],10)
+   c(0,0,4.8,3.55,.9,iron[3],10);c(0,0,6,3.6,1.3,'#d6ad89',10)
    for(let i=0;i<6;i++){
     let x=Math.sin(pi*i/3)*1.86,y=Math.cos(pi*i/3)*1.8
     b(x-1.2,y-1.2,6.5,2.38,2.38,1.4+rnd(s,i)*1.8,i%3?ale[4]:ale[5])
    }
    b(2.6,-.55,5,2.9,1.1,1.23,iron[3]);b(4.9,-.55,1.8,1.2,1.1,4.2,iron[2]);b(2.6,-.55,1.6,2.9,1.1,1.13,iron[3])
-   b(.23,3.13,4.34,1.44,.86,3.38,ale[4])
+   b(.23,3.13,4.34,1.44,.86,3.38,'#dbbf94')
  })
  prop('wine','细颈酒瓶',({b,c,s})=>{
    const col=[green,blue,red][s%3]
@@ -261,7 +269,7 @@ export default function setup({part,scene}){
    }
  })
  prop('roast','烤鸡与银托盘',({b,c})=>{
-   c(0,0,0,8,.67,iron[2]);c(0,0,.6,8.2,1,iron[4]);c(0,0,1.55,7.12,.37,iron[3])
+   c(0,0,0,8,.67,iron[2]);c(0,0,.6,8.2,1,pewter[1]);c(0,0,1.55,7.12,.37,pewter[0])
    b(-4,-3.8,1.8,8,7.6,3,'#ac5630');b(-3.2,-3.1,4.6,6.4,6.2,2,'#d38248')
    for(let d of sides){
     b(1,d*4-1.2,2.9,4,2.4,2.3,'#e59948');b(4.8,d*4-.5,3.4,2,1,1,cloth)
@@ -277,7 +285,7 @@ export default function setup({part,scene}){
    b(-7,-5,7,14,10,1,wood[1])
    for(let i=0;i<8;i++){
       let x=i%4*3.5-5,y=i<4?2:-2,z=8+rnd(s,i)
-      c(x,y,z,1.94,2.5,['#aa3d43','#c36832','#88a055','#ed9952'][(i+3*s)%4],8)
+      c(x,y,z,1.94,2.5,['#aa3d43','#c36832','#88a055','#c98649'][(i+3*s)%4],8)
       b(x-.6,y-.4,z+2.38,1.55,1,1,green[3])
    }
  })
@@ -293,19 +301,19 @@ export default function setup({part,scene}){
  fire('candles','流蜡三枝烛',({b,c,f,s})=>{
    c(0,0,0,5.7,1,gold[0]);c(0,0,1,5.4,.56,gold[2])
    for(let [x,y,h] of [[-2,-2,10],[2.4,-.6,7],[0,2.3,6]]){
-    c(x,y,1.55,1.53,h,'#ffdfa4',8);b(x+1,y-.5,h-1,.99,1,3,ale[5])
+    c(x,y,1.55,1.53,h,beeswax[0],8);b(x+1,y-.5,h-1,.99,1,3,beeswax[1])
     b(x-.32,y-.32,h+1.5,.64,.64,1.5,ink)
-    b(x-1.1,y-1.1,h+2.5,2.2,2.2,2.45,light(wick[2]))
+    b(x-1.1,y-1.1,h+2.5,2.2,2.2,2.45,light(flame[3]))
     b(x-.59,y-.56,h+4,.99,1.1,2.9,light(wick[4]))
     f(x,y,h+4,12,'#ffcd61',.22)
    }
-   f(0,0,12,37,'#ffb653',.18)
+   f(0,0,12,32,'#ffad4d',.16)
  })
  fire('sconce','铜灯壁架',({b,c,f})=>{
    b(-1,-2,-1,3,4,14,wood[3]);b(0,-1,11,8,2,2,gold[1]);c(7,0,8,1.4,4,iron[2])
-   c(7,0,0,3.54,2,gold[1],8);c(7,0,2,2.91,6,light(wick[3]),8);c(7,0,8,3.6,1.7,gold[2],8)
+   c(7,0,0,3.54,2,gold[1],8);c(7,0,2,2.91,6,light(flame[2]),8);c(7,0,8,3.6,1.7,brassFitting[2],8)
    for(let x of sides)for(let y of sides)b(7+x*2.25-.4,y*2.25-.4,1,.8,.8,8,gold[0])
-   f(7,0,5,47,'#ffa855',.34)
+   f(7,0,5,42,'#ffb14d',.42)
  })
  fire('hearth','拱券石砌壁炉',({b,c,l,f})=>{
    b(-23,-4,0,46,12,76,stone[2]);b(-21.5,-3,72,43,10,6,stone[3])
@@ -326,7 +334,7 @@ export default function setup({part,scene}){
    l(-13,16,5,13,11,6,3.2,wood[1]);l(-12,11,4,14,16,5,3.7,wood[2])
    for(let i=-5;i<=5;i++){
      let h=[9,16,13,19,24,17,13,21,16,11,8][i+5],x=i*2.55
-     b(x-1.6,10,6,3.2,3.5,h,light('#d3432b'));b(x-1.4,13.5,5,2.9,2.2,h*.73,light(wick[1]))
+     b(x-1.6,10,6,3.2,3.5,h,light(flame[0]));b(x-1.4,13.5,5,2.9,2.2,h*.73,light(flame[1]))
      b(x-1,15.7,6,2,1.1,h*.44,light(i%3?wick[2]:wick[3]))
    }
    f(0,14,16,40,'#ff7f28',.35);f(0,14,9,21,'#ffcb4c',.26)
@@ -359,20 +367,20 @@ export default function setup({part,scene}){
  })
  decor('flag','织纹垂旗',({b,s})=>{
    let pal=[green,red,blue][s%3]
-   b(0,-8,0,1,16,23,pal[2]);b(-.5,-9,22,2,18,1.5,gold[2])
+   b(0,-8,0,1,16,23,pal[2]);b(-.5,-9,22,2,18,1.5,brassFitting[2])
    for(let i=0;i<5;i++)b(0,-7+i,-i-.9,1,14-i*2,1,pal[2])
    for(let d of sides){
     b(1,d*6-.42,1,.5,.84,21,pal[3])
-    for(let i=0;i<5;i++)b(1.1,d*i-.55,16-i,.6,1.1,1.25,cloth)
-    b(1.1,d*3-.5,6,.6,1,6.3,cloth)
+    for(let i=0;i<5;i++)b(1.1,d*i-.55,16-i,.6,1.1,1.25,'#a97865')
+    b(1.1,d*3-.5,6,.6,1,6.3,linen[2])
    }
-   b(1.1,-3,6,.6,6,1,cloth);b(1.1,-.6,8,.62,1.2,7,cloth)
+   b(1.1,-3,6,.6,6,1,linen[2]);b(1.1,-.6,8,.62,1.2,7,linen[2])
  })
  decor('pennants','垂弧彩旗串',({l,b,s})=>{
    const fall=j=>-Math.sin(j*pi/8)*5.4
    for(let i=0;i<8;i++){
     l(0,i*8,fall(i),0,(i+1)*8,fall(i+1),.76,wood[7])
-    let col=[green[2],gold[2],red[2],blue[3]][(s+i)%4]
+    let col=[green[2],linen[1],red[2],blue[3]][(s+i)%4]
     for(let k=0;k<3;k++)b(-.4,i*8+.7+k,fall(i+.5)-2.7*(k+1),.8,6.6-2*k,2.8,col)
    }
  })
@@ -394,8 +402,8 @@ export default function setup({part,scene}){
    b(-25,-17,0,50,34,.32,green[1]);b(-24,-16,.32,48,32,.24,green[3]);b(-23,-15,.56,46,30,.2,green[2])
  })
  decor('harp','铜木竖琴',({b,l})=>{
-   b(-8,-3,0,16,6,1.5,wood[4]);l(-7,0,1,5,0,22,2.3,gold[2])
-   l(-7,0,2,-6,0,24,2.25,gold[1]);l(-6,0,24,6,0,23,2.1,gold[3])
+   b(-8,-3,0,16,6,1.5,wood[4]);l(-7,0,1,5,0,22,2.3,brassFitting[1])
+   l(-7,0,2,-6,0,24,2.25,gold[1]);l(-6,0,24,6,0,23,2.1,brassFitting[3])
    for(let i=0;i<6;i++)b(-5+i*1.65,-.27,4+i*2.9,.44,.55,19-i*2.9,cloth)
  })
  decor('lute','梨形鲁特琴',({b,c,l})=>{
@@ -426,13 +434,13 @@ export default function setup({part,scene}){
    for(let y of [-12,9])b(0,y,0,3.6,3,32,wood[5])
    b(.4,-12,30,3,24,3,wood[5])
    for(let z of [5,24])b(2.75,-11,z,1,17,1.87,iron[2])
-   b(2.75,5,12,1.32,2.4,4.8,gold[0]);b(4,5,14,1.55,2.5,1.6,gold[2])
+   b(2.75,5,12,1.32,2.4,4.8,gold[0]);b(4,5,14,1.55,2.5,1.6,brassFitting[0])
  })
  decor('board','旅人告示牌',({b})=>{
    b(0,-13,-12,2,26,24,wood[4]);b(1.96,-12,-11,.53,24,22,blue[0])
    for(let d of sides)b(2,d*11.4-.61,-12,1.2,1.22,24,gold[0])
    for(let [y,z,w,h] of [[-9,0,6,8],[-6,-8,7,5],[1,-5,6,11],[7,-7,3,5]]){
-    b(2.55,y,z,.69,w,h,'#b08c7d');b(3.25,y+1,z+h-2,.44,1.08,1.08,red[3])
+    b(2.55,y,z,.69,w,h,'#77504a');b(3.25,y+1,z+h-2,.44,1.08,1.08,red[3])
     for(let j=0;j<h-3;j+=2)b(3.24,y+.6,z+j+.5,.32,w-1.51,.68,wood[6])
    }
  })
@@ -440,7 +448,7 @@ export default function setup({part,scene}){
    c(0,0,0,3.7,1.4,wood[3]);b(-.8,-.8,1,1.6,1.6,13,wood[4])
    b(-7,-.9,11,14,1.8,10,wood[4]);b(-7,0,10.4,14,3,1,wood[5])
    for(let x of [-6.45,.15]){
-    b(x,.98,11.45,6.25,.5,9,cloth)
+    b(x,.98,11.45,6.25,.5,9,'#a07864')
     for(let j=0;j<4;j++)b(x+.72,1.48,12.4+j*1.9,4.42,.3,.51,wood[3])
     b(x+3,1.74,18,1.34,.4,1,ink)
    }
@@ -456,7 +464,7 @@ export default function setup({part,scene}){
  })
  decor('rail','乐台帷幔栏杆',({b,s})=>{
    for(let y of [0,26]){
-    b(-1.5,y,0,3,3,22,wood[3]);b(-2,y-.5,19,4,4,3,wood[5]);b(-1.1,y+.4,22,2.2,2.2,1,gold[2])
+    b(-1.5,y,0,3,3,22,wood[3]);b(-2,y-.5,19,4,4,3,wood[5]);b(-1.1,y+.4,22,2.2,2.2,1,brassFitting[1])
    }
    b(-2,-1.3,17,4,31.7,3,wood[5]);b(-1.6,1.7,8.4,3,25.6,9,red[1])
    for(let j=0;j<6;j++){
@@ -480,7 +488,7 @@ export default function setup({part,scene}){
    }
    for(let x of [-5,4]){
     b(x,-6.6,0,1.7,1,13,wood[2]);b(x,5.6,0,1.7,1,13,wood[2]);b(x,-6.2,12,1.7,12.4,6.4,wood[2])
-    b(x-.4,6.5,6,2.6,.8,2.5,iron[3]);b(x+.3,7.3,6.6,1,.5,1.4,ink)
+    b(x-.4,6.5,6,2.6,.8,2.5,pewter[1]);b(x+.3,7.3,6.6,1,.5,1.4,ink)
    }
  })
  prop('cutlery','小刀与叉子',({b})=>{
@@ -525,7 +533,7 @@ export default function setup({part,scene}){
  })
  fire('grate','铸铁炉栅',({b,c})=>{
    for(let i=-3;i<=3;i++){
-     c(4*i,0,0,.57,7.2,iron[1],7)
+     c(4*i,0,0,.57,7.2,iron[2],7)
      c(4*i,0,7.2,.79,1.14,iron[3],7)
    }
    for(let z of [1.5,5.62])b(-13,-.67,z,26,1.3,.92,iron[2])

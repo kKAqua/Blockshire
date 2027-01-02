@@ -5,10 +5,10 @@ const wood=pal('251c2d 362336 492c39 5e3941 784848 8d574d')
 const sky=pal('27253c 34334f 444663 565f82 6784a8 6a8aae 7295b5 8baec6')
 const dusk=pal('2d283e 3a3048 453b57 4d4769 53537a 56577d 5c6084 696e90')
 const slate=pal('23223b 323149 3b3c57 515777 5576a0 658dad 729db9 87b6d6')
-const indigo=pal('262039 352c46 3f3758 494968 4e5176 54597e 5b6588 65749a')
+const indigo=pal('282038 332843 3e3657 464767 4b5171 505971 576285 66749a')
 const seq=s=>()=>((s=(Math.imul(s+19,1664525)+1013904223)>>>0)/4294967296)
 export const sections={
- inn:    {w:105,d:68,rise:32,alongY:true,p:sky},
+ inn:    {w:105,d:68,rise:32,alongY:true,p:pal('39374e 464561 565875 687194 617ea2 6484a8 6c8faf 85a8c0')},
  smith:  {w:92,d:58,rise:27,alongY:true,p:sky},
  bread:  {w:95,d:65,rise:28,alongY:false,p:dusk},
  goods:  {w:73,d:53,rise:22,alongY:false,p:slate},
@@ -80,7 +80,7 @@ export function shingle(g,m,s,u,w,start,end,z0,z1,depth,c,edge=false,mark=0){
  }
 }
 export function supportsDepth(o){
- return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|m_forge(Roof|Apron)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
+ return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|m_forge(Roof|Apron|Skirt)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
 }
 function courses(g,m,s,seed,factor=100){
  const {height:H,end,span,large}=m,r=seq(seed+11+(s>0?107:0))

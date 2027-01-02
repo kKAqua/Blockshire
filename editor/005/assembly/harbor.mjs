@@ -781,13 +781,13 @@ function encloseYard(kit,roll){
  // above the clearing without crowding the clearing-facing branches.
  for(let j=-3;j<=2;j++){
   const x=-44+j*43+roll(8)-4
-  plant(x,-175-x+roll(9)-4-(j===-1?31:0),'deep',.78+roll(18)/100,1.14,77,1.07)
+  plant(x,-175-x+roll(9)-4-(j===-1?31:0),'deep',.78+roll(18)/100,1.14,77,j===0?1.0272:1.07)
   if(j<2)plant(x-15,-254-x,'deep',1.3,1.26,46,1.42)
  }
  plant(11,-182,'deep',.76,.99,66,.91)
  // Along the kitchen side the older trees stand close to the fence.
  for(let i=0;i<3;i++)
-  plant(-82+i*21+roll(6),-24+i*64,i===1?'deep':'cool',1.1,.93,84+roll(10),1.02)
+  plant(-82+i*21+roll(6),-24+i*64,i===1?'deep':'cool',i===1?1.02:1.1,.93,84+roll(10),i===1?1.19:1.02)
  plant(-105,97,'deep',1.22,1.15,51,1.14)
  plant(-9,183,'sun',.88,.97,46,.52)
  plant(90,274,'sun',1.07,.83,34,.52)
@@ -840,7 +840,7 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
  kit.part('field','h_lawn',nil,{group:'林场草地',scale:[1.35,1.35,1]})
  cabinHouse(kit)
  skirt(kit,'footing','sill',[32,48,0],69,101,'屋基背阴')
- skirt(kit,'firewood','shed',[9,11,0],22,26,'柴棚')
+ skirt(kit,'firewood','shed',[9,11,0],28,26,'柴棚')
  millYard(kit,roll)
  // Gate widths are built from standard 32-unit bays. Storage is behind
  // the western rail, the meadow and stone spring behind the northern rail.
@@ -852,7 +852,7 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
  kit.attach('spire','h_springFin','crystal',nil,nil,{group:'溪泉石柱'})
  kit.attach('stump','h_chop','sill',[92,-14,0],nil,{group:'劈柴区',scale:[.86,.86,.92]})
  kit.attach('ale','h_tun','sill',[34,118,0],nil,{group:'储藏角',scale:[1.11,1.11,1.13]})
- skirt(kit,'storeBed','ale',nil,41,28,'储藏角')
+ skirt(kit,'storeBed','ale',nil,44,31,'储藏角')
  skirt(kit,'springBed','crystal',nil,37,39,'溪泉石柱')
  function crate(id,dx,dy,fruit){
   const group=({tools:'工具箱',apples:'苹果箱',grapes:'葡萄箱',pears:'梨筐'})[id]
@@ -872,6 +872,7 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
   kit.attach(id,'h_'+kind,'field',[x/1.35,y/1.35,0],nil,kind==='berry'?{...options,seed:500+options.seed}:options)
   if(kind==='berry')kit.attach(id+'Branches','h_heath',id,nil,nil,{...options,scale:[s*.83,s*.83,s]})
  }
+ kit.attach('shadeBush','h_berry','sill',[11,100,0],nil,{seed:826,scale:[.41,.3,.82],group:'储藏角'})
  plant('berry',-3,-96,1.19)
  plant('berry',90,190,1.15)
  for(let i=0;i<6;i++){
@@ -1086,6 +1087,39 @@ reg('hull','开口渔艇与舷板',craft,g=>{
  for(let x of [-30,-8,17,34])for(let side of [-1,1])g.beam([x,0,3],[x,side*(x===34?16:20),15],2.2,wood[3])
  for(let i=0;i<8;i++)strip(g,-32+i*8,-12,2.7,7.75,24,1.6,wood,3)
  for(let x of [-55,55])strip(g,x-2,-2,1,4,4,x<0?26:31,wood,3)
+})
+reg('highBow','上翘艏渔艇',craft,g=>{
+ const rings=[[-55,1,18],[-47,12,14],[-41,16,7],[-31,22,1],[-3,24,0],[22,22,1],[37,17,3],[50,8,7],[56,1,14]]
+ for(let i=1;i<rings.length;i++){
+  let [x,a,h]=rings[i-1],[u,b,k]=rings[i]
+  // A swept bottom rises above the bank storage at the bow.
+  const rise=v=>v<-41?11:0
+  const panel=z=>[[x,-a*.62,z+rise(x)],[u,-b*.62,z+rise(u)],[u,b*.62,z+rise(u)],[x,a*.62,z+rise(x)]]
+  const A=panel(0),B=panel(3)
+  g.face(B,wood[2]);g.face(A.slice().reverse(),wood[0])
+  for(let j=0;j<4;j++){
+    const n=(j+1)%4
+    g.face([A[j],A[n],B[n],B[j]],j%2?wood[0]:wood[1])
+  }
+  for(let side of [-1,1])for(let j=0;j<4;j++){
+   let l=.62+j*.12,d=.64+(j+1)*.12,top=j===3
+   const end=(v,r,f)=>{
+    const dz=t=>v<-41?11-3*t:0
+    const lower=2+4*j+f*j*.25+dz(j), upper=6.3+4*j+f*(j+1)*.25+dz(j+1)
+    return [[v,side*(r*l-1),lower],[v,side*(r*l+1.3),lower],[v,side*(r*d+1.3),upper],[v,side*(r*d-1),upper]]
+   }
+   const A=end(x,a,h),B=end(u,b,k)
+   g.face(A,wood[1]);g.face(B,wood[1])
+   for(let z=0;z<4;z++){
+    let m=(z+1)%4
+    const color=z===2?wood[top?4:3]:z===0?wood[0]:wood[j%2?2:1]
+    g.face([A[z],A[m],B[m]],color);g.face([B[m],B[z],A[z]],color)
+   }
+  }
+ }
+ for(let x of [-30,-8,17,34])for(let side of [-1,1])g.beam([x,0,3],[x,side*(x===34?16:20),15],2.2,wood[3])
+ for(let i=0;i<8;i++)strip(g,-32+i*8,-12,2.7,7.75,24,1.6,wood,3)
+ for(let x of [-55,55])strip(g,x-2,-2,x<0?13:1,4,4,x<0?20:31,wood,3)
 })
 reg('seat','船中横座',craft,g=>{strip(g,-5,-21,10,10,42,3,wood,4);g.box(-1,-20,13,1,40,.3,wood[3])})
 reg('net','编织渔网和铅坠',craft,g=>{
@@ -1337,18 +1371,21 @@ function fishBox(kit,id,base,at,group){
 }
 function dryDock(kit,roll){
  const group='修船坞',turn=2
- const x=-82-roll(7),y=68+roll(8)
- kit.attach('hull','h_hull','west',[x,y,0],nil,{group,turn})
+ const x=-91-roll(7),y=68+roll(8)
+ kit.attach('hull','h_highBow','west',[x,y,0],nil,{group,turn})
  skirt(kit,'keelBed','hull',nil,88,43,group,true,turn)
  for(const [i,d] of [-18,12].entries())
   kit.attach('seat'+i,'h_seat','hull',[d,0,10],[0,0,10],{group,turn})
  kit.attach('net','h_net','hull',[-20,0,3],nil,{group,turn,scale:[1.16,1.05,1.14]})
  kit.attach('boatLight','h_lantern','hull',[4,0,4.3],nil,{group,turn})
+ // Store one row between the bow and the bank. Keep the angler's kit
+ // on the shore side so neither the rail nor the crates cross the line.
+ const stock=x+52
  for(let j=0;j<3;j++)
-  fishBox(kit,'dockBox'+j,'west',[x-12+j*21,y+30,0],'刚卸的鱼')
- kit.attach('cask','h_tun','west',[x-32,y+29,0],nil,{group:'补给'})
+  fishBox(kit,'dockBox'+j,'west',[stock,y-32+17*j,0],'刚卸的鱼')
+ kit.attach('cask','h_tun','west',[stock+1,y+21,0],nil,{group:'补给'})
  const camp='岸钓处'
- kit.attach('blanket','h_rag','west',[-51,y-25,0],nil,{group:camp})
+ kit.attach('blanket','h_rag','west',[-24,y-38,0],nil,{group:camp})
  kit.attach('pole','h_fishingPole','blanket',[4,9,.7],[-5,5,1],{group:camp})
  kit.attach('bucket','h_bucket','blanket',[5,-20,0],nil,{group:camp})
 }
@@ -1393,8 +1430,8 @@ function fisheries(kit,roll){
  for(let i=0;i<2;i++)
   fishBox(kit,'basket'+i,'store',[-62+19*i,35,0],group)
  const shed={group:'盐仓'}
- kit.attach('saltDoor','h_door','salt',[-26,0,0],nil,{...shed,turn:1})
- kit.attach('saltLintel','h_awning','saltDoor',[0,0,36],[0,0,36],{...shed,turn:1})
+ kit.attach('saltDoor','h_door','salt',[-26,0,0],nil,{...shed,turn:1,paint:'#73514e'})
+ kit.attach('saltLintel','h_awning','saltDoor',[0,0,36],[0,0,36],{...shed,turn:1,paint:'#73514e'})
  kit.attach('loft','h_jettyPorthole','salt',[-26,0,54],nil,{...shed,turn:1})
  kit.attach('leanTo','h_jettyAwning','salt',[0,-1,30],nil,shed)
  kit.attach('tackle','h_harpoons','salt',[4,-17,0],nil,{...shed,scale:[.88,.88,.82]})
@@ -1455,6 +1492,13 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
   meadow(x,-79-sprout(5),8,3,i%7===3)
  }
  for(let i=0;i<12;i++)meadow(-13-sprout(16),-191+i*29,10,4,i%7===0)
+ // The rear bank acts as a landing for unloaded baskets.
+ kit.attach('dockVat','h_tun','hull',[25,-32,0],nil,{group:'卸货台',scale:[1,1,1.6]})
+ for(let j=0;j<2;j++){
+   const id='landingBox'+j,opts={group:'卸货台',scale:[1,1,1.6]}
+   kit.attach(id,'h_crate','hull',[4-j*21,-33,0],nil,opts)
+   kit.attach(id+'catch','h_catch',id,[0,0,1.5],nil,opts)
+ }
 })
 
 }

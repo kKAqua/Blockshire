@@ -64,7 +64,7 @@ function quarter(put,seed,structures){
     const [,label,W,D,H]=names.get(style),w=W/2,d=D/2
     const {start,fit,place}=lot(district+label,base,size,turn)
     const grain={seed:random(10000)}
-    start(style==='inn'?'innLowHull':style+'Hull',O,grain)
+    start(style+'Hull',O,grain)
     place('gable',style+'Gable',[0,0,H])
     place('deck',style+'Roof',[0,0,H],grain)
     const roof=section(style)
@@ -92,34 +92,35 @@ function quarter(put,seed,structures){
     fit('notice','clothes','door',[3,4,19],[0,0,15],{scale:same(.76)})
     face('lantern','brassLamp',entry+(inn?16.5:-13),17)
     if(!bakery){
-      if(inn)place('hearth','innFire',[w+2,d+2,10],{scale:same(1.26)})
+      if(inn)place('hearth','innFire',[w-2,d+6,15],{scale:same(1.26)})
       else face('hearth','dark',-w*.43,10)
-      face('pane','dark',-w*.78,10,{scale:same(.74)})
+      face('pane','dark',-w*.78,inn?39:10,{scale:same(.74)})
     }
-    side('sideWindow','glass',-d*.33,11)
+    side('sideWindow',inn?'dark':'glass',-d*.33,11)
     side('sideLamp','brassLamp',bakery?-d*.76:d*.67,19)
     if(inn){
-      const bay=[w,d,0]
+      const bay=[w-5,d+4,0]
       fit('archway','portArch','door',[0,0,0])
       fit('oculus','oculus','gable',[0,d+1.86,12])
       place('post','innBay',bay)
-      fit('upper','innArch','post',[2,2,41])
-      fit('rail','innRail','upper',[0,0,0],[0,0,1.6])
-      face('mug','kegSign',entry+27,45,{scale:same(1.25)})
+      fit('upper','innArch','post',[2,2,45])
+      fit('rail','innRail','upper',[0,0,0],[0,0,1.6],{scale:[1,1,1.25]})
+      face('mug','kegSign',entry+17,45,{scale:same(1.125)})
       face('flag','scroll',-w*.82,40)
+      place('kegStand','cellarRack',[-w+10,d+7,.3])
       for(const s of [-1,1])side('banner'+s,s>0?'scrollRed':'scroll',s*d*.52,46)
-      place('board','menu',[entry+29,d+20,.2],{turn:3})
-      place('table','deckTable',[w+21,-7,.65],{turn:3})
+      place('board','menu',[entry+30,d+30,1.58],{turn:3,scale:same(.88)})
+      place('table','deckTable',[w+21,-11,.65],{turn:3})
       place('arrow','arrow',[-w-9,d+9,.55],{turn:3})
     }else if(bakery){
       const rack=-w*.13
-      face('apron','bakeryShade',rack,35)
+      face('apron','bakeryShade',rack,36)
       place('counter','bakeryShelf',[rack,d+14,.16])
-      fit('mark','bakerySign','apron',[0,19,-7],O,{scale:same(.65)})
+      fit('mark','bakerySign','apron',[2,19,-8],O,{scale:same(.65)})
       const pottery=rack-34
       face('blue','potterShade',pottery,36)
       place('stand','potterStand',[pottery,d+11,.18])
-      place('bin','breadBin',[rack+9,d+29,.4])
+      place('bin','breadBin',[rack+5,d+29,.4])
       place('jar','pot',[-w-11,d+13,.24])
       place('smallBarrel','barrel',[pottery-1,d+24,.34],{scale:same(.79)})
       place('fruit','willowBasket',[rack-10,d+24,.2],{turn:2,scale:same(.94)})
@@ -137,19 +138,19 @@ function quarter(put,seed,structures){
     }
     for(const j of [-1,1]){
       const p=bakery?[w+10,d+14+6*j,.44]:[w*.8+j*5,d+9+vary(2),.44]
-      place('shrub'+j,'bush',p,{seed:random(10000)})
+      place('shrub'+j,'bush',p,{seed:random(10000),...(inn?{scale:same(1.35)}:{})})
     }
-    place('tankard','barrel',[w+7,d-3,.44])
-    const border=bakery?[w+17,d+27,.48]:inn?[entry+23,d+9,.19]:[-w+26,d+8,.24]
-    place('herbs','herbTuft',border,{seed:grain.seed,scale:same(1.27)})
+    place('tankard','barrel',[w+7,d-3,.44],inn?{scale:same(1.45)}:{})
+    const border=bakery?[w+17,d+27,.48]:inn?[entry+21,d+9,.19]:[-w+26,d+8,.24]
+    place('herbs','herbTuft',border,{seed:grain.seed,scale:same(inn?1:1.27)})
   }
   function booth(type,base,turn=0,size=1){
     const label={trinkets:'宝物摊',armory:'刀剑摊',fish:'鲜鱼摊',bakery:'面包摊'}[type]
     const {start,fit,place}=lot(label,base,size,turn)
     start('stall')
-    place('canopy',type==='trinkets'?'silkShade':type+'Shade',[0,0,37.5])
+    place('canopy',type==='trinkets'?'marketRoll':type+'Shade',[0,0,37.5])
     place('sign',type==='trinkets'?'pouchSign':type+'Sign',[0,2,37])
-    place('counter',type+'Shelf',[0,14,0])
+    place('counter',type+'Shelf',type==='trinkets'?[3,12,0]:[0,14,0])
     fit('valance','trim','canopy',[0,18,-9],[0,0,8])
     for(const s of [-1,1]){
       place('load'+s,s>0?'barrel':type==='armory'?'swordRack':'crate',[s*26,11,0])
@@ -211,7 +212,7 @@ function quarter(put,seed,structures){
         const theta=(i/(count-1)-.5)*(band?2.19:1.78)
         const a=normal+theta+(side>0?.052:0)+vary(2)*.01
         const point=polar(radius+vary(2)+random(5),a,.31)
-        const k=.67+random(20)/100
+        const k=(.76+random(20)/100)*0.67
         light('light'+side+'.'+band+'.'+i,'lantern',point,{scale:same(k),group})
       }
     }
@@ -233,18 +234,19 @@ function quarter(put,seed,structures){
     turf.place('back','lawn',[5,-116,.03],{scale:[.44,.47,.92],seed:random(10000)})
     for(const [i,at] of [[-12,16,.96],[29,21,.96],[36,-100,.96]].entries())
       turf.place('petals'+i,'daisies',at,{seed:random(10000)})
-    house('inn',[-3,north+1,.97])
+    house('inn',[7,north,.97])
     buildSmithy(put,[west+38,-80,1],seed)
     house('goods',[west-10,149,.97],3,1.00)
     const fair=[-39,151+vary(6),.94]
-    booth('trinkets',[fair[0]-51,fair[1]-3,1],3,1.28)
+    booth('trinkets',[fair[0]-54,fair[1]-7,1],3,1.28)
     const camp=lot('商队驻地',fair,1.23)
     camp.start('rug')
-    camp.place('line','flags',[23,-33,.68],{turn:0,scale:same(.85)})
-    camp.place('treasure','chest',[-5,63,.27],{turn:1,scale:same(.76)})
+    camp.place('desk','salesDesk',[-3,14,.64],{turn:3})
+    camp.place('line','flags',[18.12,-36.25,.68],{turn:0,scale:same(.85)})
+    camp.place('treasure','chest',[-8,60,.27],{turn:1,scale:same(.95)})
     camp.place('flask','pot',[24,37,.15])
     camp.place('wagon','cart',[26,78,.28],{turn:3,scale:same(.78)})
-    const tent=lot('南巷货亭',[232+vary(6),-18,.1],1.41)
+    const tent=lot('南巷货亭',[230+vary(6),-22,.1],1.58)
     tent.start('lawn',O,{scale:same(.38),seed:random(10000)})
     tent.fit('canopy','diagonalTent','base',[0,0,.98])
     tent.fit('stock','crate','canopy',[12,3,0],O,{scale:same(.77)})
@@ -269,8 +271,8 @@ function quarter(put,seed,structures){
     garden('河鲜摊草地',[shop+150,row+16,0],.87,0)
     garden('巷口矮树',[-175,-88,0],1.14,2,2,'city')
     house('bread',[shop,row,.96],0,1.37)
-    house('goods',[-83,179,.3],3,1.18,false,'对街')
-    booth('fish',[shop+145,row+15,.72],0,1.22)
+    house('goods',[-118,158,.3],3,1,false,'对街')
+    booth('fish',[shop+148,row+8,.72],0,1.14)
     const stock=lot('烤坊粮车',[shop-96,row+50,.2],1.14)
     stock.start('crate')
     stock.place('beer','barrel',[-13,1,0])
