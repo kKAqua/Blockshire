@@ -1,3 +1,4 @@
+import {roofMaker,supportsDepth} from './roofs.mjs'
 import {profile} from './grove.mjs'
 // All dimensions are local world units. A model is entirely independent of
 // the camera and the scenes that instantiate it. No texture loader is used.
@@ -13,7 +14,8 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const normalize=a=>{let m=Math.hypot(...a);return a.map(v=>v/(m||1))}
 function part(kind,name,group,make,legacy=null){
  if(catalogue.has(kind)||typeof make!=='function')throw Error('Invalid part '+kind)
- catalogue.set(kind,{kind,name,group,make,legacy})
+ const roof=roofMaker(kind)
+ catalogue.set(kind,{kind,name,group,make:roof||make,legacy,oldRoof:roof?make:null})
 }
 function scene(id,name,opts,place){
  if(plans.has(id))throw Error('Duplicate plan '+id)
@@ -24,37 +26,61 @@ export function instance(kind,x=0,y=0,z=0,r=0,group='',seed=0){
  if(!catalogue.has(kind))throw Error('Missing component '+kind)
  return {kind,x,y,z,r,group:group||'',seed,sx:1,sy:1,sz:1,visible:true,lock:false,paint:''}
 }
-export function compose(id){
+export function compose(id,seed=0,audit=null){
+ if(!Number.isInteger(seed)||seed<0||seed>9999)throw Error('样式编号超出范围')
  const s=plans.get(id),objects=[]
  const put=(...args)=>{const o=instance(...args);objects.push(o);return o}
- const at=(kind,u,v,...rest)=>put(kind,(u-s.width/2)/2+v-s.height/2,-(u-s.width/2)/2+v-s.height/2,...rest)
- s.place({put,at})
- return {version:1,id,objects}
+ const kits=[]
+ put.onKit=kit=>kits.push(kit)
+ s.place({put,seed})
+ if(audit){
+  const reported=new Set(),seen=new Map(objects.map((o,i)=>[o,i]))
+  audit.kits=kits.length;audit.roots=0;audit.maxError=0;audit.joints=[]
+  for(const kit of kits){
+   const errors=kit.errors()
+   for(const o of kit.nodes.values())reported.add(o)
+   audit.roots+=kit.nodes.size-kit.links.length
+   kit.links.forEach(({parent,id,a,b},i)=>{
+    audit.maxError=Math.max(audit.maxError,errors[i])
+    audit.joints.push({parent:seen.get(kit.nodes.get(parent)),child:seen.get(kit.nodes.get(id)),a,b})
+   })
+  }
+  audit.placed=objects.filter(o=>reported.has(o)).length
+  audit.total=objects.length
+ }
+ return {version:1,id,objects,...(seed?{layoutSeed:seed}:{})}
 }
 export function restore(data){
  if(typeof data==='string')data=JSON.parse(data)
  if(!plans.has(data?.id)||data.version!==1||!Array.isArray(data.objects)||data.objects.length>2500)throw Error('不支持的布局')
+ if(data.layoutSeed!==undefined&&(!Number.isInteger(data.layoutSeed)||data.layoutSeed<0||data.layoutSeed>9999))throw Error('布局编号越界')
  const objects=data.objects.map(o=>{
   if(!o||!catalogue.has(o.kind)||!Number.isInteger(o.seed)||o.seed<0||o.seed>9999||![0,1,2,3].includes(o.r)||!['x','y','z','r','seed','sx','sy','sz'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=10000)||![o.sx,o.sy,o.sz].every(n=>n>=.1&&n<=10)||typeof o.group!=='string'||o.group.length>100||typeof o.paint!=='string'||o.paint&&!/^#[a-f0-9]{6}$/i.test(o.paint))throw Error('模型或坐标不合法')
+  const roof=!!catalogue.get(o.kind).oldRoof
+  if(o.roofVersion!==undefined&&(!roof||o.piece===undefined||![1,2].includes(o.roofVersion)))throw Error('未知屋顶件版本')
+  const roofTag=roof&&o.piece!==undefined?{roofVersion:o.roofVersion??1}:{}
+  if(o.tileDepth!==undefined&&(!supportsDepth({...o,...roofTag})||!Number.isInteger(o.tileDepth)||o.tileDepth<70||o.tileDepth>150))throw Error('瓦厚需为 70–150 的整数')
+  if(o.tileDepth!==undefined)roofTag.tileDepth=o.tileDepth
   const isTree=!!catalogue.get(o.kind).legacy
   if(o.treeVersion!==undefined&&(!isTree||o.piece===undefined||![1,2].includes(o.treeVersion)))throw Error('未知树木部件版本')
   // Old saves index primitives in the former geometry. Never renumber those meshes.
   if(o.growth!==undefined&&(!isTree||o.treeVersion===1||(o.piece!==undefined&&o.treeVersion===undefined)))throw Error('部件不支持生长参数')
   const variant=o.growth===undefined?{}:{growth:profile(o)}
   const version=isTree&&o.piece!==undefined?{treeVersion:o.treeVersion??1}:{}
-  if(o.piece!==undefined&&(!Number.isInteger(o.piece)||o.piece<0||o.piece>=units({...o,...version}).length))throw Error('无效细件')
-  return {...variant,...version,...(o.piece===undefined?{}:{piece:o.piece}),...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
+  if(o.piece!==undefined&&(!Number.isInteger(o.piece)||o.piece<0||o.piece>=units({...o,...version,...roofTag}).length))throw Error('无效细件')
+  return {...variant,...version,...roofTag,...(o.piece===undefined?{}:{piece:o.piece}),...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
  })
- return {version:1,id:data.id,objects}
+ return {version:1,id:data.id,objects,...(data.layoutSeed?{layoutSeed:data.layoutSeed}:{})}
 }
 // A component's boxes, beams and cylinders are complete manifold primitives.
 // Keep contiguous hand-built faces together. Never split a mesh into pixels.
 const batches=new Map()
 function maker(o){
  const p=catalogue.get(o.kind)
+ if(o.roofVersion===1&&p.oldRoof)return p.oldRoof
  return o.treeVersion===1&&p.legacy?p.legacy:p.make
 }
-export const shapeKey=o=>o.kind+'/'+o.seed+'/'+(o.treeVersion??2)+'/'+(o.growth?JSON.stringify(profile(o)):'')
+export const shapeKey=o=>o.kind+'/'+o.seed+'/'+(o.roofVersion??o.treeVersion??2)+'/'+(o.tileDepth??100)+'/'+(o.growth?JSON.stringify(profile(o)):'')
 export function units(o){
  const key=shapeKey(o)
  if(batches.has(key))return batches.get(key)
@@ -76,7 +102,7 @@ export function units(o){
  }
  const g={section(name){section={name,ops:[]};result.push(section)}}
  for(const method of [...Object.keys(names),'glow'])g[method]=(...args)=>op(method,args)
- maker(o)(g,o.seed,o.growth)
+ maker(o)(g,o.seed,o.growth,o.tileDepth)
  if(batches.size>=30)batches.delete(batches.keys().next().value)
  batches.set(key,result)
  return result
@@ -121,7 +147,7 @@ export function geometry(o){
   },
   glow(x,y,z,r,c,k=.45){lights.push([x,y,z,r,color(c),k])}
  }
- if(o.piece===undefined)maker(o)(g,o.seed,o.growth)
+ if(o.piece===undefined)maker(o)(g,o.seed,o.growth,o.tileDepth)
  else for(const {method,args} of units(o)[o.piece].ops)g[method](...args)
  if(!tris.length||tris.length%10||tris.some(n=>!Number.isFinite(n))) throw Error(o.kind+' invalid solid')
  const body={tris:new Float64Array(tris),lo,hi,lights}

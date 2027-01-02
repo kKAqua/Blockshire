@@ -1,7 +1,8 @@
+import {supportsDepth} from './roofs.mjs'
 import laboratories,{generate,recipes} from './recipes.mjs'
 import {growth,profile,climate} from './grove.mjs'
 import {makeKit,align} from './joints.mjs'
-import {modelLabel,catalogue,plans,install,compose,instance,geometry,transform,restore,render,clamp,camera} from './solids.mjs'
+import {units,modelLabel,catalogue,plans,install,compose,instance,geometry,transform,restore,render,clamp,camera} from './solids.mjs'
 import {splitUnit,selectSet,nudge,spin,duplicate,detach,rebuild,assemblies,addSet,glb} from './kit.mjs'
 import market from './market.mjs'
 import harbor from './harbor.mjs'
@@ -10,7 +11,12 @@ for(const setup of [harbor,market,tavern,laboratories])install(setup)
 const $=id=>document.getElementById(id),set=(id,msg)=>$(id).textContent=msg,on=(id,fn)=>$(id).onclick=fn
 const presets=assemblies(...plans.keys()),map=$('map'),main=document.querySelector('main')
 const selected=()=>selectSet(doc,ix,multi),item=()=>doc.objects[ix],plan=()=>v.frame||plans.get(doc.id)
-const home=()=>({dx:0,dy:0,yaw:0,zoom:1,rise:.5}),key=id=>'blockshire-assembly-v1-'+id
+const home=()=>({dx:0,dy:0,yaw:0,zoom:1,rise:.5})
+const original=id=>'blockshire-assembly-v1-'+id
+const procedural=id=>!['commons','grove'].includes(id)
+const key=id=>procedural(id)?'blockshire-assembly-v2-'+id:original(id)
+const hasDraft=id=>{try{return !!localStorage.getItem(original(id))}catch{return false}}
+const canThicken=o=>supportsDepth(o)&&(o.piece===undefined||units(o)[o.piece].name.endsWith(' · 瓦'))
 let doc,v=home(),ix=-1,tab=0,mode=0,multi=false,grid=false,snap=false,solo=false,light=0,angle=0
 let scene,history=[],future=[],timer,queued=false,anim=0,drag,pinch
 const fingers=new Map(),params=new URLSearchParams(location.search)
@@ -35,6 +41,11 @@ function saveUndo(old){
 // Reframe the same layout. Each preset stores only an anchor in the native
 // viewport and a destination in the new camera, never a second asset set.
 const shots=new Map([
+ ['slates',['酒馆 · 厚瓦近景','plaza',480,318,2.42,500,3,240,159,true]],
+ ['forge',['工坊 · 反向檐口','plaza',480,318,2.46,208,4,240,159,true]],
+ ['bread',['面包铺 · 瓦口','street',480,318,2.17,366,46,240,159,true]],
+ ['moss',['林屋 · 苔瓦','cabin',480,318,2.4,180,98,240,159,true]],
+ ['store',['渔港 · 仓屋','harbor',480,318,2.24,223,28,240,159,true]],
  ['inn',['酒馆门前','plaza',320,180,1.06,365,171,94,133]],
  ['smith',['锻造摊','plaza',320,180,1.06,365,171,245,137]],
  ['ceremony',['夜祭远景','festival',320,180,.54,270,146,158,24]],
@@ -43,10 +54,15 @@ const shots=new Map([
 function loadScene(id){
  const preset=shots.get(id)
  if(preset){
-  const [,base,width,height,zoom,x,y,a,b]=preset,p=plans.get(base)
+  const [,base,width,height,zoom,x,y,a,b,orbit]=preset,p=plans.get(base)
   loadScene(base)
   $('maps').value=id
   v={...home(),frame:{...p,width,height},zoom,dx:a-width/2-(x-p.width/2)*zoom,dy:b-height/2-(y-p.height/2)*zoom}
+  if(orbit){
+   const r=render(doc,v),d=r.zbuffer[(height/2)*width+width/2]
+   const z=d>-1e7?(d*v.rise+v.dy/v.zoom)/(1+v.rise):65
+   v.pivot=[...camera(p,v).delta(-v.dx,z*v.zoom-v.dy),z]
+  }
   note('共享「'+p.name+'」布局 · 原机位返回全景')
   request()
   return
@@ -156,6 +172,11 @@ function inspector(){
  set('size',o?n+' 件 · '+Math.round(angle*180/Math.PI)%360+'°':doc.objects.length+' 件')
  set('props',o?'属性 · '+(ix+1):'部件属性')
  if(o){
+  $('tileConfig').hidden=!canThicken(o)
+  if(!$('tileConfig').hidden){
+   $('tileDepth').value=o.tileDepth??100
+   set('depthValue', $('tileDepth').value+'%')
+  }
   const tree=!!catalogue.get(o.kind).legacy&&o.treeVersion!==1
   $('treeConfig').hidden=!tree
   if(tree){
@@ -200,7 +221,9 @@ function draw(){
 }
 function request(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(!anim)draw()})}}
 function refresh(){
- $('regrow').hidden=!['commons','grove'].includes(doc.id)
+ $('regrow').hidden=false
+ $('oldDraft').hidden=!procedural(doc.id)||!hasDraft(doc.id)
+ set('basis',procedural(doc.id)?'布局样式 '+(doc.layoutSeed??0)+' · 可换一组或从零搭建':'独立部件 · 组合试验场')
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  set('selectGroup',multi?'组合':'单件');$('selectGroup').classList.toggle('active',multi)
  set('lighting',['原光','清晨','日间','黄昏','夜色'][light])
@@ -212,7 +235,15 @@ function zoomBy(f,x=0,y=0){
  const old=v.zoom;v.zoom=clamp(v.zoom*f,.25,7)
  v.dx=x+(v.dx-x)*v.zoom/old;v.dy=y+(v.dy-y)*v.zoom/old;request()
 }
-function yawTo(a){v.yaw=Math.atan2(Math.sin(a),Math.cos(a));request()}
+function yawTo(a,rise=v.rise){
+ const project=()=>camera(plan(),v).point(...v.pivot),anchor=v.pivot&&project()
+ v.yaw=Math.atan2(Math.sin(a),Math.cos(a));v.rise=rise
+ if(anchor){
+  const end=project()
+  v.dx+=anchor[0]-end[0];v.dy+=anchor[1]-end[1]
+ }
+ request()
+}
 function coords(e){
  const p=plan(),b=map.getBoundingClientRect(),k=Math.min(b.width/p.width,b.height/p.height)
  return [(e.clientX-b.left-b.width/2)/k,(e.clientY-b.top-b.height/2)/k]
@@ -240,7 +271,7 @@ map.onpointermove=e=>{
  const dx=x-drag.x,dy=y-drag.y
  if(!drag.moved&&Math.hypot(dx,dy)<2)return
  drag.moved=true
- if(mode===2){yawTo(drag.start.yaw+dx/98);v.rise=clamp(drag.start.rise+dy/280,.2,1)}
+ if(mode===2){yawTo(drag.start.yaw+dx/98,clamp(drag.start.rise+dy/280,.2,1))}
  else if(drag.old){
   const [u,w]=camera(plan(),v).delta(dx,dy),round=n=>snap?Math.round(n/4)*4:Math.round(n*10)/10
   doc=JSON.parse(drag.old);nudge(doc,drag.indices,round(u),round(w),0)
@@ -271,6 +302,15 @@ for(const k of fields){
  })
  label.append(input);$(scale?'scale':'xyz').append(label)
 }
+$('tileDepth').oninput=()=>set('depthValue',$('tileDepth').value+'%')
+$('tileDepth').onchange=()=>apply(o=>{
+ if(canThicken(o)){
+  const depth=$('tileDepth').valueAsNumber
+  if(depth===100)delete o.tileDepth
+  else o.tileDepth=depth
+ }
+})
+on('defaultDepth',()=>{$('tileDepth').value=100;$('tileDepth').onchange()})
 const treeKeys={treeAge:'age',treeSpread:'spread',treeLean:'lean',treeLight:'light'}
 for(const [id,name] of Object.entries(climate))$('treeLight').add(new Option(name,id))
 for(const [id,key] of Object.entries(treeKeys))$(id).onchange=()=>{
@@ -298,6 +338,13 @@ on('connect',()=>change(()=>{
 }))
 on('regrow',()=>{
  if(doc.objects.some(o=>o.lock))return note('请先解锁场内锁定的部件')
+ if(anim)return
+ if(procedural(doc.id)){
+  const seed=((doc.layoutSeed??0)+1)%10000
+  change(()=>{doc=compose(doc.id,seed);ix=-1;solo=false})
+  panel();note('新布局 · 样式 '+seed+' · 可撤销')
+  return
+ }
  const seed=((doc.objects.find(o=>o.kind==='h_lawn')?.seed??17)+1)%10000
  change(()=>{
   const objects=[]
@@ -381,6 +428,12 @@ on('save',()=>note(store()?'本机草稿已保存':'浏览器限制保存，请�
 on('json',()=>download('json',JSON.stringify(doc,null,2),'application/json'))
 on('png',()=>{const c=document.createElement('canvas');blit(c,render(doc,options()));c.toBlob(b=>download('png',b))})
 on('oneglb',()=>exportModel(true));on('model',()=>exportModel(false))
+on('oldDraft',()=>change(()=>{
+ const old=restore(localStorage.getItem(original(doc.id)))
+ if(old.id!==doc.id)throw Error('场景不匹配')
+ doc=old;ix=-1;solo=false;v=home();$('maps').value=doc.id
+ note('已导入上一版草稿 · 可撤销')
+},true))
 on('template',()=>change(()=>{doc=compose(doc.id);ix=-1;solo=false;v=home();$('maps').value=doc.id},true))
 on('blank',()=>change(()=>{doc.objects=[];ix=-1;solo=false;v=home();$('maps').value=doc.id},true))
 on('example',()=>{showTab(1);panel('left')})
@@ -397,13 +450,18 @@ $('upload').onchange=async e=>{
  finally{e.target.value=''}
 }
 function assemble(){
- if(anim){cancelAnimationFrame(anim);anim=0;main.inert=false;$('maps').disabled=$('manage').disabled=false;set('assemble','从零搭建');refresh();return}
+ if(anim){cancelAnimationFrame(anim);anim=0;main.inert=false;$('regrow').disabled=$('maps').disabled=$('manage').disabled=false;set('assemble','从零搭建');refresh();return}
  if(!doc.objects.length)return note('先从部件库加入模型')
  ix=-1;solo=false;panel()
  const layout=JSON.stringify(doc),opt=options(),before=render(doc,opt)
- const result=rebuild(layout),empty={version:1,id:result.id,objects:[]}
+ // Regenerate an untouched plan from its seed. A hand-edited document
+ // keeps the user's own objects, materials, visibility and transforms.
+ const generated=procedural(doc.id)?restore(compose(doc.id,doc.layoutSeed??0)):null
+ const fresh=!!generated&&JSON.stringify(generated)===JSON.stringify(restore(layout))
+ const result=fresh?generated:rebuild(layout),empty={...result,objects:[]}
+ const label=fresh?'从规则生成':'按编辑布局回建'
  let start,step=-1
- main.inert=true;$('maps').disabled=$('manage').disabled=$('undo').disabled=$('redo').disabled=true
+ main.inert=true;$('regrow').disabled=$('maps').disabled=$('manage').disabled=$('undo').disabled=$('redo').disabled=true
  set('assemble','停止搭建');set('floating','');set('result','')
  function frame(t){
   start??=t
@@ -413,12 +471,12 @@ function assemble(){
    const goal=Math.floor(k*result.objects.length/36)
    while(empty.objects.length<goal)empty.objects.push(result.objects[empty.objects.length])
    const r=render(empty,opt);blit(map,r)
-   set('floating','从空场重建　'+goal+' / '+result.objects.length)
+   set('floating',label+'　'+goal+' / '+result.objects.length)
    if(k===36){
     const a=new Uint32Array(before.rgba.buffer),b=new Uint32Array(r.rgba.buffer)
     let diff=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])diff++
     doc=empty;set('result','回建差异 '+diff+' px')
-    assemble();note('与搭建前相比，差异 '+diff+' 像素',3500);return
+    assemble();note(label+' · 与搭建前相比，差异 '+diff+' 像素',3500);return
    }
   }
   anim=requestAnimationFrame(frame)

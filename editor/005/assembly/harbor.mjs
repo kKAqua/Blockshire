@@ -412,47 +412,251 @@ reg('shed','红棚与柴堆',forest,g=>{
   g.beam([0,y,z],[16,y,z],5,wood[3]);g.box(16,y-2,z-2,.6,4,4,wood[5])
  }
 })
-scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:false},({at,put})=>{
- const A=(k,x,y,z=0,t=0,b='',s=0)=>at('h_'+k,x/2.5,y/2.5,z,t,b,s)
- const P=(k,x=0,y=0,z=0,t=0,b='林间小屋',s=0)=>A(k,475+2.5*(x-y),300+1.25*(x+y),z,t,b,s)
- P('lawn',0,0,0,0,'草地');P('road',0,0,0,0,'土路')
- cabinHouse(makeKit(put,[-57,9,0]))
- for(let [x,y,k] of [[552,471,7],[587,489,3],[633,495,5],[573,516,3],[611,523,2],[594,555,5],[688,554,9],[657,635,5],[784,615,7],[716,668,3],[671,676,2]])A('slab',x,y,0,0,'门前踏石',k)
- for(let [x,y,k] of [[79,475,1],[792,182,0],[77,628,0]]){
-  let a=A('yardPost',x,y,0,0,'院栏'+x),n=k?3:4
-  for(let j=0;j<n;j++){
-   let u=a.x+(k?0:32*j),v=a.y-(k?32*j:0)
-   put('h_yardFence',u,v,0,k?3:0,'院栏'+x,32)
-   put('h_yardPost',u+(k?0:32),v-(k?32:0),0,0,'院栏'+x)
+// Reusable woodland and bank construction. These lane sections have an
+// inlet at the origin and an outlet 48 units along +X. The mating ends
+// are exactly 32 wide. All wear and raised shoulders move with the lane.
+const nil=[0,0,0]
+const numberStream=(seed,salt)=>{
+ let n=Math.imul(seed+salt,0x9e3779b1)
+ n^=n>>>16
+ return limit=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return Math.floor(n*limit/4294967296)}
+}
+const laneColors=[['#a7754c','#c28d5f','#d19e68','#b37d50'],['#916147','#a57955','#b58d68','#95694b']]
+reg('lane','土路直段与路肩',forest,(g,seed)=>{
+ const roll=numberStream(seed,57),c=laneColors[seed%2]
+ g.section?.('压实路床')
+ g.box(0,-16,-.16,48,32,.39,c[1])
+ for(let side of [-1,1]){
+  g.section?.(side===1?'左路肩':'右路肩')
+  for(let x=0;x<48;){
+   const step=Math.min(2+roll(5),48-x),w=1+roll(5)
+   const edge=side===1?15:-16-w
+   g.box(x,edge,-.1,step,w+1,.3,c[0])
+   g.box(x,edge+(side===1?0:1),.16,step,w,.08,c[1])
+   if(roll(3))g.box(x,edge+(side===1?w:-1),.1,step*.7,1.7,.2,grass[3+roll(2)])
+   x+=step
   }
  }
- A('blueSpire',1022,232).sx=1.15;A('mail',976,660);A('chop',740,394)
- A('tun',266,482)
- for(let [x,y,s] of [[218,438,0],[318,503,1],[245,527,2],[174,476,3]]){
-  A('crate',x,y,0,0,'木箱'+x)
-  if(s<3)A('fruit',x,y,4,0,'木箱'+x,s)
+ g.section?.('车辙与碎石')
+ for(let i=0;i<13;i++){
+  const x=3+roll(42),y=roll(28)-14,t=roll(4)
+  disk(g,x,y,.21,1+roll(4),1+roll(3),.13+.01*roll(6),c[t<2?2:3],7)
  }
- for(let [x,y] of [[708,169],[225,664],[259,426],[144,316],[186,284],[596,119],[794,82],[1191,354],[79,534],[1196,557]])A('berry',x,y,0,0,'莓丛'+x,x===708||x===225?x%419:500+x)
- for(let [x,y] of [[138,170],[418,97],[592,104],[797,106],[1006,98]]){A('trunk',x,y,0,0,'林后冠'+x,500+x);A('crown',x,y,44,0,'林后冠'+x,500+x).growth=growth('deep')}
- const trees=[[-39,259],[104,362],[218,250],[331,118],[471,38],[708,87],[846,106],[919,73],[1033,102],[1170,180],[1250,158],[1296,464],[1242,545],[1286,684],[-8,502],[2,817],[66,937]]
- trees.forEach(([x,y],i)=>{
-  const s=(i>1&&i<9?500:0)+37+i*11,b='橡树'+i
-  const h=[55,75,95,57,58,58,54,54,54,35,31,38,38,35,37,41,44][i]
-  A('shade',x,y,0,0,b,s)
-  const stem=A('trunk',x,y,0,0,b,s)
-  stem.sz=(h+21)/69
-  if(i===2||i===3||i===5)stem.sx=stem.sy=1.33
-  const crown=A('crown',x,y,h,0,b,s)
-  const exposure=y<130?'deep':y<370?'cool':'sun'
-  crown.growth=growth(exposure)
-  if(i===1||i===11||i===14)crown.sz=1.22
- })
- const r=rr(868)
- for(let [x,y] of [[854,401],[908,420],[1037,546],[177,378],[618,535],[713,372],[612,123],[633,231],[744,203],[302,607],[1017,676],[423,543],[936,391],[803,101]]){
-  for(let j=0;j<5;j++)A('turf',x+r()*150-75,y+r()*70-35,0,0,'草带'+x,Math.round(r()*600))
- }
- for(let [x,y] of [[643,213],[677,209],[683,253],[716,243],[753,236],[762,198],[816,260],[305,608],[366,668],[1043,697],[1114,673],[1003,698],[1058,631],[1168,619],[336,638]])A('daisy',x,y)
 })
+reg('bend','土路转角与汇口',forest,(g,seed)=>{
+ const c=laneColors[seed%2]
+ disk(g,0,0,-.1,21,21,.29,c[0],12)
+ disk(g,0,0,.08,19,19,.17,c[1],12)
+ const roll=numberStream(seed,61)
+ for(let i=0;i<9;i++)disk(g,roll(21)-10,roll(21)-10,.21,1+roll(4),1+roll(3),.15,c[i%2?2:3],7)
+})
+// Contact grass under timber. The local patch is 32 units wide. Different
+// scales let the same closed solid sit below a sill, a mast or a dry hull.
+reg('apron','背阴苔草与压痕',forest,(g,seed)=>{
+ const roll=numberStream(seed,367),hue=seed%2?['#81984b','#687c45','#536541']:['#748c58','#627e4e','#526947']
+ for(let j=0;j<3;j++){
+  const ring=[]
+  for(let i=0;i<32;i++){
+   const a=Math.PI*i/16,dx=Math.cos(a),dy=Math.sin(a)
+   const d=(16.5-1.2*j+roll(12)/10)/(seed>1?1:(dx**8+dy**8)**.125)
+   ring.push([dx*d-.5,dy*d+.5])
+  }
+  g.section?.(['苔草边缘','压实暗草','贴地阴影'][j])
+  prism(g,ring,-.05+j*.04,.09+j*.04,[hue[j],hue[j],hue[j]])
+ }
+})
+function skirt(kit,id,base,center,w,d,group,coast=false,turn=0){
+ kit.attach(id,'h_apron',base,center,nil,{group,turn,seed:coast?(id.endsWith('S')||id.endsWith('Foot')||id==='keelBed'?3:1):id==='springBed'||id==='mailFoot'?2:0,scale:[w/32,d/32,1]})
+}
+// A compacted-earth island is a closed irregular disk with a worn rim.
+// Its centre and edge radii can be reused for a court, a landing or a path.
+reg('court','浅金泥地与磨损边缘',forest,(g,seed)=>{
+ const r=numberStream(seed,829),count=37,phase=r(100)*.063
+ const edge=Array.from({length:count},(_,i)=>{
+  const a=2*Math.PI*i/count+phase
+  const k=23.5+1.4*Math.cos(4*a+phase)+Math.sin(7*a)+r(18)/10
+  return [k*Math.cos(a),k*Math.sin(a)]
+ })
+ function layer(scale,base,top,color){
+  const low=edge.map(([x,y])=>[x*scale,y*scale,base])
+  const high=edge.map(([x,y])=>[x*scale,y*scale,top])
+  for(let j=0;j<count;j++){
+   const k=(j+1)%count
+   g.face([[0,0,base],low[k],low[j]],color)
+   g.face([[0,0,top],high[j],high[k]],color)
+   g.face([low[j],low[k],high[k],high[j]],color)
+  }
+ }
+ g.section?.('踩实泥地')
+ layer(1,-.12,.18,'#b8834e')
+ layer(.966,.16,.28,'#d69f60')
+ g.section?.('脚印与沙粒')
+ for(let j=0;j<23;j++){
+  const a=r(100)*.063,d=3+r(18),x=Math.cos(a)*d,y=Math.sin(a)*d
+  disk(g,x,y,.25,.48+r(18)/10,.4+r(12)/10,.09+.01*r(4),
+   ['#e1b16d','#c89155','#dca965','#d8a669'][j%4],7)
+ }
+ g.section?.('磨薄的泥边')
+ for(const [x,y] of edge){
+  if(r(4))disk(g,x*.99,y*.99,.15,1.3+r(12)/10,.8+r(13)/10,.14,'#d69f60',7)
+  if(r(3))disk(g,x*1.05,y*1.05,-.02,.72+r(8)/10,.55+r(8)/10,.14,'#bb8c55',6)
+ }
+})
+function roadBuilder(kit,roll,coast){
+ const styles=()=>({group:coast?'滨岸小径':'林场土路',seed:2*roll(5000)+Number(coast)})
+ function start(name,surface,point){
+  kit.attach(name,'h_bend',surface,point,nil,styles())
+  return name
+ }
+ function run(name,parent,turn,length,width=1,joint=true){
+  const n=Math.ceil(length/48),scale=[length/(48*n),width,1]
+  for(let j=0;j<n;j++){
+   const id=name+'-'+j
+   kit.attach(id,'h_lane',parent,j?'exit':nil,nil,{...styles(),turn,scale})
+   kit.pin(id,'exit',[48,0,0])
+   parent=id
+  }
+  if(joint)kit.attach(name,'h_bend',parent,'exit',nil,{...styles(),scale:[width,width,1]})
+  return name
+ }
+ return {start,run}
+}
+// Tree sizes are chosen in world space. The fork is always inside the
+// lowest crown with a common upright centre, even when the trunk length
+// and crown spread vary independently.
+function nursery(kit,roll,water=false){
+ let serial=0
+ return (parent,x,y,light,size=1,height=1)=>{
+  const id='tree'+serial,group=(water?'河岸水栎 ':'林缘橡树 ')+(++serial)
+  const seed=roll(10000),turn=roll(4)
+  const options={group,seed,turn,growth:growth(light,52+roll(34),91+roll(20),roll(37)-18)}
+  const s=size*(.93+roll(15)/100),q=s*height
+  if(water)skirt(kit,id+'S',parent,[x,y,0],33*s,32*s,group,true,turn)
+  else kit.attach(id+'S','h_shade',parent,[x,y,0],nil,{...options,scale:[s,s,s]})
+  kit.attach(id,'h_trunk',parent,[x,y,0],nil,{...options,scale:[s,s,q]})
+  kit.pin(id,'fork',[0,0,55])
+  kit.attach(id+'C',water?'h_deltaCrown':'h_crown',id,'fork',[0,0,8],{...options,scale:[s,s,s]})
+ }
+}
+// Small, closed tufts break up the meadow at the plant scale. All
+// stems share a root, even when the tuft is detached from the scene.
+reg('herbs','碎叶草墩和花穗',forest,(g,seed)=>{
+ const roll=numberStream(seed,448),coastal=seed%2
+ const p=coastal?['#889c48','#a4b755','#697e4d','#93a94d']:['#7e9759','#a1ae6d','#5e7e55','#79985e']
+ for(let j=0;j<5;j++){
+  const x=roll(15)-7,y=roll(15)-7,h=2+roll(4)
+  g.section?.('草株 '+(j+1))
+  disk(g,x,y,-.02,2+roll(4),2+roll(3),.16+j*.012,p[0],7)
+  for(let i=-1;i<=1;i++){
+   const z=h-.5*roll(3)
+   g.beam([x,y,.1],[x+1.9*i,y-1.4,z],.93,p[i+2])
+  }
+  if(!j&&seed%4<2)g.box(x-.6,y-2,h-.6,1.5,1.5,1.4,'#eed280')
+ }
+})
+function groundCover(kit,roll,surface,unit=1){
+ let index=0
+ return (x,y,radius=12,count=4,berries=false)=>{
+  const group='野花与短草 '+(++index),id=surface+'tuft'+index
+  const options=()=>({group,seed:roll(480),turn:roll(4)})
+  if(berries)kit.attach(id,'h_berry',surface,[x/unit,y/unit,0],nil,options())
+  const options2={group,seed:(index*72+count*38+(unit===1?1:0))%10000,turn:index%4}
+  kit.attach(id+'herbs','h_herbs',surface,[(x-5)/unit,(y+4)/unit,0],nil,options2)
+  for(let j=0;j<count;j++){
+   const a=2*Math.PI*(j+roll(80)*.01)/count,d=radius*(.35+roll(65)*.01)
+   const pos=[(x+Math.cos(a)*d)/unit,(y+Math.sin(a)*d)/unit,0]
+   kit.attach(id+'-'+j,roll(4)?'h_turf':'h_daisy',surface,pos,nil,options())
+  }
+ }
+}
+function railing(kit,name,base,foot,turn,span,count,join){
+ const group='院栏 '+name,opts={group,turn}
+ if(!join)kit.attach(name+'0','h_yardPost',base,foot,nil,opts)
+ for(let i=0;i<count;i++){
+  const beam=name+'bar'+i
+  kit.attach(beam,'h_yardFence',i===0&&join?join:name+i,[0,0,11],[0,0,11],{...opts,seed:span})
+  kit.attach(name+(i+1),'h_yardPost',beam,[span,0,11],[0,0,11],opts)
+ }
+}
+scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:false},({put,seed=0})=>{
+ const kit=makeKit(put,[-57,9,0])
+ const roll=numberStream(seed,101),sprout=numberStream(seed,207)
+ kit.part('field','h_lawn',nil,{group:'林场草地',scale:[1.35,1.35,1]})
+ cabinHouse(kit)
+ skirt(kit,'footing','sill',[32,48,0],73,103,'屋基背阴')
+ skirt(kit,'firewood','shed',[9,11,0],22,26,'柴棚')
+ // The front steps broaden into a sunlit working yard. Each lobe of
+ // the yard is a separately movable ground solid. The edge sockets are
+ // laid out relative to the door, so no screen-space path is involved.
+ const walk=69+roll(9),yard='晒谷场'
+ kit.attach('fork','h_court','door',[walk,0,0],nil,{group:yard,seed:roll(10000),scale:[1.56,1.3,1]})
+ function court(name,x,y,w,d){
+  kit.attach(name,'h_court','door',[walk+x,y,0],nil,
+   {group:yard,seed:roll(10000),scale:[w/24,d/24,1]})
+ }
+ court('forecourt',76,-8,82,77)
+ court('workyard',87,-84,61,54)
+ court('gateway',48,64,62,51)
+ court('cartway',51,117,45,60)
+ // Set stepping stones in alternating pairs with short offsets. Their
+ // untrodden margins stay green up to the western edge of the court.
+ const count=6+roll(2)
+ for(let i=0;i<count;i++){
+  const q=i/(count-1),u=12+q*(walk+18)+roll(4)-2
+  const v=Math.sin(q*4.7)*8+q*9+(i%2?6:-4)+roll(3)-1
+  const level=q>.27?.28:0
+  kit.attach('step'+i,'h_slab','door',[u,v,level],[0,0,.17],
+   {turn:roll(4),group:'门前踏石',seed:4+roll(3),scale:[1,.78+roll(22)/100,.8]})
+  if(i%2===0)kit.attach('chip'+i,'h_slab','door',[u-4,v-11,level],[0,0,.17],
+   {turn:roll(4),group:'门前踏石',seed:1+roll(3),scale:[.87,.78,.7]})
+ }
+ // Fence runs are measured from the outside corners. The entrance side
+ // remains free for the stepping stones and the post box.
+ const setback=22+roll(7),edge=96+setback
+ railing(kit,'west','sill',[-setback,edge,0],3,32,4)
+ railing(kit,'south','sill',[-setback,edge,0],0,26,2,'west0')
+ railing(kit,'north','sill',[59,-51,0],0,26,2)
+ kit.attach('mail','h_mail','forecourt',[14.4,-6.5,.28],nil,{group:'信箱',scale:[1.08,1.08,1.05]})
+ skirt(kit,'mailFoot','mail',nil,30,25,'信箱')
+ for(let j=0;j<4;j++){
+  const t=1.57*j
+  kit.attach('mailGrass'+j,'h_herbs','mail',[8*Math.cos(t),7*Math.sin(t),.13],nil,{group:'信箱',seed:j*2,turn:j})
+ }
+ kit.attach('crystal','h_blueSpire','sill',[113,-138,0],nil,{group:'溪泉石柱',scale:[1.1,1,1]})
+ kit.attach('stump','h_chop','sill',[110,-12,0],nil,{group:'劈柴区',scale:[1.31,1.31,1.24]})
+ kit.attach('ale','h_tun','sill',[5,106,0],nil,{group:'储藏角'})
+ skirt(kit,'storeBed','ale',[23,2,0],78,16,'储藏角')
+ skirt(kit,'springBed','crystal',nil,33,38,'溪泉石柱')
+ for(let i=0;i<3;i++){
+  const id='box'+i,group='果箱 '+(i+1)
+  const foot=[24+i*17,108+roll(4),0]
+  kit.attach(id,'h_crate','sill',foot,nil,{group})
+  kit.attach(id+'F','h_fruit',id,[0,0,1.5],nil,{group,seed:(i+seed)%3})
+ }
+ const tree=nursery(kit,sprout),patch=groundCover(kit,sprout,'field',1.35)
+ // Two staggered belts enclose the clearing. Older trunks sit on the
+ // outer line, with lower sunlit branches on the inside of the curve.
+ for(let j=0;j<2;j++){
+  const gap=64+j*12,bank=-92-j*62
+  for(let i=0;i<5;i++){
+   const d=-80+i*gap+j*24
+   if(j||i<3)tree('sill',d+sprout(17),bank-sprout(17)-(i===2?20:0),j?'deep':i%2?'cool':'sun',j?1.24:1.04,j?1.23:.94)
+   if(i>0&&i<4)tree('sill',bank-sprout(14),d+sprout(19),j?'deep':'cool',1.16,1.1)
+  }
+ }
+ tree('sill',-36,145,'sun',1.06,1.12)
+ tree('sill',39,220,'topiary',.94,.8)
+ tree('sill',212,-184,'cool',1.18,1.06)
+ for(let i=0;i<7;i++)patch(95+sprout(28),-152+sprout(38),12,4,i===3)
+ for(let i=0;i<12;i++){
+  const x=8+i*11
+  patch(x,-46-sprout(24),18,6,i%3===0)
+  patch(x,132+sprout(24),16,5,i%4===1)
+ }
+ for(let i=0;i<9;i++)patch(128+sprout(16),-112+i*17,9,4,i===2)
+ for(let i=0;i<5;i++)patch(74+sprout(23),7+i*19,9,4,i%4===0)
+})
+
 // Harbour. Local origin = south-west corner of the near abutment.
 // Flood level is 52 units down from the grass. A sheared stone grid
 // carries the same bridge axis through both banks and both broken faces.
@@ -829,79 +1033,194 @@ reg('deltaCrown','河湾水栎树冠',quay,(g,s)=>{
   if(j%2===0)clump(g,x*1.24,y*1.24,z+m*.22,m*.63,m*.96,p,4)
  }
 })
-scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',night:false},({put,at})=>{
- const A=(k,x,y,z=0,t=0,b='',s=0)=>at('h_'+k,x,y-15,z,t,b,s)
- const P=(k,x=0,y=0,z=0,t=0,b='',s=0)=>A(k,229+x-y,303+.5*(x+y),z,t,b,s)
- P('channel');P('bank');P('bank',169,0,0,2)
- for(let side=0;side<2;side++){
-  const x=side?144:0,y=side?-122:0,t=side*2,group=side?'东桥断面':'西桥断面'
-  for(let k of ['brokenCore','roughEdge','bridgeTop'])P(k,x,y,0,t,group,side?3:0)
-  if(!side)P('parapet',x,y,0,t,group)
-  if(side)P('parapet',x,y-102,0,t,group,3)
-  for(let j=side?-6:-7;j<5;j++){
-   if(j===-2||j===-1)continue
-   let v=y+(side?-1:1)*j*60
-   P('wharf',side?169:x,v,0,t,'驳岸'+side,(j+10005)%10000)
-   P('pile',side?169:x,v,0,t,'驳岸'+side)
+// The channel defines both banks. Quay runs grow from the two corners of
+// each landing, leaving the mouth of the 102-unit stone span unobstructed.
+const channelWidth=169,deckWidth=102,waterLevel=-52
+function crossings(kit,roll){
+ kit.part('channel','h_channel',nil,{group:'潮汐水道'})
+ const base=channelWidth-26
+ // Meet the sheared stone beds at the centre of the gap. Local centre
+ // lines are y=-51-.55x and y=-51+.13x, with eastern X scaled by 1.06.
+ const drift=Math.round(deckWidth+base*.5*(.55+.13/1.06))
+ for(let i=0;i<2;i++){
+  const side=i?'east':'west',turn=2*i,d=i?drift:0
+  const group=i?'远岸断桥':'近岸断桥',opts={turn,group,seed:i*3}
+  kit.attach(side,'h_bank','channel',[i*channelWidth,0,0],nil,
+   {turn,group:i?'对岸林坡':'鱼市草坡'})
+  kit.pin(side,'landing',[i?26:0,d,0])
+  kit.attach(side+'core','h_brokenCore',side,'landing',nil,opts)
+  const joint=[0,-deckWidth/2,-5]
+  for(const kind of ['roughEdge','bridgeTop','parapet'])
+   kit.attach(side+kind,'h_'+kind,side+'core',joint,joint,opts)
+  for(const direction of [-1,1]){
+   const start=d-(direction<0?deckWidth:0)
+   const count=Math.ceil((478-direction*start)/60)
+   const pitch=(478-direction*start)/count
+   const run=side+(direction>0?'Pos':'Neg'),label=(i?'东岸':'西岸')+(direction>0?'南段':'北段')
+   let previous=side
+   for(let bay=0;bay<count;bay++){
+    const id=run+bay,outer=direction===1?60:0
+    kit.attach(id,'h_wharf',previous,bay?'next':[0,start,0],[0,60-outer,0],
+     {turn,group:label,seed:roll(10000),scale:[1,pitch/60,1]})
+    kit.pin(id,'next',[0,outer,0])
+    kit.attach(id+'post','h_pile',id,'next',nil,{turn,group:label})
+    previous=id
+   }
   }
-  if(!side)P('pile',x,y-120,0,t,'驳岸'+side)
  }
- P('shorePath')
- for(let [x,y,s] of [[70,-12,3],[79,-8,1],[67,-9,4],[64,-10,2],[68,-37,3],[80,-30,2],[84,-21,2],[54,-34,1],[73,-26,1]])P('splinter',x,y,-52,0,'断口落石',s)
- P('mast',-39,5,-4,0,'锚旗门');P('mast',-18,-108,0,0,'锚旗门')
- P('cord',-44,0,0,0,'锚旗门')
- for(let t of [.19,.32,.71,.837]){
-  const [x,y,z]=cablePoint(t)
-  P('pennant',x-44,y,z,0,'锚旗门',Math.round(t*100)).sz=1.22
+ // Rock sizes and the distribution of smaller foaming eddies change
+ // independently of the landing geometry. Keep a clear fairway between.
+ for(let j=0;j<14;j++){
+  const phase=2.39996*j+roll(12)*.02,k=Math.sqrt((j+2)/16)
+  const x=68+Math.cos(phase)*21*k,y=-deckWidth*.62+Math.sin(phase)*75*k
+  kit.attach('rock'+j,'h_splinter','channel',[x,y,waterLevel],nil,
+   {group:'坍塌石块',turn:roll(4),seed:roll(6)})
  }
- let [u,v,z]=cablePoint(.51)
- P('anchor',u-44,v,z,0,'锚旗门').sz=1.14
- P('gull',-18,-108,114,0,'锚旗门')
- A('hull',78,272,0,0,'渔艇').sx=1.32
- for(let x of [-19,18])A('seat',78+x,272+x*.5,0,0,'渔艇')
- A('net',104,282,8,0,'渔艇')
- A('lantern',74,264,4,0,'渔艇')
- A('net',366,217,0,0,'晾网架')
- A('seat',366,216,0,1,'晾网架');A('crate',387,205,0,0,'晾网架').sz=1.65;A('crate',343,190,0,0,'晾网架').sz=1.6
- for(let [x,y,s] of [[231,137,0],[392,180,1],[437,560,0]]){
-  let b='渔屋'+x
-  A('warehouse',x,y,0,0,b,s);A('warehouseTiles',x,y,0,0,b,s)
-  A('warehouseWindow',x-23,y-12,11,0,b);A('warehouseWindow',x+24,y-12,11,3,b)
+ for(let i=0;i<20;i++){
+  const x=16+roll(channelWidth-56),y=-210+i*23+roll(7)
+  kit.attach('wash'+i,i%4===0?'h_pike':'h_eddy','channel',[x,y,waterLevel+.62],nil,
+   {group:'浅滩流水',seed:roll(50),turn:roll(2)*2})
  }
- A('sign',209,123,64,0,'渔屋231');A('harpoons',414,172,0,0,'渔屋392')
- A('fishCounter',164,105,0,0,'鱼铺摊位')
- A('stallRoof',166,99,0,0,'鱼铺摊位')
- A('jettyAwning',269,114,36,0,'渔屋231')
- A('jettyPorthole',259,123,32,0,'渔屋231')
- A('bucket',148,116);A('bucket',140,130);A('bucket',107,114)
- for(let [x,y,s] of [[26,245,0],[57,73,0],[145,104,1],[211,312,1],[180,320,0],[198,308,1],[161,297,0],[72,311,1],[101,313,0],[237,170,0],[251,162,1],[453,166,0],[424,174,0],[101,130,1],[123,125,1]]){
-  A('crate',x,y,0,0,'货箱'+x)
-  if(s)A('catch',x,y,7.8,0,'货箱'+x)
+}
+function gate(kit,roll){
+ const group='锚旗门',opts={group}
+ // A catenary and every hanging object share the same cable curve.
+ const a=cablePoint(0),b=cablePoint(1),joint=[0,0,a[2]]
+ kit.attach('mastL','h_mast','west',[-43,5,0],nil,opts)
+ kit.attach('line','h_cord','mastL',joint,a,opts)
+ kit.attach('mastR','h_mast','line',b,[0,0,b[2]],opts)
+ for(const pole of ['mastL','mastR'])skirt(kit,pole+'Foot',pole,nil,23,23,group,true)
+ for(const [i,t] of [.14,.27,.73,.86].entries()){
+  const opts={group,seed:roll(2),scale:[1,1.08,1.13]}
+  kit.attach('flag'+i,'h_pennant','line',cablePoint(t),[0,0,0],opts)
  }
- for(let [x,y] of [[51,67],[70,83],[6,39],[26,41],[9,283],[30,293],[48,300],[75,111],[132,123],[154,105]])A('tun',x,y)
- A('pike',214,368,-51.44,0,'鱼影')
- P('eddy',57,43,-51.75);P('eddy',74,-110,-51.74);P('eddy',62,-69,-51.71);P('eddy',86,-184,-51.75)
- A('rag',108,329);A('bucket',155,334);A('fishingPole',139,335);A('bucket',168,133);A('bucket',210,281);A('bucket',57,103)
- for(let [x,y] of [[445,428],[453,432],[461,436],[444,451],[465,444],[458,432],[447,432],[469,419],[449,420],[454,447],[254,134],[275,124],[298,116],[309,99],[320,106],[289,113],[297,98],[319,89],[310,88],[427,428],[448,447],[420,441],[69,89],[7,44]]){const o=A('berry',x,y,0,0,'灌木'+x,x+500);o.sx=o.sy=1.16;o.sz=1.16}
- for(let [x,y] of [[19,203],[138,218],[219,206],[275,211],[281,271],[341,175],[425,191],[76,341],[91,350],[149,146]])A('turf',x,y,0,0,'岸边杂草',x)
- for(let [x,y] of [[306,216],[286,235],[291,199],[71,333],[95,155],[112,349],[137,222]])A('daisy',x,y)
- // position of root, crown attachment height, and relative spread
- const trees=[
-  [-18,411,28,.78],[29,395,4,.77],[106,620,143,.86],[174,606,114,.86],
-  [216,593,56,.89],[292,575,50,1.03],[336,552,56,.99],[404,584,57,1.17],
-  [486,580,53,1.15],[552,575,60,1.21],[577,443,50,1.24],[522,442,47,1.07],
-  [546,377,59,1.0],[590,339,63,1.18],[545,300,71,.98],[580,289,74,1.18],
-  [528,340,113,.92],[553,352,184,1.17],[515,148,33,1.13],[487,155,62,.9],
-  [417,108,56,1.01],[378,79,44,1.03],[334,56,60,1.08],[300,29,63,.89],
-  [447,62,68,1.15],[514,97,65,1.15],[585,140,61,1.14],
-  [457,573,123,.65],[43,620,82,1.24],[156,645,67,1.27],[231,657,81,1.08],[335,646,78,1.05],[443,636,65,1.12],[547,656,53,1.23]]
- trees.forEach(([x,y,z,u],j)=>{
-  const b='岸林'+j,s=42+17*j
-  const trunk=A('trunk',x,y,0,0,b,s)
-  trunk.sz=(z+12)/69
-  const crown=A('deltaCrown',x,y,z,0,b,s)
-  crown.sx=crown.sy=crown.sz=u
-  if(u<.7)crown.growth=growth('jade')
- })
+ kit.attach('banner','h_anchor','line',cablePoint(.5),[.85,0,0],opts)
+ kit.attach('gull','h_gull',roll(2)?'mastL':'mastR',[0,0,114.1],nil,{group,turn:roll(4)})
+}
+function fishBox(kit,id,base,at,group){
+ kit.attach(id,'h_crate',base,at,nil,{group})
+ kit.attach(id+'catch','h_catch',id,[0,0,1.5],nil,{group})
+}
+function dryDock(kit,roll){
+ const group='修船坞',turn=3
+ const x=-74-roll(7),y=65+roll(8)
+ kit.attach('hull','h_hull','west',[x,y,0],nil,{group,turn})
+ skirt(kit,'keelBed','hull',nil,88,43,group,true,turn)
+ for(const [i,d] of [-18,12].entries())
+  kit.attach('seat'+i,'h_seat','hull',[d,0,10],[0,0,10],{group,turn})
+ kit.attach('net','h_net','hull',[-14,0,3],nil,{group,turn})
+ kit.attach('boatLight','h_lantern','hull',[24,0,4.3],nil,{group,turn})
+ for(let j=0;j<3;j++)
+  fishBox(kit,'dockBox'+j,'west',[x+35,y-29+17*j,0],'刚卸的鱼')
+ kit.attach('cask','h_tun','west',[x+36,y+24,0],nil,{group:'补给'})
+ const camp='岸钓处'
+ kit.attach('blanket','h_rag','west',[-24,y-35,0],nil,{group:camp})
+ kit.attach('pole','h_fishingPole','blanket',[4,9,.7],[-5,5,1],{group:camp})
+ kit.attach('bucket','h_bucket','blanket',[5,-20,0],nil,{group:camp})
+}
+function fisheries(kit,roll){
+ // The front of each building is the +Y face. The smaller loft is
+ // stepped inland along the bank, leaving a lane between the two roofs.
+ const stallDepth=32,marketX=-145-roll(13)
+ const loadingCourt=61
+ const marketY=-deckWidth/2-stallDepth-14-loadingCourt
+ const saltX=marketX+79+roll(8),saltY=marketY-68-roll(9)
+ for(const [id,seed,x,y,group] of [
+  ['store',0,marketX,marketY,'渔货铺'],['salt',1,saltX,saltY,'盐仓']
+ ]){
+  const opts={group,seed}
+  kit.attach(id,'h_warehouse','west',[x,y,0],nil,opts)
+  const eave=[0,0,seed?48:73]
+  kit.attach(id+'Roof','h_warehouseTiles',id,eave,eave,opts)
+  const w=seed?53:99,d=seed?49:77
+  skirt(kit,id+'Base',id,[-w/2,-d/2,0],w+9,d+8,group,true)
+ }
+ const group='渔货铺'
+ // An open-sided barrel yard shares the store datum. Its public side
+ // meets the cross street beneath the display counter.
+ railing(kit,'yardFront','store',[-173,53,0],0,27,2)
+ railing(kit,'yardSide','store',[-173,53,0],3,25,3,'yardFront0')
+ for(let j=0;j<3;j++){
+  const id='brine'+j
+  kit.attach(id,'h_tun','store',[-157+21*j,j===1?7:22,0],nil,{group:'腌鱼桶架'})
+  skirt(kit,id+'Pad',id,nil,22,22,'腌鱼桶架',true)
+ }
+ for(let j=0;j<3;j++)fishBox(kit,'saltBox'+j,'store',[-154+j*18,40,0],'鱼干货箱')
+ const lane=roadBuilder(kit,numberStream(roll(10000),77),true)
+ const counterGate=lane.start('counterGate','store',[-42,46,0])
+ lane.run('marketLane',counterGate,1,loadingCourt,.78,false)
+ kit.attach('shutter','h_warehouseWindow','store',[0,-39,19],nil,{turn:3,group})
+ kit.attach('counter','h_fishCounter','store',[-18,0,0],nil,{group})
+ skirt(kit,'awningShade','counter',[-38,14,0],88,34,group,true)
+ kit.attach('canopy','h_stallRoof','counter',[-1,22,50],[0,22,50],{group})
+ kit.attach('sign','h_sign','store',[-7,0,50],nil,{group})
+ kit.attach('shopBarrel','h_tun','store',[-7,14,0],nil,{group})
+ kit.attach('shopLamp','h_lantern','store',[0,0,62],[0,0,14],{group})
+ for(let i=0;i<2;i++)
+  fishBox(kit,'basket'+i,'store',[-62+19*i,35,0],group)
+ const shed={group:'盐仓'}
+ kit.attach('saltDoor','h_door','salt',[-26,0,0],nil,{...shed,turn:1})
+ kit.attach('saltLintel','h_awning','saltDoor',[0,0,36],[0,0,36],{...shed,turn:1})
+ kit.attach('loft','h_jettyPorthole','salt',[-26,0,54],nil,{...shed,turn:1})
+ kit.attach('leanTo','h_jettyAwning','salt',[0,-1,30],nil,shed)
+ kit.attach('tackle','h_harpoons','salt',[4,-17,0],nil,{...shed,scale:[.88,.88,.82]})
+ kit.attach('stock','h_tun','salt',[13,-34,0],nil,shed)
+ kit.attach('cargo','h_crate','salt',[-48,12,0],nil,shed)
+ kit.attach('marketNet','h_net','salt',[-33,28,0],nil,{...shed,scale:[.79,.84,.74]})
+}
+scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',night:false},({put,seed=0})=>{
+ const kit=makeKit(put,[0,68,0])
+ const roll=numberStream(seed,223),sprout=numberStream(seed,1033)
+ crossings(kit,roll)
+ const road=roadBuilder(kit,roll,true),dock=road.start('dock','west',[-23,-deckWidth/2,0])
+ const bend=road.run('waterside',dock,2,97,.96)
+ road.run('quayLane',bend,2,250,.9,false)
+ road.run('loftLane',bend,3,75,.82,false)
+ road.run('yardLane',bend,1,125,.72,false)
+ gate(kit,roll)
+ dryDock(kit,roll)
+ fisheries(kit,roll)
+ const tree=nursery(kit,sprout,true)
+ const meadow=groundCover(kit,sprout,'west'),other=groundCover(kit,sprout,'east')
+ // River oaks trace the far bank. The near groves stay clear of the
+ // landing, mast footings and warehouse eaves.
+ for(let row=0;row<2;row++){
+  for(let i=0;i<8;i++){
+   const y=-215+i*77+sprout(24)+row*26
+   const opening=Math.max(0,1-Math.abs(y+49)/177)
+   const setback=53+row*65+Math.round(89*opening)+sprout(12)
+   tree('east',-setback,y,'river',1.04+row*.13,.56+sprout(17)*.01)
+   if(!row)other(-22,y,14,5,i%3===0)
+  }
+ }
+ for(let i=0;i<7;i++){
+  const y=-272+sprout(15),x=-265+i*55
+  tree('west',x-9,y-(i<=3?54:17),'river',1.12,.84+sprout(22)*.01)
+  if(i<6)tree('west',x,253+sprout(16),'river',1.06,.68)
+ }
+ // Downstream a taller stand closes the shallow reach. The open
+ // channel in front of the broken arch remains unobstructed.
+ for(let j=0;j<4;j++){
+  const down=286+68*j+sprout(12)
+  tree('east',-42-sprout(9),-down,'river',1.3+j*.075,.86+j*.11)
+ }
+ tree('west',-332,-211,'river',1.02,.66)
+ tree('west',-351,-126,'river',1.22,.92)
+ tree('west',-320,-28,'river',1.02,.73)
+ for(let i=0;i<4;i++){
+  tree('west',-39-sprout(12),-220-i*62,i?'river':'jade',i?1.19:.59,i?.94:.71)
+ }
+ tree('east',-264,-116,'river',1.28,.96)
+ tree('east',-115,-250,'river',1.26,.88)
+ const grove=groundCover(kit,sprout,'store')
+ for(let i=0;i<6;i++)grove(-171+i*17,62+sprout(10),11,4,i%3===1)
+ for(let i=0;i<6;i++)meadow(-87-sprout(24),-154+i*22,12,4,i%3===1)
+ for(let i=0;i<15;i++){
+  const x=-266+i*16
+  meadow(x,-28+sprout(11),11,4,i%6===3)
+  meadow(x,-79-sprout(5),8,3,i%7===3)
+ }
+ for(let i=0;i<12;i++)meadow(-13-sprout(16),-191+i*29,10,4,i%7===0)
 })
+
 }

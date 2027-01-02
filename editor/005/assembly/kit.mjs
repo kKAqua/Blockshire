@@ -49,13 +49,13 @@ export function splitUnit(doc,index){
  if(components.length<2)throw Error('已是最小构件')
  if(components.length+doc.objects.length-1>2500)throw Error('请在较小场景中拆分，单场可容纳 2500 件')
  const group=obj.group||unique(doc)
- const items=components.map((_,piece)=>({...obj,piece,group,...(catalogue.get(obj.kind).legacy?{treeVersion:2}:{})}))
+ const items=components.map((_,piece)=>({...obj,piece,group,...(catalogue.get(obj.kind).oldRoof?{roofVersion:2}:{}),...(catalogue.get(obj.kind).legacy?{treeVersion:2}:{})}))
  doc.objects.splice(index,1,...items)
  return items.length
 }
 export function detach(doc,indices){for(let ix of indices)doc.objects[ix].group=''}
 export function rebuild(doc){
- const src=restore(doc),empty={version:1,id:src.id,objects:[]}
+ const src=restore(doc),empty={...src,objects:[]}
  for(const o of src.objects)empty.objects.push({...instance(o.kind),...o})
  return empty
 }

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#141b20">
 <title>BlockShire · 005 场景搭建</title>
-<link rel="stylesheet" href="./workshop.css?v=98247336290f">
+<link rel="stylesheet" href="./workshop.css?v=67a2bb438740">
 </head>
 <body>
 <header><a class="brand" href="../" title="返回 005 世界编辑器"><svg viewBox="0 0 26 26" width="27" height="27"><path d="M1 5h8v3h4v7H8v-3H4V9H1zm13 2V4h3V2h8v7h-4v3h-5v4h-2v8h-4v-8h2V9h2z" fill="#90ebbf"/><path d="M1 8h4v3h4v3H6v-1H3v-2H1zM18 9h4V7h3v2h-4v3h-5v5h-2v7h-3v-3h2v-8h2v-3h3z" fill="#41b78b"/></svg><strong>BlockShire</strong><small>005</small></a>
@@ -27,8 +27,10 @@
 <aside id="right"><div class="pair"><strong id="name">场景总览</strong><button id="clearSelect" aria-label="取消选择">×</button></div>
 <canvas id="preview" aria-label="独立模型"></canvas>
 <div class="pair" id="turntable"><button id="back">‹</button><small id="size"></small><button id="next">›</button></div>
-<div id="intro"><h2>从部件开始</h2><p>在部件库选林屋、摊位、宴席或阔叶树，输入样式编号后点「＋ 搭建」。相同编号可重复搭建。选中部件后可按边界对齐。</p><p>点场景选取部件，拖动即可摆放。切到「组合」可移动整组。部件库支持跨场景取用。</p><p>选择「转视角」后拖动检查侧面与背面。用「从零搭建」清空画布，按当前布局逐批重建并核对像素。</p><p>草稿仅存于当前浏览器。用「工程」导出布局或完整模型。</p></div>
+<div id="intro"><h2>从部件开始</h2><p id="basis"></p><p>在部件库选林屋、摊位、宴席或阔叶树，输入样式编号后点「＋ 搭建」。相同编号可重复搭建。选中部件后可按边界对齐。</p><p>点场景选取部件，拖动即可摆放。切到「组合」可移动整组。部件库支持跨场景取用。</p><p>选择「转视角」后拖动检查侧面与背面。「从零搭建」按样式重新生成七景。编辑后会保留手动调整，逐批回建。差异值只比较回建前后。</p><p>草稿仅存于当前浏览器。用「工程」导出布局或完整模型。</p></div>
 <div id="edit" hidden><div id="partinfo"></div>
+<div id="tileConfig" hidden><div class="pair"><label for="tileDepth">瓦口厚度　<output id="depthValue"></output></label><button id="defaultDepth">原厚</button></div>
+<input type="range" id="tileDepth" aria-label="瓦口厚度百分比" min="70" max="150" value="100" step="1"></div>
 <div id="treeConfig" hidden>
 <div class="pair"><strong>生长参数</strong><select id="treeLight" aria-label="受光环境"></select></div>
 <div class="trio"><label>树龄<input id="treeAge" type="number" min="15" max="100"></label><label>冠幅 %<input id="treeSpread" type="number" min="65" max="145"></label><label>偏枝<input id="treeLean" type="number" min="-30" max="30"></label></div></div><div class="pair"><strong>位置</strong><small>世界坐标</small></div>
@@ -43,13 +45,13 @@
 </div></aside></main>
 <footer><span id="metrics"></span><span id="tip">拖动放置　·　滚轮缩放　·　R 旋转部件　·　Esc 取消</span><span id="result"></span></footer>
 <dialog id="filepanel"><form method="dialog"><div class="pair"><h2>场景工程</h2><button aria-label="关闭">×</button></div></form>
-<div class="actions"><button id="save">保存草稿</button><button id="open">导入布局</button><button id="json">导出 JSON</button><button id="png">导出 PNG</button><button id="model">导出整景 GLB</button><button id="template">恢复模板</button><button id="blank">清空画布</button><button id="example">导入整组</button><button id="watch">播放演示</button><button id="stash">收藏选中组合</button></div>
+<div class="actions"><button id="save">保存草稿</button><button id="open">导入布局</button><button id="json">导出 JSON</button><button id="png">导出 PNG</button><button id="model">导出整景 GLB</button><button id="oldDraft" hidden>导入上一版草稿</button><button id="template">恢复模板</button><button id="blank">清空画布</button><button id="example">导入整组</button><button id="watch">旧版演示</button><button id="stash">收藏选中组合</button></div>
 <p>清空、导入和恢复均可撤销。切换场景时分别保存本机草稿，导出前会排除选中描边和网格。</p><a href="../">返回世界编辑器 ↗</a></dialog>
 <dialog id="movie"><form method="dialog"><div class="pair"><h2>七景搭建 · 47 秒</h2><button aria-label="关闭演示">×</button></div></form>
 <video playsinline muted controls preload="none" id="film"></video>
 <p id="videoHelp">录像展示初版七景。新版树木、庭院和装配效果请点「实时搭建」。</p>
 <div class="pair"><button class="accent" id="live">实时搭建</button><a href="./tour.mp4" target="_blank" rel="noopener">直接打开视频 ↗</a></div></dialog>
 <input id="upload" type="file" accept=".json,application/json" hidden>
-<script type="importmap">{"imports":{"./kit.mjs":"./kit.mjs?v=9944d2743cf1","./solids.mjs":"./solids.mjs?v=b1f50d61ac64","./market.mjs":"./market.mjs?v=7bbbd0334d57","./harbor.mjs":"./harbor.mjs?v=5e137753d812","./tavern.mjs":"./tavern.mjs?v=f035b1b33a13","./workshop.mjs":"./workshop.mjs?v=6779d09c644c","./grove.mjs":"./grove.mjs?v=ee2076352c71","./joints.mjs":"./joints.mjs?v=50b4b2920862","./recipes.mjs":"./recipes.mjs?v=b856020e1bc9","./architecture.mjs":"./architecture.mjs?v=94ee6b052e8f","./furnishings.mjs":"./furnishings.mjs?v=01715546f612"}}</script>
-<script type="module" src="./workshop.mjs?v=6779d09c644c"></script>
+<script type="importmap">{"imports":{"./architecture.mjs":"./architecture.mjs?v=94ee6b052e8f","./district.mjs":"./district.mjs?v=44a39888c57f","./furnishings.mjs":"./furnishings.mjs?v=01715546f612","./grove.mjs":"./grove.mjs?v=ee2076352c71","./harbor.mjs":"./harbor.mjs?v=1a86468c3078","./interiors.mjs":"./interiors.mjs?v=85122783f584","./joints.mjs":"./joints.mjs?v=153edf66c766","./kit.mjs":"./kit.mjs?v=51727d784aa4","./market.mjs":"./market.mjs?v=108b07e1ecb2","./recipes.mjs":"./recipes.mjs?v=b856020e1bc9","./roofs.mjs":"./roofs.mjs?v=be34bbcf0ea3","./solids.mjs":"./solids.mjs?v=b10aea605495","./tavern.mjs":"./tavern.mjs?v=9768865acc6b","./workshop.mjs":"./workshop.mjs?v=9823038a2d8f"}}</script>
+<script type="module" src="./workshop.mjs?v=9823038a2d8f"></script>
 </body></html>

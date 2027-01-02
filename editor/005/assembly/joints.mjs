@@ -44,7 +44,9 @@ export function makeKit(put,origin=zero,{turn=0,size=1,group=''}={}){
   return child
  }
  const errors=()=>links.map(({parent,id,a,b})=>Math.hypot(...minus(point(nodes.get(parent),a),point(nodes.get(id),b))))
- return {part,attach,pin,links,nodes,errors}
+ const kit={part,attach,pin,links,nodes,errors}
+ put.onKit?.(kit)
+ return kit
 }
 // One-shot alignment for arbitrary solids and selections. Compute actual
 // vertex bounds after scale and quarter-turn, not screen-space rectangles.
