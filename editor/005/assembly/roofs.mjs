@@ -70,10 +70,10 @@ export function shingle(g,m,s,u,w,start,end,z0,z1,depth,c,edge=false,mark=0){
  face(base.slice().reverse(),p[0]);face(top,p[c])
  for(let i=0;i<ring.length;i++){
   const j=(i+1)%ring.length,nose=i===4||i===5,round=i===3||i===6
-  const side=big&&!edge?4:nose?3:round?2:big?3:2
+  const side=big&&!edge?(round?3:5):nose?3:round?2:big?3:2
   face([base[i],base[j],b[j],b[i]],p[side])
   const glint=(i===(mark>0?4:5))&&Math.abs(mark)>.24
-  face([b[i],b[j],top[j],top[i]],p[nose?(glint?7:c):round?4:c-1])
+  face([b[i],b[j],top[j],top[i]],p[big?(nose&&glint?7:round?4:5):nose?(glint?7:c):round?4:c-1])
  }
 }
 export function supportsDepth(o){
@@ -93,10 +93,11 @@ function courses(g,m,s,seed,factor=100){
    const a=prev,b=prev=u>=end?end:u+(r()-.5)*width*.17
    const tip=v1+(r()-.5)*(large?1.92:1.26),start=v0-(row?overlap:0)
    const shift=(r()-.5)*.35,j=r(),mark=r()-.5
-   const tone=large?(j<.89?5:6):j<.13?4:j<.71?5:6
+   const tone=large?5:j<.13?4:j<.71?5:6
    const seat=last?.14:.34+(large&&row<rows-2?1.95:lip)*factor/100*overlap/(pitch+overlap)
    g.section?.((s>0?'阳坡':'背坡')+' · 第'+(rows-row)+'排 · 瓦')
-   shingle(g,m,s,a+.07,b-a-.14,start,tip,H(start)+.49,H(tip)+depth+seat+shift,depth,tone,last,mark)
+   const seam=large?.016:.07
+   shingle(g,m,s,a+seam,b-a-2*seam,start,tip,H(start)+.49,H(tip)+depth+seat+shift,depth,tone,last,mark)
   }
  }
 }
@@ -139,13 +140,13 @@ function verge(g,m,s){
 function crest(g,m){
  const h=m.height(0),l=m.end+1,k=m.large?12:9
  g.section?.('脊木')
- g.beam(m.pt(-l,0,h-.9),m.pt(l,0,h-.9),4.6,wood[2])
- const profile=[[-3,-.9],[3,-.9],[3,.55],[1.5,2.3],[-1.5,2.3],[-3,.55]]
+ g.beam(m.pt(-l,0,h-(m.large?2.95:.9)),m.pt(l,0,h-(m.large?2.95:.9)),4.6,wood[2])
+ const profile=m.large?[[-7,-10],[7,-10],[7,-8.65],[4.8,-5.6],[2,-2.35],[-2,-2.35],[-4.8,-5.6],[-7,-8.65]]:[[-3,-.9],[3,-.9],[3,.55],[1.5,2.3],[-1.5,2.3],[-3,.55]]
  const pal=m.large?slate:wood,n=Math.ceil(2*l/k)
  for(let i=0;i<n;i++){
   g.section?.('弧面脊瓦')
-  const loop=u=>profile.map(([v,z])=>m.pt(u,v,h+z))
-  loft(g,loop(-l+i*2*l/n),loop(-l+(i+1)*2*l/n-.16),pal[2],m.large?[pal[2],pal[4],pal[5],pal[6],pal[5],pal[4]]:[pal[1],pal[2],pal[3],pal[4],pal[3],pal[2]],pal[1],m.alongY)
+  const loop=u=>profile.map(([v,z])=>m.pt(u,v,h+z+(m.large?2.75+(i%3)*.24:0)))
+  loft(g,loop(-l+i*2*l/n),loop(-l+(i+1)*2*l/n-.16),pal[2],m.large?[pal[2],pal[4],pal[5],pal[5],pal[6],pal[5],pal[5],pal[4]]:[pal[1],pal[2],pal[3],pal[4],pal[3],pal[2]],pal[1],m.alongY)
  }
 }
 function gables(g,m){
@@ -209,30 +210,34 @@ export function roofMaker(kind){
 // cushion are parallel to the ridge and the fall, even on the far pitch.
 function roofMoss(g,seed){
  const m=section('cabin'),r=seq(seed+355)
- const green=pal('3b4b40 4a6440 647e42 84a745 9abb51 afce65 c5d87c')
+ const green=pal('3b4b40 4a6440 647e42 83a34e 9eb957 aed26a c5dc83')
  function tuft(u,v,radius,lift,tone){
-  const side=v<0?-1:1
   function ring(f,z){
    const loop=[]
    for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=Math.cos(a)*radius*f,y=Math.sin(a)*radius*f*.71
-    loop.push(m.pt(u+x,v+y,m.height(v)-1.45*side*y+z))
+    loop.push(m.pt(u+x,v+y,m.height(v+y)+z))
    }
    return loop
   }
-  loft(g,ring(1,-.8),ring(.99,lift-.62),green[tone-1],green[tone-2],green[0],true)
-  loft(g,ring(1,lift-.62),ring(.81,lift),green[tone],green[tone-1],green[tone-2],true)
+  loft(g,ring(1,-.8),ring(.99,lift-.43),green[tone-1],green[tone-2],green[0],true)
+  loft(g,ring(1,lift-.43),ring(.77,lift),green[tone],green[tone-1],green[tone-2],true)
  }
- for(const [cx,cy,w,h] of [[-29,1,16,6],[-43,6,7,8],[-34,25,5,5],[-41,34,7,4],[41,6,11,5],[31,11,8,3],[23,14,5,2],[-1,23,5,3],[-16,-14,12,6],[41,-10,10,6]]){
+ for(const [cx,cy,w,h] of [[-27,1,17,6],[-44,4,11,7],[-40,25,8,5],[-27,32,12,4],[46,7,9,7],[36,11,10,5],[29,16,6,2],[-3,20,6,4],[-21,-12,11,6],[44,-6,10,6]]){
   g.section?.('屋瓦苔簇')
-  for(let i=0;i<35;i++){
-   const a=r()*2*Math.PI,t=Math.sqrt(r()),u=cx+Math.sin(a)*w*t,v=cy+Math.cos(a)*h*t
-   const base=Math.abs(v)<4?3.32:Math.abs(v)>31?4.43:2.45
-   tuft(u,v,(1.3+r()*2.37)*(1-.36*t),base+.62*(1-t)+r()*.63,Math.floor(3.62+r()*2.5-.6*t))
+  // A low connected mat supports irregular, overlapping lobes.
+  for(let i=-3;i<=3;i++){
+   const u=cx+w*i*.23,v=cy+Math.sin(i*1.3)*h*.19
+   tuft(u,v,Math.min(4,w*.68,h*.89),Math.abs(v)<6?3.75:Math.abs(v)>29?4.1:2.89,3)
   }
-  for(let i=0;i<13;i++){
+  for(let i=0;i<45;i++){
+   const a=r()*2*Math.PI,t=Math.sqrt(r()),u=cx+Math.sin(a)*w*t,v=cy+Math.cos(a)*h*t
+   const base=Math.abs(v)<7?3.55:Math.abs(v)>30?4.35:2.67
+   tuft(u,v,(1.15+r()*2.15)*(1-.36*t),base+.62*(1-t)+r()*.63,Math.floor(3.62+r()*2.5-.6*t))
+  }
+  for(let i=0;i<6;i++){
    const u=cx+(r()-.5)*(2*w+11),v=cy+(r()-.5)*(2*h+8)
-   if(Math.abs(v)<36&&Math.abs(u)<52)tuft(u,v,.68+r()*.87,3.9+r(),r()>.55?4:5)
+   if(Math.abs(v)<36&&Math.abs(u)<52)tuft(u,v,.65+r()*.72,3.2+r()*.62,r()>.55?4:5)
   }
  }
 }
