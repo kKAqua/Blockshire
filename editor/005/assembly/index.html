@@ -6,16 +6,17 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#141b20">
 <title>BlockShire · 005 场景搭建</title>
-<link rel="stylesheet" href="./workshop.css?v=eca2cd861f65">
+<link rel="stylesheet" href="./workshop.css?v=98247336290f">
 </head>
 <body>
 <header><a class="brand" href="../" title="返回 005 世界编辑器"><svg viewBox="0 0 26 26" width="27" height="27"><path d="M1 5h8v3h4v7H8v-3H4V9H1zm13 2V4h3V2h8v7h-4v3h-5v4h-2v8h-4v-8h2V9h2z" fill="#90ebbf"/><path d="M1 8h4v3h4v3H6v-1H3v-2H1zM18 9h4V7h3v2h-4v3h-5v5h-2v7h-3v-3h2v-8h2v-3h3z" fill="#41b78b"/></svg><strong>BlockShire</strong><small>005</small></a>
 <h1>场景搭建</h1><select id="maps" aria-label="切换场景"></select>
 <button id="undo" title="撤销 Ctrl Z" aria-label="撤销">↶</button><button id="redo" aria-label="重做" title="重做 Ctrl Y">↷</button><span id="state"></span>
-<button id="assemble" class="accent">从零搭建</button><button id="manage" title="工程与导出">工程 <span>⌄</span></button></header>
+<button id="regrow" hidden title="按下一组参数重建全场，可撤销">换一组</button><button id="assemble" class="accent">从零搭建</button><button id="manage" title="工程与导出">工程 <span>⌄</span></button></header>
 <main>
 <aside id="left"><div id="tabs" class="tabs"><button>部件</button><button>组合</button><button>场景树</button></div>
 <div class="fields"><input type="search" id="search" placeholder="搜索部件" aria-label="搜索"><select id="filter" aria-label="按分类筛选"></select></div>
+<div class="generator"><select id="recipe" aria-label="搭建组合"></select><input type="number" id="variant" value="17" step="1" min="0" max="9999" aria-label="样式编号" title="样式编号 0 至 9999"><button id="createSet" title="按样式编号搭建一组新部件">＋ 搭建</button></div>
 <div id="library"></div></aside>
 <section id="space">
 <div class="tools"><div class="tabs" id="modes"><button title="选取和移动部件">布置</button><button>平移</button><button>转视角</button></div><button id="selectGroup">单件</button><button id="snap">吸附</button><button id="lighting">原光</button><button id="grid">网格</button></div>
@@ -26,11 +27,18 @@
 <aside id="right"><div class="pair"><strong id="name">场景总览</strong><button id="clearSelect" aria-label="取消选择">×</button></div>
 <canvas id="preview" aria-label="独立模型"></canvas>
 <div class="pair" id="turntable"><button id="back">‹</button><small id="size"></small><button id="next">›</button></div>
-<div id="intro"><h2>从部件开始</h2><p>点场景选取部件，拖动即可摆放。切到「组合」可移动整组。部件库支持跨场景取用。</p><p>选择「转视角」后拖动检查侧面与背面。用「从零搭建」清空画布，按当前布局逐批重建并核对像素。</p><p>草稿仅存于当前浏览器。用「工程」导出布局或完整模型。</p></div>
-<div id="edit" hidden><div id="partinfo"></div><div class="pair"><strong>位置</strong><small>世界坐标</small></div>
+<div id="intro"><h2>从部件开始</h2><p>在部件库选林屋、摊位、宴席或阔叶树，输入样式编号后点「＋ 搭建」。相同编号可重复搭建。选中部件后可按边界对齐。</p><p>点场景选取部件，拖动即可摆放。切到「组合」可移动整组。部件库支持跨场景取用。</p><p>选择「转视角」后拖动检查侧面与背面。用「从零搭建」清空画布，按当前布局逐批重建并核对像素。</p><p>草稿仅存于当前浏览器。用「工程」导出布局或完整模型。</p></div>
+<div id="edit" hidden><div id="partinfo"></div>
+<div id="treeConfig" hidden>
+<div class="pair"><strong>生长参数</strong><select id="treeLight" aria-label="受光环境"></select></div>
+<div class="trio"><label>树龄<input id="treeAge" type="number" min="15" max="100"></label><label>冠幅 %<input id="treeSpread" type="number" min="65" max="145"></label><label>偏枝<input id="treeLean" type="number" min="-30" max="30"></label></div></div><div class="pair"><strong>位置</strong><small>世界坐标</small></div>
 <div id="xyz" class="trio"></div><div class="pair"><strong>尺寸</strong><small>各轴倍率</small></div><div id="scale" class="trio"></div>
 <div class="pair"><label>材质 <input type="color" id="paint" value="#bf735e"></label><button id="native">原色</button><button id="rotate">旋转 90°</button></div>
 <div class="actions"><button id="duplicate">复制</button><button id="visible">隐藏</button><button id="lock">锁定</button><button id="apart">拆出</button><button id="focus">单独看</button><button id="delete">移除</button></div>
+<details id="joint"><summary>按边界对齐</summary>
+<select id="mate" class="wide" aria-label="目标部件"></select>
+<div class="pair"><select id="face" aria-label="目标部件的接合面"><option value="z+">顶面</option><option value="z-">底面</option><option value="x+">＋X 侧</option><option value="x-">－X 侧</option><option value="y+">＋Y 侧</option><option value="y-">－Y 侧</option></select><button id="connect">对齐选中件</button></div>
+<p>按世界坐标对齐两侧包围盒的面中心。异形部件可再微调。需要一起移动时，请编组。</p></details>
 <div class="groupedit"><input id="groupName" list="groups" maxlength="80" placeholder="组合名" aria-label="加入或创建组合"><datalist id="groups"></datalist><button id="join">编组</button></div><button class="wide" id="split" style="margin-bottom:7px">拆分内部构件</button><button id="oneglb" class="wide">导出选中模型 · GLB</button>
 </div></aside></main>
 <footer><span id="metrics"></span><span id="tip">拖动放置　·　滚轮缩放　·　R 旋转部件　·　Esc 取消</span><span id="result"></span></footer>
@@ -39,9 +47,9 @@
 <p>清空、导入和恢复均可撤销。切换场景时分别保存本机草稿，导出前会排除选中描边和网格。</p><a href="../">返回世界编辑器 ↗</a></dialog>
 <dialog id="movie"><form method="dialog"><div class="pair"><h2>七景搭建 · 47 秒</h2><button aria-label="关闭演示">×</button></div></form>
 <video playsinline muted controls preload="none" id="film"></video>
-<p id="videoHelp">每个场景都从空场搭起，再切到部件视角。可在左上角切换七个场景和四个补充机位。</p>
+<p id="videoHelp">录像展示初版七景。新版树木、庭院和装配效果请点「实时搭建」。</p>
 <div class="pair"><button class="accent" id="live">实时搭建</button><a href="./tour.mp4" target="_blank" rel="noopener">直接打开视频 ↗</a></div></dialog>
 <input id="upload" type="file" accept=".json,application/json" hidden>
-<script type="importmap">{"imports":{"./kit.mjs":"./kit.mjs?v=238b22f1abdb","./solids.mjs":"./solids.mjs?v=72282ca610d7","./market.mjs":"./market.mjs?v=819a4fe44ba6","./harbor.mjs":"./harbor.mjs?v=a2572b8e7053","./tavern.mjs":"./tavern.mjs?v=f035b1b33a13","./workshop.mjs":"./workshop.mjs?v=417bfd77a94b"}}</script>
-<script type="module" src="./workshop.mjs"></script>
+<script type="importmap">{"imports":{"./kit.mjs":"./kit.mjs?v=9944d2743cf1","./solids.mjs":"./solids.mjs?v=b1f50d61ac64","./market.mjs":"./market.mjs?v=7bbbd0334d57","./harbor.mjs":"./harbor.mjs?v=5e137753d812","./tavern.mjs":"./tavern.mjs?v=f035b1b33a13","./workshop.mjs":"./workshop.mjs?v=6779d09c644c","./grove.mjs":"./grove.mjs?v=ee2076352c71","./joints.mjs":"./joints.mjs?v=50b4b2920862","./recipes.mjs":"./recipes.mjs?v=b856020e1bc9","./architecture.mjs":"./architecture.mjs?v=94ee6b052e8f","./furnishings.mjs":"./furnishings.mjs?v=01715546f612"}}</script>
+<script type="module" src="./workshop.mjs?v=6779d09c644c"></script>
 </body></html>

@@ -1,9 +1,12 @@
+import laboratories,{generate,recipes} from './recipes.mjs'
+import {growth,profile,climate} from './grove.mjs'
+import {makeKit,align} from './joints.mjs'
 import {modelLabel,catalogue,plans,install,compose,instance,geometry,transform,restore,render,clamp,camera} from './solids.mjs'
 import {splitUnit,selectSet,nudge,spin,duplicate,detach,rebuild,assemblies,addSet,glb} from './kit.mjs'
 import market from './market.mjs'
 import harbor from './harbor.mjs'
 import tavern from './tavern.mjs'
-for(const setup of [harbor,market,tavern])install(setup)
+for(const setup of [harbor,market,tavern,laboratories])install(setup)
 const $=id=>document.getElementById(id),set=(id,msg)=>$(id).textContent=msg,on=(id,fn)=>$(id).onclick=fn
 const presets=assemblies(...plans.keys()),map=$('map'),main=document.querySelector('main')
 const selected=()=>selectSet(doc,ix,multi),item=()=>doc.objects[ix],plan=()=>v.frame||plans.get(doc.id)
@@ -137,6 +140,15 @@ function preview(){
   blit($('preview'),render(doc,{frame:{...p,width:210,height:126},yaw:angle,zoom}))
  }else thumbnail($('preview'),objects,angle,true)
 }
+function fillMates(){
+ const picked=selected(),oldTarget=$('mate').value
+ $('mate').replaceChildren(new Option('目标部件',''))
+ doc.objects.forEach((q,i)=>{
+  if(!picked.has(i)&&q.visible)$('mate').add(new Option((i+1)+' · '+modelLabel(q)+(q.group?' / '+q.group:''),String(i)))
+ })
+ $('mate').value=oldTarget
+}
+$('joint').ontoggle=()=>{if($('joint').open)fillMates()}
 function inspector(){
  const o=item(),n=selected().size
  $('edit').hidden=!o;$('intro').hidden=!!o
@@ -144,6 +156,17 @@ function inspector(){
  set('size',o?n+' 件 · '+Math.round(angle*180/Math.PI)%360+'°':doc.objects.length+' 件')
  set('props',o?'属性 · '+(ix+1):'部件属性')
  if(o){
+  const tree=!!catalogue.get(o.kind).legacy&&o.treeVersion!==1
+  $('treeConfig').hidden=!tree
+  if(tree){
+   const t=profile(o)
+   const types=[...selected()].map(i=>doc.objects[i]).filter(q=>q.treeVersion!==1).map(q=>q.kind)
+   for(const [id,key] of Object.entries(treeKeys)){
+    $(id).value=t[key]
+    $(id).disabled=!types.some(k=>['m_tree','h_crown','h_deltaCrown'].includes(k)||k==='h_trunk'&&['age','lean'].includes(key)||k==='h_shade'&&['age','spread'].includes(key))
+   }
+  }
+  if($('joint').open)fillMates()
   $('groupName').value=o.group
   $('groups').replaceChildren(...[...new Set(doc.objects.map(t=>t.group).filter(Boolean))].map(name=>new Option(name,name)))
   $('split').disabled=n!==1||o.piece!==undefined||o.lock;set('partinfo',(o.group||catalogue.get(o.kind).group)+'　#'+(ix+1)+' · '+o.r*90+'°')
@@ -177,6 +200,7 @@ function draw(){
 }
 function request(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(!anim)draw()})}}
 function refresh(){
+ $('regrow').hidden=!['commons','grove'].includes(doc.id)
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  set('selectGroup',multi?'组合':'单件');$('selectGroup').classList.toggle('active',multi)
  set('lighting',['原光','清晨','日间','黄昏','夜色'][light])
@@ -247,6 +271,41 @@ for(const k of fields){
  })
  label.append(input);$(scale?'scale':'xyz').append(label)
 }
+const treeKeys={treeAge:'age',treeSpread:'spread',treeLean:'lean',treeLight:'light'}
+for(const [id,name] of Object.entries(climate))$('treeLight').add(new Option(name,id))
+for(const [id,key] of Object.entries(treeKeys))$(id).onchange=()=>{
+ const val=id==='treeLight'?$(id).value:$(id).valueAsNumber
+ apply(o=>{
+  if(!catalogue.get(o.kind).legacy||o.treeVersion===1)return
+  const t={...profile(o),[key]:val}
+  o.growth=growth(t.light,t.age,t.spread,t.lean)
+ })
+}
+for(const [id,[name]] of Object.entries(recipes))$('recipe').add(new Option(name,id))
+on('createSet',()=>{
+ const n=$('variant').valueAsNumber
+ if(!Number.isInteger(n)||n<0||n>9999)return note('样式编号为 0 至 9999 的整数')
+ const items=[]
+ const kit=makeKit((...args)=>{const o=instance(...args);items.push(o);return o})
+ recipes[$('recipe').value][1](kit,n)
+ insert(items)
+ $('variant').value=(n+1)%10000
+})
+on('connect',()=>change(()=>{
+ if(!$('mate').value)throw Error('请先选择目标部件')
+ align(doc.objects,selected(),+$('mate').value,$('face').value,geometry)
+ note('已按包围盒对齐，可继续微调')
+}))
+on('regrow',()=>{
+ if(doc.objects.some(o=>o.lock))return note('请先解锁场内锁定的部件')
+ const seed=((doc.objects.find(o=>o.kind==='h_lawn')?.seed??17)+1)%10000
+ change(()=>{
+  const objects=[]
+  generate((...args)=>{const o=instance(...args);objects.push(o);return o},doc.id,seed)
+  doc.objects=objects;ix=-1;solo=false;v=home()
+ })
+ panel();note('新布局 · 样式 '+seed+' · 可撤销')
+})
 function apply(fn){change(()=>{for(const i of selected())fn(doc.objects[i])})}
 $('paint').onchange=()=>apply(o=>o.paint=$('paint').value)
 on('native',()=>apply(o=>o.paint=''))
@@ -384,4 +443,4 @@ document.addEventListener('keydown',e=>{
 loadScene(params.get('shot')||params.get('scene'));showTab(0);setMode(0)
 if(params.has('video'))watch()
 else if(params.has('build'))setTimeout(assemble,450)
-else if(matchMedia('(max-width: 940px) and (min-height: 680px)').matches)panel('left')
+else if(!params.has('scene')&&matchMedia('(max-width: 940px) and (min-height: 680px)').matches)panel('left')

@@ -1,3 +1,6 @@
+import {makeKit} from './joints.mjs'
+import {cabinHouse} from './architecture.mjs'
+import {growth,oakCrown,oakTrunk,rootShade,estuaryCrown} from './grove.mjs'
 // BlockShire • two complete, editable isometric sets. Units = world pixels.
 // No external assets. Timber spans and both tile slopes follow the same
 // section, so the end walls fit under the cap in every quarter-turn.
@@ -18,7 +21,8 @@ const sea=pal('26425d 365173 46658b 5579a1 688cab 77a4c0 b4dcdf')
 const navy=pal('24314c 354570 425f9d 5687cb 79b5e0 bbe4ec')
 const indigo=pal('242236 372d49 453d5f 535071 616188 737da4 93a4c8')
 const cabin='林屋 · 建筑',forest='林屋 · 庭院',quay='码头 · 河岸',craft='码头 · 船具',shop='码头 · 鱼铺'
-const reg=(k,n,c,fn)=>part('h_'+k,n,c,fn)
+const grove={crown:oakCrown,trunk:oakTrunk,shade:rootShade,deltaCrown:estuaryCrown}
+const reg=(k,n,c,fn)=>part('h_'+k,n,c,grove[k]||fn,grove[k]?fn:null)
 const rr=seed=>()=>((seed=(Math.imul(seed+29,1664525)+1013904223)>>>0)/4294967296)
 function strip(g,x,y,z,dx,dy,dz,p,i){g.box(x,y,z,dx,dy,dz,[p[i],p[i-1],p[Math.max(0,i-2)]])}
 function disk(g,x,y,z,rx,ry,h,c,n=12){
@@ -412,11 +416,7 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
  const A=(k,x,y,z=0,t=0,b='',s=0)=>at('h_'+k,x/2.5,y/2.5,z,t,b,s)
  const P=(k,x=0,y=0,z=0,t=0,b='林间小屋',s=0)=>A(k,475+2.5*(x-y),300+1.25*(x+y),z,t,b,s)
  P('lawn',0,0,0,0,'草地');P('road',0,0,0,0,'土路')
- for(let k of ['sill','body','frame','panes','rafters','eastTiles','westTiles','moss'])P(k)
- P('round',32,96,55);P('round',32,0,55,2)
- P('door',64,50);P('awning',64,50);P('flue',20,30,84).sz=.87;P('smoke',20,30,122)
- for(let [x,y,s] of [[42,102,3],[39,102,11],[18,102,1],[30,-6,5]])P('vine',x,y,profile(x-32),0,'林间小屋',s)
- P('shed',37,-24,0,0,'柴棚')
+ cabinHouse(makeKit(put,[-57,9,0]))
  for(let [x,y,k] of [[552,471,7],[587,489,3],[633,495,5],[573,516,3],[611,523,2],[594,555,5],[688,554,9],[657,635,5],[784,615,7],[716,668,3],[671,676,2]])A('slab',x,y,0,0,'门前踏石',k)
  for(let [x,y,k] of [[79,475,1],[792,182,0],[77,628,0]]){
   let a=A('yardPost',x,y,0,0,'院栏'+x),n=k?3:4
@@ -433,11 +433,19 @@ scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:fa
   if(s<3)A('fruit',x,y,4,0,'木箱'+x,s)
  }
  for(let [x,y] of [[708,169],[225,664],[259,426],[144,316],[186,284],[596,119],[794,82],[1191,354],[79,534],[1196,557]])A('berry',x,y,0,0,'莓丛'+x,x===708||x===225?x%419:500+x)
- for(let [x,y] of [[138,170],[418,97],[592,104],[797,106],[1006,98]]){A('trunk',x,y,0,0,'林后冠'+x,500+x);A('crown',x,y,44,0,'林后冠'+x,500+x)}
- const trees=[[-39,269],[65,370],[218,292],[331,118],[471,38],[708,87],[846,106],[919,73],[1033,102],[1180,202],[1281,155],[1281,450],[1234,525],[1290,685],[-5,524],[30,804],[92,902]]
+ for(let [x,y] of [[138,170],[418,97],[592,104],[797,106],[1006,98]]){A('trunk',x,y,0,0,'林后冠'+x,500+x);A('crown',x,y,44,0,'林后冠'+x,500+x).growth=growth('deep')}
+ const trees=[[-39,259],[104,362],[218,250],[331,118],[471,38],[708,87],[846,106],[919,73],[1033,102],[1170,180],[1250,158],[1296,464],[1242,545],[1286,684],[-8,502],[2,817],[66,937]]
  trees.forEach(([x,y],i)=>{
   const s=(i>1&&i<9?500:0)+37+i*11,b='橡树'+i
-  A('shade',x,y,0,0,b,s);A('trunk',x,y,0,0,b,s);A('crown',x,y,46,0,b,s)
+  const h=[55,75,95,57,58,58,54,54,54,35,31,38,38,35,37,41,44][i]
+  A('shade',x,y,0,0,b,s)
+  const stem=A('trunk',x,y,0,0,b,s)
+  stem.sz=(h+21)/69
+  if(i===2||i===3||i===5)stem.sx=stem.sy=1.33
+  const crown=A('crown',x,y,h,0,b,s)
+  const exposure=y<130?'deep':y<370?'cool':'sun'
+  crown.growth=growth(exposure)
+  if(i===1||i===11||i===14)crown.sz=1.22
  })
  const r=rr(868)
  for(let [x,y] of [[854,401],[908,420],[1037,546],[177,378],[618,535],[713,372],[612,123],[633,231],[744,203],[302,607],[1017,676],[423,543],[936,391],[803,101]]){
@@ -879,20 +887,21 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
  for(let [x,y] of [[306,216],[286,235],[291,199],[71,333],[95,155],[112,349],[137,222]])A('daisy',x,y)
  // position of root, crown attachment height, and relative spread
  const trees=[
-  [-18,411,28,.78],[31,395,4,.77],[106,620,143,.86],[174,606,114,.86],
+  [-18,411,28,.78],[29,395,4,.77],[106,620,143,.86],[174,606,114,.86],
   [216,593,56,.89],[292,575,50,1.03],[336,552,56,.99],[404,584,57,1.17],
-  [486,580,53,1.15],[552,575,60,1.21],[577,443,50,1.24],[522,441,51,1.04],
-  [546,377,59,1.0],[590,339,63,1.18],[548,311,71,.88],[588,304,74,1.12],
-  [528,340,113,.92],[553,352,184,1.20],[515,148,33,1.13],[487,155,62,.9],
+  [486,580,53,1.15],[552,575,60,1.21],[577,443,50,1.24],[522,442,47,1.07],
+  [546,377,59,1.0],[590,339,63,1.18],[545,300,71,.98],[580,289,74,1.18],
+  [528,340,113,.92],[553,352,184,1.17],[515,148,33,1.13],[487,155,62,.9],
   [417,108,56,1.01],[378,79,44,1.03],[334,56,60,1.08],[300,29,63,.89],
-  [447,62,68,1.15],[514,69,65,1.05],[585,72,61,1.04],
-  [-4,640,150,1.23],[65,620,82,1.22],[156,645,67,1.27],[231,657,81,1.08],[335,646,78,1.05],[443,636,65,1.12],[547,656,53,1.23]]
+  [447,62,68,1.15],[514,97,65,1.15],[585,140,61,1.14],
+  [457,573,123,.65],[43,620,82,1.24],[156,645,67,1.27],[231,657,81,1.08],[335,646,78,1.05],[443,636,65,1.12],[547,656,53,1.23]]
  trees.forEach(([x,y,z,u],j)=>{
   const b='岸林'+j,s=42+17*j
   const trunk=A('trunk',x,y,0,0,b,s)
   trunk.sz=(z+12)/69
   const crown=A('deltaCrown',x,y,z,0,b,s)
   crown.sx=crown.sy=crown.sz=u
+  if(u<.7)crown.growth=growth('jade')
  })
 })
 }

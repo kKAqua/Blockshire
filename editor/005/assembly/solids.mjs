@@ -1,3 +1,4 @@
+import {profile} from './grove.mjs'
 // All dimensions are local world units. A model is entirely independent of
 // the camera and the scenes that instantiate it. No texture loader is used.
 export const catalogue=new Map(),plans=new Map()
@@ -10,9 +11,9 @@ const mul=(c,r,g=r,b=r)=>clamp(Math.round((c>>16)*r),0,255)*65536+clamp(Math.rou
 const color=(c,f=0)=>Array.isArray(c)?rgb(c[f]||c[0]):mul(rgb(c),[1,.85,.72][f])
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const normalize=a=>{let m=Math.hypot(...a);return a.map(v=>v/(m||1))}
-function part(kind,name,group,make){
+function part(kind,name,group,make,legacy=null){
  if(catalogue.has(kind)||typeof make!=='function')throw Error('Invalid part '+kind)
- catalogue.set(kind,{kind,name,group,make})
+ catalogue.set(kind,{kind,name,group,make,legacy})
 }
 function scene(id,name,opts,place){
  if(plans.has(id))throw Error('Duplicate plan '+id)
@@ -35,20 +36,32 @@ export function restore(data){
  if(!plans.has(data?.id)||data.version!==1||!Array.isArray(data.objects)||data.objects.length>2500)throw Error('不支持的布局')
  const objects=data.objects.map(o=>{
   if(!o||!catalogue.has(o.kind)||!Number.isInteger(o.seed)||o.seed<0||o.seed>9999||![0,1,2,3].includes(o.r)||!['x','y','z','r','seed','sx','sy','sz'].every(k=>Number.isFinite(o[k])&&Math.abs(o[k])<=10000)||![o.sx,o.sy,o.sz].every(n=>n>=.1&&n<=10)||typeof o.group!=='string'||o.group.length>100||typeof o.paint!=='string'||o.paint&&!/^#[a-f0-9]{6}$/i.test(o.paint))throw Error('模型或坐标不合法')
-  if(o.piece!==undefined&&(!Number.isInteger(o.piece)||o.piece<0||o.piece>=units(o).length))throw Error('无效细件')
-  return {...(o.piece===undefined?{}:{piece:o.piece}),...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
+  const isTree=!!catalogue.get(o.kind).legacy
+  if(o.treeVersion!==undefined&&(!isTree||o.piece===undefined||![1,2].includes(o.treeVersion)))throw Error('未知树木部件版本')
+  // Old saves index primitives in the former geometry. Never renumber those meshes.
+  if(o.growth!==undefined&&(!isTree||o.treeVersion===1||(o.piece!==undefined&&o.treeVersion===undefined)))throw Error('部件不支持生长参数')
+  const variant=o.growth===undefined?{}:{growth:profile(o)}
+  const version=isTree&&o.piece!==undefined?{treeVersion:o.treeVersion??1}:{}
+  if(o.piece!==undefined&&(!Number.isInteger(o.piece)||o.piece<0||o.piece>=units({...o,...version}).length))throw Error('无效细件')
+  return {...variant,...version,...(o.piece===undefined?{}:{piece:o.piece}),...instance(o.kind,o.x,o.y,o.z,o.r,o.group,o.seed),sx:o.sx,sy:o.sy,sz:o.sz,visible:o.visible!==false,lock:!!o.lock,paint:o.paint}
  })
  return {version:1,id:data.id,objects}
 }
 // A component's boxes, beams and cylinders are complete manifold primitives.
 // Keep contiguous hand-built faces together. Never split a mesh into pixels.
 const batches=new Map()
+function maker(o){
+ const p=catalogue.get(o.kind)
+ return o.treeVersion===1&&p.legacy?p.legacy:p.make
+}
+export const shapeKey=o=>o.kind+'/'+o.seed+'/'+(o.treeVersion??2)+'/'+(o.growth?JSON.stringify(profile(o)):'')
 export function units(o){
- const key=o.kind+'/'+o.seed
+ const key=shapeKey(o)
  if(batches.has(key))return batches.get(key)
  const result=[],names={box:'块体',cyl:'柱体',beam:'梁材',face:'折面组'}
- let lamps=[],faces=null
+ let lamps=[],faces=null,section=null
  function op(method,args){
+  if(section){section.ops.push({method,args});return}
   if(method==='glow'){
    const light={method,args}
    if(result.length)result.at(-1).ops.push(light)
@@ -61,9 +74,9 @@ export function units(o){
   }
   result.at(-1).ops.push({method,args})
  }
- const g={}
+ const g={section(name){section={name,ops:[]};result.push(section)}}
  for(const method of [...Object.keys(names),'glow'])g[method]=(...args)=>op(method,args)
- catalogue.get(o.kind).make(g,o.seed)
+ maker(o)(g,o.seed,o.growth)
  if(batches.size>=30)batches.delete(batches.keys().next().value)
  batches.set(key,result)
  return result
@@ -73,7 +86,7 @@ export function modelLabel(o){
  return o.piece===undefined?base:base+' · '+units(o)[o.piece].name+(o.piece+1)
 }
 export function geometry(o){
- const key=o.kind+'/'+o.seed+'/'+(o.piece??'full')
+ const key=shapeKey(o)+'/'+(o.piece??'full')
  if(shapes.has(key))return shapes.get(key)
  let tris=[],lights=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
  function face(points,c){
@@ -108,7 +121,7 @@ export function geometry(o){
   },
   glow(x,y,z,r,c,k=.45){lights.push([x,y,z,r,color(c),k])}
  }
- if(o.piece===undefined)catalogue.get(o.kind).make(g,o.seed)
+ if(o.piece===undefined)maker(o)(g,o.seed,o.growth)
  else for(const {method,args} of units(o)[o.piece].ops)g[method](...args)
  if(!tris.length||tris.length%10||tris.some(n=>!Number.isFinite(n))) throw Error(o.kind+' invalid solid')
  const body={tris:new Float64Array(tris),lo,hi,lights}
@@ -176,6 +189,9 @@ export function render(doc,v={}){
  // Back-project the closest point of each ray. Cast the silhouette onto
  // the common ground plane and add a contact edge only at depth breaks.
  const shade=new Uint8Array(N)
+ // One rim on the silhouette. Overlapping foliage gets its contrast from the
+ // model's pigment bands. The test is invariant to splitting a branch.
+ const trees=doc.objects.map(o=>o.treeVersion!==1&&!!catalogue.get(o.kind)?.legacy)
  if(v.shade!==false){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    let k=y*W+x
@@ -196,10 +212,14 @@ export function render(doc,v={}){
    if(v.shade!==false){
     let z=zbuffer[k],h=(z*R-((k/W|0)+.5-cy)/K)/(R+1)
     if(h<=1.4&&shade[k])e*=1-shade[k]/190
+    if(trees[ids[k]]){
+     if(h>1.25&&((k%W&&!trees[ids[k-1]]&&z-zbuffer[k-1]>4)||(k%W<W-1&&!trees[ids[k+1]]&&z-zbuffer[k+1]>4)||(k>=W&&!trees[ids[k-W]]&&z-zbuffer[k-W]>4)||(k<N-W&&!trees[ids[k+W]]&&z-zbuffer[k+W]>4)))e*=.68
+    }else{
     if(h>1.25&&((k%W&&z-zbuffer[k-1]>4)||(k%W<W-1&&z-zbuffer[k+1]>4)||(k>=W&&z-zbuffer[k-W]>4)||(k<N-W&&z-zbuffer[k+W]>4)))e*=.53
     if(k%W&&zbuffer[k-1]-zbuffer[k]>3)e-=.16
     if(k>=W&&zbuffer[k-W]-zbuffer[k]>3)e-=.16
     if(k>W+2&&zbuffer[k-W-2]-zbuffer[k]>9)e-=.10
+    }
    }
   }
   rgba[q]=(c>>16)*tint[0]*e;rgba[q+1]=(c>>8&255)*tint[1]*e;rgba[q+2]=(c&255)*tint[2]*e;rgba[q+3]=255

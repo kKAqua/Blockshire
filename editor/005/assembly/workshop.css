@@ -31,3 +31,10 @@ body{position:relative}header{gap:5px;padding:7px 9px}main{display:flex;flex-dir
 #library:not(.tree) button{min-height:84px}
 #library:not(.tree) canvas{aspect-ratio:100/68}
 #groupName{flex:1}
+
+.generator{display:grid;grid-template-columns:1fr 58px auto;gap:4px;margin:0 0 10px}
+.generator>*{padding:4px;font-size:12px}#createSet,#regrow,summary{color:var(--mint)}
+#joint{border-top:1px solid var(--bd);margin:9px 0}summary{cursor:pointer;padding:9px 0;font-size:13px}
+#joint select{max-width:100%;margin-bottom:5px}
+#treeConfig{border-block:1px solid var(--bd);padding-top:5px;margin-bottom:7px}
+@media(max-width:540px){header:has(#regrow:not([hidden])){gap:2px;padding-inline:4px}header #regrow{padding:4px;font-size:12px}header:has(#regrow:not([hidden])) .brand{display:none}#maps{min-width:0}#createSet{padding-inline:4px}}

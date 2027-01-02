@@ -1,3 +1,4 @@
+import {streetTree,growth} from './grove.mjs'
 // BlockShire • market district. Material ramps run from contact shadow to lit edge.
 // No raster textures or source pixels enter this geometry.
 const dyes=s=>s.split(' ').map(v=>'#'+v)
@@ -585,7 +586,7 @@ export default function setup({part,scene}){
  })
  reg('lawn','路口草坪','街边绿地',(g,s)=>lawn(g,s,55))
  reg('dais','中央花岛','街边绿地',(g,s)=>lawn(g,s,65))
- reg('tree','街尾阔叶树','街边绿地',tree)
+ part('m_tree','街尾阔叶树','街边绿地',streetTree,tree)
  reg('daisies','簇生小白花','街边绿地',wildflowers)
  reg('bush','墙脚花丛','街边绿地',(g,s)=>{
    const rnd=roll(s+5)
@@ -921,8 +922,7 @@ export default function setup({part,scene}){
    house(env,'goods',-8,162,0,1.11,false)
    house(env,'goods',326,314,3,1.07,false)
    for(let [i,x,y,k] of [[1,-31,295,2.59],[2,43,354,2.05],[3,129,363,1.94],[4,199,375,2.00],[5,254,391,2.25],[6,445,24,1.7],[7,507,58,2.17],[8,544,73,2.17]]){
-     const elm=mount(env,x,y,0,'街边树木')('tree',0,0,0,0,i,k)
-     elm.paint='#407c97'
+     mount(env,x,y,0,'街边树木')('tree',0,0,0,0,i,k).growth=growth('city')
    }
  })
  scene('festival','夜祭石台',{width:540,height:304,background:'#241e39',night:true,tint:[.40,.445,.805]},env=>{

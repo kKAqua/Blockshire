@@ -1,4 +1,4 @@
-import {units,modelLabel,geometry,transform,instance,compose,restore} from './solids.mjs'
+import {shapeKey,catalogue,units,modelLabel,geometry,transform,instance,compose,restore} from './solids.mjs'
 
 // All operations act on plain placements. There is no hidden reference layer.
 export function selectSet(doc,index,multi){
@@ -49,7 +49,7 @@ export function splitUnit(doc,index){
  if(components.length<2)throw Error('已是最小构件')
  if(components.length+doc.objects.length-1>2500)throw Error('请在较小场景中拆分，单场可容纳 2500 件')
  const group=obj.group||unique(doc)
- const items=components.map((_,piece)=>({...obj,piece,group}))
+ const items=components.map((_,piece)=>({...obj,piece,group,...(catalogue.get(obj.kind).legacy?{treeVersion:2}:{})}))
  doc.objects.splice(index,1,...items)
  return items.length
 }
@@ -90,7 +90,7 @@ export function glb(doc,indices=null){
  }
  for(const [i,o] of doc.objects.entries()){
   if(indices?!indices.has(i):!o.visible)continue
-  let key=o.kind+':'+o.seed+':'+o.paint+':'+(o.piece??'full')
+  let key=shapeKey(o)+':'+o.paint+':'+(o.piece??'full')
   const label=modelLabel(o)
   if(!cache.has(key)){
    const {tris}=geometry(o),n=tris.length/10,coords=new Float32Array(n*9),color=new Float32Array(n*9)
