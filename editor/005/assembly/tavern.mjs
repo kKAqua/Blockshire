@@ -30,12 +30,12 @@ export default function setup({part,scene}){
  const rnd=(s,i)=>((s*37+i*157+s*i*11+97)%101)/101
  // Four floorboards per tile. Lengths are staggered across adjacent bays.
  house('floor','烟熏橡木地板 · 单元',({b,s})=>{
-   b(0,0,-5,32,32,4.4,[wood[3],wood[1],wood[2]])
+   b(0,0,-5,32,32,4.4,['#68414c',wood[1],wood[2]])
    for(let j=0;j<4;j++){
      const a=j*8,y=4+Math.floor(22*rnd(s,j))
      for(const [start,end] of (s+j)%3===0?[[0,y],[y,32]]:[[0,32]]){
-       let base=['#77494c','#7a4c51','#75494e','#805054','#73484e'][(s+j*3+start)%5]
-       b(a+.35,start+.3,-.78,7.3,end-start-.6,.78,[base,wood[3],wood[4]])
+       let base=['#754950','#774b50','#73484d','#7c4c50','#75494d'][(s+j*3+start)%5]
+       b(a+.19,start+.16,-.78,7.62,end-start-.32,.78,[base,wood[3],wood[4]])
        if((s+j)%2===0)b(a+.41,start+.42,0,.45,Math.min(13,end-start-.8),.055,'#8c595a')
        if(end-start>11&&(s+j)%3===1){
          let i=a+2+Math.floor(rnd(s+10,j)*3)
@@ -119,7 +119,7 @@ export default function setup({part,scene}){
        b(sign>0?10:-11,-r+.5,j+8,1,2*r-1,1,wood[3])
        if(a<7)b(sign>0?11:-11.6,-r+1.3,j+8,.6,2*r-2.6,1,wood[4+(a+s)%2])
      }
-     for(let x of [-9,7])b(x,-r-.42,j+8,2,2*r+.84,1,iron[j>3?4:j< -3?1:2])
+     for(let x of [-9,7])b(x,-r-.42,j+8,2,2*r+.84,1,iron[j>3?3:j< -3?1:2])
    }
    for(let x of [-9,7])for(let z of [-.45,17])b(x,-3,z,2,6,.45,iron[z<0?1:4])
    for(let d of sides)for(let y of [-4,0,4]){
@@ -299,13 +299,13 @@ export default function setup({part,scene}){
     b(x-.59,y-.56,h+4,.99,1.1,2.9,light(wick[4]))
     f(x,y,h+4,12,'#ffcd61',.22)
    }
-   f(0,0,12,32,'#ffad4d',.16)
+   f(0,0,12,37,'#ffb653',.18)
  })
  fire('sconce','铜灯壁架',({b,c,f})=>{
    b(-1,-2,-1,3,4,14,wood[3]);b(0,-1,11,8,2,2,gold[1]);c(7,0,8,1.4,4,iron[2])
    c(7,0,0,3.54,2,gold[1],8);c(7,0,2,2.91,6,light(wick[3]),8);c(7,0,8,3.6,1.7,gold[2],8)
    for(let x of sides)for(let y of sides)b(7+x*2.25-.4,y*2.25-.4,1,.8,.8,8,gold[0])
-   f(7,0,5,42,'#ffb14d',.42)
+   f(7,0,5,47,'#ffa855',.34)
  })
  fire('hearth','拱券石砌壁炉',({b,c,l,f})=>{
    b(-23,-4,0,46,12,76,stone[2]);b(-21.5,-3,72,43,10,6,stone[3])

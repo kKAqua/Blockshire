@@ -3,9 +3,9 @@
 const pal=s=>s.split(' ').map(v=>'#'+v)
 const wood=pal('251c2d 362336 492c39 5e3941 784848 8d574d')
 const sky=pal('27253c 34334f 444663 565f82 6784a8 6a8aae 7295b5 8baec6')
-const dusk=pal('241f35 342941 403451 484164 515177 55567e 5f6286 717396')
+const dusk=pal('2d283e 3a3048 453b57 4d4769 53537a 56577d 5c6084 696e90')
 const slate=pal('23223b 323149 3b3c57 515777 5576a0 658dad 729db9 87b6d6')
-const indigo=pal('232139 302a43 393453 464869 4a5377 50597f 58668b 6d7e9f')
+const indigo=pal('262039 352c46 3f3758 494968 4e5176 54597e 5b6588 65749a')
 const seq=s=>()=>((s=(Math.imul(s+19,1664525)+1013904223)>>>0)/4294967296)
 export const sections={
  inn:    {w:105,d:68,rise:32,alongY:true,p:sky},
@@ -19,11 +19,10 @@ export const sections={
 export function section(s,classic=false){
  const {w,d,rise,alongY,large,origin=[0,0,0]}=sections[s]
  const half=(alongY?d:w)/2,run=(alongY?w:d)/2,end=half+(large?(classic?6:7):5),span=run+(large?(classic?5:7):6)
- const height=v=>large?(classic?103-Math.abs(v)*1.45:114-Math.abs(v)*1.63):origin[2]+rise-Math.abs(v)*rise/span
- // Ease the rear ridge down over the final bay. The eave height stays
- // fixed. The matching rear gable and saddle use this same correction.
- const shoulder=half*.51
- const drop=(u,v)=>large&&!classic?Math.max(0,-u-shoulder)*.52*Math.max(0,1-Math.abs(v)/span):0
+ const height=v=>large?(classic?103-Math.abs(v)*1.45:114.66-Math.abs(v)*1.58):origin[2]+rise-Math.abs(v)*rise/span
+ // Both gables carry the same level plate and the same ridge.
+ // Keep the original section API for layouts with split roof parts.
+ const shoulder=half*.51,drop=()=>0
  const pt=(u,v,z)=>[origin[0]+(alongY?v:u),origin[1]+(alongY?u:v),z]
  // Fit a swept apron over the smith's hearth. Turn the inn's outer lip up
  // slightly beside its balcony. Warp the members together, never the walls.

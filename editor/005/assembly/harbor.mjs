@@ -1336,19 +1336,19 @@ function fishBox(kit,id,base,at,group){
  kit.attach(id+'catch','h_catch',id,[0,0,1.5],nil,{group})
 }
 function dryDock(kit,roll){
- const group='修船坞',turn=3
- const x=-74-roll(7),y=65+roll(8)
+ const group='修船坞',turn=2
+ const x=-82-roll(7),y=68+roll(8)
  kit.attach('hull','h_hull','west',[x,y,0],nil,{group,turn})
  skirt(kit,'keelBed','hull',nil,88,43,group,true,turn)
  for(const [i,d] of [-18,12].entries())
   kit.attach('seat'+i,'h_seat','hull',[d,0,10],[0,0,10],{group,turn})
- kit.attach('net','h_net','hull',[-14,0,3],nil,{group,turn})
- kit.attach('boatLight','h_lantern','hull',[24,0,4.3],nil,{group,turn})
+ kit.attach('net','h_net','hull',[-20,0,3],nil,{group,turn,scale:[1.16,1.05,1.14]})
+ kit.attach('boatLight','h_lantern','hull',[4,0,4.3],nil,{group,turn})
  for(let j=0;j<3;j++)
-  fishBox(kit,'dockBox'+j,'west',[x+35,y-29+17*j,0],'刚卸的鱼')
- kit.attach('cask','h_tun','west',[x+36,y+24,0],nil,{group:'补给'})
+  fishBox(kit,'dockBox'+j,'west',[x-12+j*21,y+30,0],'刚卸的鱼')
+ kit.attach('cask','h_tun','west',[x-32,y+29,0],nil,{group:'补给'})
  const camp='岸钓处'
- kit.attach('blanket','h_rag','west',[-24,y-35,0],nil,{group:camp})
+ kit.attach('blanket','h_rag','west',[-51,y-25,0],nil,{group:camp})
  kit.attach('pole','h_fishingPole','blanket',[4,9,.7],[-5,5,1],{group:camp})
  kit.attach('bucket','h_bucket','blanket',[5,-20,0],nil,{group:camp})
 }

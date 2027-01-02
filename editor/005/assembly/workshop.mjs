@@ -246,15 +246,24 @@ function refresh(){
 }
 function setMode(n){mode=n;activate('modes',mode);map.style.cursor=['crosshair','grab','ew-resize'][n]}
 function zoomBy(f,x=0,y=0){
+ delete v.orbitBase
  const old=v.zoom;v.zoom=clamp(v.zoom*f,.25,7)
  v.dx=x+(v.dx-x)*v.zoom/old;v.dy=y+(v.dy-y)*v.zoom/old;request()
 }
 function yawTo(a,rise=v.rise){
- const project=()=>camera(plan(),v).point(...v.pivot),anchor=v.pivot&&project()
+ // Use one fixed orbit origin. Incremental corrections move triangle edges
+ // across pixel centres even after returning to exactly the same angle.
+ if(v.pivot&&!v.orbitBase){
+  const {dx,dy,yaw,rise}=v
+  v.orbitBase={dx,dy,yaw,rise,point:camera(plan(),v).point(...v.pivot)}
+ }
  v.yaw=Math.atan2(Math.sin(a),Math.cos(a));v.rise=rise
- if(anchor){
-  const end=project()
-  v.dx+=anchor[0]-end[0];v.dy+=anchor[1]-end[1]
+ if(v.pivot){
+  const base=v.orbitBase
+  if(Math.abs(Math.sin((v.yaw-base.yaw)/2))<1e-12)v.yaw=base.yaw
+  v.dx=base.dx;v.dy=base.dy
+  const end=camera(plan(),v).point(...v.pivot)
+  v.dx+=base.point[0]-end[0];v.dy+=base.point[1]-end[1]
  }
  request()
 }
@@ -289,7 +298,7 @@ map.onpointermove=e=>{
  else if(drag.old){
   const [u,w]=camera(plan(),v).delta(dx,dy),round=n=>snap?Math.round(n/4)*4:Math.round(n*10)/10
   doc=JSON.parse(drag.old);nudge(doc,drag.indices,round(u),round(w),0)
- }else{v.dx=drag.start.dx+dx;v.dy=drag.start.dy+dy}
+ }else{delete v.orbitBase;v.dx=drag.start.dx+dx;v.dy=drag.start.dy+dy}
  request()
 }
 map.onlostpointercapture=map.onpointerup=map.onpointercancel=e=>{

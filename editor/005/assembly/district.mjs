@@ -64,7 +64,7 @@ function quarter(put,seed,structures){
     const [,label,W,D,H]=names.get(style),w=W/2,d=D/2
     const {start,fit,place}=lot(district+label,base,size,turn)
     const grain={seed:random(10000)}
-    start(style+'Hull',O,grain)
+    start(style==='inn'?'innLowHull':style+'Hull',O,grain)
     place('gable',style+'Gable',[0,0,H])
     place('deck',style+'Roof',[0,0,H],grain)
     const roof=section(style)
@@ -92,23 +92,24 @@ function quarter(put,seed,structures){
     fit('notice','clothes','door',[3,4,19],[0,0,15],{scale:same(.76)})
     face('lantern','brassLamp',entry+(inn?16.5:-13),17)
     if(!bakery){
-      face('hearth',inn?'fireWindow':'dark',w*.43*(inn?1:-1),10)
+      if(inn)place('hearth','innFire',[w+2,d+2,10],{scale:same(1.26)})
+      else face('hearth','dark',-w*.43,10)
       face('pane','dark',-w*.78,10,{scale:same(.74)})
     }
     side('sideWindow','glass',-d*.33,11)
     side('sideLamp','brassLamp',bakery?-d*.76:d*.67,19)
     if(inn){
-      const bay=w*.40
+      const bay=[w,d,0]
       fit('archway','portArch','door',[0,0,0])
       fit('oculus','oculus','gable',[0,d+1.86,12])
-      place('post','roundPier',[w,d,0])
-      face('upper','arch',bay,41)
-      fit('rail','balcony','upper',[0,0,0],[0,0,1.6])
-      face('mug','kegSign',entry,38.5)
+      place('post','innBay',bay)
+      fit('upper','innArch','post',[2,2,41])
+      fit('rail','innRail','upper',[0,0,0],[0,0,1.6])
+      face('mug','kegSign',entry+27,45,{scale:same(1.25)})
       face('flag','scroll',-w*.82,40)
       for(const s of [-1,1])side('banner'+s,s>0?'scrollRed':'scroll',s*d*.52,46)
-      place('board','menu',[entry-24,d+19,.2],{turn:3})
-      place('table','terrace',[w+21,-7,.65],{turn:3})
+      place('board','menu',[entry+29,d+20,.2],{turn:3})
+      place('table','deckTable',[w+21,-7,.65],{turn:3})
       place('arrow','arrow',[-w-9,d+9,.55],{turn:3})
     }else if(bakery){
       const rack=-w*.13
@@ -146,8 +147,8 @@ function quarter(put,seed,structures){
     const label={trinkets:'宝物摊',armory:'刀剑摊',fish:'鲜鱼摊',bakery:'面包摊'}[type]
     const {start,fit,place}=lot(label,base,size,turn)
     start('stall')
-    place('canopy',type+'Shade',[0,0,37.5])
-    place('sign',type+'Sign',[0,2,37])
+    place('canopy',type==='trinkets'?'silkShade':type+'Shade',[0,0,37.5])
+    place('sign',type==='trinkets'?'pouchSign':type+'Sign',[0,2,37])
     place('counter',type+'Shelf',[0,14,0])
     fit('valance','trim','canopy',[0,18,-9],[0,0,8])
     for(const s of [-1,1]){
@@ -210,7 +211,7 @@ function quarter(put,seed,structures){
         const theta=(i/(count-1)-.5)*(band?2.19:1.78)
         const a=normal+theta+(side>0?.052:0)+vary(2)*.01
         const point=polar(radius+vary(2)+random(5),a,.31)
-        const k=.76+random(20)/100
+        const k=.67+random(20)/100
         light('light'+side+'.'+band+'.'+i,'lantern',point,{scale:same(k),group})
       }
     }
@@ -232,22 +233,22 @@ function quarter(put,seed,structures){
     turf.place('back','lawn',[5,-116,.03],{scale:[.44,.47,.92],seed:random(10000)})
     for(const [i,at] of [[-12,16,.96],[29,21,.96],[36,-100,.96]].entries())
       turf.place('petals'+i,'daisies',at,{seed:random(10000)})
-    house('inn',[7,north,.97])
+    house('inn',[-3,north+1,.97])
     buildSmithy(put,[west+38,-80,1],seed)
-    house('goods',[west,140,.97],3,1.11)
+    house('goods',[west-10,149,.97],3,1.00)
     const fair=[-39,151+vary(6),.94]
-    booth('trinkets',[fair[0]-45,fair[1]-13,1],3,1.46)
+    booth('trinkets',[fair[0]-51,fair[1]-3,1],3,1.28)
     const camp=lot('商队驻地',fair,1.23)
     camp.start('rug')
-    camp.place('line','flags',[22,0,.68],{turn:1,scale:same(.87)})
-    camp.place('treasure','chest',[4,32,.27])
-    camp.place('flask','pot',[34,33,.15])
-    camp.place('wagon','cart',[57,15,.28],{turn:3})
-    const tent=lot('南巷货亭',[207+vary(6),-49,.1],1.42)
+    camp.place('line','flags',[23,-33,.68],{turn:0,scale:same(.85)})
+    camp.place('treasure','chest',[-5,63,.27],{turn:1,scale:same(.76)})
+    camp.place('flask','pot',[24,37,.15])
+    camp.place('wagon','cart',[26,78,.28],{turn:3,scale:same(.78)})
+    const tent=lot('南巷货亭',[232+vary(6),-18,.1],1.41)
     tent.start('lawn',O,{scale:same(.38),seed:random(10000)})
-    tent.fit('canopy','freestanding','base',[0,0,.98])
-    tent.fit('stock','crate','canopy',[15,0,0])
-    tent.fit('load','barrel','canopy',[-8,16,0])
+    tent.fit('canopy','diagonalTent','base',[0,0,.98])
+    tent.fit('stock','crate','canopy',[12,3,0],O,{scale:same(.77)})
+    tent.fit('load','barrel','canopy',[1,12,0],O,{scale:same(.7)})
     // Roofs cap the lanes at the outer edge of the district.
     for(const [i,spec] of [[-5,315],[191,243],[295,141],[338,3]].entries()){
       house(i===3?'bread':'goods',[spec[0]+vary(7),spec[1],0],i%2,1.14,false,'南街 '+i)
@@ -268,8 +269,8 @@ function quarter(put,seed,structures){
     garden('河鲜摊草地',[shop+150,row+16,0],.87,0)
     garden('巷口矮树',[-175,-88,0],1.14,2,2,'city')
     house('bread',[shop,row,.96],0,1.37)
-    house('goods',[-120,149,.3],3,.99,false,'对街')
-    booth('fish',[shop+148,row+8,.72],0,1.14)
+    house('goods',[-83,179,.3],3,1.18,false,'对街')
+    booth('fish',[shop+145,row+15,.72],0,1.22)
     const stock=lot('烤坊粮车',[shop-96,row+50,.2],1.14)
     stock.start('crate')
     stock.place('beer','barrel',[-13,1,0])
@@ -287,9 +288,9 @@ function quarter(put,seed,structures){
     verge.start('lawn',O,{seed:random(10000)})
     verge.place('grass','herbTuft',[-32,14,.97],{seed:random(10000)})
     verge.place('buds','daisies',[14,-24,.97],{seed:random(10000)})
-    garden('树篱入口',[85,205,0],1.03,2,2,'city')
-    garden('深巷树篱',[161,211,0],1.3,3,1,'city')
-    garden('墙角树篱',[291,136,0],1.08,2,1,'city')
+    garden('树篱入口',[57,205,0],1.37,2,2,'city')
+    garden('深巷树篱',[128,225,0],1.45,3,1,'city')
+    garden('墙角树篱',[291,136,0],1.18,2,1,'city')
     house('goods',[244+vary(4),91,1],0,1.22,false,'街角 ')
   }
   return {plaza,street,festival}

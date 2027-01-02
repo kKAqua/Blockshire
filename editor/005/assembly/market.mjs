@@ -138,7 +138,7 @@ function walls(g,W,D,H,two,seed){
         }
         for(let i=-f;i<f-.1;i+=5){
           const sz=Math.min(4.78, f-i),j=rnd()
-          slat(i,base,sz,.98,L,k===1?cloth[3+(j>.68?1:0)]:oak[3+(j>.54?1:0)])
+          slat(i,base,sz,.98,L,two?(k===1?(j>.68?'#936b56':'#795348'):(j>.54?'#794446':'#673c41')):oak[3+(j>.54?1:0)])
           if(j>.5)slat(i+1.2,base+L*.31,.38,.27,L*(j*.48),oak[3],.6)
         }
         for(let i=0,n=Math.ceil(2*f/24);i<=n;i++)slat(-f+2*f*i/n-1.29,base-1,2.58,3.1,L+1,oak[2])
@@ -339,7 +339,7 @@ function display(g,kind){
     for(let x of [-19,19])g.box(x-1,6*s-1,0,2,2,12.5,oak[3])
   }
   for(let i=-2;i<2;i++)g.box(-20,i*3.6,11,40,3.48,1.7,oak[i%2?5:4])
-  const color=[crimson,teal,oak,tile][kind]
+  const color=[crimson,oak,oak,tile][kind]
   g.box(-12,-7.2,12.7,24,14.7,.52,color[4]);g.box(-12,7,4,24,.6,9,color[3])
   for(const x of [-11.5,11])g.box(x,7.58,4,.62,.23,9,copper[5])
   if(kind===0){
@@ -401,6 +401,49 @@ function shield(g,x,y,z,r,p){
  plate(g,x,z,y+1.9,r*.55,.54,iron[2])
  plate(g,x,z,y+2.44,r*.33,.55,copper[5],8)
 }
+// Corner fronts use a diagonal wall frame. All its solids rotate about the same vertical.
+function diagonal(g){
+ const pt=([x,y,z])=>[(x+y)*Math.SQRT1_2,(y-x)*Math.SQRT1_2,z]
+ return {
+   face:(a,c)=>g.face(a.map(pt),c),
+   beam:(a,b,d,c)=>{g.section?.('梁材');g.beam(pt(a),pt(b),d,c)},
+   cyl:(x,y,z,...args)=>{g.section?.('柱体');g.cyl(...pt([x,y,z]),...args)},
+   glow:(x,y,z,...args)=>g.glow(...pt([x,y,z]),...args),
+   box(x,y,z,w,d,h,c){
+     g.section?.('斜向板材')
+     const row=t=>[[x,y,t],[x+w,y,t],[x+w,y+d,t],[x,y+d,t]].map(pt)
+     loft(g,row(z),row(z+h),c,[c])
+   }
+ }
+}
+function pouchSign(g){
+ for(let s of [-1,1])g.cyl(18*s,0,0,.83,16,oak[4],6)
+ g.box(-17,0,0,34,1.6,13.7,'#e89b47')
+ g.box(-16.7,1.6,.65,33.4,.42,12.3,'#ffbd5e')
+ plate(g,0,5,2.1,4.3,.73,'#a05040',9)
+ g.box(-3,2.2,9.5,6,.56,2,'#9d493d')
+ g.beam([-2,3,8.6],[3,3,9.6],1.1,copper[6])
+ for(let x of [-13,-8,8,13]){
+   let h=Math.abs(x)===8?9.4:5
+   for(let a=0;a<3;a++){
+     let u=Math.cos(a*Math.PI/3)*1.9,v=Math.sin(a*Math.PI/3)*1.9
+     g.beam([x-u,2.3,h-v],[x+u,2.3,h+v],.68,oak[4])
+   }
+ }
+}
+function silk(g){
+ for(let i=-2;i<2;i++){
+   g.box(i*11,0,-3,10.8,8,3,'#d4c4ba')
+   g.beam([11*i,8,-1.5],[11*i+10.8,8,-1.5],6,'#dfd1c4')
+ }
+ for(let i=-2;i<=2;i++)g.box(11*i-.5,0,-4.7,1.25,11,6.3,oak[4])
+ for(let s of [-1,1]){
+   let x=s*20
+   g.beam([x,7,-2],[x,15,-6],2.2,iron[5])
+   g.beam([x,15,-6],[x,20,-21],2.2,iron[5])
+ }
+}
+
 function crests(g,kind){
   g.box(-12,0,0,24,1.75,11,oak[2]);g.box(-12.7,-.5,0,25.4,2.8,1.5,oak[4])
   if(kind===0)for(let i of [-1,1])shield(g,i*6,1.7,6,5.5,tile)
@@ -426,13 +469,13 @@ function lantern(g){
   cup(g,0,0,1,4,6,3,flame);g.cyl(0,0,4,6,6,flame[5],10);cup(g,0,0,10,6,4,3,flame)
   for(let [h,r] of [[1,4.2],[4,6.12],[7,6.12],[10,6.12],[13,4.2]])g.cyl(0,0,h,r,.52,h===1||h===13?oak[3]:flame[3],10)
   g.cyl(0,0,13.5,2.7,.6,flame[7],8)
-  g.glow(4.3,4.3,12,20,'#f85419',.8);g.glow(4,4,5,7,'#ffb43a',1.32)
+  g.glow(4.3,4.3,11,18,'#e7451a',.71);g.glow(4,4,5,8,'#ff9a37',1.12)
 }
 function candle(g,h=5,r=1.4){
   g.cyl(0,0,0,r+.6,.94,cloth[5],8);g.cyl(0,0,.5,r,h,cloth[7],8)
   g.cyl(0,0,h+.5,.25,.94,ink,5)
   cup(g,0,0,h+1,.97,.15,3,flame,6)
-  g.glow(0,0,h+1,12,'#ffb94b',.54)
+  g.glow(0,0,h+1,16,'#ffbf55',.48)
   g.glow(0,0,h+1,55,'#ffbd4a',.19)
 }
 function portico(g){
@@ -468,14 +511,15 @@ function chimneyCap(g){
 }
 const blueTiles=dyes('302641 3f3651 4d5069 51769d 658eae 7496b2 8fb6ca a5cbdc')
 const structures=[
- ['inn','双层酒馆',105,68,76,29,blueTiles],['smith','铁匠工坊',92,58,46,25,blueTiles],
+ ['inn','双层酒馆',105,68,65,29,blueTiles],['smith','铁匠工坊',92,58,46,25,blueTiles],
  ['bread','烘焙铺',95,65,46,28,['#2e263c','#332c44','#403551','#474363','#58597d','#636588','#7978a0']],
  ['goods','杂货铺',73,53,41,22,dyes('29243f 38344e 41405d 49537b 5e7195 6984a2 86a5bf afcbd0')]
 ]
 export default function setup({part,scene}){
  const reg=(id,name,group,draw)=>part('m_'+id,name,group,draw)
  for(const [id,label,W,D,H,P,col] of structures){
-   reg(id+'Hull',label+' · 梁柱墙身','街屋木构',(g,s)=>walls(g,W,D,H,H>60,s))
+   if(id==='inn')reg('innHull','双层酒馆 · 高墙梁柱','街屋木构',(g,s)=>walls(g,W,D,76,true,s))
+   reg(id==='inn'?'innLowHull':id+'Hull',label+' · 梁柱墙身','街屋木构',(g,s)=>walls(g,W,D,H,H>60,s))
    reg(id+'Gable',label+' · 两侧山墙','街屋木构',g=>gable(g,W,D,P-2))
    reg(id+'Roof',label+' · 错缝双坡瓦顶','街屋屋顶',(g,s)=>roof(g,W,D,P,col,s))
    reg(id+'Eaves',label+' · 托檐与封檐板','街屋屋顶',(g,s)=>roof(g,W,D,P,col,s,1))
@@ -498,6 +542,23 @@ export default function setup({part,scene}){
  reg('dark','菱格暗窗','门窗灯饰',g=>windowPane(g,false,false))
  reg('fireWindow','壁炉铁窗','门窗灯饰',g=>windowPane(g,true,false))
  reg('brassLamp','铜框壁灯','门窗灯饰',g=>{bracket(g,0,0,9);lamp(g,0,4,0,1.88)})
+ reg('innBay','酒馆斜角凸窗 · 围护梁柱','街屋木构',world=>{
+   const g=diagonal(world)
+   g.box(-15,-15,.5,30,17.8,60,'#81584d')
+   for(let s of [-1,1])g.box(13.5*s-1.4,-15,1,2.8,19,58,oak[2])
+   for(let z of [1,33,58])g.box(-16,-16,z,32,20,3,oak[2])
+   for(let z of [3,36])g.box(-16,4,z,32,1.3,1.2,oak[4])
+   for(let j=0;j<4;j++)g.box(-16,-16+5*j,60,32,5.2,6-1.5*j,blueTiles[4])
+ })
+ reg('innArch','酒馆斜角拱窗','门窗灯饰',world=>arch(diagonal(world)))
+ reg('innRail','酒馆斜角露台','门窗灯饰',world=>portico(diagonal(world)))
+ reg('innFire','酒馆斜角炉窗','门窗灯饰',world=>{
+   const g=diagonal(world)
+   windowPane(g,false,false)
+   g.box(-7.3,2.51,1.4,14.6,.22,13,'#331e31')
+   for(let j=0;j<5;j++)g.box(j-.2,2.76,1.5,.9,.3,3+2*(j%2),'#913635')
+ })
+
  reg('kegSign','啤酒杯与木托','商铺招牌',signMug)
  reg('menu','小酒桶菜单牌','商铺招牌',menu)
  reg('scroll','蓝色燕尾店旗','门窗灯饰',g=>siding(g,teal))
@@ -514,6 +575,8 @@ export default function setup({part,scene}){
    reg(type+'Shelf',label+'陈列柜台','集市陈设',g=>display(g,i))
    reg(type+'Shade',label+'条纹篷布','集市陈设',g=>hanging(g,p,43,19))
  }
+ reg('silkShade','宝物摊 · 束带卷棚','集市陈设',silk)
+ reg('pouchSign','宝物摊 · 铜星钱袋招牌','商铺招牌',pouchSign)
  reg('skyShade','蓝帆布遮棚','集市陈设',g=>hanging(g,tile,30,18))
  reg('stall','独立摊木架','集市陈设',g=>{
    for(const s of [-1,1]){
@@ -572,12 +635,36 @@ export default function setup({part,scene}){
    g.box(-10,-10,1,20,20,10,crimson[3])
    for(let x of [-6,0,6])ball(g,x,4,12,2.5,teal)
  })
+ reg('diagonalTent','绿白斜顶货亭','集市陈设',world=>{
+   const g=diagonal(world)
+   for(let s of [-1,1]){
+     for(let t of [-1,1])g.box(8.4*s-.64,10*t-.64,0,1.28,1.28,30,oak[3])
+     for(let i=0;i<5;i++){
+       world.section?.('折面篷布')
+       const y=-13+i*5.2,c=i%2?'#ddd3ce':'#30706e'
+       const row=([x,r])=>[[s*x,y,40-r],[s*x,y+5.2,40-r]]
+       let last=row([0,0])
+       for(let next of [[4,6],[9.5,9]]){
+         let cur=row(next),p=[...last,cur[1],cur[0]]
+         loft(g,p.map(([u,v,z])=>[u,v,z-1.3]),p,c,[teal[2]])
+         last=cur
+       }
+     }
+     g.beam([0,12,39],[s*9,12,30],1.6,oak[2])
+     g.box(-8.6,s*10-.61,19,17.2,1.22,1.22,oak[3])
+   }
+   g.box(-8,-10,.8,16,20,9,crimson[2])
+   g.box(-9,-10,9,18,20,1.4,oak[4])
+   world.section?.('木招牌')
+   plate(g,0,35,13,4.25,1.3,oak[3]);plate(g,0,35,14.4,3.55,.58,oak[4])
+   for(let j=-1;j<=1;j++)ball(g,j*5,8,13,2.4,[tile,crimson,grass][j+1],1,1.33)
+ })
  reg('rug','绣边圆地毯','集市陈设',g=>{
    g.cyl(0,0,0,24,.35,copper[5],32);g.cyl(0,0,.35,22,.24,crimson[3],32);g.cyl(0,0,.59,17,.2,'#8c4945',32)
  })
  reg('gravel','浅色土路与碎石','街边绿地',(g,s)=>{
    const rnd=roll(152+s)
-   g.box(-75.03,-75.03,-6,150.06,150.06,6,s>400?'#997859':'#a37754')
+   g.box(-75.03,-75.03,-6,150.06,150.06,6,s>400?'#9c795c':'#a37754')
    for(let j=0;j<13;j++){
      let x=rnd()*124-62,y=rnd()*124-62
      for(let k=0;k<3;k++){
@@ -688,6 +775,17 @@ export default function setup({part,scene}){
    }
    g.cyl(0,3,14,3,.6,cloth[6],10);ball(g,0,3,15.6,1.6,malt,1.45,.75)
  })
+ reg('deckTable','临街木台与圆桌','集市陈设',g=>{
+    for(let i=0;i<8;i++)g.box(-25,i*4-21,-.59,50,3.98,.59,oak[3+(i%2)])
+   g.cyl(0,0,0,5,1.8,oak[3]);g.cyl(0,0,1.8,1.7,9,oak[4]);g.cyl(0,0,10.8,9.4,2,oak[4],16)
+   g.cyl(0,0,12.8,9.9,1.2,teal[5],16)
+   for(const s of [-1,1]){
+     for(let k=0;k<3;k++)g.box(s*13+2*Math.cos(k*TAU/3)-.66,2*Math.sin(k*TAU/3)-.66,0,1.32,1.32,6.7,oak[2])
+     g.cyl(s*13,0,6.5,4,1.64,oak[5],10)
+     g.cyl(s*4,0,14,1.66,3.5,malt[4],8);g.cyl(s*4,0,17.5,1.74,.82,cloth[7],8)
+   }
+   g.cyl(0,3,14,3,.6,cloth[6],10);ball(g,0,3,15.6,1.6,malt,1.45,.75)
+ })
  reg('coping','餐点与餐布','集市陈设',g=>{
    g.box(-9,-6,0,18,12,.69,crimson[3])
    g.box(-8,-5.6,.69,16,11.2,.22,cloth[5])
@@ -730,7 +828,7 @@ export default function setup({part,scene}){
  })
  reg('nightLawn','夜祭 · 深色草岛','街边绿地',(g,seed)=>{
    const rand=roll(seed+8)
-   const layers=['#627453','#6b7b54','#778653','#7e9251','#8f9d56','#9aa45b','#a2af5e','#a8b358']
+   const layers=['#767b65','#7f8268','#8a9069','#909869','#a1a66b','#a9ad6f','#b0b270','#b2b56e']
    for(let i=0;i<layers.length;i++)g.cyl(0,0,.13+i*.105,76-6.4*i,.13,layers[i],42)
    for(let i=0;i<46;i++){
      const a=TAU*i/46,x=Math.cos(a)*75,y=Math.sin(a)*75

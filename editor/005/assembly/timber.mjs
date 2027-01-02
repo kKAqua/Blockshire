@@ -4,11 +4,11 @@ import {section} from './roofs.mjs'
 
 const palette=s=>s.split(' ').map(c=>'#'+c)
 const beam=palette('291d2c 352233 412839 4a2d38 57333a 673d3d 73443e 814c41 955c4c')
-const fir=palette('4c3038 5a383f 674045 744648 87504c 965e54 a36a5b af765e bd8466')
-const shadedFir=palette('412634 4f2e39 643e46 71474a 784b4c 83504e 8e5952 956154 a16859')
-const rock=palette('332839 443a4c 51475a 625569 715f73 807083 968998 a8999f')
-const glass=palette('211e33 29263d 302e48 393850 474961 535876')
-const paint=palette('4d1d2f 6c2030 882633 a12734 ae2d35 be3339 ce4544 dc5950')
+const fir=palette('4c3038 5a383f 674045 744648 87504c 8b584e 945c52 9d6655 ae785f')
+const shadedFir=palette('412634 4f2e39 643e46 71474a 784b4c 794747 86504d 905952 98615a')
+const rock=palette('292333 372d42 43394d 52475a 685968 796576 8b8192 9c93a1')
+const glass=palette('211e33 29263d 38344d 393850 474961 535876')
+const paint=palette('4d1d2f 6c2030 862832 9c2936 a32b35 ae323a c64245 d95652')
 const iron=palette('2b2130 422e3b 604452 847082 b6a3a1')
 const tau=Math.PI*2
 function noise(seed){
@@ -44,11 +44,12 @@ function stroke(g,f,u,v,z,w,h,bend,c){
   loft(g,mid,row(u+bend*.32,z+h,.1),c,[c],c,f.flip)
 }
 function sill(g,seed=0){
+  const sun=palette('332839 443a4c 51475a 625569 715f73 807083 968998 a8999f')
   const rnd=noise(seed+15)
   g.section?.('基础灰缝')
   g.box(1,1,0,62,94,13,[rock[3],rock[1],rock[0]])
   for(const [s,f] of walls.entries()){
-    const span=s%2?96:64
+    const stone=s%2?sun:rock,span=s%2?96:64
     for(let row=0;row<2;row++){
       const count=Math.round(span/8.4)+row
       const z=row?6.17:0
@@ -63,12 +64,12 @@ function sill(g,seed=0){
         }
         g.section?.(row?'上皮毛石':'下皮毛石')
         const low=ring(z+.85,0),high=ring(z+h-1.39,0)
-        loft(g,ring(z,.48),low,rock[k],[rock[1],rock[1],rock[2],rock[2]],rock[0],f.flip)
-        loft(g,low,high,rock[k],[rock[1],rock[1],rock[k-1],rock[k],rock[k+1],rock[2]],rock[0],f.flip)
-        loft(g,high,ring(z+h,.88),rock[k+1],[rock[1],rock[2],rock[k],rock[k+1],rock[k+2],rock[k]],rock[k],f.flip)
+        loft(g,ring(z,.48),low,stone[k],[stone[1],stone[1],stone[2],stone[2]],stone[0],f.flip)
+        loft(g,low,high,stone[k],[stone[1],stone[1],stone[k-1],stone[k],stone[k+1],stone[2]],stone[0],f.flip)
+        loft(g,high,ring(z+h,.88),stone[k+1],[stone[1],stone[2],stone[k],stone[k+1],stone[k+2],stone[k]],stone[k],f.flip)
         if(w>7&&rnd()>.53){
-          stroke(g,f,u+.47*w,depth-.01,z+1.37,1.21,1.91,-.56,rock[k-1])
-          board(g,f,u+w*.48,depth-.02,z+2.8,1.73,.24,.91,rock[k+1])
+          stroke(g,f,u+.47*w,depth-.01,z+1.37,1.21,1.91,-.56,stone[k-1])
+          board(g,f,u+w*.48,depth-.02,z+2.8,1.73,.24,.91,stone[k+1])
         }
         u=end
       }
@@ -114,7 +115,7 @@ function frame(g,seed=0){
   for(const x of [3,61])for(const y of [3,93]){
     g.section?.('通高角柱')
     const ring=z=>[[-2.76,-4.11],[2.76,-4.11],[3.95,-3.32],[3.95,3.32],[2.76,4.11],[-2.76,4.11],[-3.95,3.32],[-3.95,-3.32]].map(([u,v])=>[x+u,y+v,z])
-    loft(g,ring(0),ring(54),beam[5],[beam[1],beam[2],beam[5],beam[3],beam[1],beam[1],beam[4],beam[1]],beam[0])
+    loft(g,ring(0),ring(54),beam[5],[beam[1],beam[2],beam[4],beam[3],beam[2],beam[1],beam[4],beam[1]],beam[0])
     const cap=ring(49.65).map(([u,v,z])=>[x+(u-x)*1.08,y+(v-y)*1.08,z])
     loft(g,ring(47.47),cap,beam[4],[beam[3],beam[2],beam[4]],beam[1])
     loft(g,cap,cap.map(([u,v])=>[u,v,53.22]),beam[6],[beam[2],beam[1],beam[3]],beam[2])
@@ -137,7 +138,7 @@ function frame(g,seed=0){
     }
     for(const [z,h] of [[11.73,gable?7.33:6.72],[45.3,8.2]]){
       g.section?.(z<20?'地栿':'檐下横枋')
-      const n=gable?2:5
+      const n=gable?2:4
       board(g,f,4,-2.68,z,span-8,4.16,h,beam[n],beam[1],beam[n+2])
       board(g,f,6,1.42,z+.35,span-12,.15,1.72,beam[n-1])
       board(g,f,7,1.42,z+h-1.21,span-14,.18,.86,beam[n+1])
@@ -156,7 +157,7 @@ function frame(g,seed=0){
 }
 function round(g){
   const n=24
-  const arc=(i,r,y)=>[Math.sin(i*tau/n)*r,y,Math.cos(i*tau/n)*r]
+  const arc=(i,r,y)=>[1.21+Math.sin(i*tau/n)*r,y,Math.cos(i*tau/n)*r-.54]
   const disk=(r,y)=>Array.from({length:n},(_,i)=>arc(i,r,y))
   g.section?.('圆窗背座')
   loft(g,disk(12.85,0),disk(12.85,3.5),beam[1],[beam[0],beam[1]],beam[0])
@@ -168,7 +169,7 @@ function round(g){
     for(let i=q*n/4;i<(q+1)*n/4;i++){
       const loop=(y,r,R)=>[arc(i,r,y),arc(i,R,y),arc(i+1,R,y),arc(i+1,r,y)]
       const m=loop(5.4,8.13,12.26)
-      loft(g,loop(3.31,8.38,12.73),m,beam[2],[beam[2],beam[1],beam[1],glass[0]])
+      loft(g,loop(3.31,8.38,12.73),m,beam[2],[beam[3],beam[1],beam[1],glass[0]])
       loft(g,m,loop(5.94,8.79,11.81),beam[q===3?3:2],[beam[1],beam[2],beam[2],beam[1]])
     }
   }
@@ -190,7 +191,7 @@ function door(g){
   g.section?.('门洞背板')
   board(g,front,-14.75,-1,0,29.5,4.12,36.65,beam[1],beam[0],beam[3])
   for(let j=0;j<5;j++){
-    const y=j*3.54-8.85,k=[4,5,4,5,4][j]
+    const y=j*3.54-8.85,k=[4,4,5,4,4][j]
     g.section?.('朱漆竖板')
     board(g,front,y,3.02,.79,3.25,1.08,31.54,paint[k],paint[1],paint[2])
     stroke(g,front,y+.68,4.07,2.1+j*2.93,.62,12.75-j*.78,.21,paint[k-2])
@@ -213,31 +214,46 @@ function door(g){
 }
 function awning(g){
   g.section?.('檐下横木')
-  board(g,front,-17.5,-.65,33.36,35,5.91,5.34,beam[2],beam[1],beam[4])
+  board(g,front,-17.5,-.65,33.4,35,5.91,5.34,beam[2],beam[1],beam[4])
   for(const y of [-14,14]){
     g.section?.('门檐托木')
     g.beam([3.18,y,29.17],[8.34,y,34.48],2.18,[beam[4],beam[3],beam[1]])
   }
   for(let j=0;j<3;j++){
     g.section?.('斜搭门檐板')
-    const x=j*2.82,z=42.3-j*1.64
+    const x=j*2.82,z=42.11-j*1.64
     const sheet=h=>[[x,-18.42,z+h],[x+3.12,-18.42,z+h-1.55],[x+3.12,18.42,z+h-1.55],[x,18.42,z+h]]
-    loft(g,sheet(-2.53),sheet(0),beam[j===0?7:6],[beam[3],beam[4],beam[2],beam[3]])
+    loft(g,sheet(-2.53),sheet(0),beam[7],[beam[3],beam[4],beam[2],beam[3]])
     g.beam([x+2.98,-18,z-1.48],[x+2.98,18,z-1.48],.68,beam[4])
   }
   g.section?.('门檐封板')
-  board(g,front,-18.5,7.51,33.4,37,1.55,3.31,beam[4],beam[2],beam[6])
+  board(g,front,-18.5,7.51,33.17,37,1.55,3.31,beam[4],beam[2],beam[6])
 }
 function shed(g,seed=0){
   const rnd=noise(seed+13)
   for(const x of [0,15])for(const y of [0,21]){
     g.section?.('柴棚支柱')
-    g.box(x,y,0,2,2,x?17.8:21,[beam[5],beam[4],beam[2]])
+    g.box(x,y,0,2.15,y?4.21:2.15,x?17.8:21,[beam[5],beam[4],beam[2]])
+    if(y){
+      // A pair of stools and a stepped ledger socket into the wall.
+      g.beam([x+1,13,18.75-.25*x],[x+1,24,9],1.47,beam[3])
+      g.box(x-.52,21.75,.25,3.38,3.79,3.34,[rock[5],rock[3],rock[2]])
+    }else{
+      g.beam([x+1,1.13,12.47-.25*x],[x+1,7.8,20.5-.25*x],1.22,beam[3])
+    }
+    if(x===0&&y===0){
+      for(const z of [4,9,14])g.box(.12,21.74,z,16.12,2.94,4.69,[beam[4],beam[3],beam[2]])
+      g.beam([-.4,23.27,20.2],[17.7,23.27,15.67],2.28,beam[3])
+      for(const x of [1.16,16.12])g.beam([x,.08,20.6-.25*x],[x,24,20.6-.25*x],1.96,beam[4])
+    }
   }
   // Keep the short shed's original five board pitches and attachment span.
   for(let j=0;j<5;j++){
     g.section?.('柴棚红板')
-    g.box(j*4-1,-1,21-j,4,25,2.6,['#d84746','#912536','#b42435'])
+    const start=j*4-1,end=start+3.94
+    const ring=h=>[[start,-1],[end,-1],[end,24],[start,24]].map(([x,y])=>[x,y,21.48-.25*x+h])
+    loft(g,ring(0),ring(2.01),['#d84746','#c23840','#cd4045'][j%3],['#962533','#942634','#912536','#98283a'],beam[1])
+    if(j===0||j===4)g.box(start,-.51,20-j,2.14,24.24,1.3,beam[3])
   }
   for(let i=0;i<3;i++)for(let j=0;j<3-i;j++){
     g.section?.('带皮圆柴')
@@ -248,6 +264,8 @@ function shed(g,seed=0){
       const disk=(a,b,r,c)=>loft(g,ring(x+a*d,r),ring(x+b*d,r),c,[beam[3]],c,d<0)
       disk(-.05,.36,2.29,rnd()>.4?'#b77b4d':'#c68a55')
       disk(.34,.52,.91,'#90583c')
+      const angle=(i+.31*j)*2.3
+      g.beam([x+.49*d,y,z],[x+.52*d,y+Math.cos(angle)*2.01,z+Math.sin(angle)*2.01],.4,beam[4])
     }
   }
 }
