@@ -114,6 +114,9 @@ export default function setup({part,scene}){
     for(let x of [-11,9])b(x,-31,z+1.2,2.25,62,1.45,wood[5])
     for(let y of [-24,24])b(-10,y-1.2,z-.8,20,2.4,2.5,wood[3])
    }
+   b(-11.4,-27,3,.86,54,19,wood[5])
+   // Project the middle shelf past the rail as a drip ledge under the taps.
+   b(11,-27,22,1.41,54,2,wood[4])
    l(-10,-28,3,-10,28,42,2,wood[4]);l(-10,28,3,-10,-28,42,2,wood[4])
  })
  // Horizontal cask. The cross section is made of stave courses. Iron rings
@@ -196,6 +199,7 @@ export default function setup({part,scene}){
      b(-25,x*13,16,50,1,1,wood[5])
    }
    b(-26,-1.5,5,52,3,3,wood[3])
+   for(const x of sides)b(x*16-1.32,-9.7,14.32,2.64,19.4,2.08,wood[3])
    b(-31,-15,16.4,62,30,1.2,wood[2])
    for(let k=0;k<5;k++){
     let y=-15+k*6
@@ -209,6 +213,7 @@ export default function setup({part,scene}){
      b(x,-3.3,0,3,6.6,9,wood[3]);b(x-.5,-4,.2,4,8,1.6,wood[4])
    }
    b(-25,-1,4,50,2,1.4,wood[3])
+   b(-20,-2.6,6.7,40,5.2,1.3,wood[4])
    b(-28,-4.8,8,56,9.6,1.2,wood[2])
    for(let y of [-4.8,0])b(-28.5,y,9,57,4.7,1.6,wood[5])
    for(let x of [-21,21])b(x,-1,10.56,1.3,1.3,.13,wood[3])
@@ -332,11 +337,21 @@ export default function setup({part,scene}){
    b(-18,2,0,36,18,2.6,stone[3])
    for(let i=-3;i<=3;i++)b(i*5.8-2.8,12,0,5.65,11-Math.abs(i)*1.5,3.6,stone[4-i%2])
    l(-13,16,5,13,11,6,3.2,wood[1]);l(-12,11,4,14,16,5,3.7,wood[2])
-   for(let i=-5;i<=5;i++){
-     let h=[9,16,13,19,24,17,13,21,16,11,8][i+5],x=i*2.55
-     b(x-1.6,10,6,3.2,3.5,h,light(flame[0]));b(x-1.4,13.5,5,2.9,2.2,h*.73,light(flame[1]))
-     b(x-1,15.7,6,2,1.1,h*.44,light(i%3?wick[2]:wick[3]))
+   b(-13,10,3.6,26,7,1.56,wood[1])
+   // Firewood has a visible bark edge, an ember bed and a charred heart.
+   for(let i=-4;i<=4;i++){
+     const x=i*2.62,z=4.7+(i%2)*.42
+     c(x,15,z,1.86,1.6,light('#a34038'),7)
+     c(x,15,z+1.6,1.48,.54,light('#d75a38'),7)
    }
+   for(let i=-5;i<=5;i++){
+     const x=i*2.34,h=[7,13,16,21,18,25,17,19,15,12,6][i+5]
+     l(x,10.7,6,x+1.12,11.8,h+4,3.42,light('#a22f32'))
+     l(x,13.44,5.6,x-.93,14.65,5+h*.76,2.96,light('#db5c37'))
+     l(x,15.72,6.8,x+.85,16.67,7+h*.46,2.34,light(i%3?'#f68a36':'#f8bb4e'))
+     l(x,16.6,6.9,x-.48,16.81,7+h*.3,1.43,light('#ffd358'))
+   }
+
    f(0,14,16,40,'#ff7f28',.35);f(0,14,9,21,'#ffcb4c',.26)
  })
  // The trophy faces +X. Paired horns, open jaw, ridged skull, separate teeth.
@@ -419,8 +434,8 @@ export default function setup({part,scene}){
      b(d*9-1,-10.3,0,2,20.6,14.1,wood[2])
      b(-11.3,d*8-1,0,22.6,2,14.15,wood[2])
    }
-   b(-11.6,-10.6,13,23.2,21.2,2,red[2])
-   for(let i=0;i<5;i++)b(-11+i*4.7,-10.8,11,2,21.6,2.5,gold[2])
+   b(-11.6,-10.6,13,23.2,21.2,2,wood[5])
+   for(let i=0;i<5;i++)b(-11+i*4.7,-10.8,11,2,21.6,2.5,wood[5])
  })
  dine('mat','短绒门垫',({b})=>{
    b(-29,-13,0,58,26,.3,red[1]);b(-28,-12,.3,56,24,.16,'#ac675a')
@@ -539,12 +554,33 @@ export default function setup({part,scene}){
    for(let z of [1.5,5.62])b(-13,-.67,z,26,1.3,.92,iron[2])
  })
  prop('tray','黄铜包边木餐盘',({b})=>{
-   b(-9,-7,0,18,14,.64,wood[3])
+   b(-9,-7,0,18,14,.64,wood[4])
    for(let d of sides){
      b(-9,d*6.68-.34,.55,18,.68,.88,gold[1])
      b(d*8.7-.34,-7,.55,.68,14,.88,gold[1])
      b(d*9.64-.86,-2.32,.1,1.78,4.64,.5,wood[4])
    }
+ })
+ cellar('bearer','桶腹承托与止滚楔',({b})=>{
+   // A shallow saddle sits between the two hoops. Its waist carries the
+   // first stave while the outer pair stop the barrel rolling off the shelf.
+   b(-7,-9.28,0,14,18.56,1.565,wood[4])
+   for(const d of sides){
+     b(-7,d*5.68-1.4,1.565,14,2.8,.635,wood[4])
+     b(-7,d*8.2-1.08,1.565,14,2.16,1.565,wood[4])
+   }
+ })
+ decor('mask','木雕演出面具',({b,l})=>{
+   for(const d of sides)b(-2.88,d*3-.6,5.2,3.25,1.2,1.78,wood[2])
+   b(0,-5.5,1,1.8,11,12,'#a7a1aa')
+   b(1.8,-4.4,0,1.2,8.8,12.2,'#b5adb4')
+   for(const d of sides){
+     b(2.97,d*2.45-1.21,7.2,.51,2.42,1.62,ink)
+     l(2.75,d*1.2,9,2.82,d*4.55,10.39,.92,'#d0c8c5')
+     l(1,d*4,12,1,d*5.45,15,1.55,'#afa5ad')
+   }
+   b(2.96,-.7,5,1.04,1.4,3,'#dacebc')
+   b(3,-1.65,2.62,.48,3.3,1.12,iron[2])
  })
  interiors(scene)
 }

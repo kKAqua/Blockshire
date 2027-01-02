@@ -21,11 +21,13 @@ function assemble(kit,layout){
   kit.attach(id,'h_'+kind,parent,socket,child,{group:home,...opts})
  }
  const mate=(id,parent,socket,point,opts)=>attach(id,id,parent,socket,point,point,opts)
- kit.part('sill','h_sill',zero,{group:home})
+ // Keep the same mortise pattern across stone, timber and panel modules.
+ const cuts={seed:layout.original?0:front?1:entrance}
+ kit.part('sill','h_sill',zero,{group:home,...cuts})
  // The planking overlaps the 13-unit stone sill by 2. The projecting
  // corner posts reach the ground. Rear casements sit between posts.
- mate('body','sill','wallSeat',[2,2,11])
- mate('frame','sill','cornerFoot',[3,3,0])
+ mate('body','sill','wallSeat',[2,2,11],cuts)
+ mate('frame','sill','cornerFoot',[3,3,0],cuts)
  mate('panes','body','westWindow',[0,49,22])
  // Datum at the centre of the ridge beam. Both tile heels sit on
  // the deck, at opposite sides of the ridge.

@@ -76,9 +76,63 @@ const shots=new Map([
  ['ceremony',['夜祭远景','festival',320,180,.54,270,146,158,24]],
  ['quay',['渔港近景','harbor',566,424,1.067,185,308,184,230]]
 ])
+// A study is a camera and a visibility set over the published layout.
+// Working documents, their undo stacks and exported geometry stay intact.
+const studies=new Map([
+ ['smithyUnit',['工坊主屋和圆炉','plaza',/^锻坊/]],
+ ['smithyFrame',['工坊拆顶','plaza',/^锻坊/,true]],
+ ['smithStall',['兵器摊','plaza',/^刀剑摊/]],
+ ['cabinUnit',['林屋','cabin',/^林间小屋$/]],
+ ['cabinFrame',['林屋拆顶','cabin',/^林间小屋$/,true]],
+ ['innUnit',['双层酒馆','plaza',/^双层酒馆$/]],
+ ['innFrame',['双层酒馆拆顶','plaza',/^双层酒馆$/,true]],
+ ['westUnit',['西街杂货铺','plaza',/^杂货铺$/]],
+ ['westFrame',['杂货铺拆顶','plaza',/^杂货铺$/,true]],
+ ['curiosUnit',['宝物摊','plaza',/^宝物摊$/]],
+ ['stripedUnit',['南巷货亭','plaza',/^南巷货亭$/]],
+ ['breadUnit',['烘焙铺','street',/^烘焙铺$/]],
+ ['breadFrame',['烘焙铺拆顶','street',/^烘焙铺$/,true]],
+ ['fishUnit',['街口鱼摊','street',/^鲜鱼摊$/]],
+ ['fisheryUnit',['渔港鱼铺','harbor',/^渔货铺$/]],
+ ['fisheryFrame',['渔港鱼铺拆顶','harbor',/^渔货铺$/,true]],
+ ['saltUnit',['盐仓','harbor',/^盐仓$/]],
+ ['saltFrame',['盐仓拆顶','harbor',/^盐仓$/,true]],
+ ['loftUnit',['对岸网仓','harbor',/^对岸网仓$/]],
+ ['loftFrame',['对岸网仓拆顶','harbor',/^对岸网仓$/,true]],
+ ['monumentUnit',['夜祭石台','festival',/^夜祭主台$/]]
+])
+function inspectBuilding(id){
+ const [title,base,match,cut]=studies.get(id)
+ if(!published&&doc)workingCopy={doc,history,future}
+ published=true
+ loadScene(base)
+ const hide=/^(m_(forge(VentRoof|Eave|EaveTimber)|(?:inn|bread|goods)(Roof|Eaves|Ridge)|smallVent)|h_(warehouseTiles|rafters|eastTiles|westTiles|moss|smoke|flue))$/
+ const keep=new Set(),lo=[Infinity,Infinity,Infinity],hi=lo.map(n=>-n)
+ doc.objects.forEach((o,i)=>{
+  if(!match.test(o.group)||cut&&hide.test(o.kind))return
+  keep.add(i)
+  const a=geometry(o),f=transform(o)
+  for(const x of [a.lo[0],a.hi[0]])for(const y of [a.lo[1],a.hi[1]])for(const z of [a.lo[2],a.hi[2]]){
+   f(x,y,z).forEach((val,j)=>{lo[j]=Math.min(lo[j],val);hi[j]=Math.max(hi[j],val)})
+  }
+ })
+ if(!keep.size)return
+ const frame={...plans.get(base),width:512,height:408,background:'#193137'}
+ const pivot=lo.map((n,i)=>(n+hi[i])/2),rise=cut?.73:.5
+ const w=hi[0]-lo[0]+hi[1]-lo[1],h=w*rise+hi[2]-lo[2]
+ const zoom=Math.min(480/w,378/h),cam=camera(frame,{zoom,rise}),[cx,cy]=cam.point(...pivot)
+ v={...home(),frame,zoom,rise,pivot,dx:frame.width/2-cx,dy:frame.height/2-cy,study:keep}
+ $('maps').value=id
+ set('basis',title+' · '+keep.size+' 件')
+ set('tip','单体只读 · 双指缩放，箭头转向。导出保留完整场景。')
+ request()
+}
+
+
 function loadScene(id){
  endGesture()
  clearTimeout(timer);$('hint').hidden=true
+ if(studies.has(id))return inspectBuilding(id)
  const preset=shots.get(id)
  if(preset){
   const [,base,width,height,zoom,x,y,a,b,orbit]=preset,p=plans.get(base)
@@ -113,7 +167,8 @@ on('switchView',()=>{
  endGesture()
  if(!published)workingCopy={doc,history,future}
  published=!published
- loadScene($('maps').value)
+ const key=$('maps').value
+ loadScene(studies.get(key)?.[1]||key)
  if(!published)showTab(0)
 })
 function travel(from,to){
@@ -251,7 +306,7 @@ function inspector(){
  preview()
 }
 function options(){
- return {...v,light:[undefined,[1,.87,.81],[1,1,1],[1,.72,.6],[.47,.5,.8]][light],only:solo&&item()?selected():null}
+ return {...v,light:[undefined,[1,.87,.81],[1,1,1],[1,.72,.6],[.47,.5,.8]][light],only:v.study||(solo&&item()?selected():null)}
 }
 function draw(){
  const p=plan(),r=scene=render(doc,options()),sel=selected(),w=r.width,h=r.height
@@ -506,6 +561,10 @@ const angles=document.createElement('optgroup')
 angles.label='同场景 · 其他机位'
 for(const [id,[name]] of shots)angles.append(new Option(name,id))
 $('maps').append(angles)
+const buildingViews=document.createElement('optgroup')
+buildingViews.label='单栋与拆顶 · 原版只读'
+for(const [id,[name]] of studies)buildingViews.append(new Option(name,id))
+$('maps').append(buildingViews)
 $('maps').onchange=()=>loadScene($('maps').value)
 function download(ext,data,mime){
  const link=document.createElement('a');link.download='BlockShire-'+doc.id+(ext==='glb'&&item()&&data.single?'-part':'')+'.'+ext

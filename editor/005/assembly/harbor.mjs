@@ -1,3 +1,4 @@
+import {dockShell,dockEntries} from './roofs.mjs'
 import {makeKit} from './joints.mjs'
 import {cabinHouse} from './architecture.mjs'
 import {growth,oakCrown,oakTrunk,rootShade,estuaryCrown} from './grove.mjs'
@@ -938,19 +939,23 @@ reg('bank','两层草坡河床',quay,g=>{
  g.box(-418,-478,-74,413,956,71,[grass[3],wood[1],wood[2]])
  g.box(-418,-478,-4,413,956,4,['#95aa50',grass[1],grass[0]])
 })
-reg('wharf','木驳岸与水线',quay,(g,s)=>{
+// Historic split parts are addressed by kind and ordinal. Keep their exact operation order.
+const makeSlatQuay=legacy=>(g,s)=>{
  const wood=pal('241735 4b2940 673e44 77484f')
  const r=rr(s),len=60
  g.box(-6,0,-63,5,len,62,wood[1])
  for(let j=0;j<4;j++){
   let z=-56+j*14
   g.box(-5,0,z,5,len,13.98,[wood[3],wood[j===0?1:2],wood[1]])
+  if(!legacy)g.box(-.11,0,z+13.15,.2,len,.78,wood[1])
   for(let k=0;k<3;k++)g.box(-.09,r()*44,z+r()*10, .32,4+r()*9,.7,j===0?wood[1]:wood[3])
  }
  g.box(-6,0,-1,6,len,1,[grass[4],wood[3],wood[1]])
  g.box(0,0,-52,2,len,1.2,sea[6])
  for(let j=0;j<4;j++)g.box(1,r()*52,-52,2,2+r()*6,.9,sea[5])
-})
+}
+reg('wharf','木驳岸与水线 · 旧件',quay,makeSlatQuay(true))
+reg('slatQuay','木驳岸与水线',quay,makeSlatQuay(false))
 reg('pile','岸柱与端木年轮',quay,g=>{
  g.cyl(0,0,-64,6.6,66,[wood[3],wood[2],wood[1]],9)
  g.cyl(0,0,2,6.1,1,[wood[4],wood[3],wood[2]],9)
@@ -958,8 +963,12 @@ reg('pile','岸柱与端木年轮',quay,g=>{
  g.box(6,-1,-48,.8,1.5,39,wood[3])
  g.cyl(0,0,-52,7.4,1.2,sea[6],9)
 })
-reg('brokenCore','石桥台与拱底',quay,(g,s)=>{
- if(s===3)g.box(-32,-103,-59,36,104,59,[pier[5],pier[2],pier[2]])
+const makeLandedCore=legacy=>(g,s)=>{
+ if(s===3&&legacy)g.box(-32,-103,-59,36,104,59,[pier[5],pier[2],pier[2]])
+ else if(s===3){
+   g.box(-42,-103,-59,46,104,58.8,[pier[5],pier[2],pier[2]])
+   for(let i=0;i<6;i++)g.box(-40,-102+17*i,-1,39,16.88,1.43,[pier[5],pier[3],pier[4]])
+ }
  g=masonry(g,s===3)
  for(const [z,h,w] of [[-62,26,27],[-37,8,34],[-30,7,41],[-24,7,48],[-18,7,51],[-12,8,52]]){
   slab(g,-5,-102,z,w+5,102,h,[pier[3],pier[1],pier[2]],1)
@@ -976,7 +985,9 @@ reg('brokenCore','石桥台与拱底',quay,(g,s)=>{
    z+=(k===1?1:-1)
   }
  }
-})
+}
+reg('brokenCore','石桥台与拱底 · 旧件',quay,makeLandedCore(true))
+reg('landedCore','石桥台与拱底',quay,makeLandedCore(false))
 reg('roughEdge','裸露断口叠石',quay,(g,s)=>{
  g=masonry(g,s===3)
  const ends=[49,46,51,44,57,57,51,53,53]
@@ -1045,10 +1056,12 @@ const cablePoint=t=>[5+21*t,5-113*t,85+14*t-48*t*(1-t)]
 reg('cord','下垂门绳',craft,g=>{
  for(let k=0;k<20;k++)g.beam(cablePoint(k/20),cablePoint((k+1)/20),1.6,rope[2])
 })
-reg('pennant','海蓝三角旗',craft,(g,s)=>{
- const p=s%2?navy:slate
+const makeBluePennant=legacy=>(g,s)=>{
+ const p=s%2?navy:legacy?slate:pal('292949 383265 484778 4d6fa0 5681bb 7fb3ef')
  for(let j=0;j<14;j++){let w=(14-j)*.68;g.box(j*.1,-w*.5,-j-1,1.1,w,1.1,[p[5],p[5],p[4]])}
-})
+}
+reg('pennant','海蓝三角旗 · 旧件',craft,makeBluePennant(true))
+reg('bluePennant','海蓝三角旗',craft,makeBluePennant(false))
 reg('anchor','蓝底白锚布旗',craft,g=>{
  for(let j=-11;j<=11;j++){
   let x=-j*.24+.85*Math.cos(j/4),z=-j*.15
@@ -1122,30 +1135,64 @@ reg('highBow','上翘艏渔艇',craft,g=>{
  for(let x of [-55,55])strip(g,x-2,-2,x<0?13:1,4,4,x<0?20:31,wood,3)
 })
 reg('seat','船中横座',craft,g=>{strip(g,-5,-21,10,10,42,3,wood,4);g.box(-1,-20,13,1,40,.3,wood[3])})
-reg('net','编织渔网和铅坠',craft,g=>{
- const p=(u,v)=>[u+Math.sin(v*.18),v-20,3+Math.max(0,26-Math.abs(v-16)*.98)+Math.cos(u*.23)*1.2]
+reg('kneesSeat','船中横座与双托',craft,g=>{
+  strip(g,-5,-19,10,10,38,3,wood,4)
+  for(const y of [-11,11]){
+    strip(g,-4,y-1.12,4.3,8,2.24,5.7,wood,2)
+    g.beam([0,y,5],[0,y*1.52,10],1.72,wood[3])
+  }
+  g.box(-1,-18,13,1,36,.3,wood[3])
+})
+reg('netStand','晾网三角架',craft,(g,s)=>{
+  const span=s?4.7:12
+  for(const x of [-span,span]){
+    for(const y of [-12,12])g.beam([x,y,0],[x,-5,25.2],2.4,wood[3])
+    g.beam([x,-10,3],[x,10,3],1.72,wood[2])
+  }
+  g.beam([-15,-5,25.15],[15,-5,25.15],2.6,wood[4])
+})
+const makeDrapeNet=legacy=>g=>{
+ const p=legacy?(u,v)=>[u+Math.sin(v*.18),v-20,3+Math.max(0,26-Math.abs(v-16)*.98)+Math.cos(u*.23)*1.2]:
+   (u,v)=>[u+Math.sin(v*.18),v-20,4+Math.max(0,23-Math.abs(v-15)*.94)+Math.cos(u*.23)*.7]
  for(let i=0;i<8;i++){
   let v=i*5
   for(let j=-3;j<3;j++){
    let x=j*5
    const a=p(x,v),b=p(x+5,v),c=p(x+5,v+5),d=p(x,v+5)
    const low=([x,y,z])=>[x,y,z-1.3]
-   g.face([a,b,c,d],rope[2]);g.face([low(a),low(b),low(c),low(d)],rope[1])
+   g.face([a,b,c,d],legacy?rope[2]:(i+j)%3?'#91846d':'#877a64');g.face([low(a),low(b),low(c),low(d)],rope[1])
    if(j===-3)g.face([a,d,low(d),low(a)],rope[1])
    if(j===2)g.face([b,c,low(c),low(b)],rope[1])
    if(i===0)g.face([a,b,low(b),low(a)],rope[1])
    if(i===7)g.face([c,d,low(d),low(c)],rope[1])
-   g.beam(a,b,.74,rope[3]);g.beam(a,d,.74,rope[3])
+   g.beam(a,b,legacy?.74:.93,rope[3]);g.beam(a,d,legacy?.74:.93,rope[3])
    if(i===7)g.cyl(d[0],d[1],d[2]-3,2.4,4,iron[3],7)
   }
  }
-})
-reg('catch','鱼箱内鲜鱼',craft,g=>{
- for(let y of [-3,0,3]){
-  g.box(-4,y-1,0,7,2.5,2,[sea[5],sea[3],sea[2]])
-  g.box(2.5,y-1.5,.6,2,3.4,1.3,sea[4])
-  g.box(-3,y,2,1,1,.4,iron[0]);g.box(-2,y+1,2,3,.65,.3,sea[6])
+}
+reg('net','编织渔网和铅坠 · 旧件',craft,makeDrapeNet(true))
+reg('drapeNet','编织渔网和铅坠',craft,makeDrapeNet(false))
+const makePackedCatch=legacy=>g=>{
+ if(!legacy)g.box(-5.4,-5.4,0,10.8,10.8,6.25,[sea[4],sea[2],sea[2]])
+ const at=(x,y,z,...rest)=>g.box(x,y,z+(legacy?0:6.25),...rest)
+ for(const y of [-3,0,3]){
+  at(-4,y-1,0,7,2.5,2,legacy?[sea[5],sea[3],sea[2]]:[sea[4],sea[1],sea[2]])
+  at(2.5,y-1.5,.6,2,3.4,1.3,sea[4])
+  at(-3,y,2,1,1,.4,iron[0]);at(-2,y+1,2,3,.65,.3,sea[6])
  }
+}
+reg('catch','鱼箱内鲜鱼 · 旧件',craft,makePackedCatch(true))
+reg('packedCatch','鱼箱内鲜鱼',craft,makePackedCatch(false))
+reg('boatLamp','防浪提灯与护笼',craft,g=>{
+  g.cyl(0,0,0,4.98,2.16,[iron[2],iron[1],wood[0]],10)
+  g.cyl(0,0,2.1,3.34,7.78,['#94858a','#796975','#5e515f'],10)
+  g.cyl(0,0,9.7,4.61,1.62,[iron[2],iron[1],wood[0]],10)
+  g.cyl(0,0,11.32,3.11,1.41,[iron[3],iron[1],wood[0]],8)
+  for(let i=0;i<6;i++){
+    const t=i*Math.PI/3,x=3.6*Math.cos(t),y=3.6*Math.sin(t)
+    g.box(x-.48,y-.48,2.12,.96,.96,7.76,iron[1])
+  }
+  for(const x of [-3,3])g.beam([x,0,11],[0,0,15.67],1.15,iron[1])
 })
 reg('lantern','舱中手灯',craft,g=>{
  for(let z of [0,9])g.cyl(0,0,z,4.7,2,[iron[3],iron[1],wood[0]],8)
@@ -1199,9 +1246,16 @@ reg('warehouseWindow','渔屋板窗',shop,g=>{
  for(let z of [0,26])strip(g,-18,2.5,z,36,3,4,wood,3)
  for(let x of [-16,12])strip(g,x,2,3,4,3,24,wood,3)
 })
-reg('fishCounter','海货摊台',shop,g=>{
+const makePierCounter=legacy=>g=>{
  strip(g,-76,0,0,76,25,15,wood,4)
- for(let x of [-75,-4])for(let y of [0,22])strip(g,x,y,0,4,4,50,wood,3)
+ if(legacy){
+  for(let x of [-75,-4])for(let y of [0,22])strip(g,x,y,0,4,4,50,wood,3)
+ }else for(const x of [-75,-4])for(const y of [0,22]){
+   const h=y===0?59.5:45.8
+   strip(g,x,y,0,4,4,h,wood,3)
+   for(const z of [2,19,h-4])strip(g,x-.32,y-.32,z,4.64,4.64,1.44,iron,2)
+   g.beam([x+2,y+2,h-11],[x+(x<-10?12:-8),y+2,h],2.28,wood[2])
+ }
  for(let j=0;j<4;j++)strip(g,-73+j*18,1,10,16,23,7,wood,5)
  for(let x of [-73,-51,-28,-8])g.box(x,0,17,2,24,3,wood[1])
  for(let y of [1,22])strip(g,-74,y,16,68,2,4,wood,4)
@@ -1210,7 +1264,9 @@ reg('fishCounter','海货摊台',shop,g=>{
   g.cyl(x,y,17,4.6,3,[sea[4],sea[1],sea[2]],7)
   g.box(x,y,19,4,2,1.5,sea[6]);g.box(x-3,y,19,1.5,1.5,1.5,iron[0])
  }
-})
+}
+reg('fishCounter','海货摊台 · 旧件',shop,makePierCounter(true))
+reg('pierCounter','海货摊台',shop,makePierCounter(false))
 reg('stallRoof','海货条纹布篷',shop,g=>{
  const p=pal('713445 9b794c 598596 753649 6a6d4b')
  g.beam([-80,0,62],[4,0,62],3,wood[1])
@@ -1218,6 +1274,30 @@ reg('stallRoof','海货条纹布篷',shop,g=>{
   let x=-79+j*13.6,c=p[j%5]
   for(let k=0;k<16;k++)g.box(x,k*2,62-k*1.04-Math.sin(k*.23)*2,13.6,2.1,2.4,[c,c,c])
   g.box(x,31,42,13.6,1.6,6,[c,c,c]);g.box(x+1,31,40,11.6,1.4,2.1,c)
+ }
+})
+reg('curvedCanopy','篷布、垂边与两道承梁',shop,g=>{
+ const bands=pal('733747 9f784c 567998 84394a 776e46 6d384b')
+ const h=y=>62-.51*y-2.15*Math.sin(Math.PI*y/32)
+ g.section?.('两道横枋与悬臂托木')
+ for(const y of [1,23.5])g.beam([-79,y,h(y)-1.3],[3,y,h(y)-1.3],2.8,wood[2])
+ for(const x of [-72,0]){
+  g.beam([x,22,35],[x,31,44.8],2.37,wood[2])
+  for(let j=0;j<8;j++)g.beam([x,j*4,h(j*4)-.85],[x,j*4+4,h(j*4+4)-.85],1.89,wood[3])
+ }
+ for(let j=0;j<6;j++){
+  const x=-79+j*13.6,c=bands[j]
+  g.section?.('第'+(j+1)+'片防水布')
+  const hem=(y,z)=>[[x,y,z],[x+13.6,y,z],[x+13.6,y,z+1.66],[x,y,z+1.66]]
+  for(let k=0;k<8;k++){
+    const a=hem(k*4,h(k*4)),b=hem(k*4+4,h(k*4+4))
+    for(let t=0;t<4;t++){const n=(t+1)%4;g.face([a[t],a[n],b[n],b[t]],c)}
+    if(!k)g.face(a,c)
+    if(k===7)g.face(b,c)
+  }
+  g.box(x,31.55,40,13.59,1.52,7.18,[c,c,c])
+  g.box(x+1,31.55,38.9,11.59,1.52,1.1,c)
+  g.box(x,32.96,45,13.59,.37,.77,j%2?rope[2]:wood[4])
  }
 })
 reg('fishingPole','竹钓竿与垂线',craft,g=>{
@@ -1275,10 +1355,73 @@ reg('eddy','浅滩回流',quay,(g,s)=>{
 })
 // Broad shaded water oaks. Their outer leaf cushions have a narrow range
 // of blue-greens, with a cooler underside where branches overlap.
+reg('dockShell','渔仓 · 开门洞的排架仓壳',shop,dockShell)
+reg('dockLeaf','渔仓 · 可拆板门和合页',shop,g=>{
+ // Outward normal +Y. The door fits between the fixed jambs with a thin reveal.
+ g.section?.('拼板与压条')
+ g.box(-9.92,-.64,1.05,19.84,1.16,31.89,wood[1])
+ for(let j=0;j<5;j++)strip(g,-9.82+j*3.94,.52,1.18,3.77,.87,31.6,wood,3+j%2)
+ for(const z of [5,27]){
+   strip(g,-9.7,-1.81,z,19.4,1.17,2,wood,3)
+   g.box(-9.86,1.39,z,7.2,.65,1.65,iron[1])
+   g.box(-10.13,1.4,z-.62,.92,.91,2.9,iron[2])
+ }
+ g.beam([-8,-1.18,7],[8,-1.18,27],1.48,wood[2])
+ g.box(6.11,1.38,13,1.87,.77,5.1,iron[1]);g.box(6.4,2.13,16,1.41,.93,1.45,rope[3])
+})
+function dockDoor(kit,id,parent,index,turn,group){
+ const {at,turn:normal,width}=dockEntries(kit.nodes.get(parent).seed)[index]
+ kit.attach(id,'h_dockLeaf',parent,at,nil,{group,turn:(turn+normal)%4,scale:[width/20,1,1]})
+}
+reg('dockBraces','仓侧石柱础、通枋与对角撑',shop,(g,s)=>{
+ const w=s?53:99,d=s?49:77,h=s?48:73
+ for(const v of [-d,0]){
+   const t=v===0?1:-1
+   g.section?.('立柱与廊下托木')
+   for(const x of [-w+1,-1]){
+     const r=x===-1?-1:1
+     g.box(x-2.8,v-2.8,0,5.6,5.6,4,[iron[3],iron[2],iron[1]])
+     strip(g,x-2,v-2.4,4,4,4.8,h-4,wood,3)
+     g.beam([x,v+1.6*t,h-14],[x+12*r,v+1.6*t,h-3],3.3,wood[2])
+     g.beam([x-r,v,h-14],[x-r,v-12*t,h-3],3.3,wood[2])
+   }
+   strip(g,-w-1,v-2.6,h-4.8,w+2,5.2,4,wood,3)
+ }
+ // The rear and blind side receive intermediate studs and timber knees.
+ const count=s?2:3
+ for(let j=1;j<count;j++){
+   strip(g,-w+w*j/count-1.55,-d-2.31,5,3.1,3.2,h-7,wood,3)
+   strip(g,-w-2.31,-d+d*j/count-1.55,5,3.2,3.1,h-7,wood,3)
+ }
+ for(const sign of [-1,1]){
+   const a=sign===1?-w+2:-2,b=sign===1?-d+2:-2
+   g.beam([a,-d-1.6,7],[a+sign*(w/count-3),-d-1.6,h*.53],2.53,wood[2])
+   g.beam([-w-1.6,b,7],[-w-1.6,b+sign*(d/count-3),h*.53],2.53,wood[2])
+ }
+ for(const x of [-w,0]){
+   if(!s&&x===0){
+     strip(g,x-2.3,-d,4,4.6,d-24.5,3,wood,2)
+     strip(g,x-2.3,-9.5,4,4.6,9.5,3,wood,2)
+   }else strip(g,x-2.3,-d,4,4.6,d,3,wood,2)
+   for(let j=0;j<5;j++){
+     const y=-d+(j+.5)*d/5
+     g.beam([x,y,h-5],[x+(x===0?5:-5),y,h-1.8],2.4,wood[3])
+   }
+ }
+})
 reg('jettyAwning','盐仓木雨蓬',shop,g=>{
  for(let i=0;i<4;i++)strip(g,7*i,-47,10-i*2,7.1,48,2.9,wood,i%2?4:3)
  for(let y of [-44,-4]){
   strip(g,0,y,3,29,2,2,wood,2)
+  g.beam([0,y,-12],[22,y,3],2,wood[2])
+ }
+})
+reg('bracedLeanTo','盐仓木雨蓬',shop,g=>{
+ for(let i=0;i<4;i++)strip(g,7*i,-47,10-i*2,7.1,48,2.9,wood,i%2?4:3)
+ for(let y of [-44,-4]){
+  g.beam([0,y,9.8],[28,y,2.1],2.8,wood[2])
+  strip(g,0,y,2,28,2,2,wood,2)
+  strip(g,23,y,-30,3.2,3.2,33,wood,3)
   g.beam([0,y,-12],[22,y,3],2,wood[2])
  }
 })
@@ -1306,7 +1449,7 @@ reg('deltaCrown','河湾水栎树冠',quay,(g,s)=>{
 const channelWidth=169,deckWidth=102,waterLevel=-52
 function crossings(kit,roll){
  kit.part('channel','h_channel',nil,{group:'潮汐水道'})
- const base=channelWidth-26
+ const base=channelWidth-38
  // Meet the sheared stone beds at the centre of the gap. Local centre
  // lines are y=-51-.55x and y=-51+.13x, with eastern X scaled by 1.06.
  const drift=Math.round(deckWidth+base*.5*(.55+.13/1.06))
@@ -1315,20 +1458,24 @@ function crossings(kit,roll){
   const group=i?'远岸断桥':'近岸断桥',opts={turn,group,seed:i*3}
   kit.attach(side,'h_bank','channel',[i*channelWidth,0,0],nil,
    {turn,group:i?'对岸林坡':'鱼市草坡'})
-  kit.pin(side,'landing',[i?26:0,d,0])
-  kit.attach(side+'core','h_brokenCore',side,'landing',nil,opts)
+  kit.pin(side,'landing',[i?38:0,d,0])
+  kit.attach(side+'core','h_landedCore',side,'landing',nil,opts)
   const joint=[0,-deckWidth/2,-5]
   for(const kind of ['roughEdge','bridgeTop','parapet'])
    kit.attach(side+kind,'h_'+kind,side+'core',joint,joint,opts)
   for(const direction of [-1,1]){
    const start=d-(direction<0?deckWidth:0)
+   // The first panel at either jamb also needs a pile. Set its centre on
+   // the bank side so that the round head clears the end stone.
+   const jamb=direction>0?7.45:-7.45
+   kit.attach(side+'Jamb'+direction,'h_pile',side,[-2.5,start+jamb,0],nil,{turn,group})
    const count=Math.ceil((478-direction*start)/60)
    const pitch=(478-direction*start)/count
    const run=side+(direction>0?'Pos':'Neg'),label=(i?'东岸':'西岸')+(direction>0?'南段':'北段')
    let previous=side
    for(let bay=0;bay<count;bay++){
     const id=run+bay,outer=direction===1?60:0
-    kit.attach(id,'h_wharf',previous,bay?'next':[0,start,0],[0,60-outer,0],
+    kit.attach(id,'h_slatQuay',previous,bay?'next':[0,start,0],[0,60-outer,0],
      {turn,group:label,seed:roll(10000),scale:[1,pitch/60,1]})
     kit.pin(id,'next',[0,outer,0])
     kit.attach(id+'post','h_pile',id,'next',nil,{turn,group:label})
@@ -1354,55 +1501,62 @@ function gate(kit,roll){
  const group='锚旗门',opts={group}
  // A catenary and every hanging object share the same cable curve.
  const a=cablePoint(0),b=cablePoint(1),joint=[0,0,a[2]]
- kit.attach('mastL','h_mast','west',[-43,5,0],nil,opts)
+ kit.attach('mastL','h_mast','west',[-50,-2,0],nil,opts)
  kit.attach('line','h_cord','mastL',joint,a,opts)
  kit.attach('mastR','h_mast','line',b,[0,0,b[2]],opts)
  for(const pole of ['mastL','mastR'])skirt(kit,pole+'Foot',pole,nil,23,23,group,true)
- for(const [i,t] of [.14,.27,.73,.86].entries()){
+ for(const [i,t] of [.23,.35,.76,.89].entries()){
   const opts={group,seed:roll(2),scale:[1,1.08,1.13]}
-  kit.attach('flag'+i,'h_pennant','line',cablePoint(t),[0,0,0],opts)
+  kit.attach('flag'+i,'h_bluePennant','line',cablePoint(t),[0,0,0],opts)
  }
- kit.attach('banner','h_anchor','line',cablePoint(.5),[.85,0,0],opts)
+ kit.attach('banner','h_anchor','line',cablePoint(.56),[.85,0,0],opts)
  kit.attach('gull','h_gull',roll(2)?'mastL':'mastR',[0,0,114.1],nil,{group,turn:roll(4)})
 }
 function fishBox(kit,id,base,at,group){
  kit.attach(id,'h_crate',base,at,nil,{group})
- kit.attach(id+'catch','h_catch',id,[0,0,1.5],nil,{group})
+ kit.attach(id+'catch','h_packedCatch',id,[0,0,1.5],nil,{group,scale:[1,1,1.1]})
 }
 function dryDock(kit,roll){
  const group='修船坞',turn=2
- const x=-91-roll(7),y=68+roll(8)
- kit.attach('hull','h_highBow','west',[x,y,0],nil,{group,turn})
+ const x=-107-roll(7),y=36+roll(8)
+ const hullScale=[1.18,1.05,1.06]
+ kit.attach('hull','h_highBow','west',[x,y,0],nil,{group,turn,scale:hullScale})
  skirt(kit,'keelBed','hull',nil,88,43,group,true,turn)
- for(const [i,d] of [-18,12].entries())
-  kit.attach('seat'+i,'h_seat','hull',[d,0,10],[0,0,10],{group,turn})
- kit.attach('net','h_net','hull',[-20,0,3],nil,{group,turn,scale:[1.16,1.05,1.14]})
- kit.attach('boatLight','h_lantern','hull',[4,0,4.3],nil,{group,turn})
+ for(const [i,d] of [-23,3].entries())
+  kit.attach('seat'+i,'h_kneesSeat','hull',[d,0,10],[0,0,10],{group,turn,scale:hullScale})
+ const netScale=[.83,.88,1.26]
+ kit.attach('boatRack','h_netStand','seat0',[0,0,13],nil,{group,turn,scale:netScale,seed:1})
+ kit.attach('net','h_drapeNet','boatRack',nil,nil,{group,turn,scale:netScale})
+ kit.attach('holdBox','h_crate','hull',[25,-4,4.3],nil,{group,turn,scale:[.91,.87,1]})
+ kit.attach('boatLight','h_boatLamp','seat1',[0,-3,13.3],nil,{group,turn,scale:[1.07,1.07,1.16]})
  // Store one row between the bow and the bank. Keep the angler's kit
  // on the shore side so neither the rail nor the crates cross the line.
- const stock=x+52
+ const stock=x+76
  for(let j=0;j<3;j++)
   fishBox(kit,'dockBox'+j,'west',[stock,y-32+17*j,0],'刚卸的鱼')
  kit.attach('cask','h_tun','west',[stock+1,y+21,0],nil,{group:'补给'})
  const camp='岸钓处'
- kit.attach('blanket','h_rag','west',[-24,y-38,0],nil,{group:camp})
+ kit.attach('blanket','h_rag','west',[-25,78,0],nil,{group:camp})
  kit.attach('pole','h_fishingPole','blanket',[4,9,.7],[-5,5,1],{group:camp})
- kit.attach('bucket','h_bucket','blanket',[5,-20,0],nil,{group:camp})
+ kit.attach('bucket','h_bucket','blanket',[10,-17,0],nil,{group:camp})
 }
 function fisheries(kit,roll){
  // The front of each building is the +Y face. The smaller loft is
  // stepped inland along the bank, leaving a lane between the two roofs.
- const stallDepth=32,marketX=-145-roll(13)
- const loadingCourt=61
+ const stallDepth=32,marketX=-153-roll(13)
+ const loadingCourt=69
  const marketY=-deckWidth/2-stallDepth-14-loadingCourt
- const saltX=marketX+79+roll(8),saltY=marketY-68-roll(9)
+ const saltX=marketX+89+roll(8),saltY=marketY-62-roll(9)
  for(const [id,seed,x,y,group] of [
   ['store',0,marketX,marketY,'渔货铺'],['salt',1,saltX,saltY,'盐仓']
  ]){
   const opts={group,seed}
-  kit.attach(id,'h_warehouse','west',[x,y,0],nil,opts)
+  kit.attach(id,'h_dockShell','west',[x,y,0],nil,opts)
   const eave=[0,0,seed?48:73]
   kit.attach(id+'Roof','h_warehouseTiles',id,eave,eave,opts)
+  kit.attach(id+'Braces','h_dockBraces',id,nil,nil,opts)
+  kit.attach(id+'BackVent','h_warehouseWindow',id,[seed?-26.5:-49.5,seed?-49:-77,seed?18:29],nil,
+    {group,turn:2,scale:seed?[.58,.9,.6]:[.75,.9,.81]})
   const w=seed?53:99,d=seed?49:77
   skirt(kit,id+'Base',id,[-w/2,-d/2,0],w+9,d+8,group,true)
  }
@@ -1419,38 +1573,58 @@ function fisheries(kit,roll){
  for(let j=0;j<3;j++)fishBox(kit,'saltBox'+j,'store',[-154+j*18,40,0],'鱼干货箱')
  const lane=roadBuilder(kit,numberStream(roll(10000),77),true)
  const counterGate=lane.start('counterGate','store',[-42,46,0])
- lane.run('marketLane',counterGate,1,loadingCourt,.78,false)
- kit.attach('shutter','h_warehouseWindow','store',[0,-39,19],nil,{turn:3,group})
- kit.attach('counter','h_fishCounter','store',[-18,0,0],nil,{group})
+ lane.run('marketLane',counterGate,1,loadingCourt,.98,false)
+ kit.attach('shutter','h_warehouseWindow','store',[0,-40,16],nil,{turn:3,group,scale:[.49,1,.93]})
+ kit.attach('counter','h_pierCounter','store',[-39,0,0],nil,{group,scale:[.78,1,1]})
  skirt(kit,'awningShade','counter',[-38,14,0],88,34,group,true)
- kit.attach('canopy','h_stallRoof','counter',[-1,22,50],[0,22,50],{group})
- kit.attach('sign','h_sign','store',[-7,0,50],nil,{group})
- kit.attach('shopBarrel','h_tun','store',[-7,14,0],nil,{group})
+ kit.attach('canopy','h_curvedCanopy','counter',[-.1,22,50],[0,22,50],{group,scale:[.78,1,1]})
+ kit.attach('sign','h_sign','store',[-21,0,64],nil,{group})
+ kit.attach('shopBarrel','h_tun','store',[-30.5,13,0],nil,{group})
+ kit.attach('saltTub','h_tun','store',[-53,37,0],nil,{group})
+ fishBox(kit,'sideCrate','store',[22,12,0],group)
+ fishBox(kit,'sideCrate2','store',[22,30,0],group)
+ dockDoor(kit,'loadingDoor','store',0,0,group)
+ kit.attach('loadingLintel','h_awning','loadingDoor',[0,0,36],[0,0,36],{group,turn:1,paint:'#573c3c'})
+ kit.attach('hangingBucket','h_bucket','store',[-38,31,0],nil,{group})
  kit.attach('shopLamp','h_lantern','store',[0,0,62],[0,0,14],{group})
+ kit.attach('marketStock','h_tun','store',[-113,37,0],nil,{group,scale:[.98,.98,1.1]})
+ kit.attach('brineVat','h_tun','store',[-94,56,0],nil,{group,scale:[.93,.93,.92]})
  for(let i=0;i<2;i++)
-  fishBox(kit,'basket'+i,'store',[-62+19*i,35,0],group)
+  fishBox(kit,'basket'+i,'store',[-96+18*i,38,0],group)
  const shed={group:'盐仓'}
- kit.attach('saltDoor','h_door','salt',[-26,0,0],nil,{...shed,turn:1,paint:'#73514e'})
+ dockDoor(kit,'shopDoor','store',1,0,group)
+ kit.attach('sidePort','h_jettyPorthole','store',[1,-57,26],nil,{group})
+ kit.attach('shopEave','h_bracedLeanTo','store',[0,0,30],nil,{group,scale:[1,.65,1]})
+ dockDoor(kit,'saltDoor','salt',0,0,shed.group)
  kit.attach('saltLintel','h_awning','saltDoor',[0,0,36],[0,0,36],{...shed,turn:1,paint:'#73514e'})
  kit.attach('loft','h_jettyPorthole','salt',[-26,0,54],nil,{...shed,turn:1})
- kit.attach('leanTo','h_jettyAwning','salt',[0,-1,30],nil,shed)
- kit.attach('tackle','h_harpoons','salt',[4,-17,0],nil,{...shed,scale:[.88,.88,.82]})
- kit.attach('stock','h_tun','salt',[13,-34,0],nil,shed)
- kit.attach('cargo','h_crate','salt',[-48,12,0],nil,shed)
- kit.attach('marketNet','h_net','salt',[-33,28,0],nil,{...shed,scale:[.79,.84,.74]})
+ kit.attach('leanTo','h_bracedLeanTo','salt',[0,-1,30],nil,shed)
+ kit.attach('tackle','h_harpoons','salt',[4,-4,0],nil,{...shed,scale:[.88,.88,.82]})
+ kit.attach('stock','h_tun','salt',[13,-37,0],nil,shed)
+ kit.attach('cargo','h_crate','salt',[-16,67,0],nil,shed)
+ kit.attach('saltCrate','h_crate','salt',[11,-19,0],nil,shed)
+ kit.attach('saltStock','h_crate','salt',[32,-28,0],nil,shed)
+ const rack={...shed,scale:[1.03,1.11,1.06]}
+ kit.attach('netStand','h_netStand','salt',[2,40,0],nil,rack)
+ kit.attach('marketNet','h_drapeNet','netStand',nil,nil,rack)
 }
 scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',night:false},({put,seed=0})=>{
- const kit=makeKit(put,[0,68,0])
+ const kit=makeKit(put,[20,82,0])
  const roll=numberStream(seed,223),sprout=numberStream(seed,1033)
  crossings(kit,roll)
  const road=roadBuilder(kit,roll,true),dock=road.start('dock','west',[-23,-deckWidth/2,0])
- const bend=road.run('waterside',dock,2,97,.96)
- road.run('quayLane',bend,2,250,.9,false)
+ const bend=road.run('waterside',dock,2,97,1.14)
+ road.run('quayLane',bend,2,250,1.14,false)
  road.run('loftLane',bend,3,75,.82,false)
  road.run('yardLane',bend,1,125,.72,false)
  gate(kit,roll)
  dryDock(kit,roll)
  fisheries(kit,roll)
+ const loft={group:'对岸网仓',turn:1,seed:1}
+ kit.attach('farLoft','h_dockShell','east',[-13,-82,0],nil,loft)
+ kit.attach('farRoof','h_warehouseTiles','farLoft',[0,0,48],[0,0,48],loft)
+ kit.attach('farFrame','h_dockBraces','farLoft',nil,nil,loft)
+ dockDoor(kit,'farDoor','farLoft',0,1,loft.group)
  const tree=nursery(kit,sprout,true)
  const meadow=groundCover(kit,sprout,'west'),other=groundCover(kit,sprout,'east')
  // River oaks trace the far bank. The near groves stay clear of the
@@ -1466,7 +1640,7 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
  }
  for(let i=0;i<7;i++){
   const y=-272+sprout(15),x=-265+i*55
-  tree('west',x-9,y-(i<=3?54:17),'river',1.12,.84+sprout(22)*.01)
+  tree('west',x-9,y-(i<=3?64:45),'river',1.12,.84+sprout(22)*.01)
   if(i<6)tree('west',x,253+sprout(16),'river',1.06,.68)
  }
  // Downstream a taller stand closes the shallow reach. The open
@@ -1479,10 +1653,10 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
  tree('west',-351,-126,'river',1.22,.92)
  tree('west',-320,-28,'river',1.02,.73)
  for(let i=0;i<4;i++){
-  tree('west',-39-sprout(12),-220-i*62,i?'river':'jade',i?1.19:.59,i?.94:.71)
+  tree('west',(i?-53:-117)-sprout(12),-169-i*107,i?'river':'jade',i?1.19:.59,i?.94:.71)
  }
- tree('east',-264,-116,'river',1.28,.96)
- tree('east',-115,-250,'river',1.26,.88)
+ tree('east',-251,-116,'river',1.35,.99)
+ tree('east',-112,-232,'river',1.31,.91)
  const grove=groundCover(kit,sprout,'store')
  for(let i=0;i<6;i++)grove(-171+i*17,62+sprout(10),11,4,i%3===1)
  for(let i=0;i<6;i++)meadow(-87-sprout(24),-154+i*22,12,4,i%3===1)
@@ -1493,11 +1667,13 @@ scene('harbor','断桥与渔港',{width:590,height:500,background:'#17384c',nigh
  }
  for(let i=0;i<12;i++)meadow(-13-sprout(16),-191+i*29,10,4,i%7===0)
  // The rear bank acts as a landing for unloaded baskets.
- kit.attach('dockVat','h_tun','hull',[25,-32,0],nil,{group:'卸货台',scale:[1,1,1.6]})
+ kit.attach('dockVat','h_tun','hull',[25,-35,0],nil,{group:'卸货台',scale:[1,1,1.6]})
+ kit.attach('deckVat','h_tun','hull',[7,-32,0],nil,{group:'卸货台',scale:[1.04,1.05,1.31]})
+ kit.attach('rodCase','h_bucket','hull',[-2,-43,0],nil,{group:'卸货台',scale:[1.2,1.2,1.55]})
  for(let j=0;j<2;j++){
    const id='landingBox'+j,opts={group:'卸货台',scale:[1,1,1.6]}
-   kit.attach(id,'h_crate','hull',[4-j*21,-33,0],nil,opts)
-   kit.attach(id+'catch','h_catch',id,[0,0,1.5],nil,opts)
+   kit.attach(id,'h_crate','hull',[-14-j*15,-34,0],nil,opts)
+   kit.attach(id+'catch','h_packedCatch',id,[0,0,1.5],nil,opts)
  }
 })
 

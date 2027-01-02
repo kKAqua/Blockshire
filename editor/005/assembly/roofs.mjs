@@ -80,7 +80,7 @@ export function shingle(g,m,s,u,w,start,end,z0,z1,depth,c,edge=false,mark=0){
  }
 }
 export function supportsDepth(o){
- return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|m_forge(Roof|Apron|Skirt)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
+ return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|m_forge(Roof|Apron|Skirt|VentRoof|Eave)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
 }
 function courses(g,m,s,seed,factor=100){
  const {height:H,end,span,large}=m,r=seq(seed+11+(s>0?107:0))
@@ -165,6 +165,71 @@ function gables(g,m){
    g.beam(pt(x,s*run,H(run)-2),pt(x,0,H(0)-2),3.2,wood[2])
    g.beam(pt(x,s*run*.33,z+1),pt(x,0,H(0)*.5+z*.5),2.3,wood[2])
   }
+ }
+}
+// The original h_warehouse below remains available with all its old piece IDs.
+// In the new shed the front faces +Y and the side entrance faces +X.
+// The shell and removable doors share the same clear widths and head levels.
+export function dockEntries(small){
+ return small ? [{at:[-26,0,0],turn:0,width:20}] :
+  [{at:[-18,0,0],turn:0,width:20},{at:[0,-17,0],turn:3,width:15}]
+}
+export function dockShell(g,seed){
+ const m=section(seed?'hut':'store'),{w,d,run,origin:[cx,,h]}=m
+ const [front,side]=dockEntries(seed)
+ g.section?.('地板与门槛')
+ g.box(-w,-d,0,w,d,.67,wood[1])
+ const n=Math.ceil(w/8)
+ for(let i=0;i<n;i++)g.box(-w+i*w/n,-d,.67,w/n-.14,d,.33,wood[3+i%2])
+ function wall(onX,outer,limit,gate){
+   const normal=outer===0?1:-1
+   const block=(u,v,z,a,b,c,col)=>{
+     const q=outer+(normal===1?v:-v-b)
+     if(onX)g.box(q,u,z,b,a,c,col)
+     else g.box(u,q,z,a,b,c,col)
+   }
+   function boards(left,right,level,top){
+     const width=right-left,count=Math.ceil(width/(onX?7:8))
+     block(left,-2,level,width,2,top-level,wood[2])
+     for(let i=0;i<count;i++)block(left+i*width/count,0,level,
+       width/count-.42,1,top-level,[wood[4],wood[3+i%2],wood[3+(i+1)%2]])
+   }
+   if(gate)g.section?.('入口上方墙板')
+   const panels=[]
+   if(gate){
+     const center=gate.at[onX?1:0],l=center-gate.width/2,r=center+gate.width/2
+     panels.push([-limit,l],[r,0])
+     boards(l,r,36,h-4)
+     g.section?.('立樘、门楣与门槛')
+     for(const x of [l-3,r])block(x,-2.1,0,3,5.1,33,wood[2])
+     block(l-3,-2.1,33,r-l+6,5.1,3,wood[2])
+     block(l,-2.1,.1,r-l,5.1,.9,wood[4])
+   }else panels.push([-limit,0])
+   g.section?.('外墙板与分段地栿')
+   for(const [a,b] of panels){
+     boards(a,b,1,h-4)
+     block(a,-2.25,2,b-a,3.8,4,wood[2])
+   }
+   block(-limit,-2.4,h-4,limit,4,4,wood[2])
+ }
+ wall(false,0,w,front);wall(false,-d,w)
+ wall(true,0,d,side);wall(true,-w,d)
+ gables(g,m)
+ // Plate, tie, king post and rafter feet meet directly beneath the same
+ // bearing boards used by h_warehouseTiles. The ridge runs along Y.
+ const apex=m.height(0)-3.52,seat=m.height(run)-3.52
+ g.section?.('脊檩')
+ g.box(cx-1.8,-d,apex-2.6,3.6,d,2.6,wood[2])
+ const bays=seed?2:3
+ for(let i=0;i<=bays;i++){
+   const y=-d+2+(d-4)*i/bays
+   g.section?.('第'+(i+1)+'榀梁架')
+   g.box(-w,y-1.6,h-3.4,w,3.2,3.4,wood[2])
+   g.box(cx-1.5,y-1.5,h,3,3,apex-2.6-h,wood[3])
+   for(const a of [-1,1]){
+     g.beam([cx+a*run,y,seat],[cx,y,apex],2.9,wood[2])
+     g.beam([cx+a*run*.43,y,h],[cx,y,h+(apex-h)*.55],2.6,wood[3])
+   }
  }
 }
 function warehouse(g,m){

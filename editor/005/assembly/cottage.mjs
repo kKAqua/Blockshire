@@ -111,7 +111,10 @@ function rafters(g){
   }
   for(let u=-half+5;u<half;u+=13){
    g.section?.('出挑椽头')
-   g.beam(pt(u,s*(span-11),H(span-11)-6),pt(u,edge,H(span)-5),3.45,wood[2])
+   // Run each rafter from the ridge through the supporting wall plate.
+   const joint=pt(u,s*(span-11),H(span-11)-6)
+   g.beam(pt(u,0,H(0)-6),joint,3.45,wood[2])
+   g.beam(joint,pt(u,edge,H(span)-5),3.45,wood[2])
   }
   g.section?.('封檐板')
   const bar=(drip,z,d,c)=>g.beam(pt(-half,edge+s*drip,z),pt(lon,edge+s*drip,z),d,wood[c])
@@ -182,7 +185,7 @@ function lichens(g,seed=0){
    if(Math.abs(y)<drip&&Math.abs(x)<rafter)lobe(x,y,.72+r(),.89,4.4+r()*.4,4+Math.floor(r()*2))
   }
  }
- grow(-rafter*.368,5.13,15.28,3.87,3.12,116)
+ grow(-rafter*.368,5.13,15.28,3.87,1.8,116)
  grow(-rafter*.749,11.26,5.77,2.9,2.19,41)
  grow(rafter*.526,2.49,7.03,2.01,2.18,21)
  grow(rafter*.265,drip*.146,2.33,1.12,2.25,8)

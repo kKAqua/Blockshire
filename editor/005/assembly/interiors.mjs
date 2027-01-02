@@ -104,7 +104,7 @@ function buildInterior(put,station,seed){
     fit('mantel'+i,item,'hearth',[i*15,12.7,41],zero,{scale:equal(.85)})
   }
   ground('woodpile','logs',183,19,{turn:1})
-  ground('frontRug','mat',chimney,44,{scale:[1.21,.89,1]})
+  ground('frontRug','mat',chimney,45,{scale:[1.21,.79,1]})
   north('hearthLight','sconce',178,64)
   group='楼梯 · 后室'
   const stairX=width-39
@@ -216,12 +216,14 @@ function buildInterior(put,station,seed){
   }
   group='门口 · 备货'
   for(let i=0;i<3;i++){
-    const id='reserve'+i
-    ground(id,'tun',19+26*i,end+16+roll(5),{scale:equal(.96)},[0,0,.2])
-    fit('supply'+i,['herb','crate','jug'][(variant+i)%3],id,[0,0,24.16],zero,{scale:equal(.86)})
+    // Keep the aisle open across the end of the bar. Only the wall-side
+    // stock can shift, the two other barrels sit against the outer edge.
+    const id='reserve'+i,offset=roll(5)
+    ground(id,'tun',[19,40,80][i],i?length-12:end+16+offset,{scale:equal(.96)},[0,0,.2])
+    fit('supply'+i,['herb','crate','jug'][(variant+i)%3],id,[0,0,24.16],zero,{turn:i?2:0,scale:equal(.86)})
   }
-  ground('basket','crate',43,length-13,{scale:equal(1.08)})
-  ground('satchel','pack',76,length-13,{turn:1})
+  ground('basket','crate',19,length-13,{turn:2,scale:equal(0.9)})
+  ground('satchel','pack',60,length-13,{turn:1})
   ground('threshold','mat',133,length-14.5,{scale:[1.25,1,1]})
 
   // Reuse the free-standing dining recipe. Only its root goes into the
@@ -243,6 +245,18 @@ function buildInterior(put,station,seed){
   dining('炉边双席',197,84,.71,variant%2,seed+2)
   dining('厅中宴席',187,259+roll(7),.89,1+2*(variant%2),seed+3)
   dining('南窗长桌',177+roll(9),366,1.03,variant===2?1:0,seed)
+  group='桶架 · 橡木承托'
+  for(let i=0;i<2;i++)for(let tier=0;tier<3;tier++)for(let d of [-1,1]){
+    if(!i&&tier)continue
+    // Shelf lips sit .65 above each clear board. The iron hoops stand
+    // .45 proud of the first stave, both in their own part coordinates.
+    const k=tier===2?1.53:1.41
+    fit('cradle'+i+tier+d,'bearer','shelf'+i,[2.1,d*13.75,[3,24,46][tier]],zero,{scale:[0.36,k/1.41,(.65*1.43+.45*k)/1.565]})
+  }
+  group='演奏大厅 · 木雕面具'
+  fit('face','mask','tipBox',[14,-.5,0],zero,{scale:equal(.94)})
+  group='前吧 · 归盘'
+  top('returnTray','tray',5,2,-10,{scale:[.7,0.56,.7]})
 }
 
 export default function interiors(scene){

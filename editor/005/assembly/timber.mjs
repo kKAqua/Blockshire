@@ -15,13 +15,77 @@ function noise(seed){
   let n=Math.imul(0x9e3779b1,seed+89)
   return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
 }
+// A rectangular mortise is a set of inward planes. Cut each closed plank
+// and stone independently, preserving the end grain on both jambs.
+function partition(faces,axis,dir,offset){
+  const dist=p=>dir*(p[axis]-offset),vertices=faces.flatMap(f=>f[0])
+  if(vertices.every(p=>dist(p)<=1e-8))return [faces,[]]
+  if(vertices.every(p=>dist(p)>=-1e-8))return [[],faces]
+  const halves=[[],[]],cap=[]
+  for(const [poly,color] of faces){
+    const sides=[[],[]]
+    for(let j=0;j<poly.length;j++){
+      const a=poly[j],b=poly[(j+1)%poly.length],da=dist(a),db=dist(b)
+      if(da<=1e-8)sides[0].push(a)
+      if(da>=-1e-8)sides[1].push(a)
+      if(Math.abs(da)<1e-8)cap.push(a)
+      if((da<-1e-8&&db>1e-8)||(da>1e-8&&db<-1e-8)){
+        const p=a.map((v,k)=>v+(b[k]-v)*da/(da-db))
+        sides[0].push(p);sides[1].push(p);cap.push(p)
+      }
+    }
+    for(const i of [0,1])if(sides[i].length>=3)halves[i].push([sides[i],color])
+  }
+  const x=(axis+1)%3,y=(axis+2)%3
+  const ring=cap.filter((p,i)=>!cap.slice(0,i).some(q=>Math.abs(p[x]-q[x])+Math.abs(p[y]-q[y])<1e-7))
+  const mean=k=>ring.reduce((acc,p)=>acc+p[k],0)/ring.length
+  const u=mean(x),v=mean(y),angle=p=>Math.atan2(p[y]-v,p[x]-u)
+  ring.sort((a,b)=>dir*(angle(a)-angle(b)))
+  if(ring.length>=3){
+    halves[0].push([ring,beam[2]])
+    halves[1].push([ring.slice().reverse(),beam[2]])
+  }
+  return halves
+}
+function notch(faces,opening){
+  // Most solids are outside the aperture. Never subdivide those.
+  if(opening.some(([k,d,x])=>faces.every(([q])=>q.every(p=>d*(p[k]-x)<=1e-8))))return [faces]
+  const kept=[]
+  for(const plane of opening){
+    const [off,inside]=partition(faces,...plane)
+    if(off.length)kept.push(off)
+    faces=inside
+    if(!faces.length)break
+  }
+  return kept
+}
+function shell(g,variant){
+  // The assembly passes the gable variant (1) or the threshold station.
+  // Variant zero is the original entrance at station 50.
+  const gable=variant===1,station=variant>=48&&variant<=53?variant:50
+  const cut=(axis,dir,depth,u,v,z,h)=>[[axis,dir,depth],[1-axis,1,u],[1-axis,-1,v],[2,1,z],[2,-1,h]]
+  const opening=gable?cut(1,1,89,23,41,0,32):cut(0,1,57,station-9,station+9,0,32)
+  const slots=[opening]
+  for(const [dir,y,z] of [[1,89,gable?62:55],[-1,7,55]]){
+    const x=32+dir*1.21
+    slots.push(cut(1,dir,y,x-8.45,x+8.45,z-9,z+8))
+  }
+  for(const y of [30,52]){
+    slots.push(cut(0,-1,7,y+1.9,y+14.1,23,40.7))
+    if(gable)slots.push(cut(0,1,57,96-y-14.1,96-y-1.9,23,40.7))
+  }
+  return {...g,slots,station:gable?32:station,entrySide:gable?0:1}
+}
 function loft(g,a,b,lid,sides,base,flip=false){
-  const face=(p,c)=>g.face(flip?p.reverse():p,c)
+  const faces=[],face=(p,c)=>faces.push([flip?p.reverse():p,c])
   face(a.slice().reverse(),base||sides[0]);face(b.slice(),lid)
   for(let i=0;i<a.length;i++){
     const j=(i+1)%a.length
     face([a[i],a[j],b[j],b[i]],sides[i%sides.length])
   }
+  let solids=[faces]
+  for(const slot of g.slots||[])solids=solids.flatMap(piece=>notch(piece,slot))
+  for(const piece of solids)for(const [p,c] of piece)g.face(p,c)
 }
 function wall(axis,offset=0,sign=1){
   return {
@@ -47,7 +111,10 @@ function sill(g,seed=0){
   const sun=palette('332839 443a4c 51475a 625569 715f73 807083 968998 a8999f')
   const rnd=noise(seed+15)
   g.section?.('基础灰缝')
-  g.box(1,1,0,62,94,13,[rock[3],rock[1],rock[0]])
+  // Mortared perimeter footing with a low walkable floor through the door.
+  g.box(1,1,0,62,94,.47,[rock[3],rock[1],rock[0]])
+  g=shell(g,seed)
+  for(const [s,f] of walls.entries())board(g,f,1,-5,0,s%2?94:62,4,13,s%2?rock[1]:rock[0],rock[1],rock[3])
   for(const [s,f] of walls.entries()){
     const stone=s%2?sun:rock,span=s%2?96:64
     for(let row=0;row<2;row++){
@@ -63,6 +130,12 @@ function sill(g,seed=0){
           return [[l,-2.6],[r,-2.6],[r,d-notch],[r-notch,d],[l+.87*notch,d],[l,d-notch*.79]].map(([x,y])=>f.p(x,y,level))
         }
         g.section?.(row?'上皮毛石':'下皮毛石')
+        // Footing stones beneath the doorway turn into a two-course
+        // flush threshold. Every former block remains a removable solid.
+        if(s===g.entrySide){
+          const l=Math.max(g.station-9,u),r=Math.min(g.station+9,end)
+          if(r-l>.05)board({...g,slots:[]},f,l,row?-6:-3,0,r-l,3,.68,stone[k],stone[2],stone[k+1])
+        }
         const low=ring(z+.85,0),high=ring(z+h-1.39,0)
         loft(g,ring(z,.48),low,stone[k],[stone[1],stone[1],stone[2],stone[2]],stone[0],f.flip)
         loft(g,low,high,stone[k],[stone[1],stone[1],stone[k-1],stone[k],stone[k+1],stone[2]],stone[0],f.flip)
@@ -79,7 +152,10 @@ function sill(g,seed=0){
 function body(g,seed=0){
   const rnd=noise(seed+74),roof=section('cabin')
   g.section?.('墙芯与屋架承口')
-  g.box(2,2,11,60,92,42,[beam[4],fir[1],fir[1]])
+  g=shell(g,seed)
+  // The wall planks enclose a usable cavity. Close only the shoulder
+  // between the upper rail and the underside of the two roof slopes.
+  for(const s of [1,3])board(g,walls[s],1,-2.56,52.7,94,2.46,6.63,beam[3],beam[1],beam[2])
   for(const [s,f] of walls.entries()){
     const rise=x=>Math.max(53,roof.height(x-32)-roof.drop(s===2?-roof.half:roof.half,x-32)-4)
     const gable=s%2===0,span=gable?64:96,count=gable?8:12,wood=gable?shadedFir:fir
@@ -111,6 +187,7 @@ function body(g,seed=0){
 }
 function frame(g,seed=0){
   const rnd=noise(seed+121)
+  g=shell(g,seed)
   // Four single corner timbers avoid doubled posts at the ends of two walls.
   for(const x of [3,61])for(const y of [3,93]){
     g.section?.('通高角柱')
@@ -131,7 +208,7 @@ function frame(g,seed=0){
     const gable=s%2===0,span=gable?64:96
     if(!gable)for(const u of [22,74]){
       g.section?.('穿枋中柱')
-      board(g,f,u,-3.8,0,6.3,6.3,54,beam[3],beam[1],beam[5])
+      board(g,f,u,-3.8,0,6.3,6.3,54,beam[5],beam[1],beam[5])
       board(g,f,u+.82,2.45,.84,4.38,.44,51,beam[5],beam[2])
       stroke(g,f,u+2.11,2.86,4.1,.82,28,.22,beam[6])
       stroke(g,f,u+4.28,2.86,23,.61,15,-.34,beam[2])
@@ -139,12 +216,43 @@ function frame(g,seed=0){
     for(const [z,h] of [[11.73,gable?7.33:6.72],[45.3,8.2]]){
       g.section?.(z<20?'地栿':'檐下横枋')
       const n=gable?2:4
+      if(z>20){
+        // A pair of full-height jambs bypasses the break in the sill.
+        // Transfer the door and window heads into the wall plate.
+        const line=(center,half,base,top)=>{
+          const back={...g,slots:[]}
+          for(const x of [center-half-2.1,center+half])
+            board(back,f,x,-5.34,base,2.1,3.35,46-base,beam[4],beam[1])
+          board(back,f,center-half,-5.34,top,2*half,3.35,2.51,beam[5],beam[2])
+          if(base>0)board(back,f,center-half,-5.34,base,2*half,3.35,2.15,beam[4],beam[2])
+        }
+        if(s===g.entrySide)line(g.station,9,0,32)
+        if(s===3||s===1&&g.entrySide===0)
+          for(const y of [38,60])line(s===3?y:96-y,6.1,20.85,40.7)
+      }
+      if(!gable&&z>20){
+        board(g,f,1,-4.12,53.27,span-2,4.2,5.92,beam[4],beam[2],beam[5])
+        // Principal couples, tie and king post meet directly over the
+        // intermediate posts. Their ends bear under the continuous rafters.
+        for(const y of [25.15,77.15]){
+          const top=section('cabin').height(0)-5.4
+          if(s===1){
+            g.beam([1,y,52],[63,y,52],4.4,beam[3])
+            g.beam([32,y,52],[32,y,top],3.9,beam[4])
+          }
+          g.beam([32,y,top],[s===1?64:0,y,top-50.56],4.26,beam[4])
+        }
+      }
       board(g,f,4,-2.68,z,span-8,4.16,h,beam[n],beam[1],beam[n+2])
       board(g,f,6,1.42,z+.35,span-12,.15,1.72,beam[n-1])
       board(g,f,7,1.42,z+h-1.21,span-14,.18,.86,beam[n+1])
     }
     if(gable){
       g.section?.('山墙中柱')
+      // The cut king post loads a lintel supported on two trimmers.
+      const center=s===0?33.21:30.79,height=s===0&&g.entrySide===0?62:55
+      for(const side of [-1,1])board(g,f,center+10*side-1.5,-4.5,height-13,3,3.5,25,beam[3],beam[2])
+      for(const z of [height-12,height+8])board(g,f,center-9,-4.5,z,18,3.5,3,beam[4],beam[1])
       const roof=section('cabin'),apex=roof.height(0)-roof.drop(s===2?-roof.half:roof.half,0)-5.4
       board(g,f,29.6,-2,49,4.8,3.54,apex-49,beam[3],beam[1])
       for(const s of [-1,1]){
