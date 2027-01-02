@@ -42,3 +42,33 @@ body{position:relative}header{gap:5px;padding:7px 9px}main{display:flex;flex-dir
 #basis,#depthValue{color:var(--mint)}#tileConfig{padding-block:6px}#tileDepth{width:100%;min-height:30px;accent-color:var(--mint)}
 
 #eaveCount{width:54px}#coverage,#gapValue{color:var(--mint)}#seamSize{display:block;width:100%;min-height:30px;accent-color:var(--mint)}#courseConfig{padding-block:4px;font-size:12px}
+
+/* Layout source and gesture state stay visible on touch screens. */
+#viewbar{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--bd);background:#162125;color:var(--mute);font-size:12px}
+#viewLabel{color:var(--fg);white-space:nowrap}#switchView{margin-left:auto;height:33px;color:var(--mint);padding:4px 10px;border-color:#41665b}
+#gesture{flex:1;text-align:center}
+body.moving #gesture,body.moving #modes button:first-child{color:var(--gold)}
+body.published #viewLabel{color:var(--mint)}
+body.published main{grid-template-columns:minmax(0,1fr)}
+body.published :is(#left,#right,#mobile,#undo,#redo,#regrow,#snap,#selectGroup,#modes button:first-child,#filepanel .actions button:not(#model,#png,#json)){display:none!important}
+body.published #map{cursor:grab}
+body.published #filepanel .actions{grid-template-columns:1fr}
+@media(max-width:540px){
+ #viewbar{padding:4px 9px;gap:4px}#gesture{font-size:11px}#switchView{padding-inline:8px;font-size:12px}
+ .published #controls{padding-bottom:9px}
+ .published #modes button,.published .tools>button,.published #controls button{height:36px}
+}
+@media(max-height:560px){#viewbar{padding-block:2px}#switchView{height:28px}}
+@media(max-width:360px){
+ #controls{gap:3px}#controls button{padding-inline:6px}#yaw{width:45px}
+ #controls #fit{padding-inline:5px}
+}
+@media(max-height:560px) and (min-width:680px) and (min-height:320px){
+ body.published #space{display:grid;grid-template-columns:134px minmax(0,1fr) 112px;grid-template-rows:auto minmax(0,1fr)}
+ body.published #viewbar{grid-column:1/-1}
+ body.published .tools,body.published #controls{flex-direction:column;justify-content:center;gap:6px}
+ body.published #controls{display:grid;grid-template-columns:repeat(2,46px);align-content:center}
+ body.published #yaw,body.published #pct,body.published #fit{grid-column:1/-1;grid-row:2;width:100%}
+ body.published #fit{grid-row:5}
+ body.published #pct{grid-row:4;text-align:center}
+}

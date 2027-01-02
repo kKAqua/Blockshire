@@ -25,6 +25,23 @@ const canThicken=o=>supportsDepth(o)&&(o.piece===undefined||units(o)[o.piece].na
 let doc,v=home(),ix=-1,tab=0,mode=0,multi=false,grid=false,snap=false,solo=false,light=0,angle=0
 let scene,history=[],future=[],timer,queued=false,anim=0,drag,pinch
 const fingers=new Map(),params=new URLSearchParams(location.search)
+const entry=params.get('shot')||params.get('scene')
+const touchUI=()=>matchMedia('(any-pointer:coarse), (max-width:940px)').matches
+let published=params.get('view')==='template'||(params.get('view')!=='draft'&&(
+  (!!entry&&params.has('v'))||entry==='kiln'||entry==='forge'))
+let placementArmed=false,workingCopy=null
+function hasLocal(id){
+ try{return !!localStorage.getItem(key(id))}catch{return false}
+}
+function describeView(){
+ document.body.classList.toggle('published',published)
+ const saved=hasLocal(doc.id)
+ set('viewLabel',published?'原版预览':saved?'本机草稿':'编辑模式')
+ set('switchView',published?(saved?'打开草稿':'开始编辑'):'查看原版')
+ set('fit',published?'机位复位':'原机位')
+ set('tip',published?'只读预览 · 拖动画面平移，滚轮或双指缩放':'布置模式可移动部件 · 滚轮缩放 · R 旋转部件 · Esc 取消')
+ set('fileHelp',published?'当前展示发布版，可导出原始布局。查看和缩放不会更改本机草稿。':'只想查看原始布局，请点「查看原版」。恢复模板会改写本机草稿，本次编辑内可撤销。')
+}
 function note(msg,ms=2400){
  clearTimeout(timer);set('hint',msg);$('hint').hidden=false
  timer=setTimeout(()=>$('hint').hidden=true,ms)
@@ -35,7 +52,8 @@ function panel(id){
  main.classList.toggle('open',!!id)
 }
 function store(){
- try{localStorage.setItem(key(doc.id),JSON.stringify(doc));set('state','本机已保存');return true}
+ if(published)return false
+ try{localStorage.setItem(key(doc.id),JSON.stringify(doc));set('state','本机已保存');set('viewLabel','本机草稿');return true}
  catch{set('state','仅本页');return false}
 }
 function saveUndo(old){
@@ -59,6 +77,8 @@ const shots=new Map([
  ['quay',['渔港近景','harbor',566,424,1.067,185,308,184,230]]
 ])
 function loadScene(id){
+ endGesture()
+ clearTimeout(timer);$('hint').hidden=true
  const preset=shots.get(id)
  if(preset){
   const [,base,width,height,zoom,x,y,a,b,orbit]=preset,p=plans.get(base)
@@ -70,21 +90,39 @@ function loadScene(id){
    const z=d>-1e7?(d*v.rise+v.dy/v.zoom)/(1+v.rise):65
    v.pivot=[...camera(p,v).delta(-v.dx,z*v.zoom-v.dy),z]
   }
-  note('共享「'+p.name+'」布局 · 原机位返回全景')
+  if(!published)note('共享「'+p.name+'」布局 · 原机位返回全景')
   request()
   return
  }
  if(!plans.has(id))id='cabin'
  doc=compose(id)
- try{let data=localStorage.getItem(key(id));if(data&&restore(data).id===id)doc=restore(data)}catch{note('无法读取草稿，已显示默认模板')}
+ if(!published){
+  try{const data=localStorage.getItem(key(id));if(data&&restore(data).id===id)doc=restore(data)}
+  catch{note('无法读取草稿，已显示默认模板')}
+ }
  $('maps').value=id;history=[];future=[];v=home();ix=-1;solo=false;light=0
- panel();set('state','');set('result','');refresh()
+ if(!published&&workingCopy?.doc.id===id){
+  doc=workingCopy.doc;history=workingCopy.history;future=workingCopy.future
+ }
+ if(!published)workingCopy=null
+ scene=null;grid=false;$('grid').classList.remove('active')
+ panel();set('state','');set('result','');describeView();setMode(published||touchUI()?1:0);refresh()
 }
+on('switchView',()=>{
+ if(anim)return
+ endGesture()
+ if(!published)workingCopy={doc,history,future}
+ published=!published
+ loadScene($('maps').value)
+ if(!published)showTab(0)
+})
 function travel(from,to){
+ if(published)return
  if(!from.length)return
  to.push(JSON.stringify(doc));doc=restore(from.pop());ix=-1;solo=false;store();set('result','');refresh()
 }
 function change(fn,unlock=false){
+ if(published)return
  const before=JSON.stringify(doc)
  if(!unlock&&[...selected()].some(i=>doc.objects[i].lock))return note('请先解锁选中的部件')
  const prev=ix
@@ -152,8 +190,8 @@ function showTab(n){
 function choose(i){ix=i;solo=false;angle=0;refresh()}
 function insert(items){
  const [x,y]=camera(plan(),v).delta(-v.dx,-v.dy)
- change(()=>{ix=addSet(doc,items,x,y);multi=items.length>1;solo=false;setMode(0)},true)
- panel();note('已加入画面中央，拖动可摆放')
+ change(()=>{ix=addSet(doc,items,x,y);multi=items.length>1;solo=false;setMode(touchUI()?1:0)},true)
+ panel();note(touchUI()?'已加入画面中央，点「布置」可移动':'已加入画面中央，拖动可摆放')
 }
 function preview(){
  let objects=item()?[...selected()].map(i=>doc.objects[i]):doc.objects
@@ -241,10 +279,23 @@ function refresh(){
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
  set('selectGroup',multi?'组合':'单件');$('selectGroup').classList.toggle('active',multi)
  set('lighting',['原光','清晨','日间','黄昏','夜色'][light])
- if(tab===2)fill()
- inspector();request()
+ if(!published){
+  if(tab===2)fill()
+  inspector()
+ }
+ request()
 }
-function setMode(n){mode=n;activate('modes',mode);map.style.cursor=['crosshair','grab','ew-resize'][n]}
+function setMode(n,manual=false){
+ endGesture()
+ displayMode(n,manual)
+}
+function displayMode(n,manual=false){
+ mode=published&&n===0?1:n;placementArmed=manual&&mode===0
+ activate('modes',mode);map.style.cursor=['crosshair','grab','ew-resize'][mode]
+ document.body.classList.toggle('moving',!mode)
+ ;[...$('modes').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)))
+ set('gesture',mode===2?'拖动转视角 · 双指缩放':!mode?'拖动可移动部件':touchUI()?'单指平移 · 双指缩放':'拖动平移 · 滚轮缩放')
+}
 function zoomBy(f,x=0,y=0){
  delete v.orbitBase
  const old=v.zoom;v.zoom=clamp(v.zoom*f,.25,7)
@@ -271,30 +322,52 @@ function coords(e){
  const p=plan(),b=map.getBoundingClientRect(),k=Math.min(b.width/p.width,b.height/p.height)
  return [(e.clientX-b.left-b.width/2)/k,(e.clientY-b.top-b.height/2)/k]
 }
-const distance=()=>{const [[a,b],[c,d]]=[...fingers.values()];return Math.hypot(a-c,b-d)||1}
-map.onwheel=e=>{e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0016),...coords(e))}
+function pinchPair(){
+ const [[a,b],[c,d]]=fingers.values()
+ return {x:(a+c)/2,y:(b+d)/2,d:Math.max(1,Math.hypot(a-c,b-d))}
+}
+// The live drag is provisional until the only pointer finishes normally.
+// Neither an interrupted gesture nor a pinch may create an undo step.
+function cancelDrag(){
+ if(drag?.touch&&drag.action===0)displayMode(1)
+ if(drag?.old&&drag.moved){doc=JSON.parse(drag.old);refresh()}
+ drag=null
+}
+function endGesture(){
+ cancelDrag();fingers.clear();pinch=null
+}
+window.addEventListener('blur',endGesture)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endGesture()})
+map.onwheel=e=>{e.preventDefault();if(!fingers.size&&!anim)zoomBy(Math.exp(-e.deltaY*.0016),...coords(e))}
 map.onpointerdown=e=>{
- if(!scene||anim)return
+ if(!scene||anim||e.button!==0)return
  const [x,y]=coords(e),p=plan(),i=Math.floor(x+p.width/2),j=Math.floor(y+p.height/2)
  map.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[x,y])
  if(fingers.size>1){
-  if(drag?.old)doc=restore(drag.old)
-  drag=null;pinch=distance();request();return
+  cancelDrag();pinch=pinchPair();return
  }
  const index=i>=0&&i<p.width&&j>=0&&j<p.height?scene.ids[j*p.width+i]:-1
- if(!mode)choose(index)
- const indices=selected(),move=!mode&&index>=0&&![...indices].some(n=>doc.objects[n].lock)
- drag={x,y,old:move?JSON.stringify(doc):null,indices,start:{...v},id:e.pointerId}
+ const touch=e.pointerType==='touch'
+ // A hybrid laptop can switch to fingers without matching pointer:coarse.
+ const action=mode===2?2:published||mode===1||(touch&&!placementArmed)?1:0
+ if(!action)choose(index)
+ const indices=selected(),move=!action&&index>=0&&![...indices].some(n=>doc.objects[n].lock)
+ drag={x,y,cx:e.clientX,cy:e.clientY,action,index,touch,old:move?JSON.stringify(doc):null,indices,start:{...v},id:e.pointerId}
 }
 map.onpointermove=e=>{
  if(!fingers.has(e.pointerId))return
  const [x,y]=coords(e);fingers.set(e.pointerId,[x,y])
- if(fingers.size>1){const d=distance();zoomBy(d/pinch);pinch=d;return}
+ if(fingers.size>1){
+  const next=pinchPair()
+  // Pan by the movement of the midpoint and zoom about its new position.
+  v.dx+=next.x-pinch.x;v.dy+=next.y-pinch.y
+  zoomBy(next.d/pinch.d,next.x,next.y);pinch=next;return
+ }
  if(!drag||drag.id!==e.pointerId)return
+ if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<(drag.touch?8:2))return
  const dx=x-drag.x,dy=y-drag.y
- if(!drag.moved&&Math.hypot(dx,dy)<2)return
  drag.moved=true
- if(mode===2){yawTo(drag.start.yaw+dx/98,clamp(drag.start.rise+dy/280,.2,1))}
+ if(drag.action===2){yawTo(drag.start.yaw+dx/98,clamp(drag.start.rise+dy/280,.2,1))}
  else if(drag.old){
   const [u,w]=camera(plan(),v).delta(dx,dy),round=n=>snap?Math.round(n/4)*4:Math.round(n*10)/10
   doc=JSON.parse(drag.old);nudge(doc,drag.indices,round(u),round(w),0)
@@ -303,10 +376,16 @@ map.onpointermove=e=>{
 }
 map.onlostpointercapture=map.onpointerup=map.onpointercancel=e=>{
  if(!fingers.delete(e.pointerId))return
- if(drag?.id===e.pointerId){
-  if(drag.old&&drag.moved){try{restore(doc);saveUndo(drag.old)}catch{doc=restore(drag.old)}refresh()}
-  drag=null
- }
+ pinch=fingers.size>=2?pinchPair():null
+ // After a pinch, the remaining finger cannot start a fresh drag.
+ if(drag?.id!==e.pointerId)return
+ if(e.type!=='pointerup'){cancelDrag();return}
+ const done=drag;drag=null
+ if(done.old&&done.moved){
+  try{restore(doc);saveUndo(done.old)}catch{doc=restore(done.old)}
+  if(done.touch)setMode(1)
+  refresh()
+ }else if(!published&&done.action===1&&!done.moved)choose(done.index)
 }
 const fields=['x','y','z','sx','sy','sz']
 for(const k of fields){
@@ -416,12 +495,12 @@ on('selectGroup',()=>{multi=!multi;refresh()})
 on('grid',()=>{$('grid').classList.toggle('active',grid=!grid);request()})
 on('snap',()=>{$('snap').classList.toggle('active',snap=!snap)})
 on('lighting',()=>{light=(light+1)%5;refresh()})
-on('fit',()=>{$('maps').value=doc.id;v=home();solo=false;refresh()})
+on('fit',()=>{if(published)return loadScene($('maps').value);$('maps').value=doc.id;v=home();solo=false;refresh()})
 on('yawL',()=>yawTo(v.yaw-Math.PI/2));on('yawR',()=>yawTo(v.yaw+Math.PI/2))
 on('zo',()=>zoomBy(.8));on('zi',()=>zoomBy(1.25))
 $('yaw').oninput=()=>yawTo(+$('yaw').value*Math.PI/180)
 $('search').oninput=$('filter').onchange=fill
-for(let id of ['modes','tabs'])[...$(id).children].forEach((b,i)=>b.onclick=()=>id==='tabs'?showTab(i):setMode(i))
+for(let id of ['modes','tabs'])[...$(id).children].forEach((b,i)=>b.onclick=()=>id==='tabs'?showTab(i):setMode(i,true))
 for(const p of plans.values())$('maps').add(new Option(p.name,p.id))
 const angles=document.createElement('optgroup')
 angles.label='同场景 · 其他机位'
@@ -488,6 +567,7 @@ $('upload').onchange=async e=>{
  finally{e.target.value=''}
 }
 function assemble(){
+ endGesture()
  if(anim){cancelAnimationFrame(anim);anim=0;main.inert=false;$('regrow').disabled=$('maps').disabled=$('manage').disabled=false;set('assemble','从零搭建');refresh();return}
  if(!doc.objects.length)return note('先从部件库加入模型')
  ix=-1;solo=false;panel()
@@ -523,6 +603,10 @@ function assemble(){
 }
 on('assemble',assemble)
 document.addEventListener('keydown',e=>{
+ if(published){
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();note('原版预览不会保存或覆盖草稿')}
+  return
+ }
  if(anim||$('filepanel').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return
  if(e.key==='Escape'){choose(-1);panel();return}
  if(e.ctrlKey||e.metaKey){
@@ -536,7 +620,7 @@ document.addEventListener('keydown',e=>{
  const d={ArrowUp:[-1,-1],ArrowDown:[1,1],ArrowLeft:[-1,1],ArrowRight:[1,-1]}[e.key]
  if(d){e.preventDefault();const k=e.shiftKey?4:1;change(()=>nudge(doc,selected(),d[0]*k,d[1]*k,0))}
 })
-loadScene(params.get('shot')||params.get('scene'));showTab(0);setMode(0)
+loadScene(entry);if(!published)showTab(0)
 if(params.has('video'))watch()
 else if(params.has('build'))setTimeout(assemble,450)
-else if(!params.has('scene')&&matchMedia('(max-width: 940px) and (min-height: 680px)').matches)panel('left')
+else if(!published&&!entry&&matchMedia('(max-width: 940px) and (min-height: 680px)').matches)panel('left')
