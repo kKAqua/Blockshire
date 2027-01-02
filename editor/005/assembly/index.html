@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#141b20">
 <title>BlockShire · 005 场景搭建</title>
-<link rel="stylesheet" href="./workshop.css?v=67a2bb438740">
+<link rel="stylesheet" href="./workshop.css?v=97c8fe4787d7">
 </head>
 <body>
 <header><a class="brand" href="../" title="返回 005 世界编辑器"><svg viewBox="0 0 26 26" width="27" height="27"><path d="M1 5h8v3h4v7H8v-3H4V9H1zm13 2V4h3V2h8v7h-4v3h-5v4h-2v8h-4v-8h2V9h2z" fill="#90ebbf"/><path d="M1 8h4v3h4v3H6v-1H3v-2H1zM18 9h4V7h3v2h-4v3h-5v5h-2v7h-3v-3h2v-8h2v-3h3z" fill="#41b78b"/></svg><strong>BlockShire</strong><small>005</small></a>
@@ -31,6 +31,10 @@
 <div id="edit" hidden><div id="partinfo"></div>
 <div id="tileConfig" hidden><div class="pair"><label for="tileDepth">瓦口厚度　<output id="depthValue"></output></label><button id="defaultDepth">原厚</button></div>
 <input type="range" id="tileDepth" aria-label="瓦口厚度百分比" min="70" max="150" value="100" step="1"></div>
+<div id="courseConfig" hidden>
+<div class="pair"><label for="eaveCount">檐瓦片数</label><input id="eaveCount" type="number" step="1" min="6" max="10" value="8"><output id="coverage"></output></div>
+<label for="seamSize">瓦缝长度　<output id="gapValue"></output></label><input id="seamSize" type="range" min="30" max="170" step="1" value="100">
+</div>
 <div id="treeConfig" hidden>
 <div class="pair"><strong>生长参数</strong><select id="treeLight" aria-label="受光环境"></select></div>
 <div class="trio"><label>树龄<input id="treeAge" type="number" min="15" max="100"></label><label>冠幅 %<input id="treeSpread" type="number" min="65" max="145"></label><label>偏枝<input id="treeLean" type="number" min="-30" max="30"></label></div></div><div class="pair"><strong>位置</strong><small>世界坐标</small></div>
@@ -52,6 +56,6 @@
 <p id="videoHelp">录像展示初版七景。新版树木、庭院和装配效果请点「实时搭建」。</p>
 <div class="pair"><button class="accent" id="live">实时搭建</button><a href="./tour.mp4" target="_blank" rel="noopener">直接打开视频 ↗</a></div></dialog>
 <input id="upload" type="file" accept=".json,application/json" hidden>
-<script type="importmap">{"imports":{"./architecture.mjs":"./architecture.mjs?v=94ee6b052e8f","./district.mjs":"./district.mjs?v=44a39888c57f","./furnishings.mjs":"./furnishings.mjs?v=01715546f612","./grove.mjs":"./grove.mjs?v=ee2076352c71","./harbor.mjs":"./harbor.mjs?v=1a86468c3078","./interiors.mjs":"./interiors.mjs?v=85122783f584","./joints.mjs":"./joints.mjs?v=153edf66c766","./kit.mjs":"./kit.mjs?v=51727d784aa4","./market.mjs":"./market.mjs?v=108b07e1ecb2","./recipes.mjs":"./recipes.mjs?v=b856020e1bc9","./roofs.mjs":"./roofs.mjs?v=dccf182471c5","./solids.mjs":"./solids.mjs?v=b10aea605495","./tavern.mjs":"./tavern.mjs?v=9768865acc6b","./workshop.mjs":"./workshop.mjs?v=9823038a2d8f"}}</script>
-<script type="module" src="./workshop.mjs?v=9823038a2d8f"></script>
+<script type="importmap">{"imports":{"./architecture.mjs":"./architecture.mjs?v=3fe5045a06a3","./cottage.mjs":"./cottage.mjs?v=7719a316b2b2","./district.mjs":"./district.mjs?v=4967fce6cf81","./furnishings.mjs":"./furnishings.mjs?v=01715546f612","./grove.mjs":"./grove.mjs?v=ee2076352c71","./harbor.mjs":"./harbor.mjs?v=e34e546f2a53","./interiors.mjs":"./interiors.mjs?v=85122783f584","./joints.mjs":"./joints.mjs?v=153edf66c766","./kit.mjs":"./kit.mjs?v=e324f106a5cc","./market.mjs":"./market.mjs?v=4dde54cf5989","./recipes.mjs":"./recipes.mjs?v=6dfe50fc5811","./roofs.mjs":"./roofs.mjs?v=474cf5de3bfe","./smithy.mjs":"./smithy.mjs?v=c9c8b05dcf0a","./solids.mjs":"./solids.mjs?v=d4203d66c506","./tavern.mjs":"./tavern.mjs?v=9768865acc6b","./timber.mjs":"./timber.mjs?v=39695bd8284e","./workshop.mjs":"./workshop.mjs?v=23b4d07f5630"}}</script>
+<script type="module" src="./workshop.mjs?v=23b4d07f5630"></script>
 </body></html>

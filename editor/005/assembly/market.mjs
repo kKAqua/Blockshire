@@ -1,4 +1,5 @@
 import district from './district.mjs'
+import {smithParts} from './smithy.mjs'
 import {streetTree,growth} from './grove.mjs'
 // BlockShire • market district. Material ramps run from contact shadow to lit edge.
 // No raster textures or source pixels enter this geometry.
@@ -743,6 +744,7 @@ export default function setup({part,scene}){
    g.cyl(-9,-51,0,1,16,oak[3],8);g.cyl(-9,-51,13,1.62,1.2,cloth[4],8)
  })
  shopDetails(reg)
+ smithParts(reg)
  district(scene,structures)
 }
 

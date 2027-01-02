@@ -49,7 +49,7 @@ export function splitUnit(doc,index){
  if(components.length<2)throw Error('已是最小构件')
  if(components.length+doc.objects.length-1>2500)throw Error('请在较小场景中拆分，单场可容纳 2500 件')
  const group=obj.group||unique(doc)
- const items=components.map((_,piece)=>({...obj,piece,group,...(catalogue.get(obj.kind).oldRoof?{roofVersion:2}:{}),...(catalogue.get(obj.kind).legacy?{treeVersion:2}:{})}))
+ const items=components.map((_,piece)=>({...obj,piece,group,...(catalogue.get(obj.kind).previousCottage?{cabinVersion:2}:{}),...(catalogue.get(obj.kind).oldRoof?{roofVersion:2}:{}),...(catalogue.get(obj.kind).legacy?{treeVersion:2}:{})}))
  doc.objects.splice(index,1,...items)
  return items.length
 }

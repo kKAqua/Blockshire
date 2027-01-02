@@ -1,3 +1,4 @@
+import {hasCourses,shingleOptions} from './cottage.mjs'
 import {supportsDepth} from './roofs.mjs'
 import laboratories,{generate,recipes} from './recipes.mjs'
 import {growth,profile,climate} from './grove.mjs'
@@ -12,9 +13,13 @@ const $=id=>document.getElementById(id),set=(id,msg)=>$(id).textContent=msg,on=(
 const presets=assemblies(...plans.keys()),map=$('map'),main=document.querySelector('main')
 const selected=()=>selectSet(doc,ix,multi),item=()=>doc.objects[ix],plan=()=>v.frame||plans.get(doc.id)
 const home=()=>({dx:0,dy:0,yaw:0,zoom:1,rise:.5})
-const original=id=>'blockshire-assembly-v1-'+id
+const upgraded=id=>id==='cabin'||id==='plaza'
+const original=id=>{
+ if(upgraded(id)&&localStorage.getItem('blockshire-assembly-v2-'+id))return 'blockshire-assembly-v2-'+id
+ return 'blockshire-assembly-v1-'+id
+}
 const procedural=id=>!['commons','grove'].includes(id)
-const key=id=>procedural(id)?'blockshire-assembly-v2-'+id:original(id)
+const key=id=>'blockshire-assembly-v'+(upgraded(id)?3:procedural(id)?2:1)+'-'+id
 const hasDraft=id=>{try{return !!localStorage.getItem(original(id))}catch{return false}}
 const canThicken=o=>supportsDepth(o)&&(o.piece===undefined||units(o)[o.piece].name.endsWith(' · 瓦'))
 let doc,v=home(),ix=-1,tab=0,mode=0,multi=false,grid=false,snap=false,solo=false,light=0,angle=0
@@ -42,9 +47,11 @@ function saveUndo(old){
 // viewport and a destination in the new camera, never a second asset set.
 const shots=new Map([
  ['slates',['酒馆 · 厚瓦近景','plaza',480,318,2.42,500,3,240,159,true]],
- ['forge',['工坊 · 反向檐口','plaza',480,318,2.46,208,4,240,159,true]],
+ ['kiln',['工坊 · 炉台与门廊','plaza',504,342,1.94,210,50,252,171,true]],
+ ['forge',['工坊 · 炉顶折檐','plaza',480,318,2.46,198,13,240,159,true]],
+ ['cottage',['林屋 · 木构全貌','cabin',440,406,1.86,174,106,220,203,true]],
  ['bread',['面包铺 · 瓦口','street',480,318,2.17,366,46,240,159,true]],
- ['moss',['林屋 · 苔瓦','cabin',480,318,2.4,180,98,240,159,true]],
+ ['moss',['林屋 · 苔瓦','cabin',480,318,2.4,173,106,240,159,true]],
  ['store',['渔港 · 仓屋','harbor',480,318,2.24,223,28,240,159,true]],
  ['inn',['酒馆门前','plaza',320,180,1.06,365,171,94,133]],
  ['smith',['锻造摊','plaza',320,180,1.06,365,171,245,137]],
@@ -177,6 +184,13 @@ function inspector(){
    $('tileDepth').value=o.tileDepth??100
    set('depthValue', $('tileDepth').value+'%')
   }
+  $('courseConfig').hidden=!canLay(o)
+  if(canLay(o)){
+   const {count,gap}=shingleOptions(o.laying)
+   $('eaveCount').value=count
+   $('seamSize').value=gap
+   courseLabel()
+  }
   const tree=!!catalogue.get(o.kind).legacy&&o.treeVersion!==1
   $('treeConfig').hidden=!tree
   if(tree){
@@ -301,6 +315,21 @@ for(const k of fields){
   }
  })
  label.append(input);$(scale?'scale':'xyz').append(label)
+}
+function canLay(o){return o.piece===undefined&&hasCourses(o.kind)}
+function courseLabel(){
+ const n=$('eaveCount').valueAsNumber
+ set('coverage',n>=6&&n<=10&&Number.isInteger(n)?'4 排 · 每坡 '+(4*n+2)+' 片':'檐瓦 6 至 10 片')
+ set('gapValue',$('seamSize').value+'%')
+}
+for(const [id,key] of [['eaveCount','count'],['seamSize','gap']]){
+ $(id).oninput=courseLabel
+ $(id).onchange=()=>apply(o=>{
+  if(!canLay(o))return
+  const next=shingleOptions({...shingleOptions(o.laying),[key]:$(id).valueAsNumber})
+  if(next.count===8&&next.gap===100)delete o.laying
+  else o.laying=next
+ })
 }
 $('tileDepth').oninput=()=>set('depthValue',$('tileDepth').value+'%')
 $('tileDepth').onchange=()=>apply(o=>{

@@ -578,83 +578,317 @@ function railing(kit,name,base,foot,turn,span,count,join){
   kit.attach(name+(i+1),'h_yardPost',beam,[span,0,11],[0,0,11],opts)
  }
 }
+// Closed ground patches. Every tier follows one radial perimeter, so the
+// edge remains continuous and the underside survives a detached GLB export.
+function grovePatch(g,roll,{reach,square=0,layers,fluff=.09}){
+ const phase=roll(360)*Math.PI/180,count=54
+ const spokes=Array.from({length:count},(_,j)=>{
+  const a=j*2*Math.PI/count,x=Math.cos(a),y=Math.sin(a)
+  const corner=1+square*(1/(x**8+y**8)**.125-1)
+  const lobe=.42*Math.sin(a*4+phase)+.33*Math.sin(a*7)+.25*Math.cos(a*11-phase)
+  return [x,y,corner*reach*(1+fluff*(lobe+(roll(100)-50)*.016))]
+ })
+ for(const [scale,z,color] of layers){
+  const ring=spokes.map(([x,y,d])=>{
+   const r=d*scale*(1+fluff*(roll(100)-50)*.007)
+   return [r*x,r*y,z]
+  })
+  const base=ring.map(([x,y])=>[x,y,-.04])
+  for(let j=0;j<count;j++){
+   const k=(j+1)%count
+   g.face([[0,0,z],ring[j],ring[k]],color)
+   g.face([[0,0,-.04],base[k],base[j]],color)
+   g.face([base[j],base[k],ring[k],ring[j]],color)
+  }
+ }
+ return spokes
+}
+reg('understory','林下背光草地',forest,(g,s)=>{
+ const roll=numberStream(s,225)
+ const tones=['#728953','#52674f','#39574f','#294649']
+ const layers=tones.map((c,i)=>[1-i*.19,.065+.065*i,c])
+ g.section?.('林底明暗带')
+ const spokes=grovePatch(g,roll,{reach:52,layers,fluff:.14})
+ g.section?.('碎草与苔边')
+ for(const [k,z,c] of layers)for(const [x,y,d] of spokes){
+  const r=k*d+roll(5)-2
+  for(let j=0;j<3;j++){
+   const w=1+roll(4)
+   g.box(x*r-2+roll(5),y*r-2+roll(5),z-.08,w,1+roll(4),.09,c)
+  }
+ }
+})
+reg('meadowEdge','稀疏草斑',forest,(g,s)=>{
+ const roll=numberStream(s,613)
+ for(let j=0;j<5;j++){
+  const x=roll(19)-9,y=roll(14)-7
+  g.section?.('丛生草斑')
+  for(let i=0;i<11;i++){
+   const u=x+roll(10)-5,v=y+roll(10)-5
+   g.box(u,v,.01,1+roll(4),1+roll(4),.09+roll(10)*.01,i%5===4?'#80965b':'#748a54')
+  }
+ }
+})
+reg('sunSoil','金土路床与碎边',forest,(g,s)=>{
+ const roll=numberStream(s,573),soil='#cea55f',rim='#af7548'
+ g.section?.('晒场路面')
+ const spokes=grovePatch(g,roll,{reach:32,square:.79,layers:[[1.016,.205,rim],[.958,.256,soil]],fluff:.135})
+ g.section?.('磨损边缘')
+ for(const [x,y,r] of spokes){
+  const u=x*r,v=y*r
+  for(let j=0;j<4;j++){
+   const p=u+roll(5)-2,q=v+roll(5)-2
+   g.box(p,q,.1,1+roll(3),1+roll(3),.13+j*.006,j%3?soil:rim)
+  }
+ }
+})
+reg('wornPatch','散土与浅坑',forest,(g,s)=>{
+ const r=numberStream(s,877)
+ g.section?.('松土')
+ const ring=grovePatch(g,r,{reach:8,layers:[[1,.27,'#b3794a']],fluff:.18})
+ g.section?.('脚印碎边')
+ for(let i=0;i<ring.length;i+=3){
+  const [x,y,d]=ring[i]
+  g.box(x*d+r(4)-2,y*d+r(4)-2,.22,1+r(3),1+r(3),.08,'#b3794a')
+ }
+})
+reg('springFin','泉眼石笋',forest,g=>{
+ const faces=['#566d8d','#47617d','#35415f','#42496d','#394768','#566786']
+ for(const [x,y,w,h] of [[-6,-11,6,108],[-7,7,3,20],[9,1,3.6,15]]){
+  g.section?.('六棱晶簇')
+  const rings=[[],[]]
+  for(let j=0;j<6;j++){
+   const a=(j+.5)*Math.PI/3,u=w*Math.cos(a),v=w*Math.sin(a)
+   rings[0].push([x+u,y+v,0])
+   rings[1].push([x+u*.85,y+v*.85,h-5+(j%3)])
+  }
+  g.face(rings[0].slice().reverse(),slate[1])
+  for(let j=0;j<6;j++){
+   const k=(j+1)%6
+   g.face([rings[0][j],rings[0][k],rings[1][k],rings[1][j]],faces[j])
+   g.face([rings[1][j],rings[1][k],[x+1,y,h]],j%3?slate[6]:slate[5])
+  }
+ }
+})
+reg('marshMoss','晶石攀苔',forest,(g,s)=>{
+ const r=numberStream(s,603)
+ for(let i=0;i<11;i++){
+  const a=i*Math.PI*2/11,x=16*Math.cos(a),y=13*Math.sin(a)
+  g.section?.('攀生石苔')
+  const z=4+r(9)
+  clump(g,x,y,.2,4+r(4),z,moss,4)
+  clump(g,x*.74,y*.74,z*.46,3+r(3),z+.8,moss,5)
+  if(i%3===0)clump(g,x*.6,y*.6,z,3,z+5,moss,5)
+ }
+})
+// Short runners hug one side of a trunk. Their own stem and leaves move
+// independently of the tree mesh and do not affect legacy splits.
+reg('runner','树干地衣与攀藤',forest,(g,s)=>{
+ const roll=numberStream(s,999)
+ const vine=pal('253737 304337 395545 42624c 536e4c 6d8150')
+ let last=[10,6,1]
+ for(let j=0;j<8;j++){
+  const a=.75+.36*Math.sin(j*.8+s),z=2+j*4
+  const r=12-j*.51,u=Math.cos(a)*r,v=Math.sin(a)*r
+  g.section?.('攀藤分枝')
+  g.beam(last,[u,v,z],1.5,vine[1])
+  if(j<4||roll(3)){
+   clump(g,u,v,z-.4,2+roll(12)*.25,4,vine,3+roll(2))
+   g.box(u+roll(6)-3,v+roll(6)-3,z+.8,1.5,1.5,2.3,vine[3])
+  }
+  last=[u,v,z]
+ }
+})
+reg('twigPile','林根菇群与落叶',forest,(g,s)=>{
+ const roll=numberStream(s,277)
+ for(let j=0;j<4;j++){
+  const x=roll(12)-6,y=roll(7)-4,z=1+roll(4)
+  g.section?.('小菌伞')
+  g.cyl(x,y,0,.9,z,'#ae8863',7)
+  disk(g,x,y,z,2.4,2.2,1.6,['#a65440','#683544','#412b36'],8)
+  disk(g,x,y,z+1,1.9,1.7,1.2,'#a95443',7)
+  g.box(x,y,z+2,1,.9,.4,'#f4cd96')
+ }
+})
+reg('crateLid','木箱盖与护边',forest,g=>{
+ for(let j=0;j<4;j++)strip(g,-7,-7+j*3.5,0,14,3.4,1,plank,3+j%2)
+ for(const x of [-6,4]){
+  strip(g,x,-7,.98,2,14,.9,wood,4)
+  for(const y of [-6,5])g.box(x+.5,y,1.86,.7,.7,.25,iron[2])
+ }
+})
+reg('heath','苔莓枝叶',forest,(g,s)=>{
+ const r=numberStream(s,1001)
+ const p=pal('182635 103c41 134940 0e6551 137a57 269765 42b374')
+ for(let i=0;i<13;i++){
+  const a=2*Math.PI*i/13,d=7+r(5),x=Math.cos(a)*d,y=Math.sin(a)*d
+  const z=r(6)+1
+  g.section?.('莓枝')
+  clump(g,x,y,z,2.8+r(5)*.6,3+r(4),p,3+r(2))
+  if(i%2===0)clump(g,x*.72,y*.72,8,3+r(3)*.6,4+r(3),p,5)
+  if(i%3===0)g.box(x+1,y+.7,z+5,1,1,1.5,red[4])
+  if(i%2===0)g.box(x*.8+.5,y*.8,12.2,1,1,1.4,red[4])
+ }
+})
+reg('whetstone','风化灰石与石纹',forest,(g,s)=>{
+ const roll=numberStream(s,710),n=12
+ const p=pal('625958 807064 817a6e 938971 aaa387 b6aa8a')
+ const rays=Array.from({length:n},(_,i)=>{
+  const a=2*Math.PI*i/n,r=7.5+roll(24)/10
+  return [r*Math.cos(a),r*Math.sin(a)*.79]
+ })
+ g.section?.('踏石石心')
+ const lo=rays.map(([x,y])=>[x,y,0]),mid=rays.map(([x,y])=>[x*1.04,y*1.04,1.6])
+ const hi=rays.map(([x,y])=>[x*.83,y*.83,2.25])
+ for(let i=0;i<n;i++){
+  const j=(i+1)%n
+  g.face([[0,0,0],lo[j],lo[i]],p[0])
+  g.face([lo[i],lo[j],mid[j],mid[i]],p[1+roll(2)])
+  g.face([mid[i],mid[j],hi[j],hi[i]],p[2+roll(2)])
+  g.face([[0,0,2.25],hi[i],hi[j]],p[4])
+ }
+ g.section?.('踏面风蚀纹')
+ for(let j=0;j<6;j++){
+  const x=roll(9)-5,y=roll(7)-4
+  g.box(x,y,2.21,1.1+roll(23)/10,.7+roll(15)/10,.12+j*.01,p[j%3?3:5])
+ }
+ for(let j=0;j<2;j++){
+  const i=roll(12),[x,y]=rays[i]
+  g.beam([x*.86,y*.86,2.24],[x*.48+.5,y*.44,2.24],.75,p[2])
+ }
+})
+// The grove has its own sunward and shaded skirts. Stem length and crown
+// width are distinct measurements. Keep the fork inside the lowest bough.
+function encloseYard(kit,roll){
+ let n=0
+ function plant(x,y,light,girth,radius,lift,ground=1){
+  const id='yardOak'+n,group='庭院橡树 '+(++n),seed=roll(10000),turn=roll(4)
+  const t=growth(light,68+roll(23),96+roll(10),roll(19)-9)
+  const opts={group,seed,turn,growth:t},s=radius*(.98+roll(5)/100)
+  const stem=(lift+8*s)/55
+  if(ground>.6){
+   kit.attach(id+'Litter','h_understory','field',[x/1.35,y/1.35,0],nil,
+    {group,seed:seed%83,turn,scale:[ground,ground,1]})
+  }else kit.attach(id+'Dusk','h_shade','field',[x/1.35,y/1.35,0],nil,{...opts,scale:[.85,.85,.78]})
+  kit.attach(id,'h_trunk','field',[x/1.35,y/1.35,0],nil,{...opts,scale:[girth,girth,stem]})
+  if(ground>.76&&n%2===1)kit.attach(id+'Runner','h_runner',id,nil,nil,
+   {group,seed:seed%16,scale:[girth,girth,Math.min(1.24,stem)]})
+  if(ground>.82&&n%3===1)kit.attach(id+'Toadstools','h_twigPile',id,[17,11,0],nil,{group,seed:seed%23})
+  kit.pin(id,'fork',[0,0,55])
+  kit.attach(id+'Crown','h_crown',id,'fork',[0,0,8],{...opts,scale:[s,s,s]})
+ }
+ // Tall trunks follow the rear contour. A setback second row closes gaps
+ // above the clearing without crowding the clearing-facing branches.
+ for(let j=-3;j<=2;j++){
+  const x=-44+j*43+roll(8)-4
+  plant(x,-175-x+roll(9)-4-(j===-1?31:0),'deep',.78+roll(18)/100,1.14,77,1.07)
+  if(j<2)plant(x-15,-254-x,'deep',1.3,1.26,46,1.42)
+ }
+ plant(11,-182,'deep',.76,.99,66,.91)
+ // Along the kitchen side the older trees stand close to the fence.
+ for(let i=0;i<3;i++)
+  plant(-82+i*21+roll(6),-24+i*64,i===1?'deep':'cool',1.1,.93,84+roll(10),1.02)
+ plant(-105,97,'deep',1.22,1.15,51,1.14)
+ plant(-9,183,'sun',.88,.97,46,.52)
+ plant(90,274,'sun',1.07,.83,34,.52)
+ plant(136,340,'sun',1.15,1.07,47,.51)
+ // The eastern stand is divided by a small opening around the spring.
+ plant(95,-185,'cool',1.11,.98,34,.82)
+ plant(114,-202,'cool',.94,1.03,45,.92)
+ plant(275,-31,'cool',.72,.85,52,.52)
+ plant(260,-63,'sun',1.08,1.14,58,.55)
+ plant(320,-5,'sun',1.08,1.08,39,.56)
+}
+function millYard(kit,roll){
+ const group='门前晒场',road='门前踏石'
+ function lay(id,x,y,w,d){
+  kit.attach(id,'h_sunSoil','door',[x,y,0],nil,
+   {group,seed:roll(10000),scale:[w/64,d/64,1]})
+ }
+ // Four adjoining areas leave room on the outside of the road for the
+ // mail post. A short stem links the threshold to the central loading bay.
+ lay('doorWalk',44,1,77,30)
+ lay('turning',114,-32,78,78)
+ lay('middle',101,20,58,66)
+ lay('ramp',137,46,69,80)
+ lay('loading',94,72,67,94)
+ lay('exit',158,58,87,70)
+ const slab=(name,x,y,r,level=.256)=>{
+  const s=roll(500),k=r/8.5
+  kit.attach(name,'h_whetstone','door',[x,y,level],nil,{group:road,turn:roll(4),seed:s,scale:[k,.96*k,.94]})
+ }
+ const wear=(name,x,y,sx,sy)=>kit.attach(name,'h_wornPatch','door',[x,y,0],nil,
+  {group:road,seed:roll(500),scale:[sx,sy,1]})
+ for(let i=0;i<4;i++){
+  const x=18+i*20+roll(4),y=(i===3?8:i%2?-4:4)+roll(4)
+  slab('flagstone'+i,x,y,i===3?12.4:7+roll(2))
+  if(i<3)slab('grit'+i,x+7,y+13,4+roll(2))
+  wear('footfall'+i,x+8,y-1,.87,.62)
+ }
+ slab('turnStone',121,13,11.5)
+ slab('lowerStone',110,53,8)
+ slab('lowerChip',124,62,5)
+ slab('looseChip',131,51,6)
+ wear('wornA',43,-31,1.4,1.13)
+ wear('wornB',142,62,1.27,.86)
+ wear('wornC',86,-108,.81,.66)
+ kit.attach('mail','h_mail','door',[182,-7,0],nil,{group:'信箱',scale:[1.13,1.14,.96]})
+}
 scene('cabin','林间小屋',{width:512,height:288,background:'#1b3343',night:false},({put,seed=0})=>{
  const kit=makeKit(put,[-57,9,0])
  const roll=numberStream(seed,101),sprout=numberStream(seed,207)
  kit.part('field','h_lawn',nil,{group:'林场草地',scale:[1.35,1.35,1]})
  cabinHouse(kit)
- skirt(kit,'footing','sill',[32,48,0],73,103,'屋基背阴')
+ skirt(kit,'footing','sill',[32,48,0],69,101,'屋基背阴')
  skirt(kit,'firewood','shed',[9,11,0],22,26,'柴棚')
- // The front steps broaden into a sunlit working yard. Each lobe of
- // the yard is a separately movable ground solid. The edge sockets are
- // laid out relative to the door, so no screen-space path is involved.
- const walk=69+roll(9),yard='晒谷场'
- kit.attach('fork','h_court','door',[walk,0,0],nil,{group:yard,seed:roll(10000),scale:[1.56,1.3,1]})
- function court(name,x,y,w,d){
-  kit.attach(name,'h_court','door',[walk+x,y,0],nil,
-   {group:yard,seed:roll(10000),scale:[w/24,d/24,1]})
+ millYard(kit,roll)
+ // Gate widths are built from standard 32-unit bays. Storage is behind
+ // the western rail, the meadow and stone spring behind the northern rail.
+ railing(kit,'garden','sill',[-8,150,0],3,32,2)
+ railing(kit,'meadow','sill',[22,-107,0],0,32,4)
+ railing(kit,'lane','sill',[15,208,0],0,32,4)
+ kit.attach('crystal','h_blueSpire','sill',[86,-132,0],nil,{group:'溪泉石柱',scale:[1.14,1.15,1.24]})
+ kit.attach('mossBase','h_marshMoss','crystal',nil,nil,{group:'溪泉石柱',seed:roll(99),scale:[1.03,1.04,1.1]})
+ kit.attach('spire','h_springFin','crystal',nil,nil,{group:'溪泉石柱'})
+ kit.attach('stump','h_chop','sill',[92,-14,0],nil,{group:'劈柴区',scale:[.86,.86,.92]})
+ kit.attach('ale','h_tun','sill',[34,118,0],nil,{group:'储藏角',scale:[1.11,1.11,1.13]})
+ skirt(kit,'storeBed','ale',nil,41,28,'储藏角')
+ skirt(kit,'springBed','crystal',nil,37,39,'溪泉石柱')
+ function crate(id,dx,dy,fruit){
+  const group=({tools:'工具箱',apples:'苹果箱',grapes:'葡萄箱',pears:'梨筐'})[id]
+  kit.attach(id,'h_crate','ale',[dx,dy,0],nil,{group,seed:roll(15)})
+  if(fruit!==null)kit.attach(id+'F','h_fruit',id,[0,0,1.5],nil,{group,seed:fruit})
  }
- court('forecourt',76,-8,82,77)
- court('workyard',87,-84,61,54)
- court('gateway',48,64,62,51)
- court('cartway',51,117,45,60)
- // Set stepping stones in alternating pairs with short offsets. Their
- // untrodden margins stay green up to the western edge of the court.
- const count=6+roll(2)
- for(let i=0;i<count;i++){
-  const q=i/(count-1),u=12+q*(walk+18)+roll(4)-2
-  const v=Math.sin(q*4.7)*8+q*9+(i%2?6:-4)+roll(3)-1
-  const level=q>.27?.28:0
-  kit.attach('step'+i,'h_slab','door',[u,v,level],[0,0,.17],
-   {turn:roll(4),group:'门前踏石',seed:4+roll(3),scale:[1,.78+roll(22)/100,.8]})
-  if(i%2===0)kit.attach('chip'+i,'h_slab','door',[u-4,v-11,level],[0,0,.17],
-   {turn:roll(4),group:'门前踏石',seed:1+roll(3),scale:[.87,.78,.7]})
+ crate('apples',-22,-9,0)
+ crate('tools',-21,11,null)
+ kit.attach('top','h_crateLid','tools',[0,0,11],nil,{group:'工具箱'})
+ crate('grapes',12,19,2)
+ crate('pears',16,-6,1)
+ encloseYard(kit,sprout)
+ let count=0
+ const plant=(kind,x,y,s=1)=>{
+  const id='yardPlant'+count++
+  const options={group:'花草地被',seed:roll(460),turn:roll(4),scale:[s,s,s]}
+  kit.attach(id,'h_'+kind,'field',[x/1.35,y/1.35,0],nil,kind==='berry'?{...options,seed:500+options.seed}:options)
+  if(kind==='berry')kit.attach(id+'Branches','h_heath',id,nil,nil,{...options,scale:[s*.83,s*.83,s]})
  }
- // Fence runs are measured from the outside corners. The entrance side
- // remains free for the stepping stones and the post box.
- const setback=22+roll(7),edge=96+setback
- railing(kit,'west','sill',[-setback,edge,0],3,32,4)
- railing(kit,'south','sill',[-setback,edge,0],0,26,2,'west0')
- railing(kit,'north','sill',[59,-51,0],0,26,2)
- kit.attach('mail','h_mail','forecourt',[14.4,-6.5,.28],nil,{group:'信箱',scale:[1.08,1.08,1.05]})
- skirt(kit,'mailFoot','mail',nil,30,25,'信箱')
- for(let j=0;j<4;j++){
-  const t=1.57*j
-  kit.attach('mailGrass'+j,'h_herbs','mail',[8*Math.cos(t),7*Math.sin(t),.13],nil,{group:'信箱',seed:j*2,turn:j})
+ plant('berry',-3,-96,1.19)
+ plant('berry',90,190,1.15)
+ for(let i=0;i<6;i++){
+  plant('meadowEdge',22+i*27+roll(6),-99+roll(16),.9)
+  plant('meadowEdge',98+roll(24),-48+roll(15),.81)
+  plant('meadowEdge',8+i*16,122+roll(7),.7)
+  plant('meadowEdge',78+i*15,149+roll(7),.88)
  }
- kit.attach('crystal','h_blueSpire','sill',[113,-138,0],nil,{group:'溪泉石柱',scale:[1.1,1,1]})
- kit.attach('stump','h_chop','sill',[110,-12,0],nil,{group:'劈柴区',scale:[1.31,1.31,1.24]})
- kit.attach('ale','h_tun','sill',[5,106,0],nil,{group:'储藏角'})
- skirt(kit,'storeBed','ale',[23,2,0],78,16,'储藏角')
- skirt(kit,'springBed','crystal',nil,33,38,'溪泉石柱')
- for(let i=0;i<3;i++){
-  const id='box'+i,group='果箱 '+(i+1)
-  const foot=[24+i*17,108+roll(4),0]
-  kit.attach(id,'h_crate','sill',foot,nil,{group})
-  kit.attach(id+'F','h_fruit',id,[0,0,1.5],nil,{group,seed:(i+seed)%3})
+ for(let i=0;i<6;i++){
+  plant('daisy',i*7+roll(5),-57-roll(31),1.15)
+  plant('daisy',94+roll(32),158+roll(16),1.1)
+  plant('daisy',241+roll(31),13+roll(37),1.1)
  }
- const tree=nursery(kit,sprout),patch=groundCover(kit,sprout,'field',1.35)
- // Two staggered belts enclose the clearing. Older trunks sit on the
- // outer line, with lower sunlit branches on the inside of the curve.
- for(let j=0;j<2;j++){
-  const gap=64+j*12,bank=-92-j*62
-  for(let i=0;i<5;i++){
-   const d=-80+i*gap+j*24
-   if(j||i<3)tree('sill',d+sprout(17),bank-sprout(17)-(i===2?20:0),j?'deep':i%2?'cool':'sun',j?1.24:1.04,j?1.23:.94)
-   if(i>0&&i<4)tree('sill',bank-sprout(14),d+sprout(19),j?'deep':'cool',1.16,1.1)
-  }
+ for(let i=0;i<6;i++){
+  plant('meadowEdge',147+roll(30),-38+roll(13),.77)
+  plant('meadowEdge',93+roll(20),82+roll(27),.72)
  }
- tree('sill',-36,145,'sun',1.06,1.12)
- tree('sill',39,220,'topiary',.94,.8)
- tree('sill',212,-184,'cool',1.18,1.06)
- for(let i=0;i<7;i++)patch(95+sprout(28),-152+sprout(38),12,4,i===3)
- for(let i=0;i<12;i++){
-  const x=8+i*11
-  patch(x,-46-sprout(24),18,6,i%3===0)
-  patch(x,132+sprout(24),16,5,i%4===1)
- }
- for(let i=0;i<9;i++)patch(128+sprout(16),-112+i*17,9,4,i===2)
- for(let i=0;i<5;i++)patch(74+sprout(23),7+i*19,9,4,i%4===0)
 })
 
 // Harbour. Local origin = south-west corner of the near abutment.

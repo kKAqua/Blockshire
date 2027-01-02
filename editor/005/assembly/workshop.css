@@ -40,3 +40,5 @@ body{position:relative}header{gap:5px;padding:7px 9px}main{display:flex;flex-dir
 @media(max-width:540px){header:has(#regrow:not([hidden])){gap:2px;padding-inline:4px}header #regrow{padding:4px;font-size:12px}header:has(#regrow:not([hidden])) .brand{display:none}#maps{min-width:0}#createSet{padding-inline:4px}}
 
 #basis,#depthValue{color:var(--mint)}#tileConfig{padding-block:6px}#tileDepth{width:100%;min-height:30px;accent-color:var(--mint)}
+
+#eaveCount{width:54px}#coverage,#gapValue{color:var(--mint)}#seamSize{display:block;width:100%;min-height:30px;accent-color:var(--mint)}#courseConfig{padding-block:4px;font-size:12px}

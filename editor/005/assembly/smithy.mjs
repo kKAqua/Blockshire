@@ -1,0 +1,730 @@
+// A working forge. Origin is the public corner of the raised shop. The
+// ridge follows X, the entrance opens to +X and the furnace faces the apron.
+import {makeKit} from './joints.mjs'
+import {section,shingle} from './roofs.mjs'
+
+const O=[0,0,0],TAU=Math.PI*2,rt=Math.SQRT1_2
+const {sin,cos,abs}=Math
+const palette=s=>s.split(' ').map(v=>'#'+v)
+const oak=palette('271d2d 382233 4c2d39 5f3841 72454a 88534d a16a55 b98263')
+const rock=palette('282536 383246 4c485c 58536a 646076 777389 898798 aaa6aa')
+const iron=palette('211e2d 352936 42384b 565066 67687b 8491a2 b1b5bb d5d3c3')
+const gold=palette('3a2530 5c3535 864e3d a56c4a c38a57 d99f55 f7ca7b fce8ad')
+const red=palette('341d2c 561f31 722f3a 8f3543 a6434a c36153 d97651')
+const flame=palette('622339 8b3539 a64135 b34e33 cc602c e37d37 ea9342 f2b557')
+const slate=section('smith').p
+const seedStream=seed=>()=>{seed=(Math.imul(seed+19,1664525)+1013904223)>>>0;return seed/4294967296}
+const equal=n=>[n,n,n]
+const bay=20.5,len=4*bay,depth=48,stud=34,rise=18
+const roofEnd=len/2+5,run=depth/2+6,wing=38
+const roofZ=t=>rise*(1-abs(t)/run)
+const wingRun=u=>2.2+15.8*(1-u/wing)
+const cap=(u,v,z)=>[u,v*wingRun(u)/18,z-v*.21*(1-.7*u/wing)]
+const mainDeck={p:slate,alongY:false,surface:(x,y,z)=>[x,y,z]}
+const apronDeck={p:slate,alongY:false,surface:cap}
+const archPoint=(u,v,z)=>[(v+u)*rt,(v-u)*rt,z]
+const hearthHeight=7.14,bedFoot=2.76
+
+function prism(g,a,b,top,wall,bottom=wall){
+  g.face([...a].reverse(),bottom)
+  g.face(b,top)
+  for(let i=0;i<a.length;i++){
+    const j=(i+1)%a.length
+    g.face([a[i],a[j],b[j],b[i]],Array.isArray(wall)?wall[i%wall.length]:wall)
+  }
+}
+function loop(x,y,z,r,n=12,phase=0){
+  return Array.from({length:n},(_,i)=>[x+cos(phase+i*TAU/n)*r,y+sin(phase+i*TAU/n)*r,z])
+}
+function disk(g,x,z,y,r,thickness,c,n=12){
+  const face=v=>loop(x,z,v,r,n,Math.PI/n).map(([a,b,t])=>[a,t,b]).reverse()
+  prism(g,face(y),face(y+thickness),c,iron[2],iron[1])
+}
+function hotBox(g,u,v,z,w,d,h,c){
+  const f=t=>[[u,v],[u+w,v],[u+w,v+d],[u,v+d]].map(([x,y])=>archPoint(x,y,t))
+  prism(g,f(z),f(z+h),c,c)
+}
+function wedge(g,a,b,lower,upper,top,face,side=rock[2]){
+  const ring=([z,out,inside])=>[[inside,a],[out,a],[out,b],[inside,b]]
+    .map(([r,t])=>archPoint(r*sin(t),r*cos(t),z)).reverse()
+  prism(g,ring(lower),ring(upper),top,[side,face,side,side],side)
+}
+
+function tiles(g,m,s,seed,thickness,extent,from,to,n,rows,height){
+  const rnd=seedStream(seed+(s===1?132:354)),step=extent/rows,pitch=(to-from)/n
+  for(let j=rows-1;j>=0;j--){
+    const start=j*step-(j?2.95:.22),tip=(j+1)*step
+    let prev=from
+    for(let i=0;i<n+(j%2);i++){
+      const end=i===n-1+(j%2)?to:from+pitch*(i+1-(j%2)*.5+(rnd()-.5)*.105)
+      const lap=tip+(rnd()-.5)*.56
+      const h=thickness/100*(m===mainDeck?3.12:2.84)
+      const tone=rnd()<.14?4:rnd()<.38?6:5
+      g.section?.((m===mainDeck?(s>0?'阳坡':'背坡'):'炉口低檐')+' · 第'+(rows-j)+'排 · 瓦')
+      shingle(g,m,s,prev+.036,end-prev-.072,start,lap,height(start)+.52,
+        height(lap)+h+(j===rows-1?.23:1.35),h,tone,j===rows-1,rnd()-.5)
+      prev=end
+    }
+  }
+}
+function mainRoof(g,seed=0,_,thickness=100){
+  for(const s of [-1,1]){
+    g.section?.('坡屋承瓦板')
+    const deck=z=>[[-roofEnd,0],[roofEnd,0],[roofEnd,s*run],[-roofEnd,s*run]].map(([x,y])=>[x,y,roofZ(y)+z])
+    const ring=z=>s>0?deck(z):deck(z).reverse()
+    prism(g,ring(-2.15),ring(0),slate[2],oak[1])
+    tiles(g,mainDeck,s,seed,thickness,run,-roofEnd,roofEnd,12,6,roofZ)
+  }
+}
+function apron(g,seed=0,_,thickness=100){
+  g.section?.('喇叭形腰檐承板')
+  const f=z=>[cap(0,-2,z),cap(wing,-2,z),cap(wing,18,z),cap(0,18,z)]
+  prism(g,f(-2.4),f(0),slate[2],oak[1])
+  g.section?.('炉缘封檐木')
+  for(const z of [-2.5,-.97])g.beam(cap(0,18,z),cap(wing,18,z),2.4,z===-.97?oak[2]:oak[4])
+  for(let i=0;i<=4;i++){
+    const u=i*wing/4
+    g.beam(cap(u,-2,-3),cap(u,17,-3),2.1,oak[3])
+  }
+  tiles(g,apronDeck,1,seed,thickness,18,0,wing,5,3,()=>0)
+}
+function roofCarpentry(g){
+  g.section?.('脊梁与弧脊')
+  g.beam([-roofEnd-1,0,rise-1],[roofEnd+1,0,rise-1],4.6,oak[2])
+  for(let x=-roofEnd;x<roofEnd;x+=9)g.box(x,-2.8,rise,Math.min(roofEnd-x,9)-.19,5.6,2.64,oak[4])
+  for(const s of [-1,1]){
+    g.section?.('封檐与椽头')
+    const first=s>0?-roofEnd+wing:-roofEnd
+    for(const [z,w,c] of [[-2.1,4,2],[-1,3.9,3],[-3.56,2.3,1]]){
+      g.beam([first,s*run,z],[roofEnd,s*run,z],w,oak[c])
+    }
+    for(const x of [-roofEnd,roofEnd]){
+      for(const z of [-1.3,-3.15])g.beam([x,0,rise+z],[x,s*run,z],3.4,oak[z<-2?2:4])
+    }
+    for(let x=-roofEnd+5;x<roofEnd;x+=10){
+      g.beam([x,0,rise-3.7],[x,s*(run-.8),-3.23],2.6,oak[2])
+    }
+  }
+}
+function shopParts(part){
+  part('forgeFooting','四开间条石墙脚','工坊 · 木构',g=>{
+    for(let j=0;j<7;j++){
+      g.section?.('木地板')
+      g.box(-len,-depth+depth*j/7,2.4,len,depth/7-.22,1.58,oak[3+j%2])
+    }
+    for(let s=0;s<2;s++){
+      g.section?.('纵横墙脚')
+      for(let i=0;i<10;i++){
+        const x=-len+i*len/10,y=-depth*s
+        g.box(x,y-1.95,0,len/10-.17,3.9,4.75,rock[3+i%2])
+      }
+      for(let i=0;i<6;i++)g.box(-s*len-1.85,-depth+i*8,0,3.7,7.79,4.78,rock[3+i%2])
+    }
+  })
+  part('forgePost','工坊榫接立柱','工坊 · 木构',g=>{
+    g.box(-1.84,-1.84,0,3.68,3.68,stud,oak[2])
+    for(const z of [0,stud-5])g.box(-2.15,-2.15,z,4.3,4.3,4.78,oak[3])
+    for(const t of [-1,1]){
+      g.box(-1.15,1.9*t-.11,7,.63,.22,19,oak[4])
+      g.box(1.9*t-.11,-1.14,8,.22,.63,18,oak[4])
+    }
+    g.box(-2.34,-2.34,4.55,4.68,4.68,1.39,iron[2])
+  })
+  part('forgeBay','榫槽木墙板','工坊 · 木构',(g,s)=>{
+    g.box(-bay/2,-.87,4.25,bay,1.74,stud-5.25,oak[2])
+    for(let j=0;j<5;j++){
+      const x=-bay/2+j*bay/5
+      g.box(x,-1.18,6,bay/5-.15,2.36,25,oak[4+(j+s)%2])
+      if(j%2===1)g.box(x+1,1.16,10+j,.37,.25,8-j,oak[3])
+    }
+    for(const z of [5,29])g.box(-bay/2,-1.74,z,bay,3.48,3.5,oak[2])
+  })
+  part('forgeHeader','开间连梁','工坊 · 木构',g=>{
+    g.box(0,-1.92,0,bay,3.84,3.8,oak[2])
+    g.box(0,1.84,2.4,bay,.3,.64,oak[4])
+    for(const x of [2,bay-2])g.box(x-.44,1.94,1,.88,.37,.88,iron[4])
+  })
+  part('forgeHatch','开敞售货窗','工坊 · 木构',g=>{
+    for(const x of [-9.2,7.4])g.box(x,-1.65,4.4,1.8,3.3,27,oak[2])
+    g.box(-9.75,-1,4.4,19.5,2.45,6.5,oak[3])
+    g.box(-9.75,-1.25,24.9,19.5,2.5,6.3,oak[3])
+    g.box(-10.1,-3.2,9.25,20.2,7.2,2.3,oak[4])
+    g.box(-10.1,-1,23.5,20.2,4,2.5,oak[2])
+    for(const x of [-6.3,5.8])g.box(x-.9,-1.48,11.5,1.8,2.96,12,oak[1])
+    g.box(-8,-6.2,11.4,16,1.46,13.4,oak[1])
+    for(const x of [-2,1.33]){g.cyl(x,.6,11.55,1.44,3.1,oak[5],8);g.cyl(x,.6,14.65,1.44,.48,iron[4],8)}
+  })
+  part('forgeGable','锻坊嵌木山墙','工坊 · 木构',g=>{
+    const half=depth/2
+    const wall=x=>[[x,-half,0],[x,half,0],[x,half,roofZ(half)-.8],[x,0,rise-1.4],[x,-half,roofZ(half)-.8]]
+    prism(g,wall(-2.6),wall(0),oak[4],oak[2])
+    for(let y=-20;y<=20;y+=5)g.box(0,y-.25,.2,.66,.5,roofZ(y)-2,oak[3])
+    g.box(0,-1.28,0,2,2.56,rise-1.45,oak[2])
+    for(const s of [-1,1])g.beam([1,s*half,.7],[1,0,rise-2],2.63,oak[2])
+  })
+  part('forgeRoof','锻坊双坡青瓦','街屋屋顶',mainRoof)
+  part('forgeApron','炉筒折腰低檐','街屋屋顶',apron)
+  part('forgeRidge','工坊脊梁与托檐椽','工坊 · 木构',roofCarpentry)
+  part('forgePorch','东山墙木平台','工坊 · 木构',g=>{
+    for(let i=0;i<5;i++){
+      g.section?.('平台面板')
+      g.box(i*4,-23,3.6,3.93,46,2.35,oak[4+(i%2)])
+      for(const y of [-21,21])g.cyl(2+i*4,y,5.95,.32,.16,iron[2],5)
+    }
+    g.section?.('下承木枋')
+    for(let y of [-22,0,22])g.box(0,y-1,0,20,2,4,oak[2])
+    g.box(18,-23,0,2,46,4,oak[3])
+  })
+  part('forgeTread','踏板与垫木','工坊 · 木构',g=>{
+    g.box(0,-16,0,7,32,2.25,oak[2])
+    g.box(0,-16.2,2.25,7.7,32.4,1.18,oak[4])
+  })
+  part('forgeRail','门廊扶栏','工坊 · 木构',g=>{
+    g.box(0,-.96,9,19.7,1.92,2.35,oak[3])
+    g.box(16,-1.55,0,3.1,3.1,12,oak[2])
+    g.box(15.6,-1.95,10.44,3.9,3.9,1.64,oak[4])
+    g.cyl(17.5,0,12,1.42,1.6,gold[4],8)
+  })
+  part('forgeShield','凸脐圆盾','工坊 · 兵器',(g,s)=>{
+    const tint=[red[3],slate[4],gold[4],iron[4]][s%4]
+    disk(g,0,0,0,7.2,1.36,iron[2])
+    disk(g,0,0,1.36,6.45,.62,iron[6])
+    disk(g,0,0,1.98,5.76,.64,tint)
+    disk(g,0,0,2.62,2.52,.8,iron[2])
+    disk(g,0,0,3.42,1.47,.74,gold[5],8)
+    for(let i=0;i<8;i++)disk(g,5.3*cos(i*TAU/8),5.3*sin(i*TAU/8),2.62,.44,.47,iron[6],5)
+  })
+  part('forgeShieldRail','山墙出挑挂盾架','工坊 · 兵器',g=>{
+    for(const y of [-11,0,18]){
+      g.beam([.6,y,0],[7.44,y,0],1.75,oak[2])
+      g.beam([1.2,y,-4],[6.12,y,0],1.2,oak[3])
+    }
+    for(const [a,b] of [[[-13,-5],[1,8]],[[1,8],[11,15]],[[11,15],[20,2]]])
+      g.beam([6.33,...a],[6.33,...b],2.12,oak[2])
+    g.beam([6.3,-12,0],[6.3,20,0],2.08,oak[3])
+  })
+}
+
+// The furnace is hollow. All blocks end at the reveal of the actual portal.
+// Their azimuth changes per course as the wall steps in towards the throat.
+function furnaceParts(part){
+  const group='工坊 · 圆炉'
+  part('forgeBody','错缝石砌炉身',group,(g,seed)=>{
+    const random=seedStream(seed+481)
+    g.section?.('灰膛底盘')
+    g.cyl(0,0,0,24.62,2.7,rock[1],24)
+    const levels=[[0,26.5],[7,26.25],[14,24.8],[21.25,22.6],[26,20.25],[29.5,17.25]]
+    for(let j=0;j<levels.length-1;j++){
+      const [z0,r0]=levels[j],[z1,r1]=levels[j+1]
+      const n=j===0?13:j===1?12:11,angle=Math.asin(15.7/((r0+r1)*.5))
+      const span=(TAU-2*angle)/n
+      for(let i=0;i<n;i++){
+        const a=angle+i*span,b=angle+(i+1)*span
+        const offset=(j%2===0?-.32:0)*span
+        const u=i?a+offset:angle,v=i+1===n?TAU-angle:b+offset
+        const c=3+Math.floor(1.97*random())
+        g.section?.('石墙 · 第'+(j+1)+'层')
+        wedge(g,u,v,[z0,r0-.62,r0-6],[z1,r1-.62,r1-6],rock[3],rock[2],rock[1])
+        wedge(g,u+.004,v-.004,[z0+.09,r0,r0-2],[z1-.39,r1,r1-2],rock[c],rock[c-1],rock[2])
+        wedge(g,u+.006,v-.006,[z1-.39,r1,r1-2],[z1-.09,r1-.42,r1-2],rock[c],rock[c],rock[3])
+        const p=(t,r,z)=>archPoint(r*sin(t),r*cos(t),z)
+        g.beam(p(u,r0,z0+.35),p(u,r1,z1-.39),.58,rock[2])
+        if(i%3!==2)g.beam(p(u+.035,r1-.09,z1-.57),p(u+.185,r1-.09,z1-.57),.48,rock[5])
+      }
+    }
+    // Shoulders above the arch rise to meet the flue. Full rear opening
+    // below the neck remains visible when removing the grate and fire.
+    g.section?.('拱背过渡石')
+    for(let k=0;k<8;k++){
+      const step=(u,z)=>archPoint(u,Math.sqrt(Math.max(1,20.7**2-u*u)),z)
+      const x=-16+4*k,y=x+4,base=t=>11.56+13.9*Math.sqrt(Math.max(0,1-(t/16.1)**2))
+      const side=t=>[step(t,base(t)),step(t,25.9),archPoint(t,8,25.9),archPoint(t,7,base(t))].reverse()
+      prism(g,side(x),side(y),rock[3],[rock[2],rock[3],rock[3],rock[4]],rock[3])
+    }
+    for(let i=-3;i<=3;i++)wedge(g,i*.281-.14,i*.281+.14,[25.7,20.3,11],[29.6,17.3,10],rock[4],rock[3])
+  })
+  part('forgeArch','楔石炉口与灰台',group,g=>{
+    g.section?.('耐火砖衬')
+    hotBox(g,-12.8,12.2,2.2,25.6,2.7,19.12,rock[0])
+    for(const s of [-1,1]){
+      hotBox(g,s<0?-15.85:11.15,13.4,.3,4.7,10.7,11.97,rock[3])
+      hotBox(g,s<0?-15.76:11.08,23.72,.28,4.68,1.38,11.84,rock[4])
+    }
+    // Masonry voussoirs, with a separately keyed centre stone. Radial
+    // joints switch from upright to horizontal as they follow the opening.
+    for(let i=0;i<9;i++){
+      g.section?.(i===4?'拱顶锁石':'门洞楔石')
+      const a=i*Math.PI/9+.012,b=(i+1)*Math.PI/9-.012
+      const front=(r,t,v)=>archPoint((11.2+r*5.25)*cos(t),v,12.22+(9.44+r*4.13)*sin(t))
+      const stones=v=>[front(0,a,v),front(0,b,v),front(1,b,v),front(1,a,v)]
+      const reveal=24.1+(i===4?.67:0)
+      prism(g,stones(12.2),stones(reveal),rock[i%3===1?5:4],[rock[1],rock[2],rock[4],rock[2]],rock[1])
+      g.beam(front(.91,a,reveal),front(.91,b,reveal),.62,rock[i%2?6:5])
+      g.beam(front(.06,b,reveal),front(.96,b,reveal),.54,rock[2])
+    }
+    g.section?.('外挑灰台')
+    hotBox(g,-11.26,14.8,.32,22.52,10.22,hearthHeight-.32,rock[2])
+    // The stone lip curves around the opening. Its inner edge meets the
+    // firebrick floor and both ends turn back into the thick side walls.
+    const edge=(x,z,b=0)=>archPoint(x,Math.sqrt(30.25**2-x*x)-b,z)
+    for(let i=-2;i<=2;i++){
+      const a=(i-.5)*6.46,b=(i+.5)*6.46
+      const brick=(z,gap,bevel)=>[archPoint(a+gap,20.1,z),archPoint(b-gap,20.1,z),edge(b-gap,z,bevel),edge(a+gap,z,bevel)]
+      prism(g,brick(.03,0,.36),brick(6.53,0,.36),rock[2],rock[2])
+      prism(g,brick(.03,.11,.17),brick(6.36,.13,0),rock[4],rock[i%2===0?3:2],rock[1])
+      prism(g,brick(6.36,.13,0),brick(hearthHeight,.17,.42),rock[i===1?5:4],rock[i===1?4:3],rock[1])
+    }
+  })
+  part('forgeFire','炭床与错层炉火',group,(g,seed)=>{
+    const rnd=seedStream(seed+601)
+    g.section?.('炽热炭床')
+    hotBox(g,-11.1,15.2,bedFoot,22.2,9.7,1.26,flame[2])
+    for(let j=0;j<3;j++){
+      g.section?.('第'+(j+1)+'列炭块')
+      for(let i=-5;i<=5;i++){
+        const u=i*1.91+(rnd()-.5)*.71,v=17.1+3.08*j,z=4.62-.17*j
+        const h=1.34+rnd()*2.78
+        const base=archPoint(u,v,z),p=archPoint(u+.25,v,z+h)
+        prism(g,loop(...base,1.89,7),loop(...p,1.27,7),flame[5-j],flame[3-j],flame[1])
+      }
+    }
+    for(let i=-6;i<=6;i++){
+      const x=i*1.59,d=1-(x/11.24)**2
+      const high=2.47+4.33*Math.sqrt(d)+rnd()*2.24
+      g.section?.('炉火')
+      for(let j=0;j<2;j++){
+        const y=17+j*2.65,h=high*(j?.73:1)
+        const low=archPoint(x,y,5.16),mid=archPoint(x-.34,y+.3,5.16+h*.62)
+        const peak=archPoint(x+.57,y+.61,5.16+h)
+        prism(g,loop(...low,1.63,6),loop(...mid,1.15,6),flame[5],[flame[4],flame[3],flame[4]],flame[3])
+        prism(g,loop(...mid,1.15,6),loop(...peak,.28,6),flame[7],[flame[6],flame[5],flame[5]],flame[4])
+      }
+    }
+    g.section?.('火床碎炭')
+    for(let j=0;j<27;j++){
+      const x=(rnd()-.5)*20,y=20+rnd()*3.18
+      const z=5.9+rnd()*4.85
+      const c=j%6===0?7:j%3===0?6:4
+      const a=archPoint(x,y,z),b=archPoint(x+.39,y+.44,z+1+rnd()*.74)
+      prism(g,loop(...a,1.26,5),loop(...b,.85,5),flame[c],flame[c-2],flame[2])
+    }
+    for(let j=-5;j<=5;j++){
+      const x=1.91*j,v=25.57-.084*j*j
+      const a=archPoint(x,v,2.77),b=archPoint(x-.26,v-.54,3.58+rnd()*1.37)
+      prism(g,loop(...a,1.57,6),loop(...b,1.17,6),flame[2+j%2],flame[1],flame[1])
+    }
+    g.glow(...archPoint(0,23.3,9),8.85,'#ff591c',.12)
+    g.glow(...archPoint(-4,22.8,10),4.73,'#ffad2a',.11)
+  })
+  part('forgeHoop','铜箍与扇形围板',group,g=>{
+    g.section?.('锻铜束带')
+    g.cyl(0,0,0,18.45,3.2,oak[1],20)
+    g.cyl(0,0,2.54,19.13,1.48,gold[2],20)
+    for(let i=0;i<16;i++){
+      const a=(i-.49)*TAU/16,b=(i+.49)*TAU/16
+      g.section?.('辐向围木')
+      wedge(g,a,b,[3.45,22.15,9.31],[5.57,22.4,9.68],oak[i%3===0?6:5],oak[3],oak[2])
+      wedge(g,a,b,[5.57,22.4,9.68],[6.13,21.91,9.87],oak[i%3===0?6:5],oak[4],oak[3])
+      g.beam(archPoint(10*sin(a),10*cos(a),6.05),archPoint(21.85*sin(a),21.85*cos(a),6.05),.56,oak[3])
+      if(i%2===0){
+        const p=archPoint(18*sin(i*TAU/16),18*cos(i*TAU/16),6.08)
+        g.cyl(...p,.58,.36,iron[3],6)
+      }
+    }
+    for(let i of [-1,1]){
+      const a=i*.65
+      g.beam(archPoint(17*sin(a),17*cos(a),.28),archPoint(20*sin(a),20*cos(a),3.76),1.76,oak[3])
+    }
+    g.section?.('前扣与销钉')
+    hotBox(g,-2.39,19.43,2.9,4.78,3.12,4.1,gold[3])
+    hotBox(g,-.77,22.32,.2,1.54,1.15,5.32,gold[5])
+    hotBox(g,-.46,23.48,4.16,.92,.27,1.01,iron[1])
+    for(const t of [-1,1])g.beam(archPoint(t*1.8,22.64,5.85),archPoint(0,22.64,7.78),.88,gold[6])
+  })
+  part('forgeFlue','收分石烟筒',group,g=>{
+    const levels=[[0,11.6],[7.8,10.25],[15,8.45],[23.3,8.11],[30,8.2]]
+    g.section?.('烟道陶衬')
+    for(let i=0;i<8;i++)wedge(g,i*TAU/8,(i+1)*TAU/8,[0,8.51,5.72],[32.21,6.17,4.72],rock[3],rock[1],rock[1])
+    for(let j=0;j<levels.length-1;j++){
+      const [z,r]=levels[j],[t,q]=levels[j+1]
+      g.section?.('砌石烟道')
+      for(let i=0;i<8;i++){
+        const a=(i+j*.5)*TAU/8
+        wedge(g,a,a+TAU/8-.018,[z,r,r-3],[t-.12,q,q-3],rock[5],rock[3+(i+j)%2])
+      }
+    }
+    for(let i=0;i<8;i++)wedge(g,i*TAU/8,(i+1)*TAU/8-.02,[29.8,9.62,4.85],[32.5,9.62,4.85],rock[5],rock[4])
+    g.cyl(0,0,25,6.05,.3,rock[0],12)
+  })
+  part('forgeBellows','双层皮风箱与吹管',group,g=>{
+    const plank=(z,k)=>[[-9,-6],[-6,-8],[3,-6],[10,-2],[10,2],[3,6],[-6,8],[-9,6]].map(([x,y])=>[x,y*k,z])
+    for(let j=0;j<2;j++){
+      const h=j*4.7
+      g.section?.('折叠皮囊')
+      prism(g,plank(h,1),plank(h+1.27,1),oak[5],oak[2])
+      prism(g,plank(h+1.27,.92),plank(h+2.94,1.05),oak[3],red[1])
+      prism(g,plank(h+2.94,1.05),plank(h+4.7,.95),oak[4],red[2])
+    }
+    prism(g,plank(9.4,1),plank(10.65,1),oak[5],oak[3])
+    g.beam([-14,0,11],[3,0,10],1.72,oak[4])
+    g.beam([8,0,5.2],[17,0,5.2],2.77,iron[3])
+    for(let i of [-1,1])g.box(-7.2,i*4-.45,10.64,9,.9,.52,iron[2])
+  })
+  part('forgeCoal','铁箍炭筐',group,(g,s)=>{
+    const rand=seedStream(s+57)
+    prism(g,loop(0,0,0,4.65),loop(0,0,10,6.68),oak[1],oak[4])
+    for(const z of [1,7.7])g.cyl(0,0,z,5.36+.19*z,1.28,iron[2],12)
+    for(let i=0;i<12;i++){
+      const t=i*TAU/12
+      g.beam([4.44*cos(t),4.44*sin(t),.47],[6.51*cos(t),6.51*sin(t),9.95],.61,oak[3])
+      wedge(g,t,t+TAU/12-.025,[9.84,6.81,5.86],[11.37,6.82,5.86],oak[5],oak[3])
+    }
+    for(let j=0;j<14;j++){
+      const t=rand()*TAU,r=rand()*4.2
+      g.cyl(r*cos(t),r*sin(t),10,.92+rand()*.96,.66+rand()*1.96,iron[j%3],5)
+    }
+  })
+}
+
+function toolParts(part){
+  const group='工坊 · 兵器'
+  part('forgeBuck','盔甲木人架',group,g=>{
+    g.cyl(0,0,0,5.6,1.17,iron[3],10)
+    g.cyl(0,0,1,3.83,1,iron[4],10)
+    g.cyl(0,0,1.77,1.29,22,oak[3],8)
+    g.beam([-5.46,0,15],[5.46,0,15],1.69,oak[2])
+    for(const [z,r,h,q] of [[7,4.52,4,3.47],[11,3.52,4.8,5.2],[15.8,5.2,1.6,2.8]]){
+      prism(g,loop(0,0,z,r,9),loop(0,0,z+h,q,9),iron[5],[iron[4],iron[5],iron[6],iron[4],iron[3]],iron[2])
+    }
+    g.cyl(0,0,10.47,4.23,1.23,oak[2],9)
+    g.box(-1,3.9,10.5,2,.45,1.23,gold[5])
+    g.section?.('盔壳与护面')
+    g.cyl(0,0,17.8,3.89,4.5,iron[4],10)
+    g.cyl(0,0,19.5,4.07,.96,iron[1],10)
+    prism(g,loop(0,0,22.17,4.04,10),loop(0,0,25.58,1.25,10),iron[6],[iron[4],iron[5],iron[6],iron[5],iron[4]],iron[3])
+    g.box(-.43,3.75,17.8,.86,.72,4.6,iron[6])
+  })
+  part('forgePike','木柄钢矛',group,g=>{
+    g.beam([0,0,0],[2,0,23],1.26,oak[3])
+    g.beam([1.8,0,21],[2.38,0,26],1.71,iron[3])
+    prism(g,loop(2.15,0,24,2.2,4),loop(2.8,0,31,.23,4),iron[6],[iron[6],iron[4],iron[3],iron[5]],iron[3])
+    g.box(.6,-1.35,20.9,2.9,2.7,.73,gold[3])
+  })
+  part('forgeSword','锻打短剑',group,g=>{
+    g.box(-.49,-.61,0,.98,1.22,4.8,oak[3])
+    g.box(-.77,-.77,0,1.54,1.54,1.4,gold[4])
+    g.box(-3.73,-.63,4.65,7.46,1.26,1.19,gold[4])
+    prism(g,loop(0,0,5.8,1.46,4),loop(0,0,16.65,1.2,4),iron[5],[iron[6],iron[3],iron[4],iron[5]],iron[3])
+    prism(g,loop(0,0,16.65,1.2,4),loop(0,0,19,.16,4),iron[6],iron[5],iron[3])
+  })
+  part('forgeBlock','矮砧座与砧角',group,g=>{
+    g.box(-6.15,-4.72,0,12.3,9.44,2.35,iron[1])
+    g.box(-6,-4.18,2,12,8.36,2.14,iron[2])
+    g.box(-3.65,-2.68,4,7.3,5.36,3,iron[2])
+    g.box(-7,-3.93,6.64,13.88,7.86,2,iron[2])
+    g.box(-7.21,-3.97,8.57,14.23,7.94,.55,iron[3])
+    const at=(x,w,z)=>[[x,-w,z],[x,w,z],[x,w,9],[x,-w,9]]
+    prism(g,at(-11.63,.48,8.76),at(-7,2.82,6.82),iron[3],iron[3],iron[2])
+  })
+  part('forgeHammer','方头锻锤',group,g=>{
+    g.beam([-4.9,0,.69],[1.91,0,1.66],1.2,oak[5])
+    g.box(.45,-2.9,0,2.45,5.8,2.96,iron[4])
+    for(const d of [-1,1])g.box(.17,d*2.9-.53,0,2.97,1.06,3.2,iron[5])
+  })
+  part('forgeGate','工场斜角双栏','工坊 · 院落',g=>{
+    for(const d of [-1,1]){
+      const [x,y]=archPoint(11*d,0,0)
+      g.box(x-1.73,y-1.73,0,3.46,3.46,12.6,oak[3])
+      g.cyl(x,y,11.4,2.38,1.58,oak[4],7)
+    }
+    for(const z of [3.8,8.53])g.beam(archPoint(-11,0,z),archPoint(11,0,z),2.25,oak[4])
+  })
+  part('forgeTarget','压弯皮面练习盾','工坊 · 兵器',g=>{
+    g.section?.('包铁边框')
+    g.cyl(0,0,0,7.05,1.44,iron[2],12)
+    g.cyl(0,0,1.44,6.59,.58,'#978c77',12)
+    g.cyl(0,0,2.02,3.15,.5,iron[2],10)
+    prism(g,loop(0,0,2.51,2.84,10),loop(0,0,3.91,1.49,10),iron[6],iron[4],iron[3])
+    for(let i=0;i<6;i++)g.cyl(5.42*cos(i*TAU/6),5.42*sin(i*TAU/6),2.01,.43,.31,iron[3],5)
+  })
+  part('forgeBow','两梢反曲弓与弦','工坊 · 兵器',g=>{
+    const curve=[[-7,0],[-4.5,5],[.5,9.8],[3.5,16],[5.52,22],[5.77,31],[8,36]]
+    const tip=([x,z],y=0)=>[x,y,z]
+    for(let i=1;i<curve.length;i++){
+      const a=curve[i-1],b=curve[i]
+      g.beam(tip(a),tip(b),1.2,oak[3])
+      g.beam(tip(a,.58),tip(b,.58),.44,oak[6])
+    }
+    g.beam(tip(curve[0]),tip(curve.at(-1)),.32,iron[5])
+    for(const i of [1,3,5])g.box(curve[i][0]-1,-.8,curve[i][1]-.83,2,1.6,1.67,gold[5])
+  })
+}
+
+const shadeProfile=[[-14,38],[-11,39.2],[-6.5,40.4],[-3,42.2],[0,45.25],[3,42.2],[6.5,40.4],[11,39.2],[14,38]]
+function standParts(part){
+  const group='工坊 · 刀剑摊'
+  part('forgeBin','锻铁双箍木筒',group,g=>{
+    g.section?.('筒壁')
+    const courses=[[0,5.44],[6.21,6.84],[12,5.68]]
+    for(let i=0;i<2;i++){
+      const [z,r]=courses[i],[u,s]=courses[i+1]
+      prism(g,loop(0,0,z,r),loop(0,0,u,s),oak[5],[oak[3],oak[4],oak[3],oak[2]],oak[2])
+    }
+    g.cyl(0,0,12,4.95,.13,oak[1])
+    g.section?.('扎铁带')
+    for(const [z,r] of [[1,5.97],[4.45,6.94],[9.12,6.66],[11.68,5.99]]){
+      g.cyl(0,0,z,r,1.32,iron[2],12)
+      g.cyl(0,0,z+1.18,r,.37,iron[4],12)
+      if(z>11)g.cyl(0,0,z+1.52,r-.96,.18,oak[4],12)
+    }
+  })
+  part('forgeCutlery','刀篮中的斧头和矛尖',group,g=>{
+    for(let i=0;i<2;i++){
+      const x=-1.45+2.9*i,v=i?0:1.45
+      const a=[x,v,0],b=[1.63*x,.2*v,4.47-i]
+      prism(g,loop(...a,1.21,4),loop(...b,.24,4),iron[6],[iron[7-i],iron[4],iron[5],iron[3]],iron[3])
+      g.beam([a[0]*.7,-1.28,0],[a[0]*1.3,-1.28,3.67],.96,oak[5])
+    }
+    g.beam([-1.2,-1.35,3.5],[2.77,-1.35,4.5],1.21,iron[4])
+  })
+  part('forgeCover','木箱拼板盖',group,g=>{
+    for(let i=0;i<4;i++)g.box(-5.26,-4.25+i*2.14,0,10.52,2.01,.54,oak[4+i%2])
+    g.beam([-4.79,4,.57],[4.43,-4,.57],.68,oak[4])
+  })
+  part('forgeLantern','小铜灯与吊环',group,g=>{
+    g.beam([0,0,8.63],[0,2.75,8.63],.74,iron[2])
+    g.beam([0,2.75,8.63],[0,2.75,5.76],.74,iron[2])
+    for(const z of [0,3.82])g.cyl(0,2.75,z,1.99,1.05,iron[2],8)
+    g.cyl(0,2.75,1.05,1.46,2.77,gold[4],8)
+    for(const x of [-1.12,1.12])g.box(x-.27,3.63,1.05,.54,.54,2.8,iron[2])
+    prism(g,loop(0,2.75,4.86,2.13,8),loop(0,2.75,6.14,.52,8),iron[4],iron[3],iron[2])
+  })
+  part('forgeBooth','棕木摊架与横枋',group,g=>{
+    for(const d of [-1,1]){
+      g.section?.('立柱与侧枋')
+      for(const y of [-11,11]){
+        g.box(23*d-1.12,y-1.12,0,2.24,2.24,38.72,oak[2])
+        g.box(23*d-1.46,y-1.46,0,2.92,2.92,4.86,oak[3])
+        g.box(23*d-1.27,y-1.27,33.5,2.54,2.54,2.61,gold[2])
+      }
+      g.box(23*d-1,-13,35.2,2,26,2.94,oak[3])
+      g.box(23*d-1.2,-12.5,9.33,2.4,24.7,2.14,oak[4])
+      g.box(23*d-1.12,-1.23,36,2.24,2.46,8.71,oak[3])
+      for(const y of [-1,1])g.beam([23*d,0,43],[23*d,11*y,37],1.86,oak[3])
+      g.beam([-24,11*d,36.7],[24,11*d,36.7],2.8,oak[3])
+    }
+    g.section?.('脊杆与背板')
+    g.box(-24,-1.33,42.48,48,2.66,2.02,oak[2])
+    g.box(-23,-12,3,46,1.3,24,oak[2])
+    for(let j=0;j<8;j++)g.box(-23+j*5.75,-12.46,3,5.58,2.31,23.9,oak[3+j%2])
+    g.section?.('地台与座板')
+    for(let j=0;j<4;j++)g.box(-22,-10.55+4.92*j,0,44,4.81,2.96,oak[3+j%2])
+    for(const d of [-1,1])g.box(d*21.94-1.34,-10.55,2.94,2.68,20.95,9.41,oak[3])
+    g.box(-21,-10.6,8.81,42,5.69,1.89,oak[4])
+    for(const x of [-19,19])g.box(x-1.03,-10.6,2.94,2.06,5.2,5.88,oak[2])
+  })
+  part('forgeCanopy','金棕弧面布棚',group,g=>{
+    const fabric=palette('4c3443 69505a 936c6c a98169 b98965 d8a361 deb168 fadd9a')
+    const stripe=[[-27,-21,6],[-21,-14,2],[-14,-8,5],[-8,-1,2],[-1,5,5],[5,13,2],[13,19,5],[19,22,2],[22,27,6]]
+    for(const [a,b,c] of stripe){
+      g.section?.('双弧斜纹篷布')
+      for(let j=1;j<shadeProfile.length;j++){
+        const [u,z]=shadeProfile[j-1],[v,h]=shadeProfile[j]
+        const side=d=>[[a,u,z+d],[b,u,z+d],[b,v,h+d],[a,v,h+d]]
+        prism(g,side(-.83),side(0),fabric[c],fabric[Math.max(1,c-2)],fabric[0])
+        if(c===6)g.beam([a<0?a:b,u,z],[a<0?a:b,v,h],.63,fabric[7])
+      }
+      for(const t of [-1,1]){
+        const shade=[fabric[c-1],fabric[c===2?1:4],fabric[c===2?1:4]]
+        g.box(a,14*t-.52,33.7,b-a,1.04,4.33,shade)
+        g.box(a,14*t-.58,37.47,b-a,1.16,.64,fabric[c===6?7:5])
+        g.beam([a,t*14.1,38.27],[b,t*14.1,38.27],.52,fabric[c===2?3:7])
+      }
+    }
+  })
+  part('forgeEmblem','双翼铆钉盾与砧锤牌',group,g=>{
+    g.section?.('斜顶木座')
+    g.box(-15,-2.1,0,30,4.2,1.35,oak[3])
+    g.box(-14,-1.8,1.34,28,3.6,1.09,oak[4])
+    for(const s of [-1,1]){
+      g.section?.('铁翼')
+      const shield=(y,k)=>[[.7,11],[10,11.5],[12,10],[9.5,7],[11.3,5.5],[8.2,2.3],[.88,2.3]].map(([x,z])=>[x*s*k,y,z])
+      const oriented=(y,k)=>s===1?shield(y,k):shield(y,k).reverse()
+      prism(g,oriented(-.72,1),oriented(1.12,1),iron[2],iron[1])
+      prism(g,oriented(1.12,.92),oriented(1.55,.92),iron[4],iron[5])
+      g.beam([s*.7,1.28,10.88],[s*10,1.28,11.43],.58,iron[6])
+      for(const [x,z] of [[4,8.74],[6.73,5.23]]){
+        disk(g,s*x,z,1.55,1.16,.22,iron[2],7)
+        disk(g,s*x,z,1.77,.71,.51,'#89bfc4',6)
+      }
+    }
+    g.section?.('长柄双头锤')
+    g.box(-.83,-1.8,0,1.66,3.82,17,oak[4])
+    g.box(-6.47,-1.42,15,12.94,2.84,5.23,[iron[6],iron[4],iron[5]])
+    for(let s of [-1,1]){
+      g.box(s*6-1.15,-1.77,14.3,2.3,3.54,6.67,iron[4])
+      g.box(s*6-1.15,-1.77,20.56,2.3,3.54,.48,iron[6])
+    }
+  })
+  part('forgeBench','兵器陈列柜台',group,g=>{
+    g.box(-21.55,-6.1,.33,43.1,12.2,13.83,oak[2])
+    for(const d of [-1,1]){
+      g.section?.('护角和搭手')
+      const x=d*23.61
+      g.box(x-2.48,-14.62,0,4.96,23.34,15.5,oak[2])
+      g.box(x-2.53,-14.62,15.45,5.06,23.62,1.54,oak[4])
+      g.box(x-1.97,8.61,0,3.94,.51,16.48,iron[2])
+      for(const s of [-1,1]){
+        const t=x+s*2.26
+        g.box(t-.24,8.68,0,.48,.4,16.84,gold[4])
+        g.box(t-.24,-14.52,16.83,.48,23.51,.26,gold[4])
+      }
+    }
+    g.section?.('承货板')
+    for(let j=0;j<4;j++)g.box(-21.78,-7+j*3.5,13.7,43.56,3.42,1.79,oak[j%2?4:5])
+  })
+  part('forgeCloth','赤红厚帛与象牙滚边',group,g=>{
+    const linen=palette('625053 85726c a48c79 c9b896 e2cd9e')
+    const flax=[linen[3],linen[2],'#ad9b87'],dye=[red[3],red[2],'#853e4e']
+    for(const [a,b,p,q] of [[-21.19,-14.2,linen[3],flax],[-14.2,-13.5,red[1],red[1]],[-13.5,13.5,red[4],dye],[13.5,14.2,red[1],red[1]],[14.2,21.19,linen[3],flax]]){
+      g.section?.('过台织物')
+      g.box(a,-7,0,b-a,14.79,.62,p)
+      g.box(a,7.11,-13.68,b-a,.7,14,q)
+      g.box(a,7.04,-14.9,b-a,.78,1.28,p)
+      if(a<-15||b>15)for(let i=0;i<3;i++){
+        const x=Math.sign(a)*(15.55+i*.83)
+        g.box(x,7.77,-12+i,.57,.31,8.74-i,linen[1+i%2])
+        g.box(x,7.88,-2.55+i*.73,.46,.18,.84,linen[3])
+      }
+    }
+    g.section?.('织带与折边')
+    for(let d of [-1,1]){
+      g.box(d*13.89-.47,7.73,-13.36,.82,.26,13.2,red[2])
+      g.box(d*12.8-.18,7.9,-13.2,.42,.21,13.13,red[5])
+      g.box(d*12.8-.18,-6.81,.54,.42,14.26,.17,red[5])
+      g.box(d*15.65-.44,7.9,-13.38,.7,.19,13.54,linen[0])
+    }
+    for(let i=-2;i<=2;i++){
+      const x=i*5.57
+      g.beam([x-2.68,7.99,-12.41],[x,7.99,-13.13],.47,red[5])
+      g.beam([x,7.99,-13.13],[x+2.68,7.99,-12.41],.47,red[5])
+    }
+  })
+  part('forgeBlade','短刃与包铜护手',group,g=>{
+    g.beam([-4.9,-2.42,.7],[-1.2,-.67,.7],1.14,oak[4])
+    g.beam([-2.19,1.24,.71],[-.46,-2.34,.71],1.05,gold[3])
+    const edge=z=>[[-1.2,-1.45],[4.28,1.15],[5.47,2.81],[3.94,2.61],[-1.56,-.08]].map(([x,y])=>[x,y,z])
+    prism(g,edge(.24),edge(1.01),iron[6],iron[4],iron[1])
+    g.beam([-.4,-.21,1],[4.19,1.94,1],.34,iron[4])
+  })
+}
+export function smithParts(reg){
+  shopParts(reg);furnaceParts(reg);toolParts(reg);standParts(reg)
+}
+
+// Independent placement tree. A quarter turn here rotates every socket and
+// all attached equipment, including the diagonal axis of the fire chamber.
+export function buildSmithy(put,origin,seed=0,{turn=0,size=1}={}){
+  return assembleForge(makeKit(put,origin,{turn,size}),seed)
+}
+export function assembleForge(kit,seed=0){
+  const random=seedStream(seed+209),grain=()=>Math.floor(random()*10000)
+  const vary=n=>seed?Math.floor(random()*(2*n+1))-n:0
+  let group='锻坊 · 基座和框架'
+  const join=(id,kind,parent,socket,foot=O,options={})=>{
+    kit.pin(parent,id,socket)
+    return kit.attach(id,'m_'+kind,parent,id,foot,{seed:grain(),group,...options})
+  }
+  const seat=(id,kind,at,opts)=>join(id,kind,'sill',at,O,opts)
+  kit.part('sill','m_forgeFooting',O,{group,seed:grain()})
+  for(let side=0;side<2;side++){
+    const y=-depth*side
+    for(let i=0;i<=4;i++){
+      const name=(side?'rear':'front')+i
+      seat(name,'forgePost',[-bay*i,y,0])
+      if(i<4){
+        join('cap'+name,'forgeHeader',name,[0,0,stud-3.8],[bay,0,0])
+        if(i!==3||side)join('board'+name,!side&&i===1?'forgeHatch':'forgeBay',name,[-bay*.5,0,0],O,{turn:side?2:0})
+      }
+    }
+    const x=-len*side
+    for(const y of [-12,-36])seat('jamb'+side+'.'+y,'forgePost',[x,y,0])
+    for(const [i,v] of [-6,-18,-30,-42].entries()){
+      if(side||i===0||i===3)seat('end'+side+'.'+i,'forgeBay',[x,v,0],{turn:side?1:3,scale:[12/bay,1,1]})
+    }
+    seat('capSide'+side,'forgeHeader',[x,0,stud-3.8],{turn:3,scale:[depth/bay,1,1]})
+    join('gable'+side,'forgeGable','capSide'+side,[bay/2,0,3.8],O,{turn:side?2:0})
+  }
+  group='锻坊 · 屋脊和腰檐'
+  join('roof','forgeRoof','front0',[0,0,stud],[len/2,depth/2,0])
+  join('ridge','forgeRidge','roof',[0,0,rise],[0,0,rise])
+  join('apron','forgeApron','roof',[-roofEnd,run,0])
+  group='锻坊 · 盾牌门廊'
+  join('porch','forgePorch','sill',[0,-depth/2,0])
+  join('tread','forgeTread','porch',[20,0,0])
+  join('door','door','porch',[0,0,5.95],O,{turn:3,scale:[1.05,1,.94]})
+  join('baluster','forgeRail','porch',[0,-22,5.95])
+  join('light','brassLamp','front0',[1.77,0,15],O,{turn:3,scale:equal(.79)})
+  join('shieldRail','forgeShieldRail','gable0',O)
+  for(const [i,[y,z,scale]] of [[-11,-4,.93],[-2,7,.88],[11,14,1.03],[20,3,.86]].entries()){
+    join('escutcheon'+i,'forgeShield','shieldRail',[7.4,y,z],O,{turn:3,scale:equal(scale),seed:[0,2,1,2][i]+4*seed%24})
+  }
+  group='锻坊 · 圆炉与烟喉'
+  // The duct sits under the long end of the apron. Picking the seat from
+  // that member keeps the collar aligned if the building is moved or spun.
+  const setback=40,joint=cap(5,18,0)
+  join('kiln','forgeBody','apron',joint,[0,run-depth/2+joint[1]-setback,stud+joint[2]])
+  join('throat','forgeArch','kiln',archPoint(0,20,0),archPoint(0,20,0))
+  join('fire','forgeFire','throat',archPoint(0,18,hearthHeight),archPoint(0,18,bedFoot))
+  join('collar','forgeHoop','kiln',[0,0,28.5])
+  join('flue','forgeFlue','collar',[0,0,6.08])
+  join('bellows','forgeBellows','kiln',[-22,-3,5.2],[17,0,5.2])
+  for(let i=0;i<2;i++)join('coal'+i,'forgeCoal','kiln',[-28+12*i,16+i*11,0],O,{scale:equal(i?.9:1.09)})
+  join('spareShield','forgeShield','kiln',[-10,27,5.08],O,{turn:3,scale:equal(.72),seed:1})
+  join('pail','pot','kiln',[19,35,0],O,{scale:equal(.65),paint:'#b57747'})
+  group='锻坊 · 工具院'
+  join('lantern','forgeLantern','boardfront2',[-6,1.78,17])
+  for(let i of [1,3])join('pike'+i,'forgePike','front'+i,[1.65,3.5,0],O,{scale:equal(.82)})
+  join('short','forgeSword','boardfront0',[-1,1.57,10.25],O,{scale:equal(.85)})
+  seat('dummy','forgeBuck',[-43,15,0],{scale:equal(.96)})
+  seat('spares','herbTuft',[-19,8,.2],{scale:equal(1.31)})
+  seat('quench','forgeTarget',[-50,21,0],{scale:equal(1.01)})
+  seat('iron','forgeBlade',[-15,20,0],{scale:equal(1.08)})
+  seat('anvil','forgeBlock',[-30+vary(4),71+vary(5),0])
+  join('hammer','forgeHammer','anvil',[2,0,9.12])
+  for(const side of [-1,1])seat('fence'+side,'mineFence',[-69+10*side,101,.15],{scale:[.625,1,.83]})
+  seat('gardenGate','forgeGate',[1,85,.12],{scale:equal(.82)})
+  for(let i=0;i<3;i++)seat('backFence'+i,'mineFence',[-134,11+32*i,0],{turn:1})
+  seat('storage','barrel',[-116,2,.12])
+  seat('timber','crate',[-117,-11,.12])
+
+  group='刀剑摊 · 柱架与篷布'
+  // The stall runs perpendicular to the shop wall and shares its footing
+  // datum. Stock, sign, posts and cloth are all in stall-local coordinates.
+  const stand=(id,kind,at,options={},foot=O)=>join(id,kind,'booth',at,foot,{turn:3,...options})
+  seat('booth','forgeBooth',[36+vary(2),53+vary(2),0],{turn:3})
+  stand('canvas','forgeCanopy',[0,0,44.5],{},[0,0,44.5])
+  join('hammerBoard','forgeEmblem','canvas',[0,8.9,39.43],O,{turn:3,scale:[1.23,1,1.19]})
+  stand('bench','forgeBench',[0,17.25,0])
+  join('cloth','forgeCloth','bench',[0,0,15.49],O,{turn:3})
+  for(let j of [-1,1])stand('lamp'+j,'forgeLantern',[j*23,12.12,25.33])
+  group='刀剑摊 · 陈列与储货'
+  for(const [i,[x,y]] of [[-17,1],[-12,1],[-7,1],[11,-2],[16,2]].entries()){
+    join('blade'+i,'forgeBlade','cloth',[x,y,.62],[0,0,.12],{turn:i<3?0:1,scale:equal(.96)})
+  }
+  join('buckler','forgeShield','bench',[21.5,9.12,7.66],O,{turn:3,scale:equal(.77),seed:2})
+  stand('stock','crate',[-32.5,-6,0],{scale:equal(1.06)})
+  join('stock2','crate','stock',[0,0,8.9],O,{turn:0,scale:equal(1.06)})
+  join('top','forgeCover','stock2',[0,0,8.3],O,{scale:equal(1.06)})
+  stand('case','crate',[-33,5.43,0],{scale:equal(.87)})
+  join('cover','forgeCover','case',[0,0,8.3],O,{turn:3,scale:equal(.87)})
+  stand('bow','forgeBow',[-35,8.41,0],{scale:equal(1.09)})
+  stand('blades','forgeBin',[-33,17.34,0])
+  join('axes','forgeCutlery','blades',[0,0,13.36],O,{turn:3,scale:equal(1.16)})
+  stand('knives','crate',[-27,26.55,0],{scale:equal(.66)})
+  join('knife','forgeCutlery','knives',[0,0,8.3],O,{turn:3,scale:equal(.97)})
+  stand('fern','bush',[-48,-7,.13],{scale:[1.31,1.31,1.08],paint:'#66a063'})
+  stand('herbs','bush',[34,8,.18],{scale:[1.25,1.65,1.52],paint:'#5f8956'})
+  stand('lance','forgePike',[-30,12.27,0],{scale:[1.46,1,.97]})
+  return kit
+}

@@ -1,3 +1,5 @@
+import {timberMaker} from './timber.mjs'
+import {cottageMaker,shingleOptions,hasCourses} from './cottage.mjs'
 import {roofMaker,supportsDepth} from './roofs.mjs'
 import {profile} from './grove.mjs'
 // All dimensions are local world units. A model is entirely independent of
@@ -14,8 +16,8 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const normalize=a=>{let m=Math.hypot(...a);return a.map(v=>v/(m||1))}
 function part(kind,name,group,make,legacy=null){
  if(catalogue.has(kind)||typeof make!=='function')throw Error('Invalid part '+kind)
- const roof=roofMaker(kind)
- catalogue.set(kind,{kind,name,group,make:roof||make,legacy,oldRoof:roof?make:null})
+ const roof=roofMaker(kind),cottage=cottageMaker(kind)||timberMaker(kind)
+ catalogue.set(kind,{kind,name,group,make:cottage||roof||make,previousCottage:cottage?(roof||make):null,legacy,oldRoof:roof?make:null})
 }
 function scene(id,name,opts,place){
  if(plans.has(id))throw Error('Duplicate plan '+id)
@@ -61,6 +63,13 @@ export function restore(data){
   const roofTag=roof&&o.piece!==undefined?{roofVersion:o.roofVersion??1}:{}
   if(o.tileDepth!==undefined&&(!supportsDepth({...o,...roofTag})||!Number.isInteger(o.tileDepth)||o.tileDepth<70||o.tileDepth>150))throw Error('瓦厚需为 70–150 的整数')
   if(o.tileDepth!==undefined)roofTag.tileDepth=o.tileDepth
+  const hasCottage=!!catalogue.get(o.kind).previousCottage
+  if(o.cabinVersion!==undefined&&(!hasCottage||o.piece===undefined||![1,2].includes(o.cabinVersion)||o.cabinVersion===2&&roofTag.roofVersion===1))throw Error('未知林屋构件版本')
+  if(hasCottage&&o.piece!==undefined)roofTag.cabinVersion=o.cabinVersion??1
+  if(o.laying!==undefined){
+   if(!hasCourses(o.kind)||roofTag.cabinVersion===1)throw Error('该构件不支持铺瓦参数')
+   roofTag.laying=shingleOptions(o.laying)
+  }
   const isTree=!!catalogue.get(o.kind).legacy
   if(o.treeVersion!==undefined&&(!isTree||o.piece===undefined||![1,2].includes(o.treeVersion)))throw Error('未知树木部件版本')
   // Old saves index primitives in the former geometry. Never renumber those meshes.
@@ -78,9 +87,10 @@ const batches=new Map()
 function maker(o){
  const p=catalogue.get(o.kind)
  if(o.roofVersion===1&&p.oldRoof)return p.oldRoof
+ if(o.cabinVersion===1&&p.previousCottage)return p.previousCottage
  return o.treeVersion===1&&p.legacy?p.legacy:p.make
 }
-export const shapeKey=o=>o.kind+'/'+o.seed+'/'+(o.roofVersion??o.treeVersion??2)+'/'+(o.tileDepth??100)+'/'+(o.growth?JSON.stringify(profile(o)):'')
+export const shapeKey=o=>o.kind+'/'+o.seed+'/'+(o.roofVersion??o.treeVersion??2)+'/'+(o.tileDepth??100)+'/'+(o.cabinVersion??2)+'/'+(o.laying?JSON.stringify(shingleOptions(o.laying)):'')+'/'+(o.growth?JSON.stringify(profile(o)):'')
 export function units(o){
  const key=shapeKey(o)
  if(batches.has(key))return batches.get(key)
@@ -102,7 +112,7 @@ export function units(o){
  }
  const g={section(name){section={name,ops:[]};result.push(section)}}
  for(const method of [...Object.keys(names),'glow'])g[method]=(...args)=>op(method,args)
- maker(o)(g,o.seed,o.growth,o.tileDepth)
+ maker(o)(g,o.seed,o.growth,o.tileDepth,o.laying)
  if(batches.size>=30)batches.delete(batches.keys().next().value)
  batches.set(key,result)
  return result
@@ -147,7 +157,7 @@ export function geometry(o){
   },
   glow(x,y,z,r,c,k=.45){lights.push([x,y,z,r,color(c),k])}
  }
- if(o.piece===undefined)maker(o)(g,o.seed,o.growth,o.tileDepth)
+ if(o.piece===undefined)maker(o)(g,o.seed,o.growth,o.tileDepth,o.laying)
  else for(const {method,args} of units(o)[o.piece].ops)g[method](...args)
  if(!tris.length||tris.length%10||tris.some(n=>!Number.isFinite(n))) throw Error(o.kind+' invalid solid')
  const body={tris:new Float64Array(tris),lo,hi,lights}

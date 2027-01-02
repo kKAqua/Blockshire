@@ -16,10 +16,14 @@ export const sections={
  store:  {w:99,d:77,rise:35,alongY:true,p:indigo,origin:[-49.5,-38.5,73]},
  hut:    {w:53,d:49,rise:20,alongY:true,p:indigo,origin:[-26.5,-24.5,48]}
 }
-export function section(s){
+export function section(s,classic=false){
  const {w,d,rise,alongY,large,origin=[0,0,0]}=sections[s]
- const half=(alongY?d:w)/2,run=(alongY?w:d)/2,end=half+(large?6:5),span=run+(large?5:6)
- const height=v=>large?103-Math.abs(v)*1.45:origin[2]+rise-Math.abs(v)*rise/span
+ const half=(alongY?d:w)/2,run=(alongY?w:d)/2,end=half+(large?(classic?6:7):5),span=run+(large?(classic?5:7):6)
+ const height=v=>large?(classic?103-Math.abs(v)*1.45:114-Math.abs(v)*1.63):origin[2]+rise-Math.abs(v)*rise/span
+ // Ease the rear ridge down over the final bay. The eave height stays
+ // fixed. The matching rear gable and saddle use this same correction.
+ const shoulder=half*.51
+ const drop=(u,v)=>large&&!classic?Math.max(0,-u-shoulder)*.52*Math.max(0,1-Math.abs(v)/span):0
  const pt=(u,v,z)=>[origin[0]+(alongY?v:u),origin[1]+(alongY?u:v),z]
  // Fit a swept apron over the smith's hearth. Turn the inn's outer lip up
  // slightly beside its balcony. Warp the members together, never the walls.
@@ -37,7 +41,7 @@ export function section(s){
   }
   return pt(u,v,z)
  }
- return {...sections[s],half,run,end,span,height,pt,surface,breaks,fall,origin}
+ return {...sections[s],half,run,end,span,height,pt,surface,breaks,fall,origin,drop,shoulder}
 }
 function loft(g,a,b,top,wall,floor,reverse){
  // Include bottom and ends. Polygon winding follows local handedness.
@@ -77,7 +81,7 @@ export function shingle(g,m,s,u,w,start,end,z0,z1,depth,c,edge=false,mark=0){
  }
 }
 export function supportsDepth(o){
- return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
+ return o.roofVersion!==1&&/^(m_(tile|(inn|smith|goods|bread)Roof)|m_forge(Roof|Apron)|h_(eastTiles|westTiles|warehouseTiles))$/.test(o.kind)
 }
 function courses(g,m,s,seed,factor=100){
  const {height:H,end,span,large}=m,r=seq(seed+11+(s>0?107:0))
@@ -198,18 +202,18 @@ export function roofMaker(kind){
  }
  if(kind==='h_moss')return roofMoss
  if(kind==='h_rafters')return g=>{
-  const m=section('cabin')
+  const m=section('cabin',true)
   for(const s of [-1,1]){backing(g,m,s);verge(g,m,s)}
   crest(g,m)
  }
- if(kind==='h_eastTiles'||kind==='h_westTiles')return (g,seed,_,depth)=>courses(g,section('cabin'),kind==='h_eastTiles'?1:-1,seed,depth)
+ if(kind==='h_eastTiles'||kind==='h_westTiles')return (g,seed,_,depth)=>courses(g,section('cabin',true),kind==='h_eastTiles'?1:-1,seed,depth)
  if(kind==='m_tile')return (g,seed,_,depth=100)=>shingle(g,section('bread'),1,-5,10,0,7.5,5,3.52*depth/100,3.52*depth/100,5,true)
 }
 
 // Generate overlapping cushions rooted in the slope. The axes of each
 // cushion are parallel to the ridge and the fall, even on the far pitch.
 function roofMoss(g,seed){
- const m=section('cabin'),r=seq(seed+355)
+ const m=section('cabin',true),r=seq(seed+355)
  const green=pal('3b4b40 4a6440 647e42 83a34e 9eb957 aed26a c5dc83')
  function tuft(u,v,radius,lift,tone){
   function ring(f,z){

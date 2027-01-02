@@ -1,3 +1,4 @@
+import {assembleForge} from './smithy.mjs'
 import {makeKit} from './joints.mjs'
 import {buildHouse} from './architecture.mjs'
 import {buildTable,buildStall} from './furnishings.mjs'
@@ -19,7 +20,7 @@ export function buildTree(kit,seed=0,light='sun',style){
  kit.attach('floor','h_shade','root','foot',zero,options)
 }
 export const recipes={
- house:['林屋',buildHouse],stall:['摊位',buildStall],table:['宴席',buildTable],tree:['阔叶树',buildTree]
+ house:['林屋',buildHouse],stall:['摊位',buildStall],table:['宴席',buildTable],tree:['阔叶树',buildTree],forge:['铁匠工坊',assembleForge]
 }
 // A lot is defined by its capacity and an entrance along the central path.
 // Recipes emit ordinary components that can be split, regrouped and exported.

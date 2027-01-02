@@ -1,9 +1,13 @@
+import {section} from './roofs.mjs'
+import {flueOffset} from './cottage.mjs'
+const roofShape=section('cabin')
 // Local axes in harbor.mjs: the sill covers [0,64] × [0,96]. The two
 // gables face ±Y, the roof ridge runs parallel to Y and the main door
 // faces +X. All dimensions below are in the existing models' world units.
 // Keep the timber shell, rafters and tile sheets at the same scale. Resize
 // the assembled building through the kit, never a single roof half.
 const zero = [0,0,0]
+// Preserve placement datums from previously saved layouts.
 const roof = a => 101-Math.round(Math.abs(a)*1.5-Math.min(4,Math.abs(a)))
 const tileZ = x => roof(x<32 ? 31-x : x-32)
 const home = '林间小屋'
@@ -23,13 +27,14 @@ function assemble(kit,layout){
  mate('body','sill','wallSeat',[2,2,11])
  mate('frame','sill','cornerFoot',[3,3,0])
  mate('panes','body','westWindow',[0,49,22])
- // The shared timber ridge sits at z=96. The tile beds overlap the
- // rafters at 3 units below the profile, on opposite sides of x=32.
- mate('rafters','frame','ridge',[32,48,96])
- mate('eastTiles','rafters','eastBed',[33,48,roof(1)-3])
- mate('westTiles','rafters','westBed',[30,48,roof(1)-3])
+ // Datum at the centre of the ridge beam. Both tile heels sit on
+ // the deck, at opposite sides of the ridge.
+ const H=roofShape.height
+ mate('rafters','frame','ridge',[32,48,H(0)-5.4])
+ mate('eastTiles','rafters','eastBed',[33,48,H(1)])
+ mate('westTiles','rafters','westBed',[31,48,H(1)])
  if(layout.moss!==null)
-  mate('moss','eastTiles','ridgeMoss',[32,21,tileZ(32)+1],{seed:layout.moss})
+  mate('moss','eastTiles','ridgeMoss',[32,21,H(0)-roofShape.drop(-27,0)],{seed:layout.moss})
  // A gable entrance needs extra clearance for the porch beneath the ring.
  attach('southRound','round','frame','southGable',[32,96,front?62:55])
  attach('northRound','round','frame','northGable',[32,0,55],zero,{turn:2})
@@ -52,7 +57,7 @@ function assemble(kit,layout){
  // A scaled chimney seats inside the west slope. Only the vertical axis
  // changes. Smoke follows the actual shaft, including its cap height.
  attach('flue','flue','westTiles','flueSeat',[flueX,flueY,flueBase],zero,{scale:[1,1,flueScale]})
- attach('smoke','smoke','flue','outlet',[0,0,layout.outlet])
+ attach('smoke','smoke','flue','outlet',[...flueOffset,layout.outlet],[...flueOffset,0])
  for(const [i,[vx,vy,vz,seed]] of vines.entries()){
   const id='vine'+i
   attach(id,'vine',vx<32?'westTiles':'eastTiles',id,[vx,vy,vz],zero,{seed})

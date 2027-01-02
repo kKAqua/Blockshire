@@ -3,6 +3,7 @@
 import {makeKit} from './joints.mjs'
 import {growth} from './grove.mjs'
 import {section} from './roofs.mjs'
+import {buildSmithy} from './smithy.mjs'
 
 const O=[0,0,0],TAU=2*Math.PI
 const polar=(r,a,z=0)=>[r*Math.cos(a),r*Math.sin(a),z]
@@ -84,7 +85,7 @@ function quarter(put,seed,structures){
       side('sconce','brassLamp',d*.68,15)
       return
     }
-    const inn=style==='inn',smith=style==='smith',bakery=style==='bread'
+    const inn=style==='inn',bakery=style==='bread'
     const entry=inn?-w*.31:bakery?w*.63:w*.48
     face('door',bakery?'redDoor':inn?'blueDoor':'door',entry,4.7)
     fit('threshold',inn?'stairs':'porch','door',[0,3,0],[0,0,4.75])
@@ -92,7 +93,7 @@ function quarter(put,seed,structures){
     face('lantern','brassLamp',entry+(inn?16.5:-13),17)
     if(!bakery){
       face('hearth',inn?'fireWindow':'dark',w*.43*(inn?1:-1),10)
-      face('pane',smith?'fireWindow':'dark',-w*.78,10,{scale:same(.74)})
+      face('pane','dark',-w*.78,10,{scale:same(.74)})
     }
     side('sideWindow','glass',-d*.33,11)
     side('sideLamp','brassLamp',bakery?-d*.76:d*.67,19)
@@ -109,17 +110,6 @@ function quarter(put,seed,structures){
       place('board','menu',[entry-24,d+19,.2],{turn:3})
       place('table','terrace',[w+21,-7,.65],{turn:3})
       place('arrow','arrow',[-w-9,d+9,.55],{turn:3})
-    }else if(smith){
-      fit('roundels','shieldTriad','gable',[0,d+1,2])
-      face('banner','scrollRed',-w*.68,H-25)
-      place('forge','furnace',[-w-26,d*.65,.15],{turn:1})
-      fit('coals','liveCoals','forge',[15.24,15.24,.25],O,{turn:1,seed:grain.seed})
-      fit('collar','flueSeat','forge',[0,0,20.7],O,{turn:1})
-      fit('stack','chimney','collar',[0,0,13.2],[0,0,.43],{turn:1})
-      fit('border','herbTuft','forge',[-12,23,-.16],O,{turn:1,seed:grain.seed})
-      place('anvil','anvil',[-w-26,d+21,.4])
-      place('arms','swordRack',[-w-3,d+8,.55])
-      for(let j=0;j<2;j++)place('rail'+j,'mineFence',[-w-37-j*32,d+29,.6])
     }else if(bakery){
       const rack=-w*.13
       face('apron','bakeryShade',rack,35)
@@ -232,14 +222,19 @@ function quarter(put,seed,structures){
     // Reserve two broad streets, one along each side of the square.
     const north=-190+vary(6),west=-153+vary(7)
     garden('酒馆前庭',[12,north+26,0],1.26,0)
-    garden('工坊草地',[west,-50,0],1.42,0)
+    garden('工坊草地',[west-89,-40,0],1.17,0)
     garden('摊街林荫',[west-20,128,0],1.55,0)
     garden('宝物街坪',[-31,171,0],1.63,0)
-    garden('锻造摊草地',[west+76,-22,0],.72,0)
+    // Stagger the two grass patches to leave a worn strip along the
+    // counter and a clear approach for the smith on the other side.
+    const turf=lot('锻造摊草地',[west+71,4,0])
+    turf.start('lawn',O,{scale:[.70,.53,.91],seed:random(10000)})
+    turf.place('back','lawn',[5,-116,.03],{scale:[.44,.47,.92],seed:random(10000)})
+    for(const [i,at] of [[-12,16,.96],[29,21,.96],[36,-100,.96]].entries())
+      turf.place('petals'+i,'daisies',at,{seed:random(10000)})
     house('inn',[7,north,.97])
-    house('smith',[west,-72,.97],3)
+    buildSmithy(put,[west+38,-80,1],seed)
     house('goods',[west,140,.97],3,1.11)
-    booth('armory',[west+68,-30,1],3,1.28)
     const fair=[-39,151+vary(6),.94]
     booth('trinkets',[fair[0]-45,fair[1]-13,1],3,1.46)
     const camp=lot('商队驻地',fair,1.23)
@@ -257,7 +252,14 @@ function quarter(put,seed,structures){
     for(const [i,spec] of [[-5,315],[191,243],[295,141],[338,3]].entries()){
       house(i===3?'bread':'goods',[spec[0]+vary(7),spec[1],0],i%2,1.14,false,'南街 '+i)
     }
-    garden('北园',[north-18,32,0],.9,2)
+    const yard=lot('北园矮篱',[west-103,-51,0],1)
+    yard.start('lawn',O,{scale:same(.81),seed:random(10000)})
+    yard.place('elm','tree',[-14,34,.98],{seed:random(10000),scale:[1.14,1.14,.91],
+      growth:growth('topiary',71+vary(16),99+vary(13),vary(19))})
+    for(let i=0;i<6;i++){
+      const s=1.56+random(42)/100
+      yard.place('hedge'+i,'bush',[(i%2)*14,-26+15*i,.76],{scale:[s,s,1.43],paint:'#1b9e75',seed:random(10000)})
+    }
   }
   function street(){
     road('street')
